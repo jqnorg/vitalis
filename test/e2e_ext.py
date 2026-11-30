@@ -343,6 +343,19 @@ async def main():
             cl = sql("select line, dur, res from public.calls where client_id='70760' order by line")
             ok([(x['line'], x['dur'], x['res']) for x in cl] == [('omega', 190, 'Hang Up'), ('voiso', 25, 'Hang Up')], f'las llamadas del historial de la ficha entran con su duración real (solo las de Sofía; la de Mateo no) ({cl})')
             ok(sql("select dur from public.calls where client_id='70759' and line='omega'")[0]['dur'] is None, 'el toque de antes, sin fila del historial, sigue sin duración')
+            # la campaña desde la ficha del CRM (el dueño, 30/11/2026): afiliador · campaña · país como etiqueta y valor adentro del componente
+            await Nv.evaluate('''()=>{const sr=document.querySelector('#drw2 client-card').shadowRoot;const d=document.createElement('div');d.className='fi-info';
+              d.innerHTML='<div class=kv><span class=lbl>Affiliate</span><span class=val>100414</span></div><div class=kv><span class=lbl>Campaign</span><span class=val>Lusida Phianzaduria</span></div><div class=kv><span class=lbl>Country</span><span class=val>Mexico</span></div>';sr.appendChild(d)}''')
+            await A2.wait_for_function("curCl&&curCl.info&&curCl.info.aff==='100414'", timeout=6000)
+            ok(await A2.evaluate("JSON.stringify(curCl.info)") == '{"aff":"100414","camp":"Lusida Phianzaduria","country":"Mexico"}', f'Vitalis recibe afiliador · campaña · país leídos de la ficha ({await A2.evaluate("JSON.stringify(curCl.info)")})')
+            await Nv.wait_for_timeout(1500)
+            dkt = await Nv.evaluate(DKT)
+            ok('100414' in dkt and 'Lusida Phianzaduria' in dkt and 'status' not in dkt.lower().split('campaña')[0], f'la mini ficha muestra esa campaña aunque Vitalis no conozca al cliente, y ya no dice el status ({dkt[:200]!r})')
+            ok('baño' in dkt and 'Baño' not in dkt, 'baño en minúscula')
+            # agendar desde la mini ficha: Vitalis abre el modal de agendar en dos toques
+            await Nv.locator('#vitalis-dock [data-a=agendar]').dispatch_event('click'); await Nv.wait_for_timeout(1500)
+            ok(await A2.evaluate("!!document.querySelector('.mbox') && document.querySelector('.mbox').textContent.includes('70760')"), 'el botón agendar de la mini ficha abre en Vitalis el modal de agendar de ese cliente')
+            await A2.keyboard.press('Escape'); await A2.wait_for_timeout(300); await Nv.bring_to_front() # agendar trajo al frente a Vitalis; el CRM vuelve adelante
             await Nv.evaluate("document.getElementById('drw2').remove()")
             # el ID en una tabla de datos ("ID" en una celda y el número en la de al lado) y el "ID" puesto por el estilo
             await Nv.evaluate("document.getElementById('fic').innerHTML='<table class=desc><tr><th>Name</th><td>Rosa Prueba</td></tr><tr><th>ID</th><td>68801</td><th>Server</th><td>Stock</td></tr></table><div class=calls><button>Omega - 9944418</button></div>'")

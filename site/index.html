@@ -2124,7 +2124,7 @@ body.dark #main{background-image:none}
    Datos en Supabase: ventas compartidas en la mesa; sueldo, agenda, turnos y ajustes privados.
    ============================================================ */
 const VERSION='1.68.0';
-const EXT_VER='1.31.1'; // la extensión que se baja desde Ajustes (la pone build.py)
+const EXT_VER='1.32.0'; // la extensión que se baja desde Ajustes (la pone build.py)
 const $=s=>document.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 
@@ -3283,6 +3283,11 @@ async function dockData(){
     const c=fichaCache.get(curCl.id),d=c?c.d:await fichaData(curCl.id).catch(()=>null);
     cl=d?dockCl(d):{id:String(curCl.id),name:curCl.name||''};
     if(!cl.name&&curCl.name)cl.name=curCl.name;
+    const i=curCl.info;if(i&&(i.aff||i.camp||i.country)){ // lo que dice la ficha del CRM gana cuando Vitalis no lo sabe (clientes viejos, fuera de la lista de news)
+      if(!cl.aff&&i.aff)cl.aff=i.aff;if(!cl.camp&&i.camp)cl.camp=i.camp;
+      if(!cl.country&&i.country){cl.country=i.country;cl.pais=paisOf(i.country)||i.country;cl.hora=cliTime(i.country)||''}
+      if((cl.aff||cl.camp)&&!(cl.camps&&cl.camps.length))cl.camps=dockCamps(cl.aff||'',cl.camp||'',cl.pais||cl.country||'');
+    }
   }
   return {tu,next,cl,board:dockBoard()};
 }
@@ -3301,6 +3306,7 @@ function dockCmd(d){
   if(!ready)return;
   if(d.cmd==='turno'){const k=String(d.k||'');if(['bano','d10','d30','vuelta'].includes(k))marcar(k);return}
   if(d.cmd==='campset'&&d.r&&typeof d.r==='object'){dockCampSet(d.r);return}
+  if(d.cmd==='agendar'){const k=String(d.k||'').slice(0,60);if(k)agendarCliente(k);return} // desde la mini ficha: agendar en dos toques
 }
 // el comentario para el CRM: lo traduce el traductor de Chrome de esta pestaña (si en la del CRM no anda)
 async function dockTr(txt){
@@ -3865,8 +3871,8 @@ window.addEventListener('message',e=>{
   }
   if(d&&d.type==='ftd-agenda-station'&&d.v===1&&Array.isArray(d.views)){stationFromExt(d.views);return}
   if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&d.cmd==='nuevo'){const k=String(d.k||'').slice(0,60);newMark(k);fichaNew(k);return} // entró un new: la ficha se abre cuando entres
-  if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&d.cmd==='actual'){const k=String(d.k||'').slice(0,60),r=String(d.r||'').slice(0,120);if(!k)return;if(ready)setCurrent(k,r,'crm');else{curCl={id:k,name:r,src:'crm',at:Date.now()};local.set('curCl',curCl)}return} // el cliente abierto en el CRM (si Vitalis todavía está arrancando, queda para cuando entre)
-  if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&(d.cmd==='turno'||d.cmd==='ir'||d.cmd==='campset')){dockCmd(d);return} // desde la mini ficha del CRM
+  if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&d.cmd==='actual'){const k=String(d.k||'').slice(0,60),r=String(d.r||'').slice(0,120),i=d.i&&typeof d.i==='object'?{aff:String(d.i.aff||'').slice(0,80),camp:String(d.i.camp||'').slice(0,80),country:String(d.i.country||'').slice(0,80)}:null;if(!k)return;if(ready)setCurrent(k,r,'crm',i);else{curCl={id:k,name:r,src:'crm',at:Date.now(),info:i};local.set('curCl',curCl)}return} // el cliente abierto en el CRM (si Vitalis todavía está arrancando, queda para cuando entre)
+  if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&(d.cmd==='turno'||d.cmd==='ir'||d.cmd==='campset'||d.cmd==='agendar')){dockCmd(d);return} // desde la mini ficha del CRM
   if(d&&d.type==='ftd-agenda-tr'&&d.v===1){const src=e.source;dockTr(d.txt).catch(()=>({why:'no'})).then(r=>{try{src.postMessage({type:'ftd-agenda-tr-ack',v:1,reqId:d.reqId,...r},'*')}catch(x){}});return} // traducir el comentario de la mini ficha
   if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&d.cmd==='banking'){if(ready)go('banking');return} // desde la tarjeta de una falla de pago
   if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&d.cmd==='chat'){if(ready)go('chat',{chat:String(d.k||'').split(':')[0]});return} // un aviso trae chat:aId
@@ -7570,10 +7576,10 @@ async function campReqPoll(quiet){
 /* ---------- el cliente actual (sin sección Cliente desde el 26/11/2026: el dueño sacó la ficha; el depósito y la campaña viven en la mini ficha del CRM) ---------- */
 // desde cualquier lista: tocar el ID lo copia
 async function openFicha(id){id=String(id||'').trim();if(!id)return;try{await navigator.clipboard.writeText(id);toast(`<b>${esc(id)}</b> copiado.`,'ok')}catch(e){toast(`ID <b>${esc(id)}</b>`,'info')}}
-function setCurrent(id,name,src){ // el cliente que tenés abierto en el CRM o el último new: para la mini ficha
+function setCurrent(id,name,src,info){ // el cliente que tenés abierto en el CRM o el último new: para la mini ficha (info: afiliador · campaña · país leídos de la ficha del CRM)
   id=String(id||'').trim();if(!id)return;
   const same=curCl&&curCl.id===id;
-  curCl={id,name:name||(same&&curCl.name)||'',src,at:Date.now()};local.set('curCl',curCl);cliBadge();dockSoon();
+  curCl={id,name:name||(same&&curCl.name)||'',src,at:Date.now(),info:info||(same&&curCl.info)||null};local.set('curCl',curCl);cliBadge();dockSoon();
   if(src==='new'&&!same&&ready&&!isLeadUid(me))toast(`Entró un new: <b>${esc(id)}</b>. Llamalo ya.`,'imp',{sticky:1,key:'ficha',actions:[{l:'Copiar ID',fn:()=>openFicha(id)}]});
 }
 // en vivo: comentarios y campañas del cliente que tenés abierto

@@ -593,7 +593,7 @@
   let dock = null, dk = null, dMin = false, dPayOpen = false, dPay = { id: '', t: '', all: false }, dSkip = 0, dDrafts = {}, dTimer = null, dTicks = 0, dDraftT = null, trObj = null;
   const dEn = new Map(), DK_OLD = 3 * 6e4;
   const mmss = (ms) => { const x = Math.max(0, Math.floor(ms / 1000)); return z(Math.floor(x / 60)) + ':' + z(x % 60); };
-  const brLab = (t) => (t.k ? `Descanso ${t.k}'` : 'Baño');
+  const brLab = (t) => (t.k ? `descanso ${t.k}'` : 'baño');
   const DK_CSS = `.dk{font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;color:#0f1720}
     .box{background:#fff;border:0;border-radius:20px;box-shadow:0 2px 6px rgba(16,24,40,.06),0 16px 40px rgba(16,24,40,.14);width:320px;max-height:min(62vh,600px);display:flex;flex-direction:column;overflow:hidden}
     .h{display:flex;align-items:center;gap:8px;padding:10px 10px 8px 14px}.mk{width:20px;height:20px;flex:none}
@@ -746,8 +746,8 @@
     return `${c.stop === 'dnc' ? '<div class="stop err">No llamar: es Do Not Call</div>' : c.stop === 'paid' ? `<div class="stop ok">Ya depositó${c.paid ? ' · ' + escH(c.paid) : ''}</div>` : ''}
       <div class="cid"><b>${escH(c.id)}</b>${c.name ? `<span class="nm">${escH(c.name)}</span>` : ''}</div>
       <div class="meta">${[c.pais ? escH(c.pais) : '', c.hora ? `allá son las ${escH(c.hora)}` : ''].filter(Boolean).join(' · ') || '&nbsp;'}</div>
-      <div class="kv"><span>status</span><b>${c.st ? escH(c.st) : '<i>todavía no se vio en el CRM</i>'}</b></div>
-      ${dockCampHTML(c)}`;
+      ${dockCampHTML(c)}
+      <div class="row" style="margin-top:10px"><button class="go alt sm" data-a="agendar">agendar</button></div>`;
   }
   const dockComsHTML = (c) => `${c.coms && c.coms.length ? `<span class="lb">Comentarios de la mesa</span><div class="coms">${c.coms.map((x) => `<p><b>${escH(x.w)}</b> <i>${escH(x.t)}</i><br>${escH(x.x)}</p>`).join('')}</div>` : ''}
       <p class="note" style="margin-top:8px">¿No es el que tenés abierto en el CRM? <button class="lnk" data-diag style="margin:0">Copiar diagnóstico</button></p>`;
@@ -778,8 +778,8 @@
   function dockTurno(tu, off) {
     const el = dk.$('tu');
     if (off) { el.innerHTML = ''; return; }
-    if (tu.st === 'br') el.innerHTML = `<div class="trow"><span class="brk">${brLab(tu)}<b id="tuT"></b></span><button class="go" data-t="vuelta">Volví</button></div>`;
-    else if (tu.st === 'in') el.innerHTML = '<div class="tb3"><button class="tb" data-t="bano">Baño</button><button class="tb" data-t="d10">10 min</button><button class="tb" data-t="d30">30 min</button></div>';
+    if (tu.st === 'br') el.innerHTML = `<div class="trow"><span class="brk">${brLab(tu)}<b id="tuT"></b></span><button class="go" data-t="vuelta">volví</button></div>`;
+    else if (tu.st === 'in') el.innerHTML = '<div class="tb3"><button class="tb" data-t="bano">baño</button><button class="tb" data-t="d10">10 min</button><button class="tb" data-t="d30">30 min</button></div>';
     else el.innerHTML = `<p class="note">${tu.st === 'out' ? 'Ya marcaste la salida de hoy.' : 'Marcá la entrada en Vitalis para poder marcar el baño y los descansos.'}</p>`;
   }
   function dockTick() { // el reloj del baño o del descanso
@@ -814,7 +814,7 @@
     const cl = dock && !dock.locked ? dock.cl : null;
     if (b.id === 'pill') return dockMin(false);
     if (b.id === 'dmin') return dockMin(true);
-    if (b.dataset.a) { const r = await send({ type: 'dock-act', a: b.dataset.a }); if (!r || !r.ok) cmsg('err', 'Abrí Vitalis.'); return; }
+    if (b.dataset.a) { const r = await send({ type: 'dock-act', a: b.dataset.a, id: dk.clId || '' }); if (!r || !r.ok) cmsg('err', 'Abrí Vitalis.'); return; }
     if (b.dataset.t) { // baño, 10 min, 30 min, Volví: lo marca Vitalis (si está abierto)
       for (const x of dk.root.querySelectorAll('[data-t]')) x.disabled = true;
       const r = await send({ type: 'dock-act', a: b.dataset.t });
@@ -948,7 +948,7 @@
       if (ds.length === 1) pick = L[0];
       else if (ds.length > 1) { L.sort((a, b) => fs(b) - fs(a)); const o = L.find((c) => c.id !== L[0].id); if (fs(L[0]) > fs(o)) pick = L[0]; }
     }
-    return { pick: pick ? { id: pick.id, name: nameNear(pick.el) } : null, calls: B.some((b) => b.v >= 2) };
+    return { pick: pick ? { id: pick.id, name: nameNear(pick.el), el: pick.el } : null, calls: B.some((b) => b.v >= 2) };
   }
   const NOT_NAME = /^(server|status|estado|id|phone|tel[eé]fono|email|e-mail|country|pa[ií]s|language|idioma|source|apx|time|balance|desk|campaign|affiliate|individual|corporate)\b/i;
   const nameOk = (t) => !!t && t.length >= 3 && t.length <= 60 && /\p{L}{2}/u.test(t) && !/\d{3,}|[:@/]/.test(t) && !NOT_NAME.test(t) && !LINE_RE.test(t);
@@ -977,11 +977,34 @@
       }
     } finally { curMs = performance.now() - t0; }
   }
+  // la campaña desde la ficha del CRM (el dueño, 30/11/2026: "que tome la campaña desde el CRM"): afiliador · campaña · país como etiqueta y valor
+  const FI_LBL = { aff: ['affiliate', 'affiliate id', 'afiliado', 'afiliador', 'aff id', 'aff'], camp: ['campaign', 'campaign name', 'campana', 'user source', 'utm campaign'], country: ['country', 'pais'] };
+  function fichaInfo() {
+    const out = {}, want = Object.entries(FI_LBL);
+    try {
+      const pick = panelClient().pick; if (!pick || !pick.el) return out;
+      let scope = null; // la ficha: el pariente más chico del ID que tenga alguna de esas etiquetas (así no se lee la tabla de atrás)
+      const hasLbl = (e) => { let i = 0; for (const n of textNodes(e)) { if (++i > 400) return false; const t = nn((n.nodeValue || '').trim()).replace(/[:\s]+$/, ''); if (t && want.some(([, a]) => a.includes(t))) return true; } return false; };
+      for (let e = pick.el, k = 0; e && k < 14; e = upC(e), k++) if (hasLbl(e)) { scope = e; break; }
+      if (!scope) return out;
+      let prev = null;
+      for (const n of textNodes(scope)) {
+        const p = n.parentElement; if (!p || isMine(p) || /^(th)$/i.test(p.tagName) || p.closest('th,[role=columnheader]')) continue;
+        const t = (n.nodeValue || '').replace(/\s+/g, ' ').trim(); if (!t) continue;
+        if (prev && !out[prev] && t.length <= 80 && !/^[:\-–]$/.test(t)) { const k = prev; prev = null; if (!want.some(([, a]) => a.includes(nn(t)))) { out[k] = t.replace(/^[:\s]+/, ''); continue; } }
+        const lb = nn(t).replace(/[:\s]+$/, ''), w = want.find(([, a]) => a.includes(lb));
+        if (w && !out[w[0]]) prev = w[0];
+      }
+    } catch (e) {}
+    return out;
+  }
+  let curInfo = '';
   function sendCurrent(id, name, force) {
     if ((watched && tlOnly()) || !id) return;
-    if (!force && id === curSent && (curName || !name)) return; // ya lo mandé (salvo que recién aparezca el nombre)
-    curName = name || (id === curSent ? curName : ''); curSent = id;
-    send({ type: 'crm-current', id, name: '', brand }).then((r) => curPill(id, r)); // aviso chico para saber que Vitalis lo tomó
+    const info = fichaInfo(), sig = JSON.stringify(info);
+    if (!force && id === curSent && (curName || !name) && sig === curInfo) return; // ya lo mandé (salvo que recién aparezca el nombre o la campaña)
+    curName = name || (id === curSent ? curName : ''); curSent = id; curInfo = sig;
+    send({ type: 'crm-current', id, name: '', brand, info }).then((r) => curPill(id, r)); // aviso chico para saber que Vitalis lo tomó
   }
   function diagCur() { // solo la forma de la ficha (etiquetas, clases y textos tapados): ningún dato del cliente
     const S = scanCur(), b = S.lines.find((x) => x.v >= 2) || S.ids.find((x) => onTop(x.el) >= 2)

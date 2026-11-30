@@ -64,6 +64,11 @@ async function dockData(){
     const c=fichaCache.get(curCl.id),d=c?c.d:await fichaData(curCl.id).catch(()=>null);
     cl=d?dockCl(d):{id:String(curCl.id),name:curCl.name||''};
     if(!cl.name&&curCl.name)cl.name=curCl.name;
+    const i=curCl.info;if(i&&(i.aff||i.camp||i.country)){ // lo que dice la ficha del CRM gana cuando Vitalis no lo sabe (clientes viejos, fuera de la lista de news)
+      if(!cl.aff&&i.aff)cl.aff=i.aff;if(!cl.camp&&i.camp)cl.camp=i.camp;
+      if(!cl.country&&i.country){cl.country=i.country;cl.pais=paisOf(i.country)||i.country;cl.hora=cliTime(i.country)||''}
+      if((cl.aff||cl.camp)&&!(cl.camps&&cl.camps.length))cl.camps=dockCamps(cl.aff||'',cl.camp||'',cl.pais||cl.country||'');
+    }
   }
   return {tu,next,cl,board:dockBoard()};
 }
@@ -82,6 +87,7 @@ function dockCmd(d){
   if(!ready)return;
   if(d.cmd==='turno'){const k=String(d.k||'');if(['bano','d10','d30','vuelta'].includes(k))marcar(k);return}
   if(d.cmd==='campset'&&d.r&&typeof d.r==='object'){dockCampSet(d.r);return}
+  if(d.cmd==='agendar'){const k=String(d.k||'').slice(0,60);if(k)agendarCliente(k);return} // desde la mini ficha: agendar en dos toques
 }
 // el comentario para el CRM: lo traduce el traductor de Chrome de esta pestaña (si en la del CRM no anda)
 async function dockTr(txt){

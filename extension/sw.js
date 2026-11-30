@@ -814,6 +814,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const a = String(msg.a);
     if (['bano', 'd10', 'd30', 'vuelta'].includes(a)) { toVitalis({ cmd: 'turno', k: a, at: Date.now() }).then((ok) => reply({ ok }), () => reply({ ok: false })); return true; }
     if (a === 'abrir') { openPanel().then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
+    if (a === 'agendar' && msg.id) { (async () => { const ok = await toVitalis({ cmd: 'agendar', k: String(msg.id).slice(0, 60), at: Date.now() }); if (ok) await openPanel(); return ok; })().then((ok) => reply({ ok }), () => reply({ ok: false })); return true; } // agendar desde la mini ficha: Vitalis abre el modal y pasa al frente
     return false;
   }
   if (msg.type === 'dock-tr' && typeof msg.txt === 'string') { dockTr(msg.txt.slice(0, 4000)).then(reply, () => reply({ why: 'no' })); return true; }
@@ -841,7 +842,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'crm-current' && msg.id) { // el cliente abierto en el CRM: Vitalis lo muestra como cliente actual (en la cola queda solo el último)
     (async () => {
       if (await trialCfg()) { await trialCurrent(String(msg.id).slice(0, 60), String(msg.name || '').slice(0, 120)); await chrome.storage.local.set({ curLast: { id: String(msg.id).slice(0, 60), sent: true, at: Date.now() } }); return true; }
-      const c = { cmd: 'actual', k: String(msg.id).slice(0, 60), r: String(msg.name || '').slice(0, 120), at: Date.now() };
+      const i = msg.info && typeof msg.info === 'object' ? Object.fromEntries(['aff', 'camp', 'country'].filter((k) => msg.info[k]).map((k) => [k, String(msg.info[k]).slice(0, 80)])) : {};
+      const c = { cmd: 'actual', k: String(msg.id).slice(0, 60), r: String(msg.name || '').slice(0, 120), i, at: Date.now() };
       const done = (sent) => chrome.storage.local.set({ curLast: { id: c.k, sent, at: c.at } }).then(() => sent, () => sent); // para el ícono de la extensión
       for (const t of await vitalisTabs()) { try { const r = await chrome.tabs.sendMessage(t.id, { type: 'cmds', cmds: [c] }); if (r && r.ok) return done(true); } catch (e) {} }
       await mut((st) => ({ cmds: [...st.cmds.filter((x) => x.cmd !== 'actual'), c] }));

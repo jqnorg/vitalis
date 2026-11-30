@@ -96,10 +96,10 @@ async function campReqPoll(quiet){
 /* ---------- el cliente actual (sin sección Cliente desde el 26/11/2026: el dueño sacó la ficha; el depósito y la campaña viven en la mini ficha del CRM) ---------- */
 // desde cualquier lista: tocar el ID lo copia
 async function openFicha(id){id=String(id||'').trim();if(!id)return;try{await navigator.clipboard.writeText(id);toast(`<b>${esc(id)}</b> copiado.`,'ok')}catch(e){toast(`ID <b>${esc(id)}</b>`,'info')}}
-function setCurrent(id,name,src){ // el cliente que tenés abierto en el CRM o el último new: para la mini ficha
+function setCurrent(id,name,src,info){ // el cliente que tenés abierto en el CRM o el último new: para la mini ficha (info: afiliador · campaña · país leídos de la ficha del CRM)
   id=String(id||'').trim();if(!id)return;
   const same=curCl&&curCl.id===id;
-  curCl={id,name:name||(same&&curCl.name)||'',src,at:Date.now()};local.set('curCl',curCl);cliBadge();dockSoon();
+  curCl={id,name:name||(same&&curCl.name)||'',src,at:Date.now(),info:info||(same&&curCl.info)||null};local.set('curCl',curCl);cliBadge();dockSoon();
   if(src==='new'&&!same&&ready&&!isLeadUid(me))toast(`Entró un new: <b>${esc(id)}</b>. Llamalo ya.`,'imp',{sticky:1,key:'ficha',actions:[{l:'Copiar ID',fn:()=>openFicha(id)}]});
 }
 // en vivo: comentarios y campañas del cliente que tenés abierto

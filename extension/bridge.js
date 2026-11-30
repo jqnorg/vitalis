@@ -3,7 +3,7 @@
 (() => { // corre en vitalis.joaquin-or24.workers.dev y en el dominio de cada mesa (vitalis-<mesa>.joaquin-or24.workers.dev), y en vitaliscrm.netlify.app mientras dure el cambio
   const isVitalis = () => !!document.querySelector('meta[name="vitalis"]');
   const post = (msg) => { try { window.postMessage(msg, location.origin); return true; } catch (e) { return false; } };
-  const deliver = (cmds) => { for (const c of cmds || []) post({ type: 'ftd-agenda-cmd', v: 1, cmd: c.cmd, k: c.k, r: c.r }); };
+  const deliver = (cmds) => { for (const c of cmds || []) post({ type: 'ftd-agenda-cmd', v: 1, cmd: c.cmd, k: c.k, r: c.r, ...(c.i && typeof c.i === 'object' ? { i: c.i } : {}) }); }; // i: afiliador · campaña · país leídos de la ficha del CRM
   const waiting = {}; // pedidos de importación esperando respuesta de la página
   let alive = false;  // la página ya habló con la extensión
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
