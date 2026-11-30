@@ -77,6 +77,26 @@ function comboHTML(d){
 }
 
 /* ---------- la parte de Campañas en Clientes ---------- */
+/* ---------- todo el piso: la actividad de cada campaña en todas las mesas (el dueño, 30/11/2026) ----------
+   Depósitos aprobados que ve la estación de otras mesas (floor_sales) más los de la mesa: por afiliador · campaña · país,
+   cuántos FTDs hubo en el piso, cuántos son nuestros, cuántos agentes distintos y el último. Hoy, las calientes arriba. */
+function pisoCard(from,to,perTxt){
+  const te=todayS(),all=[...team.filter(f=>!isArch(f.brand)),...floor].filter(f=>f.date>=from&&f.date<=to),m=new Map();
+  for(const f of all){const k=comboKey(f.aff,f.camp,f.country);let g=m.get(k);if(!g)m.set(k,g={k,aff:String(f.aff||''),camp:camN(f.camp),pais:paisOf(f.country),n:0,mesa:0,piso:0,reps:new Set(),desks:new Set(),last:''});
+    g.n++;if(f.piso){g.piso++;if(f.rep)g.reps.add(norm(f.rep));if(f.desk)g.desks.add(f.desk)}else{g.mesa++;g.reps.add('mesa:'+f.uid)}
+    const at=f.date+' '+(f.time||'');if(at>g.last)g.last=at}
+  const L=[...m.values()].sort((a,b)=>b.n-a.n||b.mesa-a.mesa||a.k.localeCompare(b.k)),tot=L.reduce((a,g)=>{a.n+=g.n;a.mesa+=g.mesa;a.piso+=g.piso;return a},{n:0,mesa:0,piso:0});
+  const hot=from<=te&&to>=te?hotCamps():[];
+  const lastTxt=g=>g.last?(g.last.slice(0,10)===te?(g.last.slice(11)||'hoy'):dm(g.last.slice(0,10))):'';
+  const row=g=>`<tr><td><div class="cmp-n"><b>${esc(g.camp||'sin campaña')}</b><span class="d">${esc(g.aff||'sin afiliador')} · ${esc(g.pais||'sin país')}</span></div>
+    <td class="num"><b>${g.n}</b></td><td class="num">${g.mesa?`<b>${g.mesa}</b> <span class="d">${pctTxt(g.mesa,g.n)}</span>`:'<span class="d">—</span>'}</td>
+    <td class="num">${g.reps.size}${g.desks.size?` <span class="d">· ${plural(g.desks.size,'mesa')}</span>`:''}</td><td class="d">${esc(lastTxt(g))}</td></tr>`;
+  const body=!L.length?`<p class="p-sub" style="margin:8px 2px 0">${floor.length?'Sin depósitos en el piso en este período.':'Todavía no se vieron depósitos de otras mesas: entran cuando la estación del team leader lee la pestaña de Transactions.'}</p>`
+    :`${hot.length?`<div class="chips" style="margin:6px 0 10px">${hot.slice(0,6).map(h=>`<span class="chip hot">🔥 ${esc(h.txt)} · ${h.n} hoy${h.mesa?` (${h.mesa} nuestros)`:''}</span>`).join('')}</div>`:''}
+    <div class="tbl-w"><table class="tbl"><thead><tr><th>campaña</th><th class="num">FTDs en el piso</th><th class="num">de la mesa</th><th class="num">agentes</th><th>último</th></tr></thead>
+    <tbody>${L.slice(0,60).map(row).join('')}</tbody><tfoot><tr><td>${plural(L.length,'campaña')}</td><td class="num"><b>${tot.n}</b></td><td class="num"><b>${tot.mesa}</b> <span class="d">${pctTxt(tot.mesa,tot.n)}</span></td><td></td><td></td></tr></tfoot></table></div>`;
+  return `<div class="card-h"><h3>todo el piso</h3><span class="p-sub">depósitos de todas las mesas que ve la estación · ${esc(perTxt)}</span></div>${body}`;
+}
 function campCard(from,to,perTxt){
   if(crm.ok===false)return '';
   campLoad(from,to);

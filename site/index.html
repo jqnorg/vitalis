@@ -1729,6 +1729,8 @@ body.dark #main{background-image:none}
 .turno-mini .marks{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--dim);font-size:13px}.turno-mini .marks b{color:var(--fg)}
 .turno-mini #itTl{margin-top:8px}.turno-mini .tl{height:8px;margin:0}
 @media (max-width:820px){.turno-mini .tm-k{grid-template-columns:1fr}}
+
+.chip.hot{background:#fff1ec;color:#b3331a;border:0}body.noche .chip.hot{background:#3a1d14;color:#ffb199}
 </style>
 </head>
 <body class="auth">
@@ -1911,6 +1913,7 @@ body.dark #main{background-image:none}
 <section class="view" id="v-campanas" hidden>
   <div class="vh"><div><h1>Campañas</h1><p class="sub" id="cmSub">Afiliador · campaña · país: cuántos atienden, cuántos depositan y dónde se quedan.</p></div><span class="grow"></span>
     <div class="tools"><span class="seg" id="cmPer"></span></div></div>
+  <section class="card cmp" id="clPiso" aria-label="Todo el piso"></section>
   <section class="card cmp" id="clCamp" aria-label="Campañas" hidden></section>
   <div class="p-empty" id="cmEmpty" hidden>Todavía no hay clientes del CRM en este período.</div>
 </section>
@@ -2124,7 +2127,7 @@ body.dark #main{background-image:none}
    Datos en Supabase: ventas compartidas en la mesa; sueldo, agenda, turnos y ajustes privados.
    ============================================================ */
 const VERSION='1.68.0';
-const EXT_VER='1.32.0'; // la extensión que se baja desde Ajustes (la pone build.py)
+const EXT_VER='1.32.1'; // la extensión que se baja desde Ajustes (la pone build.py)
 const $=s=>document.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 
@@ -2238,6 +2241,13 @@ let mesaCh=null,crmPingAt=0;function mesaPing(ev){try{if(mesaCh)mesaCh.send({typ
 const memberName=uid=>{if(isBot(uid))return botU.name;const m=members.find(x=>x.id===uid);return m?m.name:'—'};
 const S2F=r=>({_id:r.id,uid:r.user_id,n:r.n,date:r.date,time:r.time||'',id:r.client_id,country:r.country||'',name:'',aff:r.aff||'',camp:r.camp??'',
   amount:+r.amount,tx:r.tx||undefined,reg:r.reg||r.date,brand:r.brand||''});
+/* ---------- el piso: depósitos de las otras mesas (el dueño, 30/11/2026) ----------
+   La estación ve los depósitos de todo el piso; los de un Sales Rep que no es de la mesa van a floor_sales (compartida), no a la mesa.
+   Sirven para la campaña caliente del día aunque no vendamos nosotros y para la tarjeta "todo el piso" de Campañas. */
+let floor=[];
+const F2L=r=>({_id:r.id,date:r.date,time:r.time||'',id:r.client_id,country:r.country||'',aff:r.aff||'',camp:r.camp??'',amount:r.amount==null?null:+r.amount,reg:r.reg||r.date,brand:r.brand||'',rep:r.rep||'',desk:r.desk||'',piso:true});
+function floorFetch(){const d=new Date();d.setMonth(d.getMonth()-1);d.setDate(1);return Q(sb.from('floor_sales').select('*').gte('date',ymd(d)).order('date').order('id').limit(5000)).catch(()=>null)}
+function floorApply(rows){if(Array.isArray(rows))floor=rows.map(F2L)}
 const F2S=f=>({n:f.n??null,date:f.date,time:f.time||null,client_id:String(f.id),country:f.country||null,name:null,aff:f.aff||null,camp:f.camp??null,
   amount:+f.amount,tx:f.tx||null,reg:f.reg||null,brand:f.brand||DEF_BRAND,...(f.uid?{user_id:f.uid}:{})}); // el team leader carga a nombre de otro
 const A2P=r=>({_id:r.id,n:r.n,id:r.client_id,kw:r.kw||'',due:r.due,notified:!!r.notified,done:!!r.done,doneAt:r.done_at||null});
@@ -2286,7 +2296,7 @@ async function QN(p){try{return await Q(p)}catch(e){return null}} // opcional, p
 /* ---------- lo último que cargué, guardado en esta computadora (IndexedDB) ----------
    Al abrir Vitalis con la sesión abierta se dibuja al instante con eso y en paralelo se pide lo nuevo.
    Uno por persona; se borra al salir. */
-const SNAP_V=2;
+const SNAP_V=3;
 const snapDb=(()=>{let p=null;return()=>p||(p=new Promise((ok,no)=>{try{const r=indexedDB.open('vitalis',2);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('snap'))db.createObjectStore('snap');if(!db.objectStoreNames.contains('img'))db.createObjectStore('img')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}))})();
 async function snapOp(mode,fn){try{const db=await snapDb();return await new Promise((ok,no)=>{const t=db.transaction('snap',mode),q=fn(t.objectStore('snap'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})}catch(e){return null}}
 const snapGet=k=>snapOp('readonly',s=>s.get(k));
@@ -2422,7 +2432,7 @@ const B={ // todas las escrituras pasan por acá
 // el arranque: todo en paralelo (las reglas de la base ya filtran por mesa), y se guarda para la próxima vez
 async function bootFetch(hint={}){
   const lead=!!hint.lead,ago=ms=>new Date(Date.now()-ms).toISOString();
-  const [prof,tm,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl]=await Promise.all([
+  const [prof,tm,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl,fl]=await Promise.all([
     Q(sb.from('profiles').select('*').eq('id',me)),
     Q(sb.from('teams').select('*').limit(20)), // los globales ven todas: se queda con la suya en bootApply
     Q(sb.from('profiles').select('*').order('name')),
@@ -2446,8 +2456,9 @@ async function bootFetch(hint={}){
     bkFetch().catch(()=>null),
     ficFetch(),
     callsFetch(),
+    floorFetch(),
   ]);
-  const raw={prof:prof[0]||null,tm:(prof[0]&&tm.find(t=>t.id===prof[0].team_id))||tm[0]||null,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl};
+  const raw={prof:prof[0]||null,tm:(prof[0]&&tm.find(t=>t.id===prof[0].team_id))||tm[0]||null,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl,fl};
   if(raw.prof&&['admin','leader'].includes(raw.prof.role)!==lead)raw.mesa=await mesaFetch(!lead).catch(()=>null); // adiviné mal el rol
   return raw;
 }
@@ -2464,7 +2475,7 @@ function bootApply(R,quiet){
   turnos=Object.fromEntries(R.sh.map(r=>{const t={...r.data};t.date=t.date||r.date;t.breaks=t.breaks||[];return [r.date,t]}));
   cfg={...DEF,...((R.st[0]&&R.st[0].cfg)||{})};
   if(R.mesa)mesaApply(R.mesa);else mesaOk=false;
-  avApply(R.av);reactApply(R.rx);bkApply(R.bkx,quiet);ficOk=R.fic;callsApply(R.cl);
+  avApply(R.av);reactApply(R.rx);bkApply(R.bkx,quiet);ficOk=R.fic;callsApply(R.cl);floorApply(R.fl);
 }
 async function loadAll(first){
   const snap=me?await snapGet('boot:'+me):null,h=snap&&snap.raw?{lead:snap.raw.prof&&['admin','leader'].includes(snap.raw.prof.role),nSales:snap.raw.sales.length,nLeads:snap.raw.ld.length}:{lead:!!(authPerson&&['admin','leader'].includes(authPerson.role))};
@@ -2479,7 +2490,7 @@ async function catchUp(force){
   if(catching)return catching;
   if(!force&&(Date.now()-lastCatch<4e3||apiCooling()))return; // la API está mal: espero a que afloje el freno
   lastCatch=Date.now();tcAuto();
-  catching=Promise.all([socialPoll(),chatPoll(),taskPoll(),snipPoll(),mesaPoll(),avPoll(),crmLoad(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}})]).catch(()=>{}).finally(()=>{catching=null});
+  catching=Promise.all([socialPoll(),chatPoll(),taskPoll(),snipPoll(),mesaPoll(),avPoll(),crmLoad(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}}),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}})]).catch(()=>{}).finally(()=>{catching=null});
   return catching;
 }
 // con el tiempo real andando todo llega solo: ponerse al día es solo una red de seguridad (cada 5 min, o al volver después de un rato).
@@ -3728,7 +3739,7 @@ function cleanExtRow(r){
   const o={date,time:/^\d{2}:\d{2}$/.test(s(r.time,5))?s(r.time,5):'',id:s(r.id,40),name:s(r.name),country:s(r.country,60),aff:s(r.aff,60),camp:s(r.camp),amount:Math.round(amount*100)/100,brand:s(r.brand,40)||DEF_BRAND};
   const tx=s(r.tx,60);if(tx)o.tx=tx;
   o.reg=/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(reg)&&reg.slice(0,10)<=date?reg:date;
-  if(ag)o.agent=ag;if(u)o.uid=u;if(r.rep)o.rep=1;
+  if(ag)o.agent=ag;if(u)o.uid=u;if(r.rep)o.rep=1;const dk=s(r.desk,80);if(dk)o.desk=dk;
   return o;
 }
 async function importFromExt(rows){
@@ -3746,11 +3757,17 @@ async function importFromExt(rows){
   if(!nuevas.length)return {added:0,dup,bad,mes:mesOut()};
   if(isLeader()&&nuevas.some(x=>(x.uid&&x.uid!==me)||x.agent||x.rep)){ // team leader: cada venta a su vendedor
     for(const x of nuevas){x.uid=x.uid&&members.some(m=>m.id===x.uid)?x.uid:x.agent?agentUid(x.agent):x.rep?null:me;delete x.rep}
-    const nuevos=await ensureFormers(nuevas); // los que ya no están en la mesa quedan como desvinculados
-    const r=await addForSellers(nuevas,'desde el CRM');
+    // un Sales Rep con nombre que no es de la mesa es de otra mesa (el dueño, 30/11/2026): su venta va al piso, no a la mesa (antes se creaba como desvinculado y contaba)
+    const piso=nuevas.filter(x=>!x.uid&&repName(x.agent)),mias=nuevas.filter(x=>x.uid||!repName(x.agent));
+    let floorN=0;
+    if(piso.length){
+      const rows=piso.map(x=>({date:x.date,time:x.time,id:x.id,country:x.country,aff:x.aff,camp:x.camp,amount:x.amount,tx:x.tx,reg:x.reg,brand:x.brand,rep:repName(x.agent),desk:x.desk||''}));
+      const fr=await B.rpc('floor_add',{rows});floorN=fr&&fr.added||0;
+      if(floorN){const fx=await floorFetch();if(fx)floorApply(fx);hotNotify();refresh()}
+    }
+    const r=mias.length?await addForSellers(mias,'desde el CRM'):{added:0,unmatched:0};
     if(r.err)return r;
-    if(nuevos.length)formersToast(nuevos,nuevas);
-    return {added:r.added,dup,bad,unmatched:r.unmatched,formers:nuevos.length,ids:nuevas.filter(x=>x.uid).map(f=>f.id),mes:mesOut()};
+    return {added:r.added,dup,bad,unmatched:r.unmatched,piso:piso.length,ids:mias.filter(x=>x.uid).map(f=>f.id),mes:mesOut()};
   }
   let ajenas=0;
   if(nuevas.some(x=>x.agent)){const mias=nuevas.filter(x=>!x.agent||agentUid(x.agent)===me);ajenas=nuevas.length-mias.length;nuevas.length=0;nuevas.push(...mias)} // un agente: solo las suyas
@@ -4897,7 +4914,7 @@ V.campanas={
     $$('[data-clp]',$('#cmPer')).forEach(b=>b.classList.toggle('on',b.dataset.clp===clPer));
     crmLoad();
     const [from,to]=clRange(),el=$('#clCamp'),qi=el.querySelector('[data-cmpf=q]'),foc=qi&&document.activeElement===qi,cc=campCard(from,to,clPerTxt());
-    el.hidden=!cc;el.innerHTML=cc;$('#cmEmpty').hidden=!!cc;
+    el.hidden=!cc;el.innerHTML=cc;$('#cmEmpty').hidden=!!cc;$('#clPiso').innerHTML=pisoCard(from,to,clPerTxt());
     if(foc){const n=el.querySelector('[data-cmpf=q]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}} // sin perder lo que escribís
   },
 };
@@ -7997,6 +8014,26 @@ function comboHTML(d){
 }
 
 /* ---------- la parte de Campañas en Clientes ---------- */
+/* ---------- todo el piso: la actividad de cada campaña en todas las mesas (el dueño, 30/11/2026) ----------
+   Depósitos aprobados que ve la estación de otras mesas (floor_sales) más los de la mesa: por afiliador · campaña · país,
+   cuántos FTDs hubo en el piso, cuántos son nuestros, cuántos agentes distintos y el último. Hoy, las calientes arriba. */
+function pisoCard(from,to,perTxt){
+  const te=todayS(),all=[...team.filter(f=>!isArch(f.brand)),...floor].filter(f=>f.date>=from&&f.date<=to),m=new Map();
+  for(const f of all){const k=comboKey(f.aff,f.camp,f.country);let g=m.get(k);if(!g)m.set(k,g={k,aff:String(f.aff||''),camp:camN(f.camp),pais:paisOf(f.country),n:0,mesa:0,piso:0,reps:new Set(),desks:new Set(),last:''});
+    g.n++;if(f.piso){g.piso++;if(f.rep)g.reps.add(norm(f.rep));if(f.desk)g.desks.add(f.desk)}else{g.mesa++;g.reps.add('mesa:'+f.uid)}
+    const at=f.date+' '+(f.time||'');if(at>g.last)g.last=at}
+  const L=[...m.values()].sort((a,b)=>b.n-a.n||b.mesa-a.mesa||a.k.localeCompare(b.k)),tot=L.reduce((a,g)=>{a.n+=g.n;a.mesa+=g.mesa;a.piso+=g.piso;return a},{n:0,mesa:0,piso:0});
+  const hot=from<=te&&to>=te?hotCamps():[];
+  const lastTxt=g=>g.last?(g.last.slice(0,10)===te?(g.last.slice(11)||'hoy'):dm(g.last.slice(0,10))):'';
+  const row=g=>`<tr><td><div class="cmp-n"><b>${esc(g.camp||'sin campaña')}</b><span class="d">${esc(g.aff||'sin afiliador')} · ${esc(g.pais||'sin país')}</span></div>
+    <td class="num"><b>${g.n}</b></td><td class="num">${g.mesa?`<b>${g.mesa}</b> <span class="d">${pctTxt(g.mesa,g.n)}</span>`:'<span class="d">—</span>'}</td>
+    <td class="num">${g.reps.size}${g.desks.size?` <span class="d">· ${plural(g.desks.size,'mesa')}</span>`:''}</td><td class="d">${esc(lastTxt(g))}</td></tr>`;
+  const body=!L.length?`<p class="p-sub" style="margin:8px 2px 0">${floor.length?'Sin depósitos en el piso en este período.':'Todavía no se vieron depósitos de otras mesas: entran cuando la estación del team leader lee la pestaña de Transactions.'}</p>`
+    :`${hot.length?`<div class="chips" style="margin:6px 0 10px">${hot.slice(0,6).map(h=>`<span class="chip hot">🔥 ${esc(h.txt)} · ${h.n} hoy${h.mesa?` (${h.mesa} nuestros)`:''}</span>`).join('')}</div>`:''}
+    <div class="tbl-w"><table class="tbl"><thead><tr><th>campaña</th><th class="num">FTDs en el piso</th><th class="num">de la mesa</th><th class="num">agentes</th><th>último</th></tr></thead>
+    <tbody>${L.slice(0,60).map(row).join('')}</tbody><tfoot><tr><td>${plural(L.length,'campaña')}</td><td class="num"><b>${tot.n}</b></td><td class="num"><b>${tot.mesa}</b> <span class="d">${pctTxt(tot.mesa,tot.n)}</span></td><td></td><td></td></tr></tfoot></table></div>`;
+  return `<div class="card-h"><h3>todo el piso</h3><span class="p-sub">depósitos de todas las mesas que ve la estación · ${esc(perTxt)}</span></div>${body}`;
+}
 function campCard(from,to,perTxt){
   if(crm.ok===false)return '';
   campLoad(from,to);
@@ -8100,7 +8137,7 @@ function newClock(r){
 /* ---------- 2) campaña caliente ---------- */
 const hotCamps=perPass(()=>{
   const te=todayS(),m=new Map();
-  for(const f of team){if(f.date!==te||isArch(f.brand))continue;const k=comboKey(f.aff,f.camp,f.country);let o=m.get(k);if(!o)m.set(k,o={k,n:0,txt:campTxt(f.aff,f.camp,f.country)});o.n++}
+  for(const f of [...team,...floor]){if(f.date!==te||isArch(f.brand))continue;const k=comboKey(f.aff,f.camp,f.country);let o=m.get(k);if(!o)m.set(k,o={k,n:0,mesa:0,piso:0,txt:campTxt(f.aff,f.camp,f.country)});o.n++;if(f.piso)o.piso++;else o.mesa++} // con el piso: la campaña está caliente aunque no vendamos nosotros (el dueño, 30/11/2026)
   return [...m.values()].filter(o=>o.n>=2).sort((a,b)=>b.n-a.n);
 });
 // de los días en que una campaña llegó a n FTDs, en cuántos llegó otro más
@@ -8128,7 +8165,7 @@ function hotNotify(){ // un aviso por campaña y por día, cuando llega a 2 y te
   const fresh=H.filter(h=>!seen.k.includes(h.k));if(!fresh.length)return;
   const mine=hotMine(newsOf(me));
   for(const h of fresh){seen.k.push(h.k);const x=mine.find(y=>y.k===h.k);
-    if(x)toast(`<b>Campaña caliente</b>: ${esc(h.txt)} lleva ${h.n} FTDs hoy. Tenés ${plural(x.cl.length,'new')} de esa campaña sin depositar: ${x.cl.slice(0,4).map(r=>`<b>${esc(r.id)}</b>`).join(', ')}${x.cl.length>4?'…':''}.`,'imp',{ms:15000,key:'hot'+h.k,actions:[{l:'Copiar ID',fn:()=>openFicha(x.cl[0].id)}]})}
+    if(x)toast(`<b>Campaña caliente</b>: ${esc(h.txt)} lleva ${h.n} FTDs hoy${h.piso?` en el piso (${h.mesa} de la mesa)`:''}. Tenés ${plural(x.cl.length,'new')} de esa campaña sin depositar: ${x.cl.slice(0,4).map(r=>`<b>${esc(r.id)}</b>`).join(', ')}${x.cl.length>4?'…':''}.`,'imp',{ms:15000,key:'hot'+h.k,actions:[{l:'Copiar ID',fn:()=>openFicha(x.cl[0].id)}]})}
   local.set('hot',seen);
 }
 

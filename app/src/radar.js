@@ -55,7 +55,7 @@ function newClock(r){
 /* ---------- 2) campaña caliente ---------- */
 const hotCamps=perPass(()=>{
   const te=todayS(),m=new Map();
-  for(const f of team){if(f.date!==te||isArch(f.brand))continue;const k=comboKey(f.aff,f.camp,f.country);let o=m.get(k);if(!o)m.set(k,o={k,n:0,txt:campTxt(f.aff,f.camp,f.country)});o.n++}
+  for(const f of [...team,...floor]){if(f.date!==te||isArch(f.brand))continue;const k=comboKey(f.aff,f.camp,f.country);let o=m.get(k);if(!o)m.set(k,o={k,n:0,mesa:0,piso:0,txt:campTxt(f.aff,f.camp,f.country)});o.n++;if(f.piso)o.piso++;else o.mesa++} // con el piso: la campaña está caliente aunque no vendamos nosotros (el dueño, 30/11/2026)
   return [...m.values()].filter(o=>o.n>=2).sort((a,b)=>b.n-a.n);
 });
 // de los días en que una campaña llegó a n FTDs, en cuántos llegó otro más
@@ -83,7 +83,7 @@ function hotNotify(){ // un aviso por campaña y por día, cuando llega a 2 y te
   const fresh=H.filter(h=>!seen.k.includes(h.k));if(!fresh.length)return;
   const mine=hotMine(newsOf(me));
   for(const h of fresh){seen.k.push(h.k);const x=mine.find(y=>y.k===h.k);
-    if(x)toast(`<b>Campaña caliente</b>: ${esc(h.txt)} lleva ${h.n} FTDs hoy. Tenés ${plural(x.cl.length,'new')} de esa campaña sin depositar: ${x.cl.slice(0,4).map(r=>`<b>${esc(r.id)}</b>`).join(', ')}${x.cl.length>4?'…':''}.`,'imp',{ms:15000,key:'hot'+h.k,actions:[{l:'Copiar ID',fn:()=>openFicha(x.cl[0].id)}]})}
+    if(x)toast(`<b>Campaña caliente</b>: ${esc(h.txt)} lleva ${h.n} FTDs hoy${h.piso?` en el piso (${h.mesa} de la mesa)`:''}. Tenés ${plural(x.cl.length,'new')} de esa campaña sin depositar: ${x.cl.slice(0,4).map(r=>`<b>${esc(r.id)}</b>`).join(', ')}${x.cl.length>4?'…':''}.`,'imp',{ms:15000,key:'hot'+h.k,actions:[{l:'Copiar ID',fn:()=>openFicha(x.cl[0].id)}]})}
   local.set('hot',seen);
 }
 

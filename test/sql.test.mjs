@@ -367,6 +367,20 @@ ok(r.rows.length === 0, 'B ya no lo lee');
   q = await db.query('select count(*)::int c from public.profiles where id = $1', [GP]);
   ok(q.rows[0].c === 0 && (await db.query('select crm_name from public.profiles where id = $1', [B])).rows[0].crm_name, 'el desvinculado se borra y B queda con ese nombre en el CRM');
 }
+// el piso: depósitos de otras mesas (30/11/2026)
+{
+  R = await rpc(B, `select public.floor_add($1::jsonb) j`, [JSON.stringify([{ date: '2026-11-30', id: 'P-1', amount: 100, rep: 'Ajena Uno' }])]);
+  ok(!!R.error, 'un agente no carga ventas del piso');
+  R = await rpc(M, `select public.floor_add($1::jsonb) j`, [JSON.stringify([
+    { date: '2026-11-30', time: '10:00', id: 'P-1', amount: 100, rep: 'Ajena Uno', desk: 'Mesa 2', country: 'Chile', aff: '1', camp: 'C' },
+    { date: '2026-11-30', id: 'P-1', amount: 100, rep: 'Ajena Uno' }, { date: 'x', id: 'P-2', amount: 100, rep: 'Ajena Dos' },
+    { date: '2026-11-30', id: 'P-3', amount: 50, rep: 'Sofia Ar' }])]);
+  ok(R.ok && R.added === 1, `el team leader carga las del piso: una entra, la repetida y la rota no, y la de alguien de la mesa tampoco (${JSON.stringify(R)})`);
+  let q = await as(B, 'select client_id, rep, "desk" from public.floor_sales order by client_id');
+  ok(q.rows.length === 1 && q.rows[0].rep === 'Ajena Uno' && q.rows[0].desk === 'Mesa 2', 'cualquiera de la mesa las lee (compartidas)');
+  q = await as(B, "insert into public.floor_sales (date, client_id) values ('2026-11-30', 'P-9')");
+  ok(!!q.error, 'nadie escribe directo en el piso');
+}
 // target individual
 {
   const Ag = (await db.query("select id from public.profiles where name='Melany Go'")).rows[0].id;

@@ -248,6 +248,22 @@ async def main():
             r = sql("select client_id, (select name from public.profiles where id=user_id) who from public.sales where client_id in ('88002','88003','88004') order by client_id")
             ok([(x['client_id'], x['who']) for x in r] == [('88002', 'Sofía Ar'), ('88003', 'Mateo He')], f'cada venta a su vendedor por la columna de agente ({r})')
             ok(await D.is_visible('#toasts [data-key=asignar]'), 'la que no es de nadie de la mesa queda para asignar')
+            # el piso (el dueño, 30/11/2026): desde el CRM, un Sales Rep que no es de la mesa es de otra mesa: su venta va a floor_sales, no a la mesa ni a un desvinculado
+            res = await D.evaluate('''()=>importFromExt([
+              {date:todayS(),time:'11:30',id:'88010',amount:250,tx:'T88010',brand:'Novara Markets',reg:todayS(),agent:'Dayana Se',country:'Chile',aff:'100414',camp:'Lusida Phianzaduria',desk:'Mesa 2'},
+              {date:todayS(),time:'11:40',id:'88011',amount:300,tx:'T88011',brand:'Novara Markets',reg:todayS(),agent:'Julieta Tr',country:'Chile',aff:'100414',camp:'Lusida Phianzaduria',desk:'Mesa 3'},
+              {date:todayS(),time:'11:50',id:'88012',amount:120,tx:'T88012',brand:'Novara Markets',reg:todayS(),agent:'Sofia Arismendi',country:'Chile',aff:'100414',camp:'Lusida Phianzaduria'}])'''); await D.wait_for_timeout(1500)
+            ok(res.get('piso') == 2 and res.get('added') == 1, f'dos son de otras mesas y una de Sofía ({res})')
+            fl = sql("select client_id, rep, \"desk\", country from public.floor_sales order by client_id")
+            ok([(x['client_id'], x['rep'], x['desk']) for x in fl] == [('88010', 'Dayana Se', 'Mesa 2'), ('88011', 'Julieta Tr', 'Mesa 3')], f'las dos quedan en el piso con su Sales Rep y su mesa ({fl})')
+            ok(sql("select count(*)::int c from public.profiles where name in ('Dayana Se','Julieta Tr')")[0]['c'] == 0, 'y no se crean como desvinculados')
+            ok(sql("select count(*)::int c from public.sales where client_id in ('88010','88011')")[0]['c'] == 0 and sql("select (select name from public.profiles where id=user_id) who from public.sales where client_id='88012'")[0]['who'] == 'Sofía Ar', 'la de Sofía entra a la mesa; las del piso no')
+            ok(await D.evaluate("floor.length") == 2 and await D.evaluate("hotCamps().some(h=>h.n===3&&h.piso===2&&h.mesa===1)"), 'la campaña está caliente con el piso: 3 FTDs hoy, 2 de otras mesas')
+            await D.evaluate("go('campanas')"); await D.wait_for_timeout(900)
+            pt = LowStr(await D.inner_text('#clPiso'))
+            ok('todo el piso' in pt and 'lusida phianzaduria' in pt and '🔥' in pt and '2 mesas' in pt, f'campañas → "todo el piso": la campaña con sus FTDs del piso, los nuestros y las mesas ({pt[:200]!r})')
+            await D.screenshot(path=OUT / 'e1b_piso.png')
+            await D.evaluate("go('home')"); await D.wait_for_timeout(400)
             await D.click('#toasts [data-key=asignar] .btn'); await D.wait_for_timeout(400)
             await D.select_option('.mbox [data-an="0"]', sofia); await D.click('.mbox .mf .pri'); await D.wait_for_timeout(1200)
             ok(sql("select (select name from public.profiles where id=user_id) who from public.sales where client_id='88004'")[0]['who'] == 'Sofía Ar', 'asignada a mano y se carga')

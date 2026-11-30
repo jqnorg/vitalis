@@ -2839,3 +2839,57 @@ begin
 end $$;
 revoke all on function public.pay_order(text, uuid[], uuid) from public, anon;
 grant execute on function public.pay_order(text, uuid[], uuid) to authenticated;
+
+-- ---------- el piso: depósitos aprobados de las otras mesas (el dueño, 30/11/2026) ----------
+-- La estación (Transactions) ve los depósitos de todo el piso. Un Sales Rep que no es de la mesa no es un "desvinculado":
+-- es de otra mesa. Su venta no cuenta para la mesa, pero sí sirve: la campaña caliente del día aunque no vendamos nosotros,
+-- y la actividad de cada campaña en todo el piso. Compartido entre mesas (lectura para todos); sin nombre del cliente, solo el ID.
+create table if not exists public.floor_sales (
+  id         uuid primary key default gen_random_uuid(),
+  team_id    uuid not null default public.my_team() references public.teams(id), -- la mesa que lo vio
+  date       date not null,
+  time       text,
+  client_id  text not null,
+  country    text,
+  aff        text,
+  camp       text,
+  amount     numeric(12,2),
+  tx         text,
+  reg        text,
+  brand      text not null default 'Novara Markets',
+  rep        text,  -- el Sales Rep tal como aparece en el CRM
+  "desk"     text,  -- la mesa, si el CRM la dice
+  created_at timestamptz not null default now()
+);
+create unique index if not exists floor_sales_uniq on public.floor_sales (brand, client_id);
+create index if not exists floor_sales_date on public.floor_sales (date);
+alter table public.floor_sales enable row level security;
+drop policy if exists floor_sales_read on public.floor_sales;
+create policy floor_sales_read on public.floor_sales for select to authenticated using (true);
+revoke insert, update, delete on public.floor_sales from authenticated;
+create or replace function public.floor_add(rows jsonb) returns json
+  language plpgsql security definer set search_path = public as $$
+declare
+  t uuid := public.my_team(); r jsonb; n integer := 0; d date; am numeric;
+begin
+  if t is null or coalesce(public.my_role(), '') not in ('admin', 'leader') then raise exception 'NO_PERM: solo team leader o admin'; end if;
+  if rows is null or jsonb_typeof(rows) <> 'array' then raise exception 'BAD: se esperaba una lista'; end if;
+  if jsonb_array_length(rows) > 500 then raise exception 'TOO_MANY: de a 500'; end if;
+  for r in select * from jsonb_array_elements(rows) loop
+    begin d := (r->>'date')::date; exception when others then d := null; end;
+    begin am := (r->>'amount')::numeric; exception when others then am := null; end;
+    if d is null or public._clip(r->>'id', 60) is null then continue; end if;
+    -- un Sales Rep que sí es de la mesa no va al piso (la app ya lo separó, pero por las dudas)
+    if exists (select 1 from public.profiles p where p.team_id = t and p.active and public._clip(r->>'rep', 80) is not null
+               and (translate(lower(p.name), 'áéíóúüñ', 'aeiouun') = translate(lower(r->>'rep'), 'áéíóúüñ', 'aeiouun')
+                 or translate(lower(coalesce(p.crm_name, '')), 'áéíóúüñ', 'aeiouun') = translate(lower(r->>'rep'), 'áéíóúüñ', 'aeiouun'))) then continue; end if;
+    insert into public.floor_sales (team_id, date, time, client_id, country, aff, camp, amount, tx, reg, brand, rep, "desk")
+      values (t, d, public._clip(r->>'time', 5), public._clip(r->>'id', 60), public._clip(r->>'country', 60), public._clip(r->>'aff', 60), public._clip(r->>'camp', 120), am,
+              public._clip(r->>'tx', 60), public._clip(r->>'reg', 16), coalesce(public._clip(r->>'brand', 40), 'Novara Markets'), public._clip(r->>'rep', 80), public._clip(r->>'desk', 80))
+      on conflict (brand, client_id) do nothing;
+    if found then n := n + 1; end if;
+  end loop;
+  return json_build_object('ok', true, 'added', n);
+end $$;
+revoke all on function public.floor_add(jsonb) from public, anon;
+grant execute on function public.floor_add(jsonb) to authenticated;

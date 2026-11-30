@@ -97,6 +97,7 @@
     camp: ['user source', 'campaign', 'source'],
     aff: ['affiliate', 'affiliate id', 'afiliado', 'afiliador'],
     amount: ['amount', 'monto'],
+    desk: ['sales desk', 'desk'],
     tx: ['transaction id', 'transaction', 'tx id'],
     reg: ['registration time', 'registration date', 'registration', 'registered'],
     agent: ['agent', 'agent name', 'sales agent', 'retention agent', 'conversion agent', 'assigned agent', 'assigned to', 'owner', 'account manager', 'employee', 'sales rep', 'rep', 'agente', 'asignado', 'vendedor', 'responsable'],
@@ -137,7 +138,7 @@
     let reg = r ? r.date + (r.time ? ' ' + r.time : '') : dt.date;
     if (reg.slice(0, 10) > dt.date) reg = dt.date;
     const b = g('brand');
-    return { date: dt.date, time: dt.time, id, name: '', country: g('country'), aff: g('aff'), camp: g('camp'), amount, tx: g('tx'), reg, brand: b ? brandOf(b) : brand, agent: g('agent') };
+    return { date: dt.date, time: dt.time, id, name: '', country: g('country'), aff: g('aff'), camp: g('camp'), amount, tx: g('tx'), reg, brand: b ? brandOf(b) : brand, agent: g('agent'), desk: g('desk') };
   }
   let agentHead = '';
   function salesOf(t) {
@@ -1088,9 +1089,9 @@
     if (res.queued) return setMsg(`${plural(res.queued, 'venta')} en espera: se cargan cuando abras Vitalis.<button class="lnk" data-open>Abrir Vitalis</button>`, 'warn');
     const mes = res.mes && !isLeader() ? ` Este mes: ${res.mes.n} FTDs, ${res.mes.usd} USD.` : '';
     const sin = res.unmatched ? ` ${plural(res.unmatched, 'quedó sin vendedor', 'quedaron sin vendedor')}: asignalas en Vitalis.` : '';
-    const fm = res.formers ? ` ${res.formers === 1 ? 'Sumé 1 desvinculado' : 'Sumé ' + res.formers + ' desvinculados'} (ya no están en la mesa).` : '';
+    const fm = res.piso ? ` ${res.piso === 1 ? '1 es de otra mesa' : res.piso + ' son de otras mesas'} (van al piso, no cuentan para la mesa).` : '';
     if (res.added) setMsg(`${res.added === 1 ? 'Pasé 1 venta' : 'Pasé ' + res.added + ' ventas'} a Vitalis.${mes}${fm}${sin}`, sin ? 'warn' : 'ok', 12000);
-    else setMsg(sin ? sin.trim() : `No había nada nuevo.${mes}`, sin ? 'warn' : 'ok', 8000);
+    else setMsg(sin ? sin.trim() : `No había nada nuevo.${fm}${mes}`, sin ? 'warn' : 'ok', 8000);
   }
   async function sendSales(auto) {
     if (busy) return;

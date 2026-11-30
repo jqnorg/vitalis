@@ -411,7 +411,7 @@ function cleanExtRow(r){
   const o={date,time:/^\d{2}:\d{2}$/.test(s(r.time,5))?s(r.time,5):'',id:s(r.id,40),name:s(r.name),country:s(r.country,60),aff:s(r.aff,60),camp:s(r.camp),amount:Math.round(amount*100)/100,brand:s(r.brand,40)||DEF_BRAND};
   const tx=s(r.tx,60);if(tx)o.tx=tx;
   o.reg=/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(reg)&&reg.slice(0,10)<=date?reg:date;
-  if(ag)o.agent=ag;if(u)o.uid=u;if(r.rep)o.rep=1;
+  if(ag)o.agent=ag;if(u)o.uid=u;if(r.rep)o.rep=1;const dk=s(r.desk,80);if(dk)o.desk=dk;
   return o;
 }
 async function importFromExt(rows){
@@ -429,11 +429,17 @@ async function importFromExt(rows){
   if(!nuevas.length)return {added:0,dup,bad,mes:mesOut()};
   if(isLeader()&&nuevas.some(x=>(x.uid&&x.uid!==me)||x.agent||x.rep)){ // team leader: cada venta a su vendedor
     for(const x of nuevas){x.uid=x.uid&&members.some(m=>m.id===x.uid)?x.uid:x.agent?agentUid(x.agent):x.rep?null:me;delete x.rep}
-    const nuevos=await ensureFormers(nuevas); // los que ya no están en la mesa quedan como desvinculados
-    const r=await addForSellers(nuevas,'desde el CRM');
+    // un Sales Rep con nombre que no es de la mesa es de otra mesa (el dueño, 30/11/2026): su venta va al piso, no a la mesa (antes se creaba como desvinculado y contaba)
+    const piso=nuevas.filter(x=>!x.uid&&repName(x.agent)),mias=nuevas.filter(x=>x.uid||!repName(x.agent));
+    let floorN=0;
+    if(piso.length){
+      const rows=piso.map(x=>({date:x.date,time:x.time,id:x.id,country:x.country,aff:x.aff,camp:x.camp,amount:x.amount,tx:x.tx,reg:x.reg,brand:x.brand,rep:repName(x.agent),desk:x.desk||''}));
+      const fr=await B.rpc('floor_add',{rows});floorN=fr&&fr.added||0;
+      if(floorN){const fx=await floorFetch();if(fx)floorApply(fx);hotNotify();refresh()}
+    }
+    const r=mias.length?await addForSellers(mias,'desde el CRM'):{added:0,unmatched:0};
     if(r.err)return r;
-    if(nuevos.length)formersToast(nuevos,nuevas);
-    return {added:r.added,dup,bad,unmatched:r.unmatched,formers:nuevos.length,ids:nuevas.filter(x=>x.uid).map(f=>f.id),mes:mesOut()};
+    return {added:r.added,dup,bad,unmatched:r.unmatched,piso:piso.length,ids:mias.filter(x=>x.uid).map(f=>f.id),mes:mesOut()};
   }
   let ajenas=0;
   if(nuevas.some(x=>x.agent)){const mias=nuevas.filter(x=>!x.agent||agentUid(x.agent)===me);ajenas=nuevas.length-mias.length;nuevas.length=0;nuevas.push(...mias)} // un agente: solo las suyas

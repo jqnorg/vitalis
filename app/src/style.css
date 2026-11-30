@@ -1716,3 +1716,5 @@ body.dark #main{background-image:none}
 .turno-mini .marks{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--dim);font-size:13px}.turno-mini .marks b{color:var(--fg)}
 .turno-mini #itTl{margin-top:8px}.turno-mini .tl{height:8px;margin:0}
 @media (max-width:820px){.turno-mini .tm-k{grid-template-columns:1fr}}
+
+.chip.hot{background:#fff1ec;color:#b3331a;border:0}body.noche .chip.hot{background:#3a1d14;color:#ffb199}

@@ -118,6 +118,13 @@ let mesaCh=null,crmPingAt=0;function mesaPing(ev){try{if(mesaCh)mesaCh.send({typ
 const memberName=uid=>{if(isBot(uid))return botU.name;const m=members.find(x=>x.id===uid);return m?m.name:'—'};
 const S2F=r=>({_id:r.id,uid:r.user_id,n:r.n,date:r.date,time:r.time||'',id:r.client_id,country:r.country||'',name:'',aff:r.aff||'',camp:r.camp??'',
   amount:+r.amount,tx:r.tx||undefined,reg:r.reg||r.date,brand:r.brand||''});
+/* ---------- el piso: depósitos de las otras mesas (el dueño, 30/11/2026) ----------
+   La estación ve los depósitos de todo el piso; los de un Sales Rep que no es de la mesa van a floor_sales (compartida), no a la mesa.
+   Sirven para la campaña caliente del día aunque no vendamos nosotros y para la tarjeta "todo el piso" de Campañas. */
+let floor=[];
+const F2L=r=>({_id:r.id,date:r.date,time:r.time||'',id:r.client_id,country:r.country||'',aff:r.aff||'',camp:r.camp??'',amount:r.amount==null?null:+r.amount,reg:r.reg||r.date,brand:r.brand||'',rep:r.rep||'',desk:r.desk||'',piso:true});
+function floorFetch(){const d=new Date();d.setMonth(d.getMonth()-1);d.setDate(1);return Q(sb.from('floor_sales').select('*').gte('date',ymd(d)).order('date').order('id').limit(5000)).catch(()=>null)}
+function floorApply(rows){if(Array.isArray(rows))floor=rows.map(F2L)}
 const F2S=f=>({n:f.n??null,date:f.date,time:f.time||null,client_id:String(f.id),country:f.country||null,name:null,aff:f.aff||null,camp:f.camp??null,
   amount:+f.amount,tx:f.tx||null,reg:f.reg||null,brand:f.brand||DEF_BRAND,...(f.uid?{user_id:f.uid}:{})}); // el team leader carga a nombre de otro
 const A2P=r=>({_id:r.id,n:r.n,id:r.client_id,kw:r.kw||'',due:r.due,notified:!!r.notified,done:!!r.done,doneAt:r.done_at||null});
@@ -166,7 +173,7 @@ async function QN(p){try{return await Q(p)}catch(e){return null}} // opcional, p
 /* ---------- lo último que cargué, guardado en esta computadora (IndexedDB) ----------
    Al abrir Vitalis con la sesión abierta se dibuja al instante con eso y en paralelo se pide lo nuevo.
    Uno por persona; se borra al salir. */
-const SNAP_V=2;
+const SNAP_V=3;
 const snapDb=(()=>{let p=null;return()=>p||(p=new Promise((ok,no)=>{try{const r=indexedDB.open('vitalis',2);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('snap'))db.createObjectStore('snap');if(!db.objectStoreNames.contains('img'))db.createObjectStore('img')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}))})();
 async function snapOp(mode,fn){try{const db=await snapDb();return await new Promise((ok,no)=>{const t=db.transaction('snap',mode),q=fn(t.objectStore('snap'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})}catch(e){return null}}
 const snapGet=k=>snapOp('readonly',s=>s.get(k));
@@ -302,7 +309,7 @@ const B={ // todas las escrituras pasan por acá
 // el arranque: todo en paralelo (las reglas de la base ya filtran por mesa), y se guarda para la próxima vez
 async function bootFetch(hint={}){
   const lead=!!hint.lead,ago=ms=>new Date(Date.now()-ms).toISOString();
-  const [prof,tm,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl]=await Promise.all([
+  const [prof,tm,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl,fl]=await Promise.all([
     Q(sb.from('profiles').select('*').eq('id',me)),
     Q(sb.from('teams').select('*').limit(20)), // los globales ven todas: se queda con la suya en bootApply
     Q(sb.from('profiles').select('*').order('name')),
@@ -326,8 +333,9 @@ async function bootFetch(hint={}){
     bkFetch().catch(()=>null),
     ficFetch(),
     callsFetch(),
+    floorFetch(),
   ]);
-  const raw={prof:prof[0]||null,tm:(prof[0]&&tm.find(t=>t.id===prof[0].team_id))||tm[0]||null,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl};
+  const raw={prof:prof[0]||null,tm:(prof[0]&&tm.find(t=>t.id===prof[0].team_id))||tm[0]||null,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl,fl};
   if(raw.prof&&['admin','leader'].includes(raw.prof.role)!==lead)raw.mesa=await mesaFetch(!lead).catch(()=>null); // adiviné mal el rol
   return raw;
 }
@@ -344,7 +352,7 @@ function bootApply(R,quiet){
   turnos=Object.fromEntries(R.sh.map(r=>{const t={...r.data};t.date=t.date||r.date;t.breaks=t.breaks||[];return [r.date,t]}));
   cfg={...DEF,...((R.st[0]&&R.st[0].cfg)||{})};
   if(R.mesa)mesaApply(R.mesa);else mesaOk=false;
-  avApply(R.av);reactApply(R.rx);bkApply(R.bkx,quiet);ficOk=R.fic;callsApply(R.cl);
+  avApply(R.av);reactApply(R.rx);bkApply(R.bkx,quiet);ficOk=R.fic;callsApply(R.cl);floorApply(R.fl);
 }
 async function loadAll(first){
   const snap=me?await snapGet('boot:'+me):null,h=snap&&snap.raw?{lead:snap.raw.prof&&['admin','leader'].includes(snap.raw.prof.role),nSales:snap.raw.sales.length,nLeads:snap.raw.ld.length}:{lead:!!(authPerson&&['admin','leader'].includes(authPerson.role))};
@@ -359,7 +367,7 @@ async function catchUp(force){
   if(catching)return catching;
   if(!force&&(Date.now()-lastCatch<4e3||apiCooling()))return; // la API está mal: espero a que afloje el freno
   lastCatch=Date.now();tcAuto();
-  catching=Promise.all([socialPoll(),chatPoll(),taskPoll(),snipPoll(),mesaPoll(),avPoll(),crmLoad(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}})]).catch(()=>{}).finally(()=>{catching=null});
+  catching=Promise.all([socialPoll(),chatPoll(),taskPoll(),snipPoll(),mesaPoll(),avPoll(),crmLoad(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}}),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}})]).catch(()=>{}).finally(()=>{catching=null});
   return catching;
 }
 // con el tiempo real andando todo llega solo: ponerse al día es solo una red de seguridad (cada 5 min, o al volver después de un rato).

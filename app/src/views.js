@@ -754,7 +754,7 @@ V.campanas={
     $$('[data-clp]',$('#cmPer')).forEach(b=>b.classList.toggle('on',b.dataset.clp===clPer));
     crmLoad();
     const [from,to]=clRange(),el=$('#clCamp'),qi=el.querySelector('[data-cmpf=q]'),foc=qi&&document.activeElement===qi,cc=campCard(from,to,clPerTxt());
-    el.hidden=!cc;el.innerHTML=cc;$('#cmEmpty').hidden=!!cc;
+    el.hidden=!cc;el.innerHTML=cc;$('#cmEmpty').hidden=!!cc;$('#clPiso').innerHTML=pisoCard(from,to,clPerTxt());
     if(foc){const n=el.querySelector('[data-cmpf=q]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}} // sin perder lo que escribís
   },
 };
