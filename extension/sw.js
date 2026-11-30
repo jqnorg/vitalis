@@ -80,14 +80,14 @@ const TR_SLOW = 5;
 // (`wait` lo calcula Vitalis y ya descuenta al agente que tiene otro en Talking); se cierra sola cuando lo gestionan
 async function tlCards(b) { // una sola vez por cliente: cerrada con "Ok", no vuelve (antes volvía con cada tablero, cada 30 s: "la notificación se sigue spameando", el dueño)
   const late = (b.news || []).filter((x) => x.wait && !x.talking && x.min >= TR_SLOW), lateK = new Set(late.map((x) => 'crm:tl:' + x.id)), shown = new Set((await liveNow()).map((x) => x.k));
-  const done = await sess.get('tlDone', {}); let ch = false;
+  const done = (await chrome.storage.local.get('tlDone')).tlDone || {}; let ch = false; // en local: sobrevive al reinicio de Chrome y de la extensión
   for (const x of late.filter((x) => !shown.has('crm:tl:' + x.id) && !done['crm:tl:' + x.id]).slice(0, 6)) {
     done['crm:tl:' + x.id] = Date.now(); ch = true;
     await alertCard({ k: 'crm:tl:' + x.id, kind: 'crm', lvl: 'urg', title: 'New sin gestionar', id: x.id, kw: x.agent || 'sin agente', meta: `hace ${trMin(x.min)}${x.country ? ' · ' + x.country : ''}`, btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, 'crm', `New sin gestionar: ${x.id}`, `${x.agent || 'sin agente'} · hace ${trMin(x.min)}`);
   }
   for (const k of shown) if (k.startsWith('crm:tl:') && !lateK.has(k)) await dismiss(k);
-  for (const k in done) if (!lateK.has(k) && Date.now() - done[k] > 36e5) { delete done[k]; ch = true; } // lo gestionado se olvida a la hora
-  if (ch) await sess.set('tlDone', done);
+  for (const k in done) if (Date.now() - done[k] > 12 * 36e5) { delete done[k]; ch = true; } // un cliente avisa una sola vez en 12 h, aunque entre y salga de la lista (30/11/2026: "está cayendo sin cesar", el dueño)
+  if (ch) await chrome.storage.local.set({ tlDone: done });
 }
 let trialTicking = false, trialAgain = false;
 async function trialBoardTick(force) {
