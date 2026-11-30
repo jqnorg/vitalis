@@ -14,17 +14,30 @@ async function callsFetch(){ // las de hoy de toda la mesa
     while(pages[pages.length-1].length===1000)pages.push(await page(pages.length));return {day,rows:pages.flat(),log}}
   catch(e){return null}
 }
-function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;calls=x.day===todayS()?x.rows.map(C2C):[];stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}))}
+function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;calls=x.day===todayS()?x.rows.map(C2C):[];stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}));autoEntrada()}
 const sameCall=(a,b)=>a.uid===b.uid&&norm(a.id)===norm(b.id)&&a.line===b.line&&Math.abs(a.at-b.at)<30e3;
 function callAdd(c){if(calls.some(x=>sameCall(x,c)))return false;calls.push(c);return true}
-function callLive(p){if(p.eventType!=='INSERT'||!p.new||p.new.team_id!==profile.team_id)return;if(callAdd(C2C(p.new)))refresh()}
+function callLive(p){if(p.eventType!=='INSERT'||!p.new||p.new.team_id!==profile.team_id)return;if(callAdd(C2C(p.new))){if(p.new.user_id===me)autoEntrada();refresh()}}
 // lo que mandó la extensión: los toques (pueden venir atrasados si Vitalis estaba cerrado)
 async function callsFromExt(rows){
   const list=rows.filter(r=>r&&/^(omega|gizat|voiso)$/.test(r.ln)&&String(r.id||'').trim()).slice(0,500).map(r=>({id:String(r.id).trim().slice(0,60),brand:String(r.brand||'').slice(0,40),line:r.ln,at:r.at}));
   if(!list.length)return true;
   await Q(sb.rpc('calls_add',{rows:list}));
   let ch=false;for(const c of list){const t=+new Date(c.at);if(isFinite(t)&&t>=+parseYMD(todayS()))ch=callAdd({uid:me,id:c.id,brand:c.brand||DEF_BRAND,line:c.line,at:t})||ch}
-  if(ch)refresh();return true;
+  if(ch){autoEntrada();refresh()}return true;
+}
+/* ---------- la entrada es la primera llamada del día (el dueño, 30/11/2026: "que la hora de entrada sea la primer llamada del día") ----------
+   Nada que marcar: con la primera llamada de hoy se abre el turno a esa hora. Si la entrada ya estaba marcada a otra hora y no hay marcas
+   antes de la llamada, se corrige a la hora de la llamada. Un día cerrado no se toca. "Marcar entrada" queda para cuando no hay llamadas. */
+let autoEnt=null;
+function autoEntrada(){
+  if(!ready||readOnly||!profile||isLeadUid(me)||autoEnt)return;
+  const te=todayS();let first=Infinity;for(const c of calls)if(c.uid===me&&c.at<first)first=c.at;
+  if(!isFinite(first)||ymd(new Date(first))!==te)return;
+  const t=turnos[te];
+  if(t&&(t.out||t.in===first||(t.breaks||[]).some(b=>b.s<first+6e4)))return;
+  const nt=t?{...t,in:first}:{date:te,in:first,out:null,breaks:[]};
+  autoEnt=B.saveTurno(nt).then(ok=>{autoEnt=null;if(!ok)return;turnoBar(true);toast(t?`▶ entrada corregida a las <b>${hhmm(first)}</b>: tu primera llamada.`:`▶ entrada <b>${hhmm(first)}</b> (tu primera llamada) · salida ${hhmm(first+jorMs())}`)}).catch(()=>{autoEnt=null});
 }
 
 /* ---------- cuentas del día ---------- */

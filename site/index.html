@@ -3198,7 +3198,7 @@ function turnoBar(force){
   const btn=(act,label,title,cls='')=>`<button type="button" class="tb wr ${cls}" data-act="${act}" title="${title}">${label}</button>`;
   if(force||key!==turnoKey){
     turnoKey=key;dockSoon();
-    if(!t)el.innerHTML=h&&h.out?`Turno de hoy <b>${durS(h.out-h.in)}</b>&nbsp;`:btn('entrada','Marcar entrada','Marcar la entrada de hoy','go');
+    if(!t)el.innerHTML=h&&h.out?`Turno de hoy <b>${durS(h.out-h.in)}</b>&nbsp;`:btn('entrada','Marcar entrada','La entrada se marca sola con tu primera llamada; marcala a mano solo si hoy no llamás','go');
     else if(b)el.innerHTML=`${isBano(b)?'En el baño':`Descanso ${b.k}'`} <span class="tLive"></span> ${btn('vuelta','Volví','Volver','go')}`;
     else el.innerHTML=`<span class="tLive"></span> ${btn('bano','Baño','Ir al baño')}${btn('d10','10 min','Descanso de 10 minutos')}${btn('d30','30 min','Descanso de media hora')}${btn('salida','Salida','Marcar salida')}`;
   }
@@ -3993,6 +3993,7 @@ function ayuda(){
   <h4>RMO (tu ritmo del día)</h4><dl>
     <dt>Qué es</dt><dd>RMO es la medida del ritmo del día: cuántas llamadas, cuánto tiempo muerto y en qué franja vas. Se ve en el Inicio, en el Manager y en Equipo; "Ver qué pasó" lo abre con el detalle.</dd>
     <dt>Qué se mide</dt><dd>Solo lo que depende de vos: cuando no estás hablando, que marques una llamada tras otra. Hablar no suma ni resta (no depende de vos que atiendan).</dd>
+    <dt>La entrada</dt><dd>Se marca sola con tu primera llamada del día, a esa hora. Marcala a mano solo si hoy no vas a llamar. La salida y los descansos sí se marcan.</dd>
     <dt>Tiempo muerto</dt><dd>Lo del turno que no es hablar, ni descanso marcado, ni marcar (cada línea marcada cubre 50 s, más 3 para cambiar de línea). Una llamada cuenta como conversación si después el cliente pasó a Talking. Lo hablado es ese tiempo menos 50 s por cada línea que hubo que marcar (el tiempo que costó llamarlo no es charla).</dd>
     <dt>Lo que se pide por día</dt><dd>Una de dos, sin compensar: <b>250 llamadas</b> (lo fija el team leader) o <b>2 h 30 habladas</b>. Con cualquiera de las dos el día está cumplido.</dd>
     <dt>Franja</dt><dd>Según el tiempo muerto proyectado al día: <b>Q1</b> menos de 30 min (la mejor) · <b>Q2</b> hasta 1 h · <b>Q3</b> más de 1 h.</dd></dl>
@@ -4991,7 +4992,7 @@ function onReady(){
   document.body.classList.remove('auth');const A=$('#auth');if(A)A.remove();
   navRoles();
   go(landing()); // la primera vez del día, Inicio; después, directo al Panel
-  status();check();setTimeout(avisoCheck,900);setTimeout(()=>imgCacheTrim(),8000);setInterval(check,15000);setInterval(tick,1000);turnoBar(true);setTimeout(tcAuto,1500);
+  status();check();setTimeout(avisoCheck,900);setTimeout(()=>imgCacheTrim(),8000);setInterval(check,15000);setInterval(tick,1000);turnoBar(true);autoEntrada();setTimeout(tcAuto,1500);
   if(isLeader()){setTimeout(stationCheck,5000);setInterval(stationCheck,6e4)} // la estación del CRM: avisos a team leader y admin
   addEventListener('online',status);addEventListener('offline',status);
   if(!ftds.length&&!team.length)toast(`Bienvenido a Vitalis, ${esc(profile.name.split(/\s+/)[0])}. Las ventas entran solas desde el CRM con la extensión (se baja en Ajustes).`,'ok',{ms:12000});
@@ -7598,17 +7599,30 @@ async function callsFetch(){ // las de hoy de toda la mesa
     while(pages[pages.length-1].length===1000)pages.push(await page(pages.length));return {day,rows:pages.flat(),log}}
   catch(e){return null}
 }
-function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;calls=x.day===todayS()?x.rows.map(C2C):[];stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}))}
+function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;calls=x.day===todayS()?x.rows.map(C2C):[];stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}));autoEntrada()}
 const sameCall=(a,b)=>a.uid===b.uid&&norm(a.id)===norm(b.id)&&a.line===b.line&&Math.abs(a.at-b.at)<30e3;
 function callAdd(c){if(calls.some(x=>sameCall(x,c)))return false;calls.push(c);return true}
-function callLive(p){if(p.eventType!=='INSERT'||!p.new||p.new.team_id!==profile.team_id)return;if(callAdd(C2C(p.new)))refresh()}
+function callLive(p){if(p.eventType!=='INSERT'||!p.new||p.new.team_id!==profile.team_id)return;if(callAdd(C2C(p.new))){if(p.new.user_id===me)autoEntrada();refresh()}}
 // lo que mandó la extensión: los toques (pueden venir atrasados si Vitalis estaba cerrado)
 async function callsFromExt(rows){
   const list=rows.filter(r=>r&&/^(omega|gizat|voiso)$/.test(r.ln)&&String(r.id||'').trim()).slice(0,500).map(r=>({id:String(r.id).trim().slice(0,60),brand:String(r.brand||'').slice(0,40),line:r.ln,at:r.at}));
   if(!list.length)return true;
   await Q(sb.rpc('calls_add',{rows:list}));
   let ch=false;for(const c of list){const t=+new Date(c.at);if(isFinite(t)&&t>=+parseYMD(todayS()))ch=callAdd({uid:me,id:c.id,brand:c.brand||DEF_BRAND,line:c.line,at:t})||ch}
-  if(ch)refresh();return true;
+  if(ch){autoEntrada();refresh()}return true;
+}
+/* ---------- la entrada es la primera llamada del día (el dueño, 30/11/2026: "que la hora de entrada sea la primer llamada del día") ----------
+   Nada que marcar: con la primera llamada de hoy se abre el turno a esa hora. Si la entrada ya estaba marcada a otra hora y no hay marcas
+   antes de la llamada, se corrige a la hora de la llamada. Un día cerrado no se toca. "Marcar entrada" queda para cuando no hay llamadas. */
+let autoEnt=null;
+function autoEntrada(){
+  if(!ready||readOnly||!profile||isLeadUid(me)||autoEnt)return;
+  const te=todayS();let first=Infinity;for(const c of calls)if(c.uid===me&&c.at<first)first=c.at;
+  if(!isFinite(first)||ymd(new Date(first))!==te)return;
+  const t=turnos[te];
+  if(t&&(t.out||t.in===first||(t.breaks||[]).some(b=>b.s<first+6e4)))return;
+  const nt=t?{...t,in:first}:{date:te,in:first,out:null,breaks:[]};
+  autoEnt=B.saveTurno(nt).then(ok=>{autoEnt=null;if(!ok)return;turnoBar(true);toast(t?`▶ entrada corregida a las <b>${hhmm(first)}</b>: tu primera llamada.`:`▶ entrada <b>${hhmm(first)}</b> (tu primera llamada) · salida ${hhmm(first+jorMs())}`)}).catch(()=>{autoEnt=null});
 }
 
 /* ---------- cuentas del día ---------- */
@@ -8536,7 +8550,7 @@ V.home={
       if(day)bt+='<button type="button" class="btn" data-go="turnos" title="Ver, deshacer o corregir las marcas en Turnos">corregir</button>';
       $('#itBtns').innerHTML=bt;
     }
-    let st='<span class="dim">todavía no marcaste entrada hoy.</span>';
+    let st='<span class="dim">la entrada se marca sola con tu primera llamada.</span>';
     if(day){
       const m=metr(day,now);
       if(b&&isBano(b))st=`<span class="big">${mmss(now-b.s)}</span><span>en el baño desde las ${hhmm(b.s)}</span>`;

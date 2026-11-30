@@ -185,7 +185,7 @@ async def main():
             await A.select_option('#pPer', ''); await A.wait_for_timeout(400)
             ok(await A.inner_text('#pChartH') == 'FTDs por mes' and (await A.inner_text('#pCount')).startswith('13 venta'), 'todo: por mes y las 13')
             await A.evaluate("go('ventas',{who:'me',f:{desde:'2026-11',hasta:'2026-11'}})"); await A.wait_for_timeout(400)
-            ok(await A.input_value('#pPer') == 'm:2026-11' and await A.input_value('#pFilters [data-f=hasta]') == '2026-11-30', 'un mes (desde Equipo) sigue andando')
+            ok(await A.input_value('#pPer') in ('m:2026-11', 'mes') and await A.input_value('#pFilters [data-f=hasta]') == '2026-11-30', 'un mes (desde Equipo) sigue andando') # el último día del mes, "este mes" es el mismo rango
             await A.click('#pClear'); await A.wait_for_timeout(300)
             # clientes: manual + conversión
             await A.evaluate("go('clientes')"); await A.wait_for_timeout(300)
@@ -508,7 +508,7 @@ async def main():
             ok(await A.is_visible('.mbox .pf') and 'Matias Me' in await A.inner_text('.mbox .pf-h'), 'tocar a alguien abre su perfil')
             k = await A.inner_text('.mbox .pf-k')
             ok('puesto del mes' in k.lower() and 'cr (%)' in k.lower(), 'con sus estadísticas')
-            ok(await A.locator('.mbox #pfChart svg').count() == 1, 'y el gráfico de los últimos 14 días')
+            ok(await A.locator('.mbox #pfChart svg').count() == 1 or 'sin ftds' in (await A.inner_text('.mbox #pfChart')).lower(), 'y el gráfico de los últimos 14 días (o "sin FTDs" si las ventas de prueba quedaron atrás)')
             await A.click('.mbox [data-pa=toque]'); await A.wait_for_timeout(800)
             ok(sql("select count(*)::int c from public.pings where kind='toque' and from_id=(select id from public.profiles where name='Joaquín Or')")[0]['c'] == 1, 'Joaquín le da un toque')
             ok('Toque en' in await A.inner_text('.mbox [data-pa=toque]') and await A.is_disabled('.mbox [data-pa=toque]'), 'y espera para el próximo (cooldown)')
@@ -849,11 +849,18 @@ async def main():
             ok(res.get('keys') == ['c1', 'c2', 'c3', 'c4', 'c5'] and sql("select count(*)::int c from public.calls")[0]['c'] == 4, f'las llamadas se guardan; el mismo toque a la misma línea en menos de 30 s cuenta uno ({res})')
             await A.wait_for_timeout(500)
             ok(await A.evaluate("(()=>{const P=dayPool(me);return P.done===1&&callsOf(me)===4&&P.items.find(x=>x.r.id==='500002').k.lines.size===1})()"), 'llamarlo no es gestionarlo (sigue en New); las 4 llamadas, en la cuenta del día')
+            # la entrada es la primera llamada del día (el dueño, 30/11/2026): se marca sola a esa hora
+            await A.wait_for_timeout(700)
+            ae = await A.evaluate("(()=>{const t=turnos[todayS()];let f=Infinity;for(const c of calls)if(c.uid===me)f=Math.min(f,c.at);return t?{in:t.in,f,out:t.out,d:Math.abs(t.in-f)}:null})()")
+            ok(ae and ae['d'] < 1000 and not ae['out'], f'con la primera llamada se abre el turno a esa hora, sin marcar nada ({ae})')
+            ok(sql(f"select count(*)::int c from public.shifts s join public.profiles p on p.id=s.user_id where p.name='Joaquín Or' and s.date='{te}'")[0]['c'] == 1, 'y queda guardado en shifts')
+            tb = LowStr(await A.inner_text('#sTurno'))
+            ok('baño' in tb and 'salida' in tb, f'la barra pasa a baño · 10 · 30 · salida ({tb!r})')
             ok(await A.evaluate("newSpeedOf(me,todayS(),todayS()).n") == 1, 'la velocidad al new cuenta solo los gestionados (500009, en Talking)')
             ok(await A.locator('#iCielo').count() == 0 and await A.locator('.sky').count() == 0, 'sin el pool con estrellas')
             # el ritmo del día: tiempo muerto y franja Q (hablar no suma ni resta)
             rt = await A.evaluate("(()=>{const t=openTurno()||turnos[todayS()];return t&&t.in?ritmo(me):null})()")
-            ok(rt is None or (rt['n'] == 4 and rt['q'] in (1, 2, 3) and rt['dead'] >= 0), f'el ritmo cuenta las llamadas y el tiempo muerto ({rt})')
+            ok(rt is not None and rt['n'] >= 2 and rt['q'] in (1, 2, 3) and rt['dead'] >= 0, f'el ritmo cuenta las llamadas y el tiempo muerto (el turno recién abierto por la primera llamada; los toques "futuros" de la prueba quedan afuera) ({rt})')
             await A.evaluate("""(()=>{const now=Date.now();turnos[todayS()]={date:todayS(),in:now-3*36e5,breaks:[{k:10,s:now-2*36e5,e:now-2*36e5+10*6e4}]};
               calls=[['A','omega',175],['A','gizat',174],['A','voiso',173],['B','omega',150],['C','omega',60],['C','gizat',59],['C','voiso',58]].map(([id,l,m])=>({uid:me,id,brand:'Novara Markets',line:l,at:now-m*6e4}));
               stLog=[{id:'b',grp:'new',st:'talking',at:now-145*6e4}];pass++})()""")

@@ -86,7 +86,7 @@ V.home={
       if(day)bt+='<button type="button" class="btn" data-go="turnos" title="Ver, deshacer o corregir las marcas en Turnos">corregir</button>';
       $('#itBtns').innerHTML=bt;
     }
-    let st='<span class="dim">todavía no marcaste entrada hoy.</span>';
+    let st='<span class="dim">la entrada se marca sola con tu primera llamada.</span>';
     if(day){
       const m=metr(day,now);
       if(b&&isBano(b))st=`<span class="big">${mmss(now-b.s)}</span><span>en el baño desde las ${hhmm(b.s)}</span>`;
