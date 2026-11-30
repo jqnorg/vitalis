@@ -3560,7 +3560,7 @@ function bindAgForm(form){
 function pendItem(p,now,compact){
   const d=parseDue(p.due),venc=!p.done&&d<=now,f=!p.done&&soldOf(p.id),cs=!p.done&&crmStatusOf(p.id),dn=cs&&cs.grp==='dnc';
   const st=p.done?'hecho'+(p.doneAt?' '+dayLabel(new Date(p.doneAt)):''):venc?'vencido · '+rel(d):rel(d);
-  const tags=(f?`<span class="badge paid" title="${esc(money(f.amount))} USD">Ya depositó ${esc(f.date===todayS()?'hoy':dm(f.date))}${f.uid!==me?' con '+esc(first(f.uid)):''}</span>`:'')+(dn?'<span class="badge bad">Do Not Call</span>':cs&&!f?stBadge(cs):'');
+  const tags=(f?`<span class="badge paid" title="${esc(money(f.amount))} USD">Ya depositó ${esc(f.date===todayS()?'hoy':dm(f.date))}${f.uid!==me?' con '+esc(first(f.uid)):''}</span>`:'')+(dn?'<span class="badge bad">Do Not Call</span>':cs&&!f&&paidCrm(cs)?stBadge(cs):''); // en la agenda solo importa si ya depositó (el dueño, 30/11/2026: "dejó de ser new" ahí no dice nada)
   const acts=p.done?`<button type="button" class="ib" data-act="pDeshacer" title="Volver a pendiente">Deshacer</button><button type="button" class="ib del" data-act="pDel" title="Borrar">Borrar</button>`
     :`<button type="button" class="btn sm pri" data-act="pHecho">${f||dn?'Cerrar':'Hecho'}</button><button type="button" class="ib" data-act="pMas" data-m="60" title="Posponer 1 hora">+1 h</button>`+
      (compact?'':`<button type="button" class="ib" data-act="pManana" title="Pasar a mañana">Mañana</button><button type="button" class="ib" data-act="pEdit" title="Editar">Editar</button><button type="button" class="ib del" data-act="pDel" title="Borrar">Borrar</button>`);
