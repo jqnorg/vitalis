@@ -872,6 +872,11 @@ async def main():
             ok(85 <= rt2 <= 91, f'un cliente colgado en Talking desde hace días no suma charla ({rt2})')
             rt3 = await A.evaluate("(()=>{crm.byId.get('c').since=new Date(Date.now()-57*6e4).toISOString();pass++;const r=ritmo(me);crm.byId.delete('c');pass++;return Math.round(r.talk/6e4)})()")
             ok(rt3 > rt2 + 30, f'si pasó a Talking con la llamada, lo que siguió es charla ({rt3})')
+            # la duración real del CRM manda (el dueño, 30/11/2026): una llamada a un cliente viejo con dur es conversación por ese tiempo, sin Talking
+            rt4 = await A.evaluate("(()=>{const now=Date.now();calls.push({uid:me,id:'D',brand:'Novara Markets',line:'omega',at:now-120*6e4,dur:600,res:'Hang Up'});pass++;const r=ritmo(me);const s=r.segs.find(x=>x.k==='talk'&&x.id==='D');calls.pop();pass++;return {talk:Math.round(r.talk/6e4),known:r.known,tries:r.tries,d:s?Math.round((s.b-s.a)/6e4):null,crm:!!(s&&s.crm)}})()")
+            ok(rt4['known'] == 1 and rt4['tries'] == 4 and rt4['d'] == 10 and rt4['crm'] and 37 <= rt4['talk'] <= 41, f'con la duración del CRM, la llamada a D son 10 min hablados aunque nunca pasó a Talking (y la de B se corta en D) ({rt4})')
+            rt5 = await A.evaluate("(()=>{const now=Date.now();calls.push({uid:me,id:'E',brand:'Novara Markets',line:'omega',at:now-40*6e4,dur:0,res:'No Answer'});crm.byId.set('e',{id:'E',brand:'Novara Markets',status:'Talking',grp:'new',since:new Date(now-39*6e4).toISOString()});pass++;const r=ritmo(me);calls.pop();crm.byId.delete('e');pass++;return {talk:Math.round(r.talk/6e4),dead:Math.round(r.dead/6e4)}})()")
+            ok(rt5['talk'] <= rt3 and rt5['dead'] >= 60, f'si el CRM dice que duró 0 (no contestó), no es charla aunque el status diga Talking ({rt5})')
             await A.evaluate("go('home')"); await A.wait_for_timeout(600)
             ok('tiempo muerto' in await A.inner_text('#itRitmo') and 'Q3' in await A.inner_text('#itRitmo') and 'hablados' in await A.inner_text('#itRitmo') and 'de 2 h 30' in await A.inner_text('#itRitmo') and 'de 250' in await A.inner_text('#itRitmo'), 'el Inicio dice llamadas de 250, hablados de 2 h 30, tiempo muerto y franja')
             # la historia del RMO: se guarda cada 5 min y se ve en Turnos (lo tuyo) y en Equipo (todos)

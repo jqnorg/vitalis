@@ -76,7 +76,7 @@ async def main():
             await C.wait_for_function("(document.getElementById('vitalis-dock')||{shadowRoot:{textContent:''}}).shadowRoot.textContent.includes('661001')", timeout=8000)
             DK = "(document.getElementById('vitalis-dock')||{shadowRoot:{textContent:''}}).shadowRoot.textContent"
             t = await C.evaluate(DK)
-            ok('Afiliado97275' in t.replace('\n', '') or ('Afiliado' in t and '97275' in t), f'la mini ficha muestra al cliente abierto con el número del afiliado')
+            ok('afiliado' in t.lower() and '97275' in t, f'la mini ficha muestra al cliente abierto con el número del afiliado ({t[-300:]!r})')
             ok('Finvera AI' in t and 'Todavía no sabemos el monto mínimo' in t, 'y la campaña, sin info todavía')
             dkd = await sw.evaluate("sess.get('dock',null)")
             ok(dkd and [x['id'] for x in dkd['next']] == ['661001'] and 'En New: llamalo ya' in dkd['next'][0]['why'] and dkd['stats']['news'] == 2, f'y el siguiente new es el mío en New (el abierto no se repite en la ficha) ({dkd and dkd["next"]})')
@@ -87,9 +87,9 @@ async def main():
             ci = sql("select aff, camp, country, min_amount from public.campaign_info where aff = '97275' and camp = 'Finvera AI'")
             ok(len(ci) == 1 and ci[0]['min_amount'] == '250 USD' and ci[0]['country'] == 'Mexico', f'"Agregar" guarda la info de la campaña, compartida ({ci})')
             t = await C.evaluate(DK)
-            ok('Mínimo 250 USD' in t and 'Invertí con IA desde 250' in t, 'y la ficha la muestra enseguida')
+            ok('mínimo 250 usd' in t.lower() and 'Invertí con IA desde 250' in t, 'y la ficha la muestra enseguida')
             # una llamada
-            await C.click('.vb:has-text("Omega")'); await C.wait_for_timeout(2500)
+            await C.locator('.vb:has-text("Omega")').dispatch_event('click'); await C.wait_for_timeout(2500) # la mini ficha de prueba tapa el botón en la página de mentira
             calls = sql("select agent, client_id, line from public.trial_calls where desk = 'PRUEBA'")
             ok(calls == [{'agent': 'Pepe Rep', 'client_id': '661001', 'line': 'omega'}], f'el toque en Omega es una llamada de Pepe a ese cliente ({calls})')
             ok(sql("select first_call_by from public.trial_news where client_id = '661001'")[0]['first_call_by'] == 'Pepe Rep', 'y queda como la primera llamada al new')

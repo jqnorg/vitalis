@@ -1693,11 +1693,16 @@ revoke all on function public.rmo_save(jsonb) from public, anon;
 grant execute on function public.rmo_save(jsonb) to authenticated;
 
 -- se escriben solo por acá: de a 500, con la hora del toque (la extensión las guarda si Vitalis está cerrado)
+-- Lo hablado sale del CRM (el dueño, 30/11/2026: "que todo salga del CRM"): el historial de llamadas de la ficha dice la duración real
+-- de cada llamada ("Actual Call Duration: 00:00:25 Hang Up"). La extensión lo lee y lo manda con dur (segundos) y res (el resultado);
+-- acá se pega al toque de esa línea (±3 min) o, si el toque no llegó, entra como llamada propia con la hora del CRM.
+alter table public.calls add column if not exists dur integer check (dur is null or dur between 0 and 36000);
+alter table public.calls add column if not exists res text check (res is null or length(res) <= 40);
 create or replace function public.calls_add(rows jsonb) returns json
   language plpgsql security definer set search_path = public as $$
 declare
   t uuid := public.my_team(); u uuid := auth.uid();
-  r jsonb; cid text; br text; ln text; ts timestamptz; n integer := 0;
+  r jsonb; cid text; br text; ln text; ts timestamptz; n integer := 0; d integer; rs text; old record; k integer := 0;
 begin
   if t is null or u is null then raise exception 'NO_SESSION: volvé a entrar'; end if;
   if rows is null or jsonb_typeof(rows) <> 'array' then raise exception 'BAD: se esperaba una lista'; end if;
@@ -1707,12 +1712,21 @@ begin
     if cid is null or ln not in ('omega', 'gizat', 'voiso') then continue; end if;
     br := coalesce(public._clip(r->>'brand', 40), 'Novara Markets');
     begin ts := (r->>'at')::timestamptz; exception when others then ts := null; end;
+    d := case when r->>'dur' ~ '^\d{1,5}$' then (r->>'dur')::int end; rs := public._clip(r->>'res', 40);
+    if d is not null then -- lo que dice el CRM de una llamada: va al toque más cercano o entra solo
+      if ts is null or ts > now() + interval '1 minute' or ts < now() - interval '7 days' then continue; end if;
+      select * into old from public.calls c where c.team_id = t and c.user_id = u and c.client_id = cid and c.line = ln and c.at between ts - interval '3 minutes' and ts + interval '3 minutes' order by abs(extract(epoch from c.at - ts)) limit 1;
+      if old.id is not null then
+        if old.dur is distinct from d or old.res is distinct from rs then update public.calls set dur = d, res = rs where id = old.id; k := k + 1; end if;
+      else insert into public.calls (team_id, user_id, brand, client_id, line, at, dur, res) values (t, u, br, cid, ln, ts, d, rs); n := n + 1; end if;
+      continue;
+    end if;
     if ts is null or ts > now() + interval '1 minute' or ts < now() - interval '2 days' then ts := now(); end if;
     if exists (select 1 from public.calls c where c.team_id = t and c.user_id = u and c.client_id = cid and c.line = ln and c.at between ts - interval '30 seconds' and ts + interval '30 seconds') then continue; end if;
     insert into public.calls (team_id, user_id, brand, client_id, line, at) values (t, u, br, cid, ln, ts);
     n := n + 1;
   end loop;
-  return json_build_object('ok', true, 'added', n);
+  return json_build_object('ok', true, 'added', n, 'updated', k);
 end $$;
 create or replace function public.set_min_calls(n integer) returns json
   language plpgsql security definer set search_path = public as $$

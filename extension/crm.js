@@ -364,6 +364,41 @@
     curFrom = 'panel'; sendCurrent(id, pc && pc.id === id ? pc.name : '', true); // a quien llamás es tu cliente actual
   }, true);
 
+  // el historial de llamadas de la ficha (el dueño, 30/11/2026: "que todo salga del CRM"): cada fila dice agente · fecha y hora · línea ·
+  // "Actual Call Duration: 00:00:25 Hang Up". Es la duración real de la llamada: con eso Vitalis sabe cuánto se habló sin depender del Talking.
+  // Solo las mías (la fila tiene que decir mi nombre), solo lectura. Va por la misma cola que los toques, con dur (segundos) y res.
+  const DUR_RE = /actual call duration\s*:?\s*(\d{1,3}):(\d{2}):(\d{2})\s*([^|]{0,40})/i;
+  const LN_RE = /\b(omega|gizat|voiso)\b/i;
+  const txtOf = (e) => { const a = []; for (const n of textNodes(e)) { const v = (n.nodeValue || '').replace(/\s+/g, ' ').trim(); if (v) a.push(v); if (a.length > 60) break; } return a.join(' '); };
+  const logSent = new Set(); // cliente|línea|hora|dur ya mandados en esta pestaña
+  let logAt = 0;
+  function callLog() {
+    if (trialOff() || stView || (watched && tlOnly()) || !desk || !desk.me || !document.body || Date.now() - logAt < 2500) return;
+    logAt = Date.now();
+    const meM = desk.members.find((m) => m.id === desk.me), myNames = meM ? [meM.crm, meM.name].filter(Boolean).map(nn) : []; if (!myNames.length) return;
+    const out = []; let cid = null;
+    for (const n of textNodes(document.body)) {
+      const t = (n.nodeValue || '').replace(/\s+/g, ' ').trim(); if (t.length < 20 || !/actual call duration/i.test(t)) continue;
+      const p0 = n.parentElement; if (!p0 || isMine(p0)) continue;
+      let row = null, txt = '';
+      for (let e = p0, k = 0; e && k < 8; e = upC(e), k++) { // la fila: lo más chico que tenga también la fecha y la línea
+        const tx = txtOf(e); if (tx.length > 500) break; // los textos de las celdas, separados (textContent los pega: "10:16Voiso")
+        if (LN_RE.test(tx) && parseDT(tx) && parseDT(tx).time) { row = e; txt = tx; break; }
+      }
+      if (!row) continue;
+      const m = txt.match(DUR_RE), ln = txt.match(LN_RE), dt = parseDT(txt); if (!m || !ln || !dt) continue;
+      const tn = nn(txt); if (!myNames.some((x) => tn.includes(x))) continue; // la llamada de otro agente (el cliente rotó) no es mía
+      if (cid === null) { const p = panelClient().pick; cid = p ? p.id : ''; }
+      const id = idNear(row) || cid; if (!id) continue;
+      const at = new Date(dt.date + 'T' + dt.time + ':00'), dur = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]), res = (m[4] || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40);
+      if (!isFinite(at) || Date.now() - at > 7 * 864e5) continue;
+      const k = id + '|' + ln[1].toLowerCase() + '|' + at.getTime() + '|' + dur; if (logSent.has(k)) continue;
+      logSent.add(k); out.push({ id, brand, ln: ln[1].toLowerCase(), at: at.toISOString(), dur, res });
+      if (out.length >= 100) break;
+    }
+    if (out.length) sendSure({ type: 'crm-seen', rows: out }).then((r) => { if (!r) for (const x of out) logSent.delete(x.id + '|' + x.ln + '|' + new Date(x.at).getTime() + '|' + x.dur); });
+  }
+
   // en la pestaña que se actualiza: un New o Talking que desaparece de la lista ya cambió de status en el CRM (dejó de ser new).
   // Cuenta si sigue sin estar 12 s (más de una vuelta de actualización), en la misma lista, y no lo empujaron a la página siguiente los que entraron.
   let gPrev = null; const gCand = new Map(), gSent = new Set();
@@ -1006,6 +1041,7 @@
     goneCheck(seen);
     if (stView) stReport();
     if (stView === 'news') fullReport(seen);
+    callLog();
     dockVis();
     if (!sales && !seen && !looksFtd) { if (ui) { ui.h.remove(); ui = null; } return; }
     if (!ui) ui = build();

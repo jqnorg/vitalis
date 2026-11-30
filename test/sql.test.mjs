@@ -874,10 +874,18 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(R.ok && R.added === 4, `calls_add guarda cada línea; el mismo toque a la misma línea en menos de 30 s cuenta uno; otra línea sí cuenta (${JSON.stringify(R)})`);
   R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([{ id: '70370', line: 'omega', at: iso(60000) }])]);
   ok(R.added === 1, 'pasados los 30 s, otra llamada a la misma línea cuenta');
+  // lo que dice el CRM de la llamada (duración real y resultado) se pega al toque más cercano; sin toque, entra sola
+  R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([
+    { id: '70370', line: 'gizat', at: iso(50000), dur: 25, res: 'Hang Up' }, { id: '70370', line: 'voiso', at: iso(-400000), dur: 0, res: 'No Answer' }, { id: '70370', line: 'omega', at: iso(3000), dur: 'x' }])]);
+  ok(R.ok && R.added === 1 && R.updated === 1, `la duración del CRM se pega al toque (±3 min); sin toque entra como llamada propia; una duración rara se ignora (${JSON.stringify(R)})`);
+  q = await as(B, "select line, dur, res from public.calls where client_id = '70370' and dur is not null order by at");
+  ok(q.rows.length === 2 && q.rows[0].line === 'voiso' && q.rows[0].dur === 0 && q.rows[1].line === 'gizat' && q.rows[1].dur === 25 && q.rows[1].res === 'Hang Up', `queda dur y res (${JSON.stringify(q.rows)})`);
+  R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([{ id: '70370', line: 'gizat', at: iso(50000), dur: 25, res: 'Hang Up' }])]);
+  ok(R.added === 0 && R.updated === 0, 'la misma fila del CRM otra vez no cambia nada');
   q = await as(B, "select at > now() - interval '1 minute' reciente from public.calls where client_id = '70371'");
   ok(q.rows.length === 1 && q.rows[0].reciente, 'una hora imposible queda como ahora');
   q = await as(Dh, "select user_id = $1 mio, line from public.calls where client_id = '70370'", [B]);
-  ok(q.rows.length === 4 && q.rows.every((x) => x.mio), 'la mesa ve las llamadas de cada uno');
+  ok(q.rows.length === 5 && q.rows.every((x) => x.mio), 'la mesa ve las llamadas de cada uno');
   q = await as(X, 'select * from public.calls');
   ok(q.rows.length === 0, 'otra mesa no las ve');
   q = await as(B, 'delete from public.calls returning 1');

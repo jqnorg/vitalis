@@ -288,8 +288,9 @@ async def main():
             await Nv.screenshot(path=OUT / 'x3d_mini_ficha_campana.png')
             nx = await Nv.locator('#vitalis-dock #nx').inner_text()
             ok('Siguiente' in nx and '555004' in nx and 'En New: llamalo ya' in nx and 'Copiar ID' in nx, f'abajo, el siguiente new con su porqué ({nx!r})')
-            ok('Marcá la entrada en Vitalis' in await Nv.locator('#vitalis-dock #tu').inner_text(), 'sin entrada marcada, no ofrece descansos')
-            await A2.evaluate("marcar('entrada')"); await Nv.wait_for_timeout(1500)
+            # la entrada se marcó sola con la primera llamada (los toques de antes): la mini ficha ya ofrece los descansos
+            ok(await A2.evaluate("(()=>{const t=turnos[todayS()];return !!(t&&t.in&&!t.out)})()"), 'la entrada se marcó sola con la primera llamada en el CRM')
+            await Nv.wait_for_timeout(500)
             ok(await Nv.locator('#vitalis-dock [data-t]').count() == 3, 'con la entrada marcada: Baño, 10 min y 30 min')
             await Nv.screenshot(path=OUT / 'x3b_mini_ficha.png')
             await Nv.locator('#vitalis-dock [data-t=bano]').click(); await Nv.wait_for_timeout(1800)
@@ -334,6 +335,14 @@ async def main():
             await Nv.evaluate('''()=>{const g=document.createElement('div');g.id='hist';g.setAttribute('role','grid');g.innerHTML='<div role=row><div role=gridcell class=ag-cell><span class=ag-cell-value>Omega</span></div><div role=gridcell class=ag-cell><span class=ag-cell-value>00:01:10</span></div></div>';document.getElementById('drw2').appendChild(g)}''')
             await Nv.click('#hist .ag-cell-value >> text=Omega'); await Nv.wait_for_timeout(2500)
             ok(sql("select count(*)::int n from public.calls where line='omega' and client_id in ('70759','70760')")[0]['n'] == 1, 'tocar una fila del historial de llamadas no cuenta como llamada')
+            # el historial de llamadas de la ficha dice la duración real de cada llamada (el dueño, 30/11/2026: "que todo salga del CRM"): la extensión la lee y la pega al toque
+            await Nv.evaluate('''()=>{const g=document.getElementById('hist');const d=new Date(),p=n=>String(n).padStart(2,'0'),dt=`${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+              const row=(who,ln,dur,res)=>`<div role=row><div role=gridcell class=ag-cell>Phone</div><div role=gridcell class=ag-cell>${who}</div><div role=gridcell class=ag-cell>ManualCall</div><div role=gridcell class=ag-cell>${dt}</div><div role=gridcell class=ag-cell>${ln}</div><div role=gridcell class=ag-cell>Actual Call Duration: ${dur} ${res}</div></div>`;
+              g.insertAdjacentHTML('beforeend',row('Sofia Ar','Voiso','00:00:25','Hang Up')+row('Sofia Ar','Omega','00:03:10','Hang Up')+row('Mateo He','Gizat','00:09:00','Hang Up'))}''')
+            await Nv.wait_for_timeout(4000)
+            cl = sql("select line, dur, res from public.calls where client_id='70760' order by line")
+            ok([(x['line'], x['dur'], x['res']) for x in cl] == [('omega', 190, 'Hang Up'), ('voiso', 25, 'Hang Up')], f'las llamadas del historial de la ficha entran con su duración real (solo las de Sofía; la de Mateo no) ({cl})')
+            ok(sql("select dur from public.calls where client_id='70759' and line='omega'")[0]['dur'] is None, 'el toque de antes, sin fila del historial, sigue sin duración')
             await Nv.evaluate("document.getElementById('drw2').remove()")
             # el ID en una tabla de datos ("ID" en una celda y el número en la de al lado) y el "ID" puesto por el estilo
             await Nv.evaluate("document.getElementById('fic').innerHTML='<table class=desc><tr><th>Name</th><td>Rosa Prueba</td></tr><tr><th>ID</th><td>68801</td><th>Server</th><td>Stock</td></tr></table><div class=calls><button>Omega - 9944418</button></div>'")

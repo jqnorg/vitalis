@@ -5,25 +5,37 @@
    ============================================================ */
 let calls=[],callsOk=null,callsDay='',stLog=[]; // stLog: los cambios de status de hoy (para saber qué llamadas fueron conversación)
 const LINES={omega:'Omega',gizat:'Gizat',voiso:'Voiso'};
-const C2C=r=>({uid:r.user_id,id:String(r.client_id),brand:r.brand,line:r.line,at:+new Date(r.at)});
+const C2C=r=>({cid:r.id,uid:r.user_id,id:String(r.client_id),brand:r.brand,line:r.line,at:+new Date(r.at),dur:r.dur==null?null:+r.dur,res:r.res||''}); // dur: la duración real que dice el CRM (segundos; null = no se sabe)
 const minCalls=()=>+(teamInfo&&teamInfo.min_calls)||250;
 async function callsFetch(){ // las de hoy de toda la mesa
   const day=todayS(),from=parseYMD(day).toISOString();
-  const page=i=>Q(sb.from('calls').select('user_id,client_id,brand,line,at').gte('at',from).order('at').order('id').range(i*1000,i*1000+999));
+  const page=i=>Q(sb.from('calls').select('id,user_id,client_id,brand,line,at,dur,res').gte('at',from).order('at').order('id').range(i*1000,i*1000+999));
   try{const [pages,log]=await Promise.all([Promise.all([page(0),page(1)]),QO(sb.from('crm_status_log').select('client_id,new_status,new_group,seen_at').gte('seen_at',from).order('seen_at').limit(5000))]);
     while(pages[pages.length-1].length===1000)pages.push(await page(pages.length));return {day,rows:pages.flat(),log}}
   catch(e){return null}
 }
 function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;calls=x.day===todayS()?x.rows.map(C2C):[];stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}));autoEntrada()}
 const sameCall=(a,b)=>a.uid===b.uid&&norm(a.id)===norm(b.id)&&a.line===b.line&&Math.abs(a.at-b.at)<30e3;
-function callAdd(c){if(calls.some(x=>sameCall(x,c)))return false;calls.push(c);return true}
-function callLive(p){if(p.eventType!=='INSERT'||!p.new||p.new.team_id!==profile.team_id)return;if(callAdd(C2C(p.new))){if(p.new.user_id===me)autoEntrada();refresh()}}
+function callAdd(c){
+  if(c.dur!=null){ // lo que dice el CRM: va al toque más cercano (±3 min) o entra solo
+    const near=calls.filter(x=>x.uid===c.uid&&norm(x.id)===norm(c.id)&&x.line===c.line&&Math.abs(x.at-c.at)<=3*6e4).sort((a,b)=>Math.abs(a.at-c.at)-Math.abs(b.at-c.at))[0];
+    if(near){if(near.dur===c.dur&&near.res===c.res)return false;near.dur=c.dur;near.res=c.res;if(c.cid)near.cid=c.cid;return true}
+    calls.push(c);return true;
+  }
+  if(calls.some(x=>sameCall(x,c)))return false;calls.push(c);return true;
+}
+function callLive(p){
+  if(!p.new||p.new.team_id!==profile.team_id)return;
+  if(p.eventType==='UPDATE'){const c=C2C(p.new),x=calls.find(y=>y.cid===c.cid)||calls.find(y=>y.uid===c.uid&&norm(y.id)===norm(c.id)&&y.line===c.line&&Math.abs(y.at-c.at)<1000);if(!x||(x.dur===c.dur&&x.res===c.res))return;x.dur=c.dur;x.res=c.res;x.cid=c.cid;refresh();return}
+  if(p.eventType!=='INSERT')return;
+  if(callAdd(C2C(p.new))){if(p.new.user_id===me)autoEntrada();refresh()}
+}
 // lo que mandó la extensión: los toques (pueden venir atrasados si Vitalis estaba cerrado)
 async function callsFromExt(rows){
-  const list=rows.filter(r=>r&&/^(omega|gizat|voiso)$/.test(r.ln)&&String(r.id||'').trim()).slice(0,500).map(r=>({id:String(r.id).trim().slice(0,60),brand:String(r.brand||'').slice(0,40),line:r.ln,at:r.at}));
+  const list=rows.filter(r=>r&&/^(omega|gizat|voiso)$/.test(r.ln)&&String(r.id||'').trim()).slice(0,500).map(r=>({id:String(r.id).trim().slice(0,60),brand:String(r.brand||'').slice(0,40),line:r.ln,at:r.at,...(Number.isFinite(+r.dur)&&r.dur!==null&&r.dur!==''?{dur:Math.max(0,Math.round(+r.dur)),res:String(r.res||'').slice(0,40)}:{})}));
   if(!list.length)return true;
   await Q(sb.rpc('calls_add',{rows:list}));
-  let ch=false;for(const c of list){const t=+new Date(c.at);if(isFinite(t)&&t>=+parseYMD(todayS()))ch=callAdd({uid:me,id:c.id,brand:c.brand||DEF_BRAND,line:c.line,at:t})||ch}
+  let ch=false;for(const c of list){const t=+new Date(c.at);if(isFinite(t)&&t>=+parseYMD(todayS()))ch=callAdd({uid:me,id:c.id,brand:c.brand||DEF_BRAND,line:c.line,at:t,dur:c.dur==null?null:c.dur,res:c.res||''})||ch}
   if(ch){autoEntrada();refresh()}return true;
 }
 /* ---------- la entrada es la primera llamada del día (el dueño, 30/11/2026: "que la hora de entrada sea la primer llamada del día") ----------
@@ -130,14 +142,20 @@ function ritmo(uid){
     const seg=(k,a,b,x)=>{if(b-a>=1000)segs.push({k,a,b,...x})}; // k: call · talk · dead · br
     const deadSeg=(a,b)=>{const d=Math.max(0,b-a-brIn(a,b));dead+=d;if(d>0)seg('dead',a,b,{d})};
     // los toques seguidos al mismo cliente son un intento (1, 2 o 3 líneas)
-    const G=[];for(const c of L){const g=G[G.length-1];if(g&&norm(g.id)===norm(c.id)&&c.at-g.last<2*6e4){g.n++;g.last=c.at;g.lines.push(c.line)}else G.push({id:c.id,at:c.at,last:c.at,n:1,lines:[c.line]})}
+    const G=[];for(const c of L){const g=G[G.length-1];if(g&&norm(g.id)===norm(c.id)&&c.at-g.last<2*6e4){g.n++;g.last=c.at;g.lines.push(c.line);g.durs.push(c.dur)}else G.push({id:c.id,at:c.at,last:c.at,n:1,lines:[c.line],durs:[c.dur]})}
+    let known=0; // intentos con la duración que dice el CRM
     for(let i=0;i<G.length;i++){
       const g=G[i],nx=G[i+1],until=nx?nx.at:end;
       deadSeg(cur,g.at); // antes de este intento: nada cubría
       const ring=Math.min(until-g.at,g.last-g.at+CAL.cap),gap=Math.max(0,until-g.at-ring); // lo que cubren las líneas marcadas (calibrado con la mesa); después, el hueco
       seg('call',g.at,g.at+ring,{id:g.id,line:g.lines.join('+'),n:g.n});
-      if(gap>0){
-        if(talked(g.id,g.at,until)){const x=Math.min(Math.max(0,until-g.at-CAL.ring*g.n),TALK_MAX);talk+=x;seg('talk',g.at+ring,g.at+ring+Math.max(0,x-(ring-CAL.ring*g.n)),{id:g.id,n:g.n})} // hablado: el hueco menos la espera de cada línea marcada
+      const D=g.durs.filter(d=>d!=null);
+      if(D.length){ // el CRM dice cuánto duró la llamada (el dueño, 30/11/2026: "que todo salga del CRM"): eso es lo hablado, haya Talking o no
+        known++;const d=Math.max(...D)*1000,a=Math.min(g.at+ring,until),x=Math.min(d,until-a,TALK_MAX);
+        if(x>0){talk+=x;seg('talk',a,a+x,{id:g.id,n:g.n,crm:1})}
+        deadSeg(a+Math.max(0,x),until);
+      }else if(gap>0){
+        if(talked(g.id,g.at,until)){const x=Math.min(Math.max(0,until-g.at-CAL.ring*g.n),TALK_MAX);talk+=x;seg('talk',g.at+ring,g.at+ring+Math.max(0,x-(ring-CAL.ring*g.n)),{id:g.id,n:g.n})} // sin duración del CRM: el hueco menos la espera de cada línea marcada, si pasó a Talking
         else deadSeg(g.at+ring,until);
       }
       cur=until;
@@ -147,7 +165,7 @@ function ritmo(uid){
     const brTot=brIn(t.in,end),useful=Math.max(1,end-t.in-brTot),full=t.out?useful:Math.max(useful,jorMs()-brTot);
     const proj=t.out?dead:Math.round(dead/useful*full);
     const req=minCalls(),ok=L.length>=req||talk>=TALK_MIN; // una de las dos, sin compensar
-    R={n:L.length,dead,talk,proj,req,ok,talkOk:talk>=TALK_MIN,useful,q:proj<Q_MIN[0]?1:proj<Q_MIN[1]?2:3,young:useful<30*6e4,segs,in:t.in,end,open:!t.out,cal:CAL};
+    R={n:L.length,dead,talk,proj,req,ok,talkOk:talk>=TALK_MIN,useful,q:proj<Q_MIN[0]?1:proj<Q_MIN[1]?2:3,young:useful<30*6e4,segs,in:t.in,end,open:!t.out,cal:CAL,known,tries:G.length};
   }
   ritmoMemo.m.set(uid,R);return R;
 }
@@ -207,10 +225,10 @@ function ritmoModal(uid){
     <div class="rt-sum"><span><b>${R.n}</b> llamadas <span class="d">de ${R.req}</span></span><span><b class="${R.talkOk?'ok':''}">${esc(minsTxt(R.talk))}</b> hablando <span class="d">de 2 h 30</span></span><span><b class="${R.dead>=Q_MIN[1]?'hot':R.dead>=Q_MIN[0]?'warn':''}">${esc(minsTxt(R.dead))}</b> muertos${R.open?` <span class="d">(a fin de día serían ${esc(minsTxt(R.proj))})</span>`:''}</span></div>
     <div class="rt-tl" role="img" aria-label="Línea de tiempo del día">${tl}</div><div class="tll"><span>${hhmm(R.in)}</span><span>${R.open?'ahora':'salida'} ${hhmm(R.end)}</span></div>
     <div class="legend rt-lg"><span><i class="sw call"></i>Llamada</span><span><i class="sw talk"></i>Conversación</span><span><i class="sw br"></i>Descanso</span><span><i class="sw dead"></i>Sin marcar</span></div>
-    <p class="p-sub" style="margin:6px 2px 0">${R.cal&&R.cal.learned?`Calibrado con la mesa de hoy (${nf(R.cal.n)} toques): una línea espera ${Math.round(R.cal.ring/1000)} s y un intento cubre hasta ${Math.round(R.cal.cap/1000)} s antes del siguiente cliente.`:'Todavía pocos toques en la mesa: una línea espera 50 s y un intento cubre 53 s.'}</p>
+    <p class="p-sub" style="margin:6px 2px 0">${R.tries?`Lo hablado sale del CRM en ${R.known} de ${R.tries} intentos (la duración real de la llamada)${R.known<R.tries?'; en los demás, del paso a Talking':''}. `:''}${R.cal&&R.cal.learned?`Calibrado con la mesa de hoy (${nf(R.cal.n)} toques): una línea espera ${Math.round(R.cal.ring/1000)} s y un intento cubre hasta ${Math.round(R.cal.cap/1000)} s antes del siguiente cliente.`:'Todavía pocos toques en la mesa: una línea espera 50 s y un intento cubre 53 s.'}</p>
     <h4 class="rt-h">Huecos sin marcar</h4>${holes.length?`<ul class="rt-list">${holes.map(s=>`<li><b>${esc(minsTxt(s.d))}</b> de ${hhmm(s.a)} a ${hhmm(s.b)}, ${before(s)}</li>`).join('')}</ul>`:'<p class="p-sub" style="margin:0">Ninguno de más de 3 minutos.</p>'}
-    ${talks.length?`<h4 class="rt-h">Conversaciones</h4><ul class="rt-list">${talks.map(s=>`<li><b>${esc(minsTxt(s.b-s.a))}</b> desde las ${hhmm(s.a)} con <b>${esc(s.id)}</b> ${esc(name(s.id))}${s.n>1?` <span class="d">(atendió a la ${s.n}ª línea)</span>`:''}</li>`).join('')}</ul>`:''}
-    <p class="p-sub" style="margin:10px 0 0">Cada línea marcada cubre 50 s. Es conversación si después el cliente pasó a Talking antes del siguiente intento; se le restan 50 s por línea marcada. Los descansos marcados no cuentan.</p>`,
+    ${talks.length?`<h4 class="rt-h">Conversaciones</h4><ul class="rt-list">${talks.map(s=>`<li><b>${esc(minsTxt(s.b-s.a))}</b> desde las ${hhmm(s.a)} con <b>${esc(s.id)}</b> ${esc(name(s.id))}${s.crm?' <span class="d">(según el CRM)</span>':s.n>1?` <span class="d">(atendió a la ${s.n}ª línea)</span>`:''}</li>`).join('')}</ul>`:''}
+    <p class="p-sub" style="margin:10px 0 0">Lo hablado es la duración que registra el CRM en cada llamada (la ficha, historial de llamadas). Si el CRM todavía no la tiene, cuenta como conversación si el cliente pasó a Talking antes del siguiente intento, menos la espera de cada línea marcada. Los descansos marcados no cuentan.</p>`,
     actions:[{l:'Listo',cls:'pri'}]});
 }
 
