@@ -2950,3 +2950,44 @@ begin
 end $$;
 drop trigger if exists sales_mesa_guard on public.sales;
 create trigger sales_mesa_guard before insert on public.sales for each row execute function public.sales_mesa_guard();
+
+-- Legalizar editable (el dueño, 1/12/2026: "necesito tener la capacidad de modificar la información para no pedirte todo cambio"):
+-- lo de cada país (qué POI y POR sirven, cómo conseguirlo, las empresas y sus pasos) va en legal_info cuando alguien lo edita;
+-- sin fila, la app usa lo que trae el código (LG y LG_EMP). Compartido entre mesas, como Banking: lo leen todos, lo editan admin y team leader.
+create table if not exists public.legal_info (
+  pais text primary key check (char_length(pais) between 1 and 40),
+  data jsonb not null check (jsonb_typeof(data) = 'object'),
+  updated_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.legal_info_log ( -- cada versión que se reemplaza (para volver atrás a mano si hace falta)
+  id bigserial primary key,
+  pais text not null,
+  data jsonb,
+  by uuid,
+  at timestamptz not null default now()
+);
+alter table public.legal_info enable row level security;
+alter table public.legal_info_log enable row level security;
+drop policy if exists legal_info_read on public.legal_info;
+create policy legal_info_read on public.legal_info for select to authenticated using (true);
+grant select on public.legal_info to authenticated;
+-- sin políticas de escritura: todo pasa por legal_set; el historial no lo lee nadie desde la app
+create or replace function public.legal_set(p text, d jsonb) returns json
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not public.pay_editor() then raise exception 'Solo el admin o el team leader editan legalizar'; end if;
+  p := btrim(coalesce(p, ''));
+  if p = '' or char_length(p) > 40 then raise exception 'PAIS'; end if;
+  if d is not null and (jsonb_typeof(d) <> 'object' or octet_length(d::text) > 500000) then raise exception 'DATOS'; end if;
+  insert into public.legal_info_log (pais, data, by) select pais, data, auth.uid() from public.legal_info where pais = p;
+  if d is null then
+    delete from public.legal_info where pais = p; -- volver a lo original
+  else
+    insert into public.legal_info (pais, data, updated_by, updated_at) values (p, d, auth.uid(), now())
+      on conflict (pais) do update set data = excluded.data, updated_by = excluded.updated_by, updated_at = now();
+  end if;
+  return json_build_object('ok', true);
+end $$;
+revoke all on function public.legal_set(text, jsonb) from public, anon;
+grant execute on function public.legal_set(text, jsonb) to authenticated;

@@ -1328,6 +1328,27 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   await as(M, 'delete from public.kb_articles where id = $1', [KD]);
 }
 
+// ---------- legalizar editable (1/12/2026): lo leen todos, lo editan admin y team leader ----------
+{
+  let r = await as(B, "select public.legal_set('Chile', '{\"poi\":[],\"por\":[]}'::jsonb) j");
+  ok(!!r.error && /admin o el team leader/.test(r.error), 'un agente no edita legalizar');
+  r = await as(M, "select public.legal_set('Chile', '{\"poi\":[[\"ci\",\"Cédula\",\"ok\",\"\"]],\"por\":[]}'::jsonb) j");
+  ok(!r.error, 'el team leader edita un país');
+  r = await as(M, "select public.legal_set('Chile', '{\"poi\":[[\"ci\",\"Cédula chilena\",\"ok\",\"\"]],\"por\":[]}'::jsonb) j");
+  r = await as(B, 'select pais, data from public.legal_info');
+  ok(r.rows.length === 1 && r.rows[0].data.poi[0][1] === 'Cédula chilena', 'el agente lo lee (la última versión)');
+  r = await as(B, "update public.legal_info set data = '{}'::jsonb returning pais");
+  ok(!!r.error || r.rows.length === 0, 'nadie lo cambia sin la función');
+  r = await as(B, 'select * from public.legal_info_log');
+  ok(!!r.error || r.rows.length === 0, 'el historial no se lee desde la app');
+  ok((await db.query("select count(*)::int c from public.legal_info_log where pais = 'Chile'")).rows[0].c === 1, 'la versión anterior queda en el historial');
+  r = await as(M, "select public.legal_set('Chile', '[1,2]'::jsonb) j");
+  ok(!!r.error, 'los datos tienen que ser un objeto');
+  r = await as(M, "select public.legal_set('Chile', null) j");
+  r = await as(B, 'select pais from public.legal_info');
+  ok(!r.error && r.rows.length === 0, 'volver a lo original borra lo editado');
+}
+
 // ---------- baja ----------
 r = await as(A, 'update public.profiles set active = false where id = $1 returning active', [B]);
 ok(!r.error && r.rows[0].active === false, 'A da de baja a B');

@@ -1766,6 +1766,26 @@ body.dark #main{background-image:none}
 .lg-emp{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
 .lg-ops.emp .lg-op{min-height:40px;padding:6px 12px}.lg-ops.emp .lg-op b{font-size:14px}
 .lg-ed{margin:2px 0 0;font-size:13px;color:var(--dim)}
+/* legalizar: modo editar (admin y team leader; el dueño, 1/12/2026) */
+.lg-editing{box-shadow:0 0 0 2px var(--pri),var(--sh)}
+.lg-edh{margin:0 0 10px;font-size:13px;color:var(--dim)}
+.lg-edl{display:grid;gap:6px;flex:1;min-width:260px}
+.lg-er{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);padding:4px 6px 4px 4px}
+.lg-er.on{border-color:var(--fg)}
+.lg-ern{flex:1;min-width:0;border:0;background:none;font:inherit;color:var(--fg);cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 10px;text-align:left;border-radius:10px}
+.lg-ern b{font-size:14px;font-weight:650}.lg-ern small{font-size:12px;color:var(--dim)}
+.lg-ern:hover{background:var(--soft)}
+.lg-vb{font-size:12px;font-weight:650;padding:2px 8px;border-radius:999px}
+.lg-vb.ok{background:color-mix(in srgb,var(--v-ok) 14%,var(--panel));color:var(--v-ok)}
+.lg-vb.ask{background:color-mix(in srgb,var(--v-warn) 16%,var(--panel));color:var(--v-warn)}
+.lg-vb.no{background:color-mix(in srgb,var(--v-err) 14%,var(--panel));color:var(--v-err)}
+.lg-et{display:flex;gap:4px;flex:none;margin-left:auto}
+.lg-eb{width:34px;height:34px;border:0;border-radius:999px;background:var(--soft);color:var(--fg);font:inherit;font-size:13px;cursor:pointer;display:grid;place-items:center}
+.lg-eb:hover{background:var(--line)}.lg-eb:disabled{opacity:.3;cursor:default}
+.lg-eb[data-lga=del]:hover{background:color-mix(in srgb,var(--v-err) 18%,var(--panel));color:var(--v-err)}
+.lg-add{justify-self:start}
+.lg-pe{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;width:100%}
+.lg-way .lg-acts .lg-et{margin-left:auto}
 .lg-mm{margin:10px 0 0;font-size:13px;color:var(--dim)}
 </style>
 </head>
@@ -2174,7 +2194,7 @@ body.dark #main{background-image:none}
    ============================================================ */
 const VERSION='1.69.0';
 // la pestaña se actualiza sola cuando hay una versión nueva (1/12/2026: una pestaña fijada de la estación seguía con el código viejo y cargó la venta de Dayana Se a la mesa)
-const BUILD='7d351d05b76e';let newBuild=false,lastInput=Date.now();
+const BUILD='e80ad4abe05e';let newBuild=false,lastInput=Date.now();
 addEventListener('pointerdown',()=>{lastInput=Date.now()},true);addEventListener('keydown',()=>{lastInput=Date.now()},true);
 async function verCheck(){
   if(BUILD.startsWith('__'))return;
@@ -4097,6 +4117,7 @@ function ayuda(){
   <h4>Legalizar la cuenta</h4><dl>
     <dt>POI y POR</dt><dd>POI prueba quién es el cliente (cédula, pasaporte). POR prueba dónde vive (un recibo de luz, agua o gas, el extracto del banco), de los últimos 3 meses y a su nombre.</dd>
     <dt>Paso a paso</dt><dd>En <b>legalizar</b> (tecla 8): elegís el país, si revisás identidad o domicilio y el documento que tiene. Te dice si sirve y qué mirar antes de mandarlo. Si no tiene comprobante de domicilio, te dice cómo conseguirlo, del más fácil al más difícil, y empresa por empresa los pasos para bajarlo (por la página, la app o WhatsApp). Lo dudoso, preguntale a tu team leader.</dd>
+    <dt>Editar</dt><dd>El admin y el team leader tocan <b>editar</b> arriba del paso a paso: ✎ cambia, ✕ borra, ▲▼ ordena, y suman países, documentos, empresas y formas de bajarlo. Se guarda solo y lo ven todas las mesas. <b>Volver a lo original</b> deshace lo cambiado en un país.</dd>
     <dt>La regla</dt><dd>Lo que sirve en cada país sale de la lista de la empresa (México, Colombia, Chile, Brasil, Perú, Costa Rica y Guatemala). 1) ¿Ese documento está en la lista del país? Si no, pedile otro. 2) ¿Está entero, vigente y nítido? Si no, pedile una foto mejor. 3) ¿Los datos son los del registro? Si no, no lo mandes: avisale a tu team leader. El domicilio: a su nombre (si está solo a nombre de otra persona, no sirve), con la dirección completa y la fecha, de los últimos 3 meses.</dd></dl>
   <h4>Banking</h4><dl>
     <dt>¿Cómo paga el cliente?</dt><dd>Elegí el país y si paga en efectivo o con qué banco: te dice qué ofrecerle, numerado de mejor a peor. Lo que falla va último, en rojo.</dd>
@@ -7716,57 +7737,188 @@ function lgChecks(){
   return [['suyo','Está a nombre del cliente'],['dir','Tiene la dirección completa, la misma del registro (no un apartado postal)'],['fecha',`Se ve la fecha y es del ${lgFecha(lgDesde())} o después (últimos ${LG_MESES} meses)`],['entero','Se ve entero y nítido: quién lo emite, la fecha, el nombre y la dirección'],['orig','Es el PDF original o una foto del papel, no una captura de pantalla'],['otro','No es el mismo documento que mandó de identidad']];
 }
 const lgOps=(items,on,attr,cls='')=>`<div class="lg-ops${cls}">${items.map(([k,l,sub])=>`<button type="button" class="lg-op${on(k)?' on':''}" ${attr}="${esc(k)}"><b>${esc(l)}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`).join('')}</div>`;
-function lgGetHTML(P){
-  return `<div class="lg-get"><span class="bk-sn">4. Cómo lo consigue, del más fácil al más difícil</span>${P.get.map((g,i)=>`<details class="lg-way" data-k="lgw${i}"${i?'':' open'}><summary><span class="lg-n">${i+1}</span><b>${esc(g.t)}</b><small>${esc(g.d)}</small></summary>
-    <ol class="bk-steps">${g.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
-    <div class="lg-acts">${g.go&&lgEmpOf(lgPais,g.go)?`<button type="button" class="btn pri sm" data-lgd="${g.go}" data-lggo="1">Ver los pasos por empresa</button>`:''}${g.link?`<a class="btn sm" href="${esc(g.link[0])}" target="_blank" rel="noopener">${esc(g.link[1])}</a>`:''}</div></details>`).join('')}</div>`;
+// ---- Editar (el dueño, 1/12/2026: "necesito tener la capacidad de modificar la información para no pedirte todo cambio") ----
+// Lo editado de cada país va en legal_info (legal_set); sin fila, lo que trae el código (LG + LG_EMP). Editan admin y team leader, como Banking,
+// y es de todas las mesas. lgEdit = el modo editar (botón Editar / Listo arriba del paso a paso).
+let lgDb={},lgDbAt=0,lgEdit=false;
+const lgEd=()=>bkEd();
+const lgBase=p=>LG[p]?{poi:LG[p].poi,por:LG[p].por,get:LG[p].get||[],emp:(typeof LG_EMP!=='undefined'&&LG_EMP[p])||{}}:null;
+const lgData=p=>p?(lgDb[p]||lgBase(p)):null;
+function lgPaises(){const l=LG_PAISES.filter(x=>x[0]!=='Otro');for(const p of Object.keys(lgDb))if(!LG[p])l.push([p,p]);return [...l,['Otro','Otro país']]}
+async function lgLoad(force){
+  if(!sb||(!force&&Date.now()-lgDbAt<5*60e3))return;lgDbAt=Date.now();
+  const rows=await QN(sb.from('legal_info').select('pais,data'));if(!rows)return;
+  const n={};for(const r of rows)if(r.data&&typeof r.data==='object')n[r.pais]=r.data;
+  const ch=JSON.stringify(n)!==JSON.stringify(lgDb);lgDb=n;if(ch&&cur==='legal')V.legal.render({});
 }
-// la empresa: el agente elige de quién es el comprobante y ve los pasos para bajarlo (LG_EMP en legal_emp.js)
-const lgEmpOf=(pais,doc)=>{const L=typeof LG_EMP!=='undefined'&&LG_EMP[pais];return L&&L[doc]&&L[doc].length?L[doc]:null};
+async function lgSave(p,d){
+  try{await Q(sb.rpc('legal_set',{p,d}))}catch(e){toast('No se pudo guardar: '+esc(e.message||String(e)),'err');return false}
+  if(d)lgDb[p]=d;else delete lgDb[p];lgDbAt=Date.now();V.legal.render({});return true;
+}
+const lgClone=p=>{const d=JSON.parse(JSON.stringify(lgData(p)||{}));d.poi=d.poi||[];d.por=d.por||[];d.get=d.get||[];d.emp=d.emp&&typeof d.emp==='object'?d.emp:{};return d};
+async function lgMut(fn,msg){const d=lgClone(lgPais);if(fn(d)===false)return false;const ok=await lgSave(lgPais,d);if(ok&&msg)toast(msg,'ok');return ok}
+function lgList(d,t){ // la lista que toca cada botón: doc (identidad o domicilio), get (cómo conseguirlo), emp (empresas del documento), way (formas de la empresa)
+  if(t==='doc')return d[lgQue];if(t==='get')return d.get;
+  const E=d.emp[lgDoc]||(d.emp[lgDoc]=[]);if(t==='emp')return E;const e=E.find(x=>x.n===lgEmp);return e?e.w:null;
+}
+const lgIb=(a,t,i,txt,lab,off)=>`<button type="button" class="lg-eb" data-lga="${a}" data-t="${t}" data-i="${i}" title="${lab}" aria-label="${lab}"${off?' disabled':''}>${txt}</button>`;
+const lgTools=(t,i,n)=>`<span class="lg-et">${lgIb('up',t,i,'▲','subir',!i)}${lgIb('down',t,i,'▼','bajar',i>=n-1)}${lgIb('edit',t,i,'✎','editar')}${lgIb('del',t,i,'✕','borrar')}</span>`;
+const lgAdd=(t,l)=>`<button type="button" class="btn sm lg-add" data-lga="add" data-t="${t}"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> ${l}</button>`;
+const lgUrl=l=>typeof l==='string'&&/^https:\/\/\S+$/.test(l);
+const lgSteps=t=>t.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,20).map(x=>x.slice(0,400));
+const LG_WA_SAFE='Que sea la cuenta oficial (con la insignia de verificada). Nunca pagues por links que te lleguen por WhatsApp.';
+async function lgAct(a,t,i){
+  if(!lgEd())return;
+  if(a==='mode'){lgEdit=!lgEdit;if(lgEdit)lgLoad(true);V.legal.render({});return}
+  if(a==='pais')return lgPaisModal();
+  if(a==='orig'){if(!await confirmar('Volver a lo original',`¿Borrar lo que se cambió en <b>${esc(lgPais)}</b> y volver a lo que trae Vitalis?`,'volver',true))return;
+    if(await lgSave(lgPais,null)){lgDoc='';lgEmp='';toast('Volvió a lo original.','ok')}return}
+  if(a==='delpais'){if(!await confirmar('Borrar país',`¿Borrar <b>${esc(lgPais)}</b> con todo lo que tiene?`,'borrar',true))return;
+    if(await lgSave(lgPais,null)){lgPais='';lgQue='';lgDoc='';lgEmp='';V.legal.render({});toast('País borrado.','ok')}return}
+  if(a==='add'||a==='edit'){const j=a==='add'?null:i;return t==='doc'?lgDocModal(j):t==='emp'?lgEmpModal(j):t==='way'?lgWayModal(j):lgGetModal(j)}
+  if(a==='up'||a==='down'){const j=a==='up'?i-1:i+1;return lgMut(D=>{const L=lgList(D,t);if(!L||j<0||j>=L.length)return false;[L[i],L[j]]=[L[j],L[i]]})}
+  if(a==='del'){
+    const L=lgList(lgClone(lgPais),t),x=L&&L[i];if(!x)return;const nm=t==='doc'?x[1]:t==='emp'?x.n:x.t;
+    if(!await confirmar('Borrar',`¿Borrar <b>${esc(nm)}</b>?${t==='doc'?' También sus empresas.':t==='emp'?' Con sus formas de bajarlo.':''}`,'borrar',true))return;
+    await lgMut(D=>{const L2=lgList(D,t);if(!L2||!L2[i])return false;L2.splice(i,1);
+      if(t==='doc'){delete D.emp[x[0]];if(lgDoc===x[0]){lgDoc='';lgEmp=''}}if(t==='emp'&&lgEmp===x.n)lgEmp=''},'Borrado.');
+  }
+}
+function lgPaisModal(){
+  modal({title:'Nuevo país',body:`<label class="fld"><span>País</span><input id="lgfN" maxlength="40" placeholder="Ej.: Ecuador"></label><p class="note">Arranca vacío: después le sumás qué documentos sirven.</p><div class="ebox" id="lgfE"></div>`,
+    actions:[{l:'Cancelar'},{l:'Agregar',cls:'pri',fn:async api=>{
+      const nm=api.q('#lgfN').value.trim();if(!nm){api.q('#lgfE').textContent='Poné el país.';return false}
+      if(lgPaises().some(x=>x[0].toLowerCase()===nm.toLowerCase()||x[1].toLowerCase()===nm.toLowerCase())){api.q('#lgfE').textContent='Ese país ya está.';return false}
+      if(!await lgSave(nm,{poi:[],por:[],get:[],emp:{}}))return false;
+      lgPais=nm;lgQue='';lgDoc='';lgEmp='';V.legal.render({});toast(`<b>${esc(nm)}</b> agregado.`,'ok');
+    }}]});
+}
+function lgDocModal(i){
+  const L=lgData(lgPais)[lgQue]||[],x=i==null?null:L[i];
+  modal({title:x?'Editar documento':`Nuevo documento de ${lgQue==='poi'?'identidad':'domicilio'}`,body:`<label class="fld"><span>Nombre</span><input id="lgfN" maxlength="80" value="${esc(x?x[1]:'')}" placeholder="${lgQue==='poi'?'Ej.: Cédula de ciudadanía':'Ej.: Recibo de luz'}"></label>
+    <div class="fld"><span>¿Sirve?</span>${segPick('v',[['ok','Sirve'],['ask','Preguntá antes'],['no','No sirve']],x?x[2]:'ok')}</div>
+    <label class="fld"><span>Nota <small class="dim">(opcional: qué mirar, o por qué no sirve)</small></span><textarea id="lgfD" rows="3" maxlength="600">${esc(x?x[3]||'':'')}</textarea></label><div class="ebox" id="lgfE"></div>`,
+    onOpen:api=>pickWire(api),
+    actions:[{l:'Cancelar'},{l:x?'Guardar':'Agregar',cls:'pri',fn:async api=>{
+      const nm=api.q('#lgfN').value.trim(),v=pickVal(api,'v')||'ok',no=api.q('#lgfD').value.trim();
+      if(!nm){api.q('#lgfE').textContent='Poné el nombre.';return false}
+      const k=x?x[0]:'d'+Date.now().toString(36);
+      if(!await lgMut(D=>{const L2=D[lgQue];if(x){const j=L2.findIndex(y=>y[0]===k);if(j<0)return false;L2[j]=[k,nm,v,no]}else L2.push([k,nm,v,no])},x?'Guardado.':'Documento agregado.'))return false;
+      if(!x){lgDoc=k;lgEmp='';V.legal.render({})}
+    }}]});
+}
+function lgEmpModal(i){
+  const L=lgList(lgClone(lgPais),'emp'),x=i==null?null:L[i];
+  modal({title:x?'Editar empresa':'Nueva empresa',body:`<label class="fld"><span>Nombre</span><input id="lgfN" maxlength="80" value="${esc(x?x.n:'')}" placeholder="Ej.: Enel (Bogotá)"></label>
+    <label class="fld"><span>Nota <small class="dim">(opcional: lo que conviene saber de esta empresa)</small></span><textarea id="lgfD" rows="2" maxlength="600">${esc(x&&x.d||'')}</textarea></label><div class="ebox" id="lgfE"></div>`,
+    actions:[{l:'Cancelar'},{l:x?'Guardar':'Agregar',cls:'pri',fn:async api=>{
+      const nm=api.q('#lgfN').value.trim(),no=api.q('#lgfD').value.trim();
+      if(!nm){api.q('#lgfE').textContent='Poné el nombre.';return false}
+      if(L.some((y,j)=>j!==i&&y.n.toLowerCase()===nm.toLowerCase())){api.q('#lgfE').textContent='Esa empresa ya está.';return false}
+      if(!await lgMut(D=>{const L2=lgList(D,'emp');if(x){const e=L2[i];if(!e)return false;e.n=nm;if(no)e.d=no;else delete e.d}else L2.push({n:nm,...(no?{d:no}:{}),w:[]})},x?'Guardado.':'Empresa agregada.'))return false;
+      lgEmp=nm;V.legal.render({});
+      if(!x)setTimeout(()=>lgWayModal(null),250); // una empresa nueva abre enseguida su primera forma
+    }}]});
+}
+function lgStepsField(x){return `<label class="fld"><span>Pasos <small class="dim">(uno por renglón, en "tú": como se los decís al cliente)</small></span><textarea id="lgfS" rows="6" maxlength="6000" placeholder="Entra a…&#10;Busca…&#10;Descarga…">${esc(x?(x.s||x.steps||[]).join('\n'):'')}</textarea></label>`}
+function lgWayModal(i){
+  const W=lgList(lgClone(lgPais),'way')||[],x=i==null?null:W[i];
+  modal({title:x?'Editar forma':`Nueva forma · ${esc(lgEmp)}`,body:`<label class="fld"><span>Cómo</span><input id="lgfT" maxlength="80" value="${esc(x?x.t:'')}" placeholder="Ej.: Por WhatsApp · En la app Mi Claro"></label>
+    ${lgStepsField(x)}
+    <label class="fld"><span>Link oficial <small class="dim">(opcional)</small></span><input id="lgfL" maxlength="300" value="${esc(x&&x.l||'')}" placeholder="https://"></label>
+    <p class="note">Si es por WhatsApp, al final se suma solo: "${esc(LG_WA_SAFE)}"</p><div class="ebox" id="lgfE"></div>`,
+    actions:[{l:'Cancelar'},{l:x?'Guardar':'Agregar',cls:'pri',fn:async api=>{
+      const t=api.q('#lgfT').value.trim(),st=lgSteps(api.q('#lgfS').value),l=api.q('#lgfL').value.trim();
+      if(!t){api.q('#lgfE').textContent='Poné cómo (ej.: por WhatsApp).';return false}
+      if(!st.length){api.q('#lgfE').textContent='Poné al menos un paso.';return false}
+      if(l&&!lgUrl(l)){api.q('#lgfE').textContent='El link tiene que empezar con https://';return false}
+      if(/whats ?app/i.test(t)&&!st.some(y=>/cuenta oficial/i.test(y)))st.push(LG_WA_SAFE);
+      const w={t,...(l?{l}:{}),s:st};
+      return await lgMut(D=>{const W2=lgList(D,'way');if(!W2)return false;if(x){if(!W2[i])return false;W2[i]=w}else W2.push(w)},x?'Guardado.':'Forma agregada.')?undefined:false;
+    }}]});
+}
+function lgGetModal(i){
+  const G=lgData(lgPais).get||[],x=i==null?null:G[i],por=(lgData(lgPais).por||[]).filter(d=>d[2]!=='no');
+  modal({title:x?'Editar cómo conseguirlo':'Nueva forma de conseguirlo',body:`<label class="fld"><span>Título</span><input id="lgfT" maxlength="80" value="${esc(x?x.t:'')}" placeholder="Ej.: Bajar el recibo de luz"></label>
+    <label class="fld"><span>En una línea <small class="dim">(opcional)</small></span><input id="lgfD" maxlength="160" value="${esc(x&&x.d||'')}" placeholder="Ej.: Gratis, en 5 minutos"></label>
+    ${lgStepsField(x)}
+    <label class="fld"><span>"Ver los pasos por empresa" lleva a <small class="dim">(opcional)</small></span><select id="lgfG"><option value="">Nada</option>${por.map(d=>`<option value="${esc(d[0])}"${x&&x.go===d[0]?' selected':''}>${esc(d[1])}</option>`).join('')}</select></label>
+    <label class="fld"><span>Link oficial <small class="dim">(opcional)</small></span><input id="lgfL" maxlength="300" value="${esc(x&&x.link?x.link[0]:'')}" placeholder="https://"></label>
+    <label class="fld"><span>Texto del link</span><input id="lgfLT" maxlength="60" value="${esc(x&&x.link?x.link[1]:'')}" placeholder="Ej.: Ir a cfe.mx"></label><div class="ebox" id="lgfE"></div>`,
+    actions:[{l:'Cancelar'},{l:x?'Guardar':'Agregar',cls:'pri',fn:async api=>{
+      const t=api.q('#lgfT').value.trim(),dd=api.q('#lgfD').value.trim(),st=lgSteps(api.q('#lgfS').value),go=api.q('#lgfG').value,l=api.q('#lgfL').value.trim(),lt=api.q('#lgfLT').value.trim();
+      if(!t){api.q('#lgfE').textContent='Poné el título.';return false}
+      if(!st.length){api.q('#lgfE').textContent='Poné al menos un paso.';return false}
+      if(l&&!lgUrl(l)){api.q('#lgfE').textContent='El link tiene que empezar con https://';return false}
+      const g={t,d:dd,steps:st,...(go?{go}:{}),...(l?{link:[l,lt||l.replace(/^https:\/\/(www\.)?/,'').replace(/\/.*$/,'')]}:{})};
+      return await lgMut(D=>{if(x){if(!D.get[i])return false;D.get[i]=g}else D.get.push(g)},x?'Guardado.':'Agregado.')?undefined:false;
+    }}]});
+}
+function lgGetHTML(P){
+  const G=P.get||[];
+  return `<div class="lg-get"><span class="bk-sn">4. Cómo lo consigue, del más fácil al más difícil</span>${G.map((g,i)=>`<details class="lg-way" data-k="lgw${i}"${i?'':' open'}><summary><span class="lg-n">${i+1}</span><b>${esc(g.t)}</b>${g.d?`<small>${esc(g.d)}</small>`:''}</summary>
+    <ol class="bk-steps">${(g.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+    <div class="lg-acts">${g.go&&lgEmpOf(lgPais,g.go)?`<button type="button" class="btn pri sm" data-lgd="${esc(g.go)}" data-lggo="1">Ver los pasos por empresa</button>`:''}${g.link&&lgUrl(g.link[0])?`<a class="btn sm" href="${esc(g.link[0])}" target="_blank" rel="noopener">${esc(g.link[1]||g.link[0])}</a>`:''}${lgEdit?lgTools('get',i,G.length):''}</div></details>`).join('')}
+    ${lgEdit?lgAdd('get','Forma de conseguirlo'):G.length?'':'<p class="p-sub">Preguntale a tu team leader.</p>'}</div>`;
+}
+// la empresa: el agente elige de quién es el comprobante y ve los pasos para bajarlo (LG_EMP en legal_emp.js, o lo editado)
+const lgEmpOf=(pais,doc)=>{const D=lgData(pais),L=D&&D.emp&&D.emp[doc];return L&&L.length?L:null};
 function lgEmpHTML(list,doc,n){
   const e=list.find(x=>x.n===lgEmp);
-  return `<div class="lg-emp" id="lgEmpH"><span class="bk-sn">${n}. ¿No lo tiene a mano? Elegí la empresa</span>${lgOps(list.map(x=>[x.n,x.n]),k=>k===lgEmp,'data-lge',' emp')}
+  const pick=lgEdit?`<div class="lg-edl">${list.map((x,i)=>`<div class="lg-er${x.n===lgEmp?' on':''}"><button type="button" class="lg-ern" data-lge="${esc(x.n)}"><b>${esc(x.n)}</b><small>${x.w.length} ${x.w.length===1?'forma':'formas'}</small></button>${lgTools('emp',i,list.length)}</div>`).join('')}${lgAdd('emp','Empresa')}</div>`
+    :lgOps(list.map(x=>[x.n,x.n]),k=>k===lgEmp,'data-lge',' emp');
+  return `<div class="lg-emp" id="lgEmpH"><span class="bk-sn">${n}. ¿No lo tiene a mano? Elegí la empresa</span>${pick}
     ${e?`${e.d?`<p class="lg-ed">${esc(e.d)}</p>`:''}${e.w.map((w,i)=>`<details class="lg-way" data-k="lgw-${esc(e.n)}-${i}"${i?'':' open'}><summary><span class="lg-n">${i+1}</span><b>${esc(w.t)}</b></summary>
-      <ol class="bk-steps">${w.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
-      ${w.l?`<div class="lg-acts"><a class="btn sm" href="${esc(w.l)}" target="_blank" rel="noopener">${esc(w.l.replace(/^https?:\/\/(www\.)?/,'').replace(/\/.*$/,''))}</a></div>`:''}</details>`).join('')}`:''}</div>`;
+      <ol class="bk-steps">${(w.s||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+      ${lgUrl(w.l)||lgEdit?`<div class="lg-acts">${lgUrl(w.l)?`<a class="btn sm" href="${esc(w.l)}" target="_blank" rel="noopener">${esc(w.l.replace(/^https?:\/\/(www\.)?/,'').replace(/\/.*$/,''))}</a>`:''}${lgEdit?lgTools('way',i,e.w.length):''}</div>`:''}</details>`).join('')}${lgEdit?lgAdd('way','Forma de bajarlo'):''}`:''}</div>`;
 }
 V.legal={
   build(){
     $('#lgBody').addEventListener('click',async e=>{
+      const a=e.target.closest('[data-lga]');if(a){if(!a.disabled)lgAct(a.dataset.lga,a.dataset.t,a.dataset.i==null?null:+a.dataset.i);return}
       const p=e.target.closest('[data-lgp]');if(p){lgPais=p.dataset.lgp;lgQue='';lgDoc='';lgEmp='';lgChk=new Set();this.render({});return}
       const q=e.target.closest('[data-lgq]');if(q){lgQue=q.dataset.lgq;lgDoc='';lgEmp='';lgChk=new Set();this.render({});return}
       const d=e.target.closest('[data-lgd]');if(d){lgDoc=d.dataset.lgd;lgEmp='';lgChk=new Set();this.render({});if(d.dataset.lggo)$('#lgEmpH')?.scrollIntoView({block:'start',behavior:'smooth'});return}
-      const em=e.target.closest('[data-lge]');if(em){lgEmp=em.dataset.lge===lgEmp?'':em.dataset.lge;this.render({});return}
+      const em=e.target.closest('[data-lge]');if(em){lgEmp=em.dataset.lge===lgEmp&&!lgEdit?'':em.dataset.lge;this.render({});return}
       if(e.target.closest('[data-lgreset]')){lgPais='';lgQue='';lgDoc='';lgEmp='';lgChk=new Set();this.render({});return}
     });
     $('#lgBody').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.lgc;if(!k)return;if(e.target.checked)lgChk.add(k);else lgChk.delete(k);lgDone()});
   },
   render(){
-    const body=$('#lgBody'),P=LG[lgPais],opened=openKeys(body);
-    const list=P&&lgQue?P[lgQue]:[],doc=list.find(x=>x[0]===lgDoc),none=lgQue==='por'&&lgDoc==='none';
+    lgLoad();
+    if(lgEdit&&!lgEd())lgEdit=false;
+    const body=$('#lgBody'),P=lgData(lgPais),opened=openKeys(body);
+    const list=P&&lgQue?(P[lgQue]||[]):[],doc=list.find(x=>x[0]===lgDoc),none=lgQue==='por'&&lgDoc==='none';
     let paso3='',paso4='';
     if(P&&lgQue){
-      paso3=`<div class="bk-step lg-step"><span class="bk-sn">3. ¿Qué documento ${lgQue==='poi'?'tiene':'tiene para el domicilio'}?</span>${lgOps([...list.map(x=>[x[0],x[1]]),...(lgQue==='por'?[['none','No tiene ninguno','te digo cómo conseguirlo']]:[])],k=>k===lgDoc,'data-lgd')}</div>`;
+      const q3=`3. ¿Qué documento ${lgQue==='poi'?'tiene':'tiene para el domicilio'}?`;
+      paso3=lgEdit
+        ?`<div class="bk-step lg-step"><span class="bk-sn">${q3}</span><div class="lg-edl">${list.map((x,i)=>`<div class="lg-er${x[0]===lgDoc?' on':''}"><button type="button" class="lg-ern" data-lgd="${esc(x[0])}"><b>${esc(x[1])}</b><span class="lg-vb ${esc(x[2])}">${LG_V[x[2]]||''}</span></button>${lgTools('doc',i,list.length)}</div>`).join('')}
+          ${lgQue==='por'?`<div class="lg-er${none?' on':''}"><button type="button" class="lg-ern" data-lgd="none"><b>No tiene ninguno</b><small>cómo conseguirlo</small></button></div>`:''}${lgAdd('doc','Documento')}</div></div>`
+        :`<div class="bk-step lg-step"><span class="bk-sn">${q3}</span>${lgOps([...list.map(x=>[x[0],x[1]]),...(lgQue==='por'?[['none','No tiene ninguno','te digo cómo conseguirlo']]:[])],k=>k===lgDoc,'data-lgd')}</div>`;
       if(none)paso4=lgGetHTML(P);
       else if(doc){
-        const v=doc[2],cks=lgChecks();
-        const emp=v==='no'?null:lgEmpOf(lgPais,lgDoc);let n=4;
+        const v=LG_V[doc[2]]?doc[2]:'ask',cks=lgChecks();
+        const emp=v==='no'?null:(lgEmpOf(lgPais,lgDoc)||(lgEdit&&lgQue==='por'?[]:null));let n=4;
         paso4=`<div class="lg-v ${v}"><b>${LG_V[v]}</b>${doc[3]?`<span>${esc(doc[3])}</span>`:''}${v==='ask'?'<span>Preguntale a tu team leader antes de mandarlo.</span>':''}</div>`
           +(emp?lgEmpHTML(emp,doc,n++):'')
           +(v==='no'?'':`<div class="lg-chk"><span class="bk-sn">${n++}. Revisá antes de mandarlo</span>${cks.map(([k,l])=>`<label><input type="checkbox" data-lgc="${k}"${lgChk.has(k)?' checked':''}><span>${esc(l)}${k==='suyo'?'<small>Si está solo a nombre de otra persona (un familiar, el dueño de la casa), no sirve: pedile uno a su nombre.</small>':''}</span></label>`).join('')}
             <p class="lg-mm">¿Algún dato no coincide con el registro (nombre, dirección, fecha de nacimiento)? No lo mandes: avisale a tu team leader.</p><div class="lg-done" id="lgDone"></div></div>`);
       }
     }
-    body.innerHTML=`<section class="card bk-paso lg-paso"><div class="card-h"><h3>Paso a paso</h3>${lgPais?'<button type="button" class="btn sm" data-lgreset>Empezar de nuevo</button>':''}</div>
-      <div class="bk-step lg-step"><span class="bk-sn">1. País del cliente</span>${lgOps(LG_PAISES,k=>k===lgPais,'data-lgp')}</div>
+    const edBtn=lgEd()?`<button type="button" class="btn sm${lgEdit?' pri':''}" data-lga="mode" id="lgEdBtn">${lgEdit?'Listo':'Editar'}</button>`:'';
+    const paisEd=lgEdit?`<div class="lg-pe">${lgAdd('pais','País').replace('data-lga="add" data-t="pais"','data-lga="pais"')}${lgPais&&LG[lgPais]&&lgDb[lgPais]?'<button type="button" class="btn sm" data-lga="orig">Volver a lo original</button>':''}${lgPais&&!LG[lgPais]&&lgDb[lgPais]?'<button type="button" class="btn sm danger" data-lga="delpais">Borrar país</button>':''}</div>`:'';
+    body.innerHTML=`<section class="card bk-paso lg-paso${lgEdit?' lg-editing':''}"><div class="card-h"><h3>${lgEdit?'Editando':'Paso a paso'}</h3><span class="grow"></span>${edBtn}${lgPais&&!lgEdit?'<button type="button" class="btn sm" data-lgreset>Empezar de nuevo</button>':''}</div>
+      ${lgEdit?'<p class="lg-edh">Tocá ✎ para cambiar, ✕ para borrar y ▲▼ para ordenar. Se guarda solo, y lo ven todas las mesas.</p>':''}
+      <div class="bk-step lg-step"><span class="bk-sn">1. País del cliente</span>${lgOps(lgPaises(),k=>k===lgPais,'data-lgp')}${paisEd}</div>
       ${P?`<div class="bk-step lg-step"><span class="bk-sn">2. ¿Qué estás revisando?</span>${lgOps([['poi','Identidad (POI)','prueba quién es: cédula, pasaporte'],['por','Domicilio (POR)','prueba dónde vive: un recibo, el banco']],k=>k===lgQue,'data-lgq',' two')}</div>`:'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué documentos sirven.</p>'}
       ${paso3}${paso4}
-      ${P&&lgQue&&!doc&&!none?`<p class="p-sub bk-hint">${lgQue==='por'?`El comprobante tiene que ser de los últimos ${LG_MESES} meses, a nombre del cliente, con la dirección completa y la fecha a la vista.`:'Tiene que estar vigente, entero y nítido, con la foto y todas las caras.'}</p>`:''}
+      ${P&&lgQue&&!doc&&!none&&!lgEdit?`<p class="p-sub bk-hint">${lgQue==='por'?`El comprobante tiene que ser de los últimos ${LG_MESES} meses, a nombre del cliente, con la dirección completa y la fecha a la vista.`:'Tiene que estar vigente, entero y nítido, con la foto y todas las caras.'}</p>`:''}
     </section>`;
     reopen(body,opened);lgDone();
   },
 };
-function lgDone(){const el=$('#lgDone');if(!el)return;const n=lgChecks().length,ok=lgChk.size,doc=(LG[lgPais]?.[lgQue]||[]).find(x=>x[0]===lgDoc),ask=doc&&doc[2]==='ask';
+function lgDone(){const el=$('#lgDone');if(!el)return;const n=lgChecks().length,ok=lgChk.size,doc=(lgData(lgPais)?.[lgQue]||[]).find(x=>x[0]===lgDoc),ask=doc&&doc[2]==='ask';
   el.className='lg-done'+(ok>=n?(ask?' ask':' ok'):'');
   el.textContent=ok>=n?(ask?'Todo en orden, pero este documento preguntalo antes de mandarlo.':'✓ Listo: sirve.'):`Te ${n-ok===1?'falta revisar 1 cosa':'faltan revisar '+(n-ok)+' cosas'}.`}
 
