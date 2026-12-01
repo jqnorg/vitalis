@@ -115,7 +115,8 @@ const canEdit=f=>f&&(f.uid===me||isLeader());
 let botU=null;const isBot=uid=>!!botU&&uid===botU.id;
 function setMembers(list){botU=list.find(m=>m.bot)||null;members=list.filter(m=>!m.bot)}
 let mesaCh=null,crmPingAt=0;function mesaPing(ev){try{if(mesaCh)mesaCh.send({type:'broadcast',event:ev,payload:{}})}catch(e){}}
-const memberName=uid=>{if(isBot(uid))return botU.name;const m=members.find(x=>x.id===uid);return m?m.name:'—'};
+const memberName=uid=>{if(isBot(uid))return botU.name;const m=members.find(x=>x.id===uid)||oldPeople.find(x=>x.id===uid);return m?m.name:'—'};
+let oldPeople=[],oldTeams=[]; // el chat viejo de quien se cambió de mesa (chat_archive): la gente de esos chats y de qué mesa eran
 const S2F=r=>({_id:r.id,uid:r.user_id,n:r.n,date:r.date,time:r.time||'',id:r.client_id,country:r.country||'',name:'',aff:r.aff||'',camp:r.camp??'',
   amount:+r.amount,tx:r.tx||undefined,reg:r.reg||r.date,brand:r.brand||''});
 /* ---------- el piso: depósitos de las otras mesas (el dueño, 30/11/2026) ----------

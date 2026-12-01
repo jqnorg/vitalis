@@ -989,11 +989,43 @@ create policy pings_insert on public.pings for insert to authenticated
 drop policy if exists pings_delete on public.pings;
 create policy pings_delete on public.pings for delete to authenticated using (from_id = (select auth.uid()));
 
+-- El chat viejo de quien se cambió de mesa (el dueño, 1/12/2026: Melany Go pasó a Team Martín "con el chat viejo y todo"):
+-- chat_archive = de qué mesa y hasta cuándo. Lee los chats de esa mesa donde estaba (y el de toda la mesa) hasta esa hora; no escribe nada.
+-- as_user = su cuenta de esa mesa, si tiene una nueva (Melany: la vieja queda en Matías con sus ventas); sus mensajes de ahí son "míos".
+create table if not exists public.chat_archive (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  team_id uuid not null references public.teams(id) on delete cascade,
+  until timestamptz not null default now(),
+  primary key (user_id, team_id)
+);
+alter table public.chat_archive add column if not exists as_user uuid references public.profiles(id) on delete cascade;
+alter table public.chat_archive enable row level security;
+drop policy if exists chat_archive_own on public.chat_archive;
+create policy chat_archive_own on public.chat_archive for select to authenticated using (user_id = (select auth.uid()));
+revoke insert, update, delete on public.chat_archive from authenticated;
+create or replace function public.chat_old_until(cid uuid) returns timestamptz
+  language sql stable security definer set search_path = public as $$
+  select a.until from public.chats c join public.chat_archive a on a.team_id = c.team_id and a.user_id = auth.uid()
+   where c.id = cid and c.team_id is distinct from public.my_team()
+     and (c.kind = 'team' or exists (select 1 from public.chat_members m where m.chat_id = c.id and m.user_id = coalesce(a.as_user, auth.uid()))) $$;
+-- los nombres de la gente de esos chats (sin nada más) y de qué mesa eran
+create or replace function public.chat_archive_info() returns json
+  language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'teams', coalesce((select json_agg(json_build_object('id', t.id, 'name', t.name, 'until', a.until, 'as_user', a.as_user)) from public.chat_archive a join public.teams t on t.id = a.team_id where a.user_id = auth.uid()), '[]'::json),
+    'people', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'team_id', p.team_id, 'active', p.active)) from public.profiles p
+       where p.team_id in (select a.team_id from public.chat_archive a where a.user_id = auth.uid())
+          or p.id in (select m.user_id from public.chat_members m where public.chat_old_until(m.chat_id) is not null)), '[]'::json)) $$;
+revoke all on function public.chat_old_until(uuid) from public, anon;
+grant execute on function public.chat_old_until(uuid) to authenticated;
+revoke all on function public.chat_archive_info() from public, anon;
+grant execute on function public.chat_archive_info() to authenticated;
+
 -- chat: se lee y se escribe donde estás; grupos y privados se arman con las funciones de arriba
 drop policy if exists chats_read on public.chats;
-create policy chats_read on public.chats for select to authenticated using (team_id = (select public.my_team()) and public.in_chat(id));
+create policy chats_read on public.chats for select to authenticated using ((team_id = (select public.my_team()) and public.in_chat(id)) or public.chat_old_until(id) is not null);
 drop policy if exists chat_members_read on public.chat_members;
-create policy chat_members_read on public.chat_members for select to authenticated using (public.in_chat(chat_id));
+create policy chat_members_read on public.chat_members for select to authenticated using (public.in_chat(chat_id) or public.chat_old_until(chat_id) is not null);
 -- Quien entra a la mesa no ve el historial del chat (el dueño, 1/12/2026: Alejandro Ru pasó a la mesa): profiles.chat_since = desde cuándo ve mensajes.
 -- add_member lo pone en el momento de crear la cuenta; null = ve todo (la gente de siempre).
 alter table public.profiles add column if not exists chat_since timestamptz;
@@ -1001,7 +1033,7 @@ create or replace function public.chat_since() returns timestamptz
   language sql stable security definer set search_path = public as $$
   select coalesce((select p.chat_since from public.profiles p where p.id = auth.uid()), '-infinity'::timestamptz) $$;
 drop policy if exists messages_read on public.messages;
-create policy messages_read on public.messages for select to authenticated using (public.in_chat(chat_id) and created_at >= public.chat_since());
+create policy messages_read on public.messages for select to authenticated using ((public.in_chat(chat_id) and created_at >= public.chat_since()) or created_at < public.chat_old_until(chat_id));
 drop policy if exists messages_insert on public.messages;
 create policy messages_insert on public.messages for insert to authenticated with check (user_id = (select auth.uid()) and public.in_chat(chat_id));
 drop policy if exists ut_read on public.user_targets;
@@ -1012,7 +1044,7 @@ create policy ut_write on public.user_targets for all to authenticated
   using ((select public.my_role()) in ('admin','leader') and public.in_my_team(user_id))
   with check ((select public.my_role()) in ('admin','leader') and public.in_my_team(user_id));
 drop policy if exists reactions_read on public.message_reactions;
-create policy reactions_read on public.message_reactions for select to authenticated using (public.in_chat(chat_id));
+create policy reactions_read on public.message_reactions for select to authenticated using (public.in_chat(chat_id) or public.chat_old_until(chat_id) is not null);
 drop policy if exists reactions_insert on public.message_reactions;
 create policy reactions_insert on public.message_reactions for insert to authenticated with check (user_id = (select auth.uid()) and public.in_chat(chat_id));
 drop policy if exists reactions_delete on public.message_reactions;
@@ -1022,13 +1054,13 @@ create policy avatars_read on public.avatars for select to authenticated using (
 drop policy if exists avatars_own on public.avatars;
 create policy avatars_own on public.avatars for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 drop policy if exists files_read on public.chat_files;
-create policy files_read on public.chat_files for select to authenticated using (public.in_chat(chat_id));
+create policy files_read on public.chat_files for select to authenticated using (public.in_chat(chat_id) or public.chat_old_until(chat_id) is not null);
 drop policy if exists files_insert on public.chat_files;
 create policy files_insert on public.chat_files for insert to authenticated with check (user_id = (select auth.uid()) and public.in_chat(chat_id));
 drop policy if exists files_delete on public.chat_files;
 create policy files_delete on public.chat_files for delete to authenticated using (user_id = (select auth.uid()));
 drop policy if exists cards_read on public.chat_cards;
-create policy cards_read on public.chat_cards for select to authenticated using (public.in_chat(chat_id));
+create policy cards_read on public.chat_cards for select to authenticated using (public.in_chat(chat_id) or public.chat_old_until(chat_id) is not null);
 drop policy if exists cards_insert on public.chat_cards;
 create policy cards_insert on public.chat_cards for insert to authenticated with check (user_id = (select auth.uid()) and public.in_chat(chat_id));
 drop policy if exists cards_delete on public.chat_cards;

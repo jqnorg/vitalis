@@ -287,6 +287,33 @@ ok(r.rows.length === 1, 'B lo ve');
   ok(r.rows.length === 1, 'desde su chat_since sí ve los mensajes');
   await db.query("update public.profiles set chat_since = now() where id = $1", [NU.id]);
 }
+// el chat viejo de quien se cambió de mesa (1/12/2026): chat_archive → lee lo de su mesa anterior hasta ese momento, no escribe
+{
+  const FU = (await db.query("select id, team_id from public.profiles where name = 'Nuevo Ag'")).rows[0];
+  const OT = (await db.query("insert into public.teams (name, slug, invite_code) values ('Otra mesa', 'otra', 'OTRA01X') returning id")).rows[0].id;
+  await db.query('update public.profiles set team_id = $2 where id = $1', [FU.id, OT]);
+  r = await as(FU.id, 'select body from public.messages where chat_id = $1', [TC]);
+  ok(r.rows.length === 0, 'el que se fue de la mesa ya no lee su chat');
+  await db.query("insert into public.chat_archive (user_id, team_id, until) values ($1, $2, now() + interval '1 second')", [FU.id, FU.team_id]);
+  await db.query("update public.profiles set chat_since = null where id = $1", [FU.id]);
+  r = await as(FU.id, 'select id, kind from public.chats where id = $1', [TC]);
+  ok(r.rows.length === 1, 'con el chat viejo ve el chat de su mesa anterior');
+  r = await as(FU.id, 'select body from public.messages where chat_id = $1', [TC]);
+  ok(r.rows.length >= 1, 'y lo que se escribió hasta que se fue');
+  r = await say(FU.id, TC, 'sigo acá?');
+  ok(!!r.error, 'pero no escribe');
+  r = await as(FU.id, 'select public.chat_archive_info() j', []);
+  ok(!r.error && String(JSON.stringify(r.rows[0].j)).includes('Otra') === false && JSON.stringify(r.rows[0].j).includes(A), 'sabe los nombres de la gente de ese chat');
+  await new Promise((res) => setTimeout(res, 1100));
+  await say(A, TC, 'después de que se fue');
+  r = await as(FU.id, 'select body from public.messages where chat_id = $1', [TC]);
+  ok(!r.rows.some((x) => x.body === 'después de que se fue'), 'lo nuevo no lo ve');
+  r = await as(FU.id, 'insert into public.chat_archive (user_id, team_id) values ($1, $2)', [FU.id, OT]);
+  ok(!!r.error, 'nadie se pone un chat viejo solo');
+  await db.query('delete from public.chat_archive where user_id = $1', [FU.id]);
+  await db.query('update public.profiles set team_id = $2, chat_since = now() where id = $1', [FU.id, FU.team_id]);
+  await db.query("delete from public.teams where id = $1", [OT]);
+}
 r = await say(B, TC, '   ');
 ok(!!r.error, 'no se mandan mensajes vacíos');
 r = await as(B, 'insert into public.messages (chat_id, user_id, body) values ($1, $2, $3)', [TC, A, 'soy A']);
