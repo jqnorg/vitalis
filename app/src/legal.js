@@ -200,16 +200,17 @@ const lgOps=(items,on,attr,cls='')=>`<div class="lg-ops${cls}">${items.map(([k,l
 // ---- Editar (el dueño, 1/12/2026: "necesito tener la capacidad de modificar la información para no pedirte todo cambio") ----
 // Lo editado de cada país va en legal_info (legal_set); sin fila, lo que trae el código (LG + LG_EMP). Editan admin y team leader, como Banking,
 // y es de todas las mesas. lgEdit = el modo editar (botón Editar / Listo arriba del paso a paso).
-let lgDb={},lgDbAt=0,lgEdit=false;
-const lgEd=()=>bkEd();
+let lgDb={},lgDbAt=0,lgEdit=false,lgDbOk=false; // lgDbOk: la tabla legal_info existe (sin la migración, no se ofrece editar)
+const lgEd=()=>lgDbOk&&bkEd();
 const lgBase=p=>LG[p]?{poi:LG[p].poi,por:LG[p].por,get:LG[p].get||[],emp:(typeof LG_EMP!=='undefined'&&LG_EMP[p])||{}}:null;
 const lgData=p=>p?(lgDb[p]||lgBase(p)):null;
 function lgPaises(){const l=LG_PAISES.filter(x=>x[0]!=='Otro');for(const p of Object.keys(lgDb))if(!LG[p])l.push([p,p]);return [...l,['Otro','Otro país']]}
 async function lgLoad(force){
   if(!sb||(!force&&Date.now()-lgDbAt<5*60e3))return;lgDbAt=Date.now();
-  const rows=await QN(sb.from('legal_info').select('pais,data'));if(!rows)return;
+  const rows=await QN(sb.from('legal_info').select('pais,data'));if(!rows){if(lgDbOk){lgDbOk=false;if(cur==='legal')V.legal.render({})}return}
+  const was=lgDbOk;lgDbOk=true;
   const n={};for(const r of rows)if(r.data&&typeof r.data==='object')n[r.pais]=r.data;
-  const ch=JSON.stringify(n)!==JSON.stringify(lgDb);lgDb=n;if(ch&&cur==='legal')V.legal.render({});
+  const ch=!was||JSON.stringify(n)!==JSON.stringify(lgDb);lgDb=n;if(ch&&cur==='legal')V.legal.render({});
 }
 async function lgSave(p,d){
   try{await Q(sb.rpc('legal_set',{p,d}))}catch(e){toast('No se pudo guardar: '+esc(e.message||String(e)),'err');return false}

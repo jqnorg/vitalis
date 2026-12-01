@@ -5,6 +5,27 @@
    "Nequi · Panamá" conviven. Editan admin y team leader; la mesa mira. Una falla avisa a todos (urgente) y la vuelta, normal. */
 const PAISES=['Colombia','México','Chile','Panamá','Guatemala','Costa Rica','Perú']; // los países donde trabaja la mesa
 let bk={ok:null,procs:[],methods:[],banks:[],inc:[],files:[],at:0,busy:null},bkPais='',bkQ='',bkTipo='',bkWay=''; // bkWay: '' · 'efectivo' · 'otro' (otro banco) · id de un banco
+let bkHow='',bkBank=''; // el paso a paso del agente: cómo paga ('' · 'efectivo' · 'banco') y qué banco tiene (id de banks · 'n:<nombre>' de la lista · 'otro')
+// los bancos de cada país (el dueño, 1/12/2026: "falta la pregunta de ¿qué banco tiene? y un listado de bancos por país"): de mayor a menor, con las billeteras
+// donde la gente tiene la plata. [nombre, otros nombres con los que puede estar cargado en Bancos]. Uno que el admin armó en Bancos usa su orden y sus pasos;
+// uno sin armar muestra todo lo digital (como "otro banco"). Scotiabank pasó a Davivienda en Colombia y Panamá y a Davibank en Costa Rica (diciembre 2025).
+const BK_BANCOS={
+  Colombia:['Bancolombia',['Davivienda (ex Scotiabank)',['Davivienda','Davibank','Scotiabank Colpatria','Colpatria','Scotiabank']],'Banco de Bogotá',['BBVA',['BBVA Colombia']],'Banco de Occidente','Banco Popular','AV Villas','Banco Caja Social','Banco Agrario','Itaú','Banco Falabella',['GNB Sudameris',['Sudameris']],'Banco Pichincha','Nequi','Daviplata',['Nu',['Nubank']],['Lulo Bank',['Lulo']]],
+  México:[['BBVA',['BBVA México','Bancomer']],'Banorte','Santander',['Banamex',['Citibanamex']],'HSBC','Scotiabank','Inbursa','Banco Azteca','BanCoppel','Banregio','Afirme','Hey Banco',['Nu',['Nubank']],'Mercado Pago',['Spin by OXXO',['Spin']]],
+  Chile:[['BancoEstado',['Banco Estado']],['Banco de Chile',['Banco Edwards','Edwards']],'Santander','Bci','Scotiabank','Itaú','Banco Falabella','Banco Ripley','BICE','Security','Consorcio','Banco Internacional','Coopeuch','MACH','Tenpo','Mercado Pago'],
+  Panamá:['Banco General',['Banco Nacional',['Banco Nacional de Panamá','BNP']],'Banistmo','BAC',['Caja de Ahorros',['La Caja de Ahorros']],'Global Bank',['Davivienda (ex Scotiabank)',['Davivienda','Scotiabank']],'Banesco','Multibank','Credicorp Bank','St. Georges Bank','Banco Azteca'],
+  Guatemala:['Banco Industrial','Banrural',['G&T Continental',['G&T','GyT Continental']],['BAM',['Banco Agromercantil']],'BAC','Banco Promerica','Bantrab','Interbanco','Ficohsa','Banco Azteca','Banco Inmobiliario','Vivibanco'],
+  'Costa Rica':[['Banco Nacional',['Banco Nacional de Costa Rica','BN']],['Banco de Costa Rica (BCR)',['Banco de Costa Rica','BCR']],'BAC','Banco Popular',['Davibank (ex Scotiabank)',['Davibank','Scotiabank']],'Davivienda','Promerica','Lafise','Banco Cathay','Banco BCT'],
+  Perú:[['BCP',['Banco de Crédito','Banco de Crédito del Perú']],'Interbank',['BBVA',['BBVA Perú']],'Scotiabank','BanBif','Banco Pichincha','Banco de la Nación','Mibanco','Banco Falabella','Banco Ripley','Caja Arequipa','Caja Huancayo','Yape'],
+};
+const bkN=s=>norm(s).replace(/\s*\(.*\)\s*$/,'').replace(/^banco (de (la )?)?/,'').replace(/\s+/g,' ').trim();
+function bkBankList(pais){ // la lista del país, con el banco de Bancos que corresponde a cada uno; los de Bancos que no están en la lista, al final
+  const db=banksIn(pais),used=new Set(),out=[];
+  for(const x of BK_BANCOS[pais]||[]){const [n,al]=Array.isArray(x)?x:[x,[]],keys=[n,...al].map(bkN);
+    const b=db.find(y=>!used.has(y.id)&&keys.includes(bkN(y.name)));if(b)used.add(b.id);out.push({k:b?b.id:'n:'+n,name:n,b})}
+  for(const b of db)if(!used.has(b.id))out.push({k:b.id,name:b.name,b});
+  return out;
+}
 const KINDS={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta'};
 const kindGuess=n=>/transf|spei|pse|khipu|wire|nequi|daviplata|yape|plin/i.test(n)?'transferencia':/tarjeta|card|cr[eé]dito|d[eé]bito|visa|master/i.test(n)?'tarjeta':/efectivo|boleto|cash|oxxo|efecty|baloto|pagoefectivo|servipag/i.test(n)?'efectivo':null;
 const kindOkFor=(tipo,k)=>!tipo||(tipo==='digital'?k==='transferencia'||k==='tarjeta':k===tipo);
@@ -173,21 +194,29 @@ const bkStatus=body=>{if(bk.ok===false){body.innerHTML=bkEmpty('Banking se activ
 V.banking={
   build(){
     $('#bkBody').addEventListener('click',e=>{
-      const pa=e.target.closest('[data-bkp]');if(pa){bkPais=pa.dataset.bkp;bkWay='';bkTipo='';this.render({});return} // 1: el país
-      const w=e.target.closest('[data-bkw]');if(w){bkWay=w.dataset.bkw;bkTipo=bkWay==='efectivo'?'efectivo':bkWay?'digital':'';this.render({});return} // 2: efectivo o el banco
+      const pa=e.target.closest('[data-bkp]');if(pa){bkPais=pa.dataset.bkp;bkWay='';bkTipo='';bkHow='';bkBank='';this.render({});return} // 1: el país
+      const h=e.target.closest('[data-bkw]');if(h){bkHow=h.dataset.bkw;bkBank='';bkWay=bkHow==='efectivo'?'efectivo':'';bkTipo=bkHow==='efectivo'?'efectivo':'';this.render({});return} // 2: en efectivo o desde su banco
+      const bb=e.target.closest('[data-bkb]');if(bb){bkBank=bb.dataset.bkb;bkWay=/^n:|^otro$/.test(bkBank)?'otro':bkBank;bkTipo='digital';this.render({});return} // 3: qué banco tiene
+      const arm=e.target.closest('[data-bkarm]');if(arm)return bankModal(null,{name:arm.dataset.bkarm,country:bkPais});
       const v=e.target.closest('[data-bkimg]');if(v)return bkLightbox(v.dataset.bkimg);
     });
   },
   render(){
     bkLoad();const body=$('#bkBody');if(!bkStatus(body))return;
-    const bkn=bkPais?banksIn(bkPais):[],bsel=bkWay&&bkWay!=='efectivo'&&bkWay!=='otro'?bk.banks.find(b=>b.id===bkWay):null;
+    if(bkWay==='efectivo')bkHow='efectivo';else if(bkWay){bkHow='banco';if(bkWay!=='otro')bkBank=bkWay;else if(!bkBank||!/^n:|^otro$/.test(bkBank))bkBank='otro'} // bkWay manda (lo ponen también otras secciones y las pruebas)
+    const list=bkPais&&bkHow==='banco'?bkBankList(bkPais):[];
+    if(/^n:/.test(bkBank)){const hit=list.find(x=>x.b&&x.name===bkBank.slice(2));if(hit){bkBank=hit.k;bkWay=hit.k}} // lo acaban de armar en Bancos
+    if(bkBank&&bkBank!=='otro'&&!/^n:/.test(bkBank)&&!list.some(x=>x.k===bkBank)&&bkHow==='banco'){const b=bk.banks.find(x=>x.id===bkBank);if(b)list.push({k:b.id,name:b.name,b})}
+    const pick=list.find(x=>x.k===bkBank),bsel=pick&&pick.b||null;
     const opts=bkPais&&bkWay?bkRecom(bkPais,bkWay).map((o,i)=>({...o,n:o.falla?0:i+1})):[];
-    const opened=openKeys(body);
+    const opened=openKeys(body),nOf=bkHow==='banco'?4:3;
     body.innerHTML=`<section class="card bk-paso"><div class="card-h"><h3>¿Cómo paga el cliente?</h3></div>
       ${bkSeg('1. País',PAISES.map(p=>[p,p]),k=>k===bkPais,'data-bkp')}
-      ${bkPais?bkSeg('2. Paga con',[['efectivo','Efectivo'],...bkn.map(b=>[b.id,b.name]),['otro','Otro banco']],k=>k===bkWay,'data-bkw'):''}
+      ${bkPais?bkSeg('2. ¿Cómo paga?',[['efectivo','En efectivo'],['banco','Desde su banco']],k=>k===bkHow,'data-bkw'):''}
+      ${bkHow==='banco'?bkSeg('3. ¿Qué banco tiene?',[...list.map(x=>[x.k,x.name]),['otro','Otro banco']],k=>k===bkBank,'data-bkb'):''}
+      ${pick&&!pick.b&&bkEd()?`<p class="p-sub bk-hint">Para ${esc(pick.name)} todavía no armaste qué ofrecer: se ve todo lo digital. <button type="button" class="btn sm" data-bkarm="${esc(pick.name)}">Armar ${esc(pick.name)}</button></p>`:''}
       ${bsel?`<details class="bk-bsteps" data-k="bsteps"><summary>Cómo pagar con ${esc(bsel.name)}</summary>${(bsel.steps||[]).length?`<ol class="bk-steps">${bsel.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:'<p class="dim">Sin pasos cargados.</p>'}${bsel.notes?`<p class="bk-notes">${esc(bsel.notes)}</p>`:''}</details>`:''}
-      ${bkPais&&bkWay?`<div class="bk-opts"><span class="bk-sn">3. Ofrecele, en este orden${opts.some(o=>o.falla)?' <small class="dim">· lo que falla va último, sin número</small>':''}</span>${opts.length?opts.map(bkOptHTML).join(''):`<div class="p-empty" style="padding:8px 0">No hay ${bkWay==='efectivo'?'efectivo':'pago digital'} cargado para ${esc(bkPais)}.${bkEd()?' Cargalo en Procesadores.':''}</div>`}</div>`:bkPais?'':'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué ofrecerle.</p>'}</section>`;
+      ${bkPais&&bkWay?`<div class="bk-opts"><span class="bk-sn">${nOf}. Ofrecele, en este orden${opts.some(o=>o.falla)?' <small class="dim">· lo que falla va último, sin número</small>':''}</span>${opts.length?opts.map(bkOptHTML).join(''):`<div class="p-empty" style="padding:8px 0">No hay ${bkWay==='efectivo'?'efectivo':'pago digital'} cargado para ${esc(bkPais)}.${bkEd()?' Cargalo en Procesadores.':''}</div>`}</div>`:bkPais?'':'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué ofrecerle.</p>'}</section>`;
     reopen(body,opened);bkHydrate(body);
   },
 };
@@ -282,7 +311,7 @@ V.bkbancos={
       const mv=e.target.closest('[data-bkmv]');if(mv){bkOrdMove(mv.closest('.bk-ord').dataset.i|0,mv.dataset.bkmv,mv.closest('[data-lst]').dataset.lst);return}
       const sv=e.target.closest('[data-bkordsave]');if(sv){bkOrdSave();return}
       const b=e.target.closest('[data-bka]');if(!b)return;const a=b.dataset.bka,id=b.dataset.id;
-      if(a==='badd')return bankModal(null);
+      if(a==='badd')return bankModal(null,b.dataset.name?{name:b.dataset.name,country:bkPais}:null);
       if(a==='bank')return bankView(bk.banks.find(x=>x.id===id));
       if(a==='bankEd')return bankModal(bk.banks.find(x=>x.id===id));
       if(a==='orden'){bkOrdB=bkOrdB===id?'':id;bkOrd=null;bkbDraw();return}
@@ -299,6 +328,7 @@ function bkbDraw(){
     ${ed&&bkOrdB===b.id?bkOrdHTML(b):''}</section>`;
   body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${esc(p)}</button>`).join('')}</div><span class="grow"></span>
       ${ed?`<span class="p-sub bk-hint">Con "Ordenar" elegís qué ofrecer a un cliente de ese banco, de mejor a peor</span><button type="button" class="btn pri" data-bka="badd">+ Banco</button>`:''}</div>
+    ${ed&&bkPais?(()=>{const sa=bkBankList(bkPais).filter(x=>!x.b);return sa.length?`<section class="card bk-sinarmar"><div class="card-h"><h3>Sin armar en ${esc(bkPais)}</h3><span class="p-sub">el agente los ve en "¿qué banco tiene?" con todo lo digital; tocá uno para armarlo</span></div><div class="bk-chips">${sa.map(x=>`<button type="button" class="btn sm" data-bka="badd" data-name="${esc(x.name)}">+ ${esc(x.name)}</button>`).join('')}</div></section>`:''})():''}
     ${banks.length?banks.map(bRow).join(''):bkEmpty(bk.banks.length?'Ningún banco en ese país.':ed?'Cargá un banco con sus pasos con "+ Banco".':'Todavía no hay bancos cargados.')}`;
   bkHydrate(body);
 }
@@ -382,11 +412,11 @@ function reportModal(pid,falla,mid0){ // una falla o una vuelta: todo el procesa
       const t=`<b>${esc((ids.length>1?procName(p)+' · '+ids.map(id=>(methOf(id)||{}).name||'?').join(', '):bkName(pid,ids[0]||null))+(ids.length?'':enTxt(cs)))}</b>`;
       if(falla)await api._up();await bkLoad(true);toast(falla?`Avisé a la mesa que ${t} falla.`:`Avisé que ${t} volvió a andar.`)}}]});
 }
-function bankModal(b){
+function bankModal(b,pre){ // pre: {name, country} para armar uno de la lista del país (BK_BANCOS)
   if(!bkEd())return;
-  let savedId=b&&b.id;
-  modal({title:b?'Editar banco':'Nuevo banco',wide:true,body:`<label class="fld"><span>Banco</span><input id="bbN" maxlength="80" value="${esc(b&&b.name||'')}" placeholder="Ej.: Falabella" autofocus></label>
-    <div class="fld"><span>País</span>${segPick('pais',[...PAISES.map(c=>[c,c]),['','Todos']],b?b.country:(bkPais||''))}</div>
+  let savedId=b&&b.id;const v=b||pre||null;
+  modal({title:b?'Editar banco':'Nuevo banco',wide:true,body:`<label class="fld"><span>Banco</span><input id="bbN" maxlength="80" value="${esc(v&&v.name||'')}" placeholder="Ej.: Falabella" autofocus></label>
+    <div class="fld"><span>País</span>${segPick('pais',[...PAISES.map(c=>[c,c]),['','Todos']],v?v.country||'':(bkPais||''))}</div>
     <label class="fld"><span>Pasos para pagar con este banco <small class="dim">(uno por línea)</small></span><textarea id="bbS" rows="5" maxlength="4000" placeholder="1. Pedile que pague con tarjeta de crédito&#10;2. …">${esc((b&&b.steps||[]).join('\n'))}</textarea></label>
     ${b?`<p class="note">Qué conviene ofrecer con este banco se elige con <b>Ordenar</b>, en su tarjeta.</p>`:''}
     <label class="fld"><span>Notas</span><textarea id="bbNo" rows="3" maxlength="4000">${esc(b&&b.notes||'')}</textarea></label>
