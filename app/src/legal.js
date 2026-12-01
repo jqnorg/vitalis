@@ -1,6 +1,6 @@
 /* ============ Legalizar la cuenta: qué POI y POR sirven (el dueño, 1/12/2026) ============
    Un paso a paso como "¿cómo paga el cliente?" de banking: país → identidad o domicilio → qué documento tiene →
-   sirve / preguntá antes / no sirve, lo que hay que revisar (con casillas) y el mensaje para el cliente.
+   sirve / preguntá antes / no sirve y lo que hay que revisar (con casillas). Sin mensajes para el cliente (el dueño, 1/12/2026).
    Si no tiene comprobante de domicilio: cómo conseguirlo, del más fácil al más difícil.
    Qué sirve en cada país sale de la referencia KYC de la empresa ("POI y POR — Referencia rápida", 18/09/2026, que mandó el dueño el 1/12/2026):
    México, Colombia, Chile, Brasil, Perú, Costa Rica y Guatemala. El POR, de los últimos 3 meses (el dueño); solo a nombre de otra persona, no sirve;
@@ -36,18 +36,12 @@ const LG={
       ['alq','Contrato de arriendo','ok','A su nombre, con la dirección completa y vigente.'],
       ['lic','Licencia de conducir (con la dirección)','ok','Solo si está vigente y muestra la dirección completa, la misma del registro. Si no muestra la dirección, no sirve. Y no puede ser el mismo documento que mandó de identidad.'],
     ],
-    ej:'un recibo de luz, agua o gas, o el extracto de tu banco',
     get:[
-      {t:'Bajar el recibo de luz, agua o gas',d:'Gratis y en el momento.',go:'luz',steps:['Que entre a la página o la app de la empresa (la de la luz, el agua o el gas).','Con el número de cuenta o de contrato (está en cualquier recibo viejo) busca la factura del último mes.','La descarga en PDF y te la manda tal cual.'],
-        msg:'Puedes descargar tu último recibo de luz, agua o gas en la página o la app de la empresa, con el número de cuenta que aparece en cualquier recibo anterior. Mándamelo en PDF tal cual lo descargas.'},
-      {t:'Bajar la factura del celular',go:'cel',d:'Solo si tiene plan (pospago). Gratis, desde la app del operador.',steps:['En la app de su operador (Mi Claro, Mi Tigo, Mi Movistar, Mi WOM), que busque la factura.','La descarga en PDF y te la manda tal cual.'],
-        msg:'Si tienes un plan de celular (no recargas), puedes descargar tu última factura en la app de tu operador (Mi Claro, Mi Tigo, Mi Movistar o Mi WOM). Mándamela en PDF tal cual la descargas.'},
-      {t:'Bajar el extracto del banco',go:'banco',d:'Gratis, desde la app del banco.',steps:['En la app o la web del banco, que busque "extractos".','Descarga el del último mes en PDF. Tiene que tener su nombre y su dirección.'],
-        msg:'Puedes descargar el extracto del último mes desde la app o la web de tu banco, en la sección de extractos. Mándamelo en PDF; tiene que tener tu nombre y tu dirección.'},
-      {t:'Bajar la copia del RUT',go:'rut',d:'Gratis, si está inscrito en la DIAN.',link:['https://www.dian.gov.co','dian.gov.co'],steps:['Entra a dian.gov.co con su cédula y su contraseña, o en la APP DIAN.','Descarga la copia del RUT. Es gratis: si alguien le cobra, es una estafa.','Revisá que la dirección sea la de hoy. La fecha de generación va abajo a la derecha.'],
-        msg:'Si estás inscrito en la DIAN, puedes descargar gratis la copia de tu RUT en dian.gov.co (con tu cédula y tu contraseña) o en la APP DIAN. Revisa que tenga tu dirección actual y mándamelo en PDF.'},
-      {t:'Pedir el certificado de residencia',go:'cert',d:'En Bogotá es gratis y por internet.',link:['https://www.gobiernobogota.gov.co','gobiernobogota.gov.co'],steps:['Bogotá: se pide en línea en gobiernobogota.gov.co y llega al correo en 24 horas como máximo.','Medellín: en el portal de la Alcaldía de Medellín, trámite "Certificado de residencia".','Otra ciudad: en la alcaldía. Puede tardar hasta 15 días.'],
-        msg:'Puedes pedir un certificado de residencia en tu alcaldía. En Bogotá es gratis y se pide en línea en gobiernobogota.gov.co: llega a tu correo en menos de 24 horas.'},
+      {t:'Bajar el recibo de luz, agua o gas',d:'Gratis y en el momento.',go:'luz',steps:['Que entre a la página o la app de la empresa (la de la luz, el agua o el gas).','Con el número de cuenta o de contrato (está en cualquier recibo viejo) busca la factura del último mes.','La descarga en PDF y te la manda tal cual.']},
+      {t:'Bajar la factura del celular',go:'cel',d:'Solo si tiene plan (pospago). Gratis, desde la app del operador.',steps:['En la app de su operador (Mi Claro, Mi Tigo, Mi Movistar, Mi WOM), que busque la factura.','La descarga en PDF y te la manda tal cual.']},
+      {t:'Bajar el extracto del banco',go:'banco',d:'Gratis, desde la app del banco.',steps:['En la app o la web del banco, que busque "extractos".','Descarga el del último mes en PDF. Tiene que tener su nombre y su dirección.']},
+      {t:'Bajar la copia del RUT',go:'rut',d:'Gratis, si está inscrito en la DIAN.',link:['https://www.dian.gov.co','dian.gov.co'],steps:['Entra a dian.gov.co con su cédula y su contraseña, o en la APP DIAN.','Descarga la copia del RUT. Es gratis: si alguien le cobra, es una estafa.','Revisá que la dirección sea la de hoy. La fecha de generación va abajo a la derecha.']},
+      {t:'Pedir el certificado de residencia',go:'cert',d:'En Bogotá es gratis y por internet.',link:['https://www.gobiernobogota.gov.co','gobiernobogota.gov.co'],steps:['Bogotá: se pide en línea en gobiernobogota.gov.co y llega al correo en 24 horas como máximo.','Medellín: en el portal de la Alcaldía de Medellín, trámite "Certificado de residencia".','Otra ciudad: en la alcaldía. Puede tardar hasta 15 días.']},
     ],
   },
   México:{
@@ -75,16 +69,11 @@ const LG={
       ['lic','Licencia de conducir (con la dirección)','ok','Solo si está vigente y muestra la dirección completa, la misma del registro. Si no muestra la dirección, no sirve. Y no puede ser el mismo documento que mandó de identidad.'],
       ['inedom','La INE (trae el domicilio)','no','La INE no está en la lista de comprobantes de domicilio: hace falta otro documento.'],
     ],
-    ej:'tu recibo de luz de la CFE, el de agua o el estado de cuenta de tu banco',
     get:[
-      {t:'Bajar el recibo de luz de la CFE',go:'luz',d:'Gratis y sin registrarse.',link:['https://www.cfe.mx','cfe.mx'],steps:['En cfe.mx, "consulta tu recibo" (no hace falta registrarse), o en la app CFE Contigo.','Pone el nombre del titular tal cual está en el recibo, el número de servicio (12 dígitos, arriba en el recibo), lada y teléfono, y un correo.','Descarga el recibo en PDF.','¿No tiene el número de servicio? Está en cualquier recibo viejo; algunos medidores lo tienen en una etiqueta; si no, se lo dan en una oficina de la CFE con su identificación.'],
-        msg:'Puedes descargar gratis tu recibo de luz en cfe.mx, en "Consulta tu recibo", sin registrarte: pones el nombre del titular como aparece en el recibo, el número de servicio de 12 dígitos, tu teléfono y tu correo, y lo descargas en PDF. Mándamelo tal cual.'},
-      {t:'Bajar la factura del celular',d:'Si tiene plan (no recargas): Telcel, AT&T o Movistar.',go:'cel',steps:['Entra a la app o la web de su compañía (Mi Telcel, Mi AT&T o Mi Movistar) con su número y su contraseña.','En la sección de facturas, descarga la del último mes en PDF.'],
-        msg:'Si tienes plan, puedes descargar tu factura del celular en la app o la web de tu compañía (Mi Telcel, Mi AT&T o Mi Movistar): entras con tu número y tu contraseña, vas a facturas y descargas la del último mes en PDF. Mándamela tal cual.'},
-      {t:'Bajar la constancia de situación fiscal',go:'csf',d:'Gratis, si tiene RFC.',link:['https://www.sat.gob.mx','sat.gob.mx'],steps:['En sat.gob.mx, "genera tu constancia de situación fiscal", con su RFC y su contraseña o e.firma. También en la app SAT Móvil.','Revisá que el domicilio fiscal sea donde vive.'],
-        msg:'Si tienes RFC, puedes descargar gratis tu constancia de situación fiscal en sat.gob.mx o en la app SAT Móvil, con tu RFC y tu contraseña. Revisa que el domicilio sea donde vives y mándamela en PDF.'},
-      {t:'Bajar el estado de cuenta del banco',go:'banco',d:'Gratis, desde la app del banco.',steps:['En la app o la banca en línea, que busque "estados de cuenta".','Descarga el del último mes en PDF. Tiene que tener su nombre y su dirección.'],
-        msg:'Puedes descargar el estado de cuenta del último mes desde la app o la banca en línea de tu banco. Mándamelo en PDF; tiene que tener tu nombre y tu dirección.'},
+      {t:'Bajar el recibo de luz de la CFE',go:'luz',d:'Gratis y sin registrarse.',link:['https://www.cfe.mx','cfe.mx'],steps:['En cfe.mx, "consulta tu recibo" (no hace falta registrarse), o en la app CFE Contigo.','Pone el nombre del titular tal cual está en el recibo, el número de servicio (12 dígitos, arriba en el recibo), lada y teléfono, y un correo.','Descarga el recibo en PDF.','¿No tiene el número de servicio? Está en cualquier recibo viejo; algunos medidores lo tienen en una etiqueta; si no, se lo dan en una oficina de la CFE con su identificación.']},
+      {t:'Bajar la factura del celular',d:'Si tiene plan (no recargas): Telcel, AT&T o Movistar.',go:'cel',steps:['Entra a la app o la web de su compañía (Mi Telcel, Mi AT&T o Mi Movistar) con su número y su contraseña.','En la sección de facturas, descarga la del último mes en PDF.']},
+      {t:'Bajar la constancia de situación fiscal',go:'csf',d:'Gratis, si tiene RFC.',link:['https://www.sat.gob.mx','sat.gob.mx'],steps:['En sat.gob.mx, "genera tu constancia de situación fiscal", con su RFC y su contraseña o e.firma. También en la app SAT Móvil.','Revisá que el domicilio fiscal sea donde vive.']},
+      {t:'Bajar el estado de cuenta del banco',go:'banco',d:'Gratis, desde la app del banco.',steps:['En la app o la banca en línea, que busque "estados de cuenta".','Descarga el del último mes en PDF. Tiene que tener su nombre y su dirección.']},
     ],
   },
   Chile:{
@@ -109,22 +98,15 @@ const LG={
       ['lic','Licencia de conducir (con la dirección)','ok','Solo si está vigente y muestra la dirección completa, la misma del registro. Si no muestra la dirección, no sirve. Y no puede ser el mismo documento que mandó de identidad.'],
       ['alq','Contrato de arriendo','no','En Chile el contrato de arriendo no está en la lista: pedile una cuenta de luz, agua o gas.'],
     ],
-    ej:'una cuenta de luz, agua o gas, o la cartola de tu banco',
     get:[
-      {t:'Bajar la cuenta de luz, agua o gas',go:'luz',d:'Gratis, desde la sucursal virtual de la empresa.',steps:['En la página o la app de la empresa (la sucursal virtual), con el número de cliente que está en cualquier boleta.','Descarga la boleta del último mes en PDF.'],
-        msg:'Puedes descargar tu última cuenta de luz, agua o gas en la sucursal virtual de la empresa, con el número de cliente que aparece en cualquier boleta. Mándamela en PDF tal cual la descargas.'},
-      {t:'Bajar la boleta del celular',go:'cel',d:'Solo si tiene plan. Gratis, desde la app del operador.',steps:['En la app de su operador (Entel, Mi Movistar, Mi Claro, Mi WOM), que busque sus boletas.','La descarga en PDF y te la manda tal cual.'],
-        msg:'Si tienes un plan de celular (no prepago), puedes descargar tu última boleta en la app de tu operador (Entel, Movistar, Claro o WOM). Mándamela en PDF tal cual la descargas.'},
-      {t:'Bajar la Cartola Hogar',go:'rsh',d:'Gratis con ClaveÚnica, si está en el Registro Social de Hogares.',link:['https://www.registrosocial.gob.cl','registrosocial.gob.cl'],steps:['Entra a registrosocial.gob.cl (o a la Ventanilla Única Social) con su RUN y su ClaveÚnica.','"Obtener cartola" y la descarga en PDF: trae la dirección del hogar.','Si no está en el Registro Social de Hogares, no sirve para hoy: inscribirse tarda.'],
-        msg:'Si estás en el Registro Social de Hogares, puedes descargar gratis tu Cartola Hogar en registrosocial.gob.cl con tu ClaveÚnica, en "Obtener cartola". Mándamela en PDF.'},
-      {t:'Bajar la cartola del banco',go:'banco',d:'Gratis, desde la app del banco.',steps:['En la app o la web del banco, que busque "cartolas".','Descarga la del último mes en PDF. Tiene que tener su nombre y su dirección.'],
-        msg:'Puedes descargar la cartola del último mes desde la app o la web de tu banco. Mándamela en PDF; tiene que tener tu nombre y tu dirección.'},
-      {t:'Pedir el certificado de residencia',go:'cert',d:'No es por internet. Cuesta entre $1.000 y $4.000.',steps:['Lo da la junta de vecinos de su barrio o la unión comunal.','Una declaración jurada de domicilio de notaría no es un certificado: preguntale a tu team leader antes.','Carabineros y ChileAtiende no lo dan.'],
-        msg:'Puedes pedir un certificado de residencia en la junta de vecinos de tu barrio. Cuesta poco (entre $1.000 y $4.000) y lo entregan en el momento o en pocos días.'},
+      {t:'Bajar la cuenta de luz, agua o gas',go:'luz',d:'Gratis, desde la sucursal virtual de la empresa.',steps:['En la página o la app de la empresa (la sucursal virtual), con el número de cliente que está en cualquier boleta.','Descarga la boleta del último mes en PDF.']},
+      {t:'Bajar la boleta del celular',go:'cel',d:'Solo si tiene plan. Gratis, desde la app del operador.',steps:['En la app de su operador (Entel, Mi Movistar, Mi Claro, Mi WOM), que busque sus boletas.','La descarga en PDF y te la manda tal cual.']},
+      {t:'Bajar la Cartola Hogar',go:'rsh',d:'Gratis con ClaveÚnica, si está en el Registro Social de Hogares.',link:['https://www.registrosocial.gob.cl','registrosocial.gob.cl'],steps:['Entra a registrosocial.gob.cl (o a la Ventanilla Única Social) con su RUN y su ClaveÚnica.','"Obtener cartola" y la descarga en PDF: trae la dirección del hogar.','Si no está en el Registro Social de Hogares, no sirve para hoy: inscribirse tarda.']},
+      {t:'Bajar la cartola del banco',go:'banco',d:'Gratis, desde la app del banco.',steps:['En la app o la web del banco, que busque "cartolas".','Descarga la del último mes en PDF. Tiene que tener su nombre y su dirección.']},
+      {t:'Pedir el certificado de residencia',go:'cert',d:'No es por internet. Cuesta entre $1.000 y $4.000.',steps:['Lo da la junta de vecinos de su barrio o la unión comunal.','Una declaración jurada de domicilio de notaría no es un certificado: preguntale a tu team leader antes.','Carabineros y ChileAtiende no lo dan.']},
     ],
   },
   Brasil:{
-    pt:1,
     poi:[
       ['cin','Carteira de Identidade Nacional (CIN)','ok','Las dos caras.'],
       ['rg','RG (Registro Geral)','ok','Sigue valiendo junto al nuevo CIN. Las dos caras.'],
@@ -144,9 +126,7 @@ const LG={
       ['alq','Contrato de arrendamiento','ok','A su nombre, con la dirección completa y vigente.'],
       ['gob','Carta o documento del gobierno con su dirección','ok',''],
     ],
-    ej:'uma conta de luz, água ou gás, ou o extrato do seu banco',
-    get:[{t:'Bajar un recibo o el estado de cuenta',d:'Gratis, desde la página de la empresa o la app del banco.',steps:['El recibo de luz o agua se baja de la página o la app de la empresa, con el número de cuenta de un recibo viejo.','El estado de cuenta, de la app o la web del banco.','La dirección tiene que tener el CEP.'],
-      msg:'Puedes descargar tu último recibo de luz o agua en la página o la app de la empresa, o el estado de cuenta del último mes desde la app de tu banco. Mándamelo en PDF; tiene que tener tu nombre, tu dirección completa y la fecha.'}],
+    get:[{t:'Bajar un recibo o el estado de cuenta',d:'Gratis, desde la página de la empresa o la app del banco.',steps:['El recibo de luz o agua se baja de la página o la app de la empresa, con el número de cuenta de un recibo viejo.','El estado de cuenta, de la app o la web del banco.','La dirección tiene que tener el CEP.']}],
   },
   Perú:{
     poi:[
@@ -166,9 +146,7 @@ const LG={
       ['gob','Carta o documento del gobierno con su dirección','ok',''],
       ['dnidom','El DNI (trae la dirección)','no','La dirección del DNI la declara la persona y puede estar vieja: hace falta otro comprobante.'],
     ],
-    ej:'un recibo de luz, agua o internet, o el estado de cuenta de tu banco',
-    get:[{t:'Bajar un recibo o el estado de cuenta',d:'Gratis, desde la página de la empresa o la app del banco.',steps:['El recibo de luz o agua se baja de la página o la app de la empresa, con el número de cuenta de un recibo viejo.','El estado de cuenta, de la app o la web del banco.'],
-      msg:'Puedes descargar tu último recibo de luz o agua en la página o la app de la empresa, o el estado de cuenta del último mes desde la app de tu banco. Mándamelo en PDF; tiene que tener tu nombre, tu dirección completa y la fecha.'}],
+    get:[{t:'Bajar un recibo o el estado de cuenta',d:'Gratis, desde la página de la empresa o la app del banco.',steps:['El recibo de luz o agua se baja de la página o la app de la empresa, con el número de cuenta de un recibo viejo.','El estado de cuenta, de la app o la web del banco.']}],
   },
   'Costa Rica':{
     poi:[
@@ -185,9 +163,7 @@ const LG={
       ['alq','Contrato de arrendamiento','ok','A su nombre, con la dirección completa y vigente.'],
       ['gob','Carta o documento del gobierno con su dirección','ok',''],
     ],
-    ej:'un recibo de luz o agua, o el estado de cuenta de tu banco',
-    get:[{t:'Bajar un recibo o el estado de cuenta',d:'Gratis, desde la página de la empresa o la app del banco.',steps:['El recibo de luz o agua se baja de la página o la app de la empresa, con el número de cuenta de un recibo viejo.','El estado de cuenta, de la app o la web del banco.','Las direcciones sin número están bien.'],
-      msg:'Puedes descargar tu último recibo de luz o agua en la página o la app de la empresa, o el estado de cuenta del último mes desde la app de tu banco. Mándamelo en PDF; tiene que tener tu nombre, tu dirección completa y la fecha.'}],
+    get:[{t:'Bajar un recibo o el estado de cuenta',d:'Gratis, desde la página de la empresa o la app del banco.',steps:['El recibo de luz o agua se baja de la página o la app de la empresa, con el número de cuenta de un recibo viejo.','El estado de cuenta, de la app o la web del banco.','Las direcciones sin número están bien.']}],
   },
   Guatemala:{
     poi:[
@@ -206,16 +182,12 @@ const LG={
       ['alq','Contrato de arrendamiento','ok','A su nombre, con la dirección completa y vigente.'],
       ['dpidom','El DPI','no','Solo dice el municipio, no la dirección completa.'],
     ],
-    ej:'un recibo de luz o agua, o el estado de cuenta de tu banco',
-    get:[{t:'Bajar un recibo o el estado de cuenta',d:'Gratis, desde la página de la empresa o la app del banco.',steps:['El recibo de luz o agua se baja de la página o la app de la empresa, con el número de cuenta de un recibo viejo.','El estado de cuenta, de la app o la web del banco.'],
-      msg:'Puedes descargar tu último recibo de luz o agua en la página o la app de la empresa, o el estado de cuenta del último mes desde la app de tu banco. Mándamelo en PDF; tiene que tener tu nombre, tu dirección completa y la fecha.'}],
+    get:[{t:'Bajar un recibo o el estado de cuenta',d:'Gratis, desde la página de la empresa o la app del banco.',steps:['El recibo de luz o agua se baja de la página o la app de la empresa, con el número de cuenta de un recibo viejo.','El estado de cuenta, de la app o la web del banco.']}],
   },
   Otro:{
     poi:[['pas','Pasaporte','ok','Vigente. La hoja de la foto.'],['dni','Documento de identidad del país','ok','Vigente. Las dos caras.'],['lic','Licencia de conducir','ask','Pedile mejor el documento o el pasaporte.']],
     por:[['srv','Recibo de luz, agua o gas','ok',''],['banco','Extracto del banco','ok','El PDF del mes, con su dirección.'],['gob','Un documento del gobierno con su dirección','ask',''],['cel','Factura del celular (plan)','ok','Solo el plan con factura mensual.']],
-    ej:'un recibo de luz, agua o gas, o el extracto de tu banco',
-    get:[{t:'Bajar un recibo o el extracto',d:'Gratis, desde la página de la empresa o la app del banco.',steps:['El recibo de luz, agua o gas se baja de la página de la empresa con el número de cuenta de un recibo viejo.','El extracto, de la app o la web del banco.','Para lo demás, preguntale a tu team leader.'],
-      msg:'Puedes descargar tu último recibo de luz, agua o gas en la página de la empresa, o el extracto del último mes desde la app de tu banco. Mándamelo en PDF; tiene que tener tu nombre y tu dirección.'}],
+    get:[{t:'Bajar un recibo o el extracto',d:'Gratis, desde la página de la empresa o la app del banco.',steps:['El recibo de luz, agua o gas se baja de la página de la empresa con el número de cuenta de un recibo viejo.','El extracto, de la app o la web del banco.','Para lo demás, preguntale a tu team leader.']}],
   },
 };
 const LG_PAISES=[['Colombia','Colombia'],['México','México'],['Chile','Chile'],['Brasil','Brasil'],['Perú','Perú'],['Costa Rica','Costa Rica'],['Guatemala','Guatemala'],['Otro','Otro país']];
@@ -224,33 +196,20 @@ function lgChecks(){
   if(lgQue==='poi')return [['vig','Está vigente: mirá la fecha de vencimiento'],['caras','Todas las caras: las dos de la cédula (el pasaporte: la hoja de la foto)'],['entero','Se ve entero: las 4 esquinas, sin dedos ni reflejos'],['nitido','Nítido: se leen todas las letras y el número del documento'],['foto','Se ve bien la foto de la persona'],['nombre','El nombre y la fecha de nacimiento son los del registro'],['orig','Es una foto del documento, no una captura de pantalla ni una imagen editada']];
   return [['suyo','Está a nombre del cliente'],['dir','Tiene la dirección completa, la misma del registro (no un apartado postal)'],['fecha',`Se ve la fecha y es del ${lgFecha(lgDesde())} o después (últimos ${LG_MESES} meses)`],['entero','Se ve entero y nítido: quién lo emite, la fecha, el nombre y la dirección'],['orig','Es el PDF original o una foto del papel, no una captura de pantalla'],['otro','No es el mismo documento que mandó de identidad']];
 }
-// baja solo las palabras que empiezan con mayúscula y siguen en minúscula: las siglas (DNI, DPI, IUSI) quedan
-const lgLc=t=>t.replace(/(^|[\s(])([A-ZÁÉÍÓÚÑ])(?=[a-záéíóúñü])/g,(m,a,b)=>a+b.toLowerCase());
-function lgMsg(d){
-  const P=LG[lgPais];
-  if(P.pt)return lgQue==='poi'?`Olá. Para legalizar sua conta preciso de uma foto do seu documento de identidade${d&&d[0]==='pas'?' (a página da foto)':' dos dois lados'}. Que apareça inteiro (os 4 cantos), colorido, sem reflexos, e que dê para ler todos os dados.`
-    :`Olá. Para legalizar sua conta preciso de um comprovante de endereço no seu nome, dos últimos ${LG_MESES} meses (de ${lgFecha(lgDesde())} em diante), com seu endereço completo (com CEP), o mesmo do cadastro. Pode ser ${P.ej}. Me mande em PDF ou numa foto onde apareça inteiro.`;
-  if(lgQue==='poi'){const pas=d&&d[0]==='pas',nm=!d?'documento de identidad':/^cc/.test(d[0])||d[0]==='ci'?'cédula':lgLc(d[1].replace(/ \(.*\)$/,''));return `Hola. Para legalizar tu cuenta necesito una foto de tu ${nm}${pas?' (la hoja de la foto)':' de los dos lados'}. Que se vea entero (las 4 esquinas), a color, sin reflejos y que se lean todos los datos.`}
-  return `Hola. Para legalizar tu cuenta necesito un comprobante de domicilio a tu nombre, de los últimos ${LG_MESES} meses (del ${lgFecha(lgDesde())} en adelante), con tu dirección completa, la misma que registraste. Puede ser ${P.ej}. Mándamelo en PDF o en una foto donde se vea entero.`;
-}
 const lgOps=(items,on,attr,cls='')=>`<div class="lg-ops${cls}">${items.map(([k,l,sub])=>`<button type="button" class="lg-op${on(k)?' on':''}" ${attr}="${esc(k)}"><b>${esc(l)}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`).join('')}</div>`;
-const lgCopy=(txt,lab='Copiar para el cliente')=>`<button type="button" class="btn sm" data-lgcopy="${esc(txt)}"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg> ${lab}</button>`;
 function lgGetHTML(P){
   return `<div class="lg-get"><span class="bk-sn">4. Cómo lo consigue, del más fácil al más difícil</span>${P.get.map((g,i)=>`<details class="lg-way" data-k="lgw${i}"${i?'':' open'}><summary><span class="lg-n">${i+1}</span><b>${esc(g.t)}</b><small>${esc(g.d)}</small></summary>
     <ol class="bk-steps">${g.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
-    <div class="lg-acts">${g.go&&lgEmpOf(lgPais,g.go)?`<button type="button" class="btn pri sm" data-lgd="${g.go}" data-lggo="1">Ver los pasos por empresa</button>`:''}${g.link?`<a class="btn sm" href="${esc(g.link[0])}" target="_blank" rel="noopener">${esc(g.link[1])}</a>`:''}${lgCopy(g.msg)}</div></details>`).join('')}</div>`;
+    <div class="lg-acts">${g.go&&lgEmpOf(lgPais,g.go)?`<button type="button" class="btn pri sm" data-lgd="${g.go}" data-lggo="1">Ver los pasos por empresa</button>`:''}${g.link?`<a class="btn sm" href="${esc(g.link[0])}" target="_blank" rel="noopener">${esc(g.link[1])}</a>`:''}</div></details>`).join('')}</div>`;
 }
-// la empresa: el agente elige de quién es el comprobante y le pasa al cliente los pasos para bajarlo (LG_EMP en legal_emp.js)
+// la empresa: el agente elige de quién es el comprobante y ve los pasos para bajarlo (LG_EMP en legal_emp.js)
 const lgEmpOf=(pais,doc)=>{const L=typeof LG_EMP!=='undefined'&&LG_EMP[pais];return L&&L[doc]&&L[doc].length?L[doc]:null};
-const LG_MSGN={banco:{Colombia:'extracto',México:'estado de cuenta',Chile:'cartola'},rut:'copia del RUT',cert:'certificado de residencia',rsh:'Cartola Hogar',csf:'Constancia de Situación Fiscal'};
-function lgWayMsg(doc,e,w){const m=LG_MSGN[doc[0]],gov=/^(rut|cert|rsh|csf)$/.test(doc[0]),nm=(m&&typeof m==='object'?m[lgPais]:m)||lgLc(doc[1].replace(/ \(.*\)$/,''));
-  return `Para ${gov?'conseguir':'descargar'} tu ${nm} ${gov?'':`de ${e.n.replace(/ \(.*\)$/,'')} `}(${w.t.charAt(0).toLowerCase()+w.t.slice(1)}):\n${w.s.map((x,i)=>`${i+1}. ${x}`).join('\n')}\nMándamelo en PDF tal cual lo descargas (o una foto donde se vea entero).`}
 function lgEmpHTML(list,doc,n){
   const e=list.find(x=>x.n===lgEmp);
-  return `<div class="lg-emp" id="lgEmpH"><span class="bk-sn">${n}. ¿No lo tiene a mano? Elegí la empresa y mandale los pasos</span>${lgOps(list.map(x=>[x.n,x.n]),k=>k===lgEmp,'data-lge',' emp')}
+  return `<div class="lg-emp" id="lgEmpH"><span class="bk-sn">${n}. ¿No lo tiene a mano? Elegí la empresa</span>${lgOps(list.map(x=>[x.n,x.n]),k=>k===lgEmp,'data-lge',' emp')}
     ${e?`${e.d?`<p class="lg-ed">${esc(e.d)}</p>`:''}${e.w.map((w,i)=>`<details class="lg-way" data-k="lgw-${esc(e.n)}-${i}"${i?'':' open'}><summary><span class="lg-n">${i+1}</span><b>${esc(w.t)}</b></summary>
       <ol class="bk-steps">${w.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
-      <div class="lg-acts">${w.l?`<a class="btn sm" href="${esc(w.l)}" target="_blank" rel="noopener">${esc(w.l.replace(/^https?:\/\/(www\.)?/,'').replace(/\/.*$/,''))}</a>`:''}${lgCopy(lgWayMsg(doc,e,w),'Copiar los pasos para el cliente')}</div></details>`).join('')}`:''}</div>`;
+      ${w.l?`<div class="lg-acts"><a class="btn sm" href="${esc(w.l)}" target="_blank" rel="noopener">${esc(w.l.replace(/^https?:\/\/(www\.)?/,'').replace(/\/.*$/,''))}</a></div>`:''}</details>`).join('')}`:''}</div>`;
 }
 V.legal={
   build(){
@@ -259,8 +218,6 @@ V.legal={
       const q=e.target.closest('[data-lgq]');if(q){lgQue=q.dataset.lgq;lgDoc='';lgEmp='';lgChk=new Set();this.render({});return}
       const d=e.target.closest('[data-lgd]');if(d){lgDoc=d.dataset.lgd;lgEmp='';lgChk=new Set();this.render({});if(d.dataset.lggo)$('#lgEmpH')?.scrollIntoView({block:'start',behavior:'smooth'});return}
       const em=e.target.closest('[data-lge]');if(em){lgEmp=em.dataset.lge===lgEmp?'':em.dataset.lge;this.render({});return}
-      const c=e.target.closest('[data-lgcopy]');if(c){try{await navigator.clipboard.writeText(c.dataset.lgcopy);toast('Mensaje copiado: pegáselo al cliente.','ok')}catch(x){toast('No pude copiar.','err')}return}
-      const cm=e.target.closest('[data-lgcm]');if(cm){const t=$('#lgMsg');try{await navigator.clipboard.writeText(t?t.value:'');toast('Mensaje copiado: pegáselo al cliente.','ok')}catch(x){toast('No pude copiar.','err')}return}
       if(e.target.closest('[data-lgreset]')){lgPais='';lgQue='';lgDoc='';lgEmp='';lgChk=new Set();this.render({});return}
     });
     $('#lgBody').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.lgc;if(!k)return;if(e.target.checked)lgChk.add(k);else lgChk.delete(k);lgDone()});
@@ -278,8 +235,7 @@ V.legal={
         paso4=`<div class="lg-v ${v}"><b>${LG_V[v]}</b>${doc[3]?`<span>${esc(doc[3])}</span>`:''}${v==='ask'?'<span>Preguntale a tu team leader antes de mandarlo.</span>':''}</div>`
           +(emp?lgEmpHTML(emp,doc,n++):'')
           +(v==='no'?'':`<div class="lg-chk"><span class="bk-sn">${n++}. Revisá antes de mandarlo</span>${cks.map(([k,l])=>`<label><input type="checkbox" data-lgc="${k}"${lgChk.has(k)?' checked':''}><span>${esc(l)}${k==='suyo'?'<small>Si está solo a nombre de otra persona (un familiar, el dueño de la casa), no sirve: pedile uno a su nombre.</small>':''}</span></label>`).join('')}
-            <p class="lg-mm">¿Algún dato no coincide con el registro (nombre, dirección, fecha de nacimiento)? No lo mandes: avisale a tu team leader.</p><div class="lg-done" id="lgDone"></div></div>`)
-          +`<div class="lg-msg"><span class="bk-sn">${n}. Para el cliente</span><textarea id="lgMsg" rows="4" aria-label="Mensaje para el cliente">${esc(lgMsg(v==='no'?null:doc))}</textarea><div class="lg-acts"><button type="button" class="btn pri sm" data-lgcm><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg> Copiar el mensaje</button></div></div>`;
+            <p class="lg-mm">¿Algún dato no coincide con el registro (nombre, dirección, fecha de nacimiento)? No lo mandes: avisale a tu team leader.</p><div class="lg-done" id="lgDone"></div></div>`);
       }
     }
     body.innerHTML=`<section class="card bk-paso lg-paso"><div class="card-h"><h3>Paso a paso</h3>${lgPais?'<button type="button" class="btn sm" data-lgreset>Empezar de nuevo</button>':''}</div>
