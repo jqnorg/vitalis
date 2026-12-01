@@ -1787,6 +1787,20 @@ body.dark #main{background-image:none}
 .lg-pe{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;width:100%}
 .lg-way .lg-acts .lg-et{margin-left:auto}
 .lg-mm{margin:10px 0 0;font-size:13px;color:var(--dim)}
+
+/* banderas e íconos en los paso a paso (el dueño, 1/12/2026) */
+svg.fl{width:20px;height:13.5px;border-radius:3px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.12);vertical-align:-2px}
+.seg button>svg.fl,.seg button>svg.ic{margin-right:7px}
+.seg button>svg.ic{width:16px;height:16px;vertical-align:-3px}
+.lg-op b,.lg-ern b,.lg-way summary b{display:inline-flex;align-items:center;gap:8px}
+.lg-op b svg.ic,.lg-ern b svg.ic{width:18px;height:18px;flex:none;color:var(--pri)}
+.lg-op.on b svg.ic{color:inherit}
+.lg-way summary b svg.lg-wi{width:17px;height:17px;flex:none;color:var(--pri)}
+.lg-v b{display:inline-flex;align-items:center;gap:8px}
+.lg-v svg.lg-vi{width:20px;height:20px;stroke-width:2.4}
+.tz-pill{display:inline-flex;align-items:center;gap:7px;background:var(--soft);border-radius:999px;padding:5px 12px 5px 9px;font-size:12.5px;color:var(--dim);white-space:nowrap}
+.tz-pill b{color:var(--fg);font-weight:600}
+.bk-opt summary svg.bk-ki{width:16px;height:16px;margin-right:6px;vertical-align:-3px;color:var(--pri)}
 </style>
 </head>
 <body class="auth">
@@ -1846,6 +1860,26 @@ body.dark #main{background-image:none}
     <symbol id="c-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12v.1"/></symbol>
     <symbol id="c-tool" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 5 5L9 22l-3-3zM15 9l-1.5-1.5M20 4l-2 2"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v.01M18 14.5v.01"/></symbol>
+    <symbol id="i-bank2" viewBox="0 0 24 24"><path d="M3.5 9.5 12 4.5l8.5 5M4.5 20h15M6.5 11v6.5M10 11v6.5M14 11v6.5M17.5 11v6.5"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M4 9.5a12 12 0 0 1 16 0M7 13a7.5 7.5 0 0 1 10 0M10 16.4a3 3 0 0 1 4 0M12 19.5h.01"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3c3.5 4.2 6 7.4 6 10.6a6 6 0 0 1-12 0C6 10.4 8.5 7.2 12 3z"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c.6 3.2-3.5 5-3.5 9a2.6 2.6 0 0 0 1.6 2.4c-.2-1.8.7-3.2 2.4-4.6 2.6 2.3 4 4.2 4 6.4A4.5 4.5 0 0 1 12 21a5 5 0 0 1-5-5.2C7 10.6 11 8 12 3z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="3.5"/><path d="M10.5 13 19 4.5M16 7.5l2.5 2.5M13.8 9.7l2 2"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="M5.5 11 7.3 6.8A1.5 1.5 0 0 1 8.7 6h6.6a1.5 1.5 0 0 1 1.4.8L18.5 11"/><rect x="3.5" y="11" width="17" height="6" rx="2"/><path d="M7 17v2M17 17v2M7.5 14h.01M16.5 14h.01"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5S9.6 6.1 12 3.5z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 3.5 10.4l7 2.6 2.6 7z"/><path d="M10.5 13 20.5 3.5"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 7.5 8 6 8-6"/></symbol>
+    <symbol id="i-gov" viewBox="0 0 24 24"><path d="M3.5 9.5 12 5l8.5 4.5M12 5V2.5h2.5M5 20h14M6.5 11.5v6M10 11.5v6M14 11.5v6M17.5 11.5v6"/></symbol>
+    <symbol id="i-tel" viewBox="0 0 24 24"><path d="M5.2 4.5h3l1.5 4-2 1.3a11 11 0 0 0 6.5 6.5l1.3-2 4 1.5v3a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.7 6.1a1.5 1.5 0 0 1 1.5-1.6z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-xx" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-quest" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></symbol>
+    <symbol id="i-passport" viewBox="0 0 24 24"><rect x="5.5" y="3" width="13" height="18" rx="2"/><circle cx="12" cy="10.5" r="3"/><path d="M9 10.5h6M9.5 17h5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   </defs>
 </svg>
 
@@ -1865,7 +1899,7 @@ body.dark #main{background-image:none}
     <div class="grp"></div>
     <button type="button" data-g="chat" data-v="chat"><svg><use href="#i-chat"/></svg><span class="nm">chat</span><span class="nb hot" id="nbChat"></span><kbd>4</kbd></button>
     <button type="button" data-g="banking" data-v="banking"><svg><use href="#i-banking"/></svg><span class="nm">banking</span><span class="nb hot" id="nbBk"></span><kbd>5</kbd></button>
-    <button type="button" data-g="legal" data-v="legal" title="Legalizar la cuenta: qué POI y POR sirven (8)"><svg><use href="#i-legal"/></svg><span class="nm">legalizar</span><kbd>8</kbd></button>
+    <button type="button" data-g="legal" data-v="legal" title="Docs: legalizar la cuenta, qué POI y POR sirven (8)"><svg><use href="#i-legal"/></svg><span class="nm">docs</span><kbd>8</kbd></button>
     <button type="button" data-g="kb" data-v="kb" title="Knowledgebase: las guías de la mesa (6)"><svg><use href="#i-kb"/></svg><span class="nm">knowledgebase</span><span class="nb hot" id="nbKb"></span><kbd>6</kbd></button>
     <button type="button" data-g="ajustes" data-v="config" class="mob-only"><svg><use href="#i-config"/></svg><span class="nm">ajustes</span></button>
     <button type="button" data-g="gerencia" data-v="gerencia" id="navGer" hidden title="Gerencia: la mesa para los de arriba (G)"><svg><use href="#i-ventas"/></svg><span class="nm">gerencia</span><kbd>G</kbd></button>
@@ -2038,7 +2072,7 @@ body.dark #main{background-image:none}
 </section>
 
 <section class="view" id="v-legal" hidden>
-  <div class="vh"><div><h1>Legalizar la cuenta</h1><p class="sub">POI: prueba quién es (cédula, pasaporte). POR: prueba dónde vive (un recibo, el extracto del banco).</p></div></div>
+  <div class="vh"><div><h1>Docs</h1><p class="sub">Para legalizar la cuenta. POI: prueba quién es (cédula, pasaporte). POR: prueba dónde vive (un recibo, el extracto del banco).</p></div></div>
   <div id="lgBody"></div>
 </section>
 
@@ -2194,7 +2228,7 @@ body.dark #main{background-image:none}
    ============================================================ */
 const VERSION='1.69.0';
 // la pestaña se actualiza sola cuando hay una versión nueva (1/12/2026: una pestaña fijada de la estación seguía con el código viejo y cargó la venta de Dayana Se a la mesa)
-const BUILD='67c5e5e0e600';let newBuild=false,lastInput=Date.now();
+const BUILD='b92c79444d19';let newBuild=false,lastInput=Date.now();
 addEventListener('pointerdown',()=>{lastInput=Date.now()},true);addEventListener('keydown',()=>{lastInput=Date.now()},true);
 async function verCheck(){
   if(BUILD.startsWith('__'))return;
@@ -3197,7 +3231,7 @@ const GROUPS=[
   {g:'tareas',views:['tareas']},
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},
   {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el cliente?','procesadores','bancos'],def:'banking'},
-  {g:'legal',views:['legal']}, // legalizar la cuenta: qué POI y POR sirven (1/12/2026)
+  {g:'legal',views:['legal']}, // docs (antes "legalizar"): legalizar la cuenta, qué POI y POR sirven (1/12/2026)
   {g:'kb',views:['kb']},
   {g:'gerencia',views:['gerencia']}, // el director solo ve esto (su botón propio)
   {g:'ajustes',views:['config','snippets'],tabs:['ajustes','snippets']},
@@ -4114,9 +4148,9 @@ function ayuda(){
   <h4>Clientes</h4><dl>
     <dt>Registro</dt><dd>Con la extensión, los news que ves en el CRM se guardan con su registro, campaña y agente (los otros status no). Una sola pestaña se actualiza sola: la que elegís con <b>Actualizar esta pestaña</b>; esa avisa cuando entra un new.</dd>
     <dt>CR (%) (conversión)</dt><dd>De los registrados en el período, cuántos depositaron el mismo día (new) y cuántos después (late). Late es cuando el FTD cae otro día calendario que el registro.</dd></dl>
-  <h4>Legalizar la cuenta</h4><dl>
+  <h4>Docs (legalizar la cuenta)</h4><dl>
     <dt>POI y POR</dt><dd>POI prueba quién es el cliente (cédula, pasaporte). POR prueba dónde vive (un recibo de luz, agua o gas, el extracto del banco), de los últimos 3 meses y a su nombre.</dd>
-    <dt>Paso a paso</dt><dd>En <b>legalizar</b> (tecla 8): elegís el país, si revisás identidad o domicilio y el documento que tiene. Te dice si sirve y qué mirar antes de mandarlo. Si no tiene comprobante de domicilio, te dice cómo conseguirlo, del más fácil al más difícil, y empresa por empresa los pasos para bajarlo (por la página, la app o WhatsApp). Lo dudoso, preguntale a tu team leader.</dd>
+    <dt>Paso a paso</dt><dd>En <b>docs</b> (tecla 8): elegís el país, si revisás identidad o domicilio y el documento que tiene. Te dice si sirve y qué mirar antes de mandarlo. Si no tiene comprobante de domicilio, te dice cómo conseguirlo, del más fácil al más difícil, y empresa por empresa los pasos para bajarlo (por la página, la app o WhatsApp). Lo dudoso, preguntale a tu team leader.</dd>
     <dt>Editar</dt><dd>El admin y el team leader tocan <b>editar</b> arriba del paso a paso: ✎ cambia, ✕ borra, ▲▼ ordena, y suman países, documentos, empresas y formas de bajarlo. Se guarda solo y lo ven todas las mesas. <b>Volver a lo original</b> deshace lo cambiado en un país.</dd>
     <dt>La regla</dt><dd>Lo que sirve en cada país sale de la lista de la empresa (México, Colombia, Chile, Brasil, Perú, Costa Rica y Guatemala). 1) ¿Ese documento está en la lista del país? Si no, pedile otro. 2) ¿Está entero, vigente y nítido? Si no, pedile una foto mejor. 3) ¿Los datos son los del registro? Si no, no lo mandes: avisale a tu team leader. El domicilio: a su nombre (si está solo a nombre de otra persona, no sirve), con la dirección completa y la fecha, de los últimos 3 meses.</dd></dl>
   <h4>Banking</h4><dl>
@@ -6790,6 +6824,26 @@ async function auditCard(force){
 }
 const auditNote=(act,detail)=>{try{sb.rpc('audit_note',{act,detail:detail||null}).then(()=>{},()=>{})}catch(e){}};
 
+/* ---------- banderas y dibujitos (el dueño, 1/12/2026: "manteniendo la estética agregar íconos, banderas y todo lo que te parezca ocurrente") ----------
+   Las banderas son SVG propios y simplificados: Windows no dibuja los emojis de banderas (muestra "CO"). Los íconos son los de trazo de body.html. */
+const flStar=(x,y,r,c)=>{let p='';for(let i=0;i<10;i++){const a=Math.PI/5*i-Math.PI/2,rr=i%2?r*.42:r;p+=(i?'L':'M')+(x+rr*Math.cos(a)).toFixed(2)+' '+(y+rr*Math.sin(a)).toFixed(2)}return `<path d="${p}Z" fill="${c}"/>`};
+const FLAGS={
+  Colombia:'<rect width="30" height="10" fill="#FCD116"/><rect y="10" width="30" height="5" fill="#003893"/><rect y="15" width="30" height="5" fill="#CE1126"/>',
+  'México':'<rect width="10" height="20" fill="#006847"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#CE1126"/><circle cx="15" cy="9.6" r="2.4" fill="#8C5A2B"/><path d="M12.3 11.4q2.7 2.4 5.4 0" stroke="#006847" stroke-width="1" fill="none"/>',
+  Chile:'<rect width="30" height="20" fill="#fff"/><rect y="10" width="30" height="10" fill="#D52B1E"/><rect width="10" height="10" fill="#0039A6"/>'+flStar(5,5,3,'#fff'),
+  'Panamá':'<rect width="30" height="20" fill="#fff"/><rect x="15" width="15" height="10" fill="#D21034"/><rect y="10" width="15" height="10" fill="#005293"/>'+flStar(7.5,5,2.7,'#005293')+flStar(22.5,15,2.7,'#D21034'),
+  Guatemala:'<rect width="10" height="20" fill="#4997D0"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#4997D0"/><circle cx="15" cy="10" r="2.5" fill="none" stroke="#4a8b3c" stroke-width="1.2"/>',
+  'Costa Rica':'<rect width="30" height="20" fill="#002B7F"/><rect y="3.33" width="30" height="13.34" fill="#fff"/><rect y="6.67" width="30" height="6.66" fill="#CE1126"/>',
+  'Perú':'<rect width="10" height="20" fill="#D91023"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#D91023"/>',
+  Brasil:'<rect width="30" height="20" fill="#009C3B"/><path d="M15 2.6 27.4 10 15 17.4 2.6 10Z" fill="#FFDF00"/><circle cx="15" cy="10" r="4.3" fill="#002776"/><path d="M10.9 9.3q4.1-1.3 8.3 1" stroke="#fff" stroke-width=".8" fill="none"/>',
+};
+const flKey=p=>{const n=norm(p||'').trim();if(n==='brazil')return 'Brasil';for(const k in FLAGS)if(norm(k)===n)return k;return ''};
+// la bandera del país (o un mundito si no la tenemos: "otro país")
+function bandera(p){const k=flKey(p);return k?`<svg class="fl" viewBox="0 0 30 20" aria-hidden="true">${FLAGS[k]}</svg>`:'<svg class="ic fl-x" aria-hidden="true"><use href="#i-globe"/></svg>'}
+const ico=(n,c='')=>`<svg class="ic${c?' '+c:''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+// "en Colombia son las 17:45": la hora del cliente apenas se elige el país (cliTime, de ahora.js)
+function allaHora(p){const t=flKey(p)&&cliTime(p);return t?`<span class="tz-pill" title="La hora del cliente">${bandera(p)}en ${esc(p)} son las <b class="num">${t}</b></span>`:''}
+
 /* ---------- Banking 3 (el dueño, 26/11/2026): procesadores, sub-procesadores, métodos y bancos, por país ----------
    Tres solapas: ¿Cómo paga el cliente? (la del agente) · Procesadores (cajas con sus métodos adentro; un sub-procesador es una cajita
    adentro de la caja; todo se arrastra) · Bancos (sus pasos y el orden de qué conviene ofrecer con cada uno).
@@ -6810,6 +6864,7 @@ const BK_BANCOS={
   'Costa Rica':[['Banco Nacional',['Banco Nacional de Costa Rica','BN']],['Banco de Costa Rica (BCR)',['Banco de Costa Rica','BCR']],'BAC','Banco Popular',['Davibank (ex Scotiabank)',['Davibank','Scotiabank']],'Davivienda','Promerica','Lafise','Banco Cathay','Banco BCT'],
   Perú:[['BCP',['Banco de Crédito','Banco de Crédito del Perú']],'Interbank',['BBVA',['BBVA Perú']],'Scotiabank','BanBif','Banco Pichincha','Banco de la Nación','Mibanco','Banco Falabella','Banco Ripley','Caja Arequipa','Caja Huancayo','Yape'],
 };
+const BK_APP=new Set(['nequi','daviplata','nu','lulo bank','mercado pago','spin by oxxo','hey banco','mach','tenpo','yape']); // los que son solo app: llevan el celular
 const bkN=s=>norm(s).replace(/\s*\(.*\)\s*$/,'').replace(/^banco (de (la )?)?/,'').replace(/\s+/g,' ').trim();
 function bkBankList(pais){ // la lista del país, con el banco de Bancos que corresponde a cada uno; los de Bancos que no están en la lista, al final
   const db=banksIn(pais),used=new Set(),out=[];
@@ -6968,7 +7023,7 @@ const banksIn=pais=>bk.banks.filter(b=>!b.country||b.country===pais).sort((a,b)=
 function bkOptHTML(o){
   const {p,m}=o,pf=procFails(p,o.pais),note=pf?(failsIn(p,o.pais)?p.status_note:(procParent(p)||{}).status_note):m.status_note,top=procParent(p)||p;
   const otros=methodsOf(p.id).filter(y=>y.id!==m.id&&inPais(y,o.pais));
-  return `<details class="bk-opt${o.falla?' falla':''}" data-k="${esc(m.id)}"><summary>${bkIcon(top.id)}<span>${o.n?`<span class="bk-n">${o.n}</span>`:''}<b>${esc(m.name)}</b> con ${esc(procName(p))}</span><span class="grow"></span>${o.falla?`<span class="badge bad">Falla</span>`:'<span class="badge paid">Anda</span>'}</summary>
+  return `<details class="bk-opt${o.falla?' falla':''}" data-k="${esc(m.id)}"><summary>${bkIcon(top.id)}<span>${o.n?`<span class="bk-n">${o.n}</span>`:''}${ico({efectivo:'cash',transferencia:'bank2',tarjeta:'banking'}[m.kind]||'banking','bk-ki')}<b>${esc(m.name)}</b> con ${esc(procName(p))}</span><span class="grow"></span>${o.falla?`<span class="badge bad">Falla</span>`:'<span class="badge paid">Anda</span>'}</summary>
     <div class="bk-od">${o.falla?`<p class="hot">⚠ ${esc(note||'Está fallando: no lo ofrezcas por ahora.')}</p>`:''}${m.note?`<div class="bk-mnote"><div class="bk-mnh"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><b>${esc(m.name)}</b></div><p>${esc(m.note)}</p></div>`:''}${p.notes?`<p class="bk-notes">${esc(p.notes)}</p>`:''}
       ${otros.length?`<p class="dim">${esc(procName(p))} también tiene: ${otros.map(y=>esc(y.name)).join(', ')}</p>`:''}${bkMini(top.id)}</div></details>`;
 }
@@ -6978,7 +7033,7 @@ function bankChips(b){ // los primeros del orden recomendado
   const more=U.length-4;
   return u.join('')+(more>0?`<span class="bk-chip">+${more}</span>`:'');
 }
-const bkSeg=(lab,items,on,attr)=>`<div class="bk-step"><span class="bk-sn">${lab}</span><div class="seg wrap" role="group" aria-label="${esc(lab)}">${items.map(([k,l])=>`<button type="button" ${attr}="${esc(k)}" class="${on(k)?'on':''}">${esc(l)}</button>`).join('')}</div></div>`;
+const bkSeg=(lab,items,on,attr)=>`<div class="bk-step"><span class="bk-sn">${lab}</span><div class="seg wrap" role="group" aria-label="${esc(lab)}">${items.map(([k,l,ic])=>`<button type="button" ${attr}="${esc(k)}" class="${on(k)?'on':''}">${ic||''}${esc(l)}</button>`).join('')}</div></div>`; // [clave, texto, ícono o bandera]
 const bkEmpty=t=>`<section class="card"><div class="p-empty">${t}</div></section>`;
 const bkStatus=body=>{if(bk.ok===false){body.innerHTML=bkEmpty('Banking se activa en un rato (falta actualizar la base).');return false}if(bk.ok==null){body.innerHTML=bkEmpty('Cargando…');return false}return true};
 
@@ -7002,10 +7057,10 @@ V.banking={
     const pick=list.find(x=>x.k===bkBank),bsel=pick&&pick.b||null;
     const opts=bkPais&&bkWay?bkRecom(bkPais,bkWay).map((o,i)=>({...o,n:o.falla?0:i+1})):[];
     const opened=openKeys(body),nOf=bkHow==='banco'?4:3;
-    body.innerHTML=`<section class="card bk-paso"><div class="card-h"><h3>¿Cómo paga el cliente?</h3></div>
-      ${bkSeg('1. País',PAISES.map(p=>[p,p]),k=>k===bkPais,'data-bkp')}
-      ${bkPais?bkSeg('2. ¿Cómo paga?',[['efectivo','En efectivo'],['banco','Desde su banco']],k=>k===bkHow,'data-bkw'):''}
-      ${bkHow==='banco'?bkSeg('3. ¿Qué banco tiene?',[...list.map(x=>[x.k,x.name]),['otro','Otro banco']],k=>k===bkBank,'data-bkb'):''}
+    body.innerHTML=`<section class="card bk-paso"><div class="card-h"><h3>¿Cómo paga el cliente?</h3><span class="grow"></span>${bkPais?allaHora(bkPais):''}</div>
+      ${bkSeg('1. País',PAISES.map(p=>[p,p,bandera(p)]),k=>k===bkPais,'data-bkp')}
+      ${bkPais?bkSeg('2. ¿Cómo paga?',[['efectivo','En efectivo',ico('cash')],['banco','Desde su banco',ico('bank2')]],k=>k===bkHow,'data-bkw'):''}
+      ${bkHow==='banco'?bkSeg('3. ¿Qué banco tiene?',[...list.map(x=>[x.k,x.name,BK_APP.has(bkN(x.name))?ico('phone'):'']),['otro','Otro banco',ico('quest')]],k=>k===bkBank,'data-bkb'):''}
       ${pick&&!pick.b&&bkEd()?`<p class="p-sub bk-hint">Para ${esc(pick.name)} todavía no armaste qué ofrecer: se ve todo lo digital. <button type="button" class="btn sm" data-bkarm="${esc(pick.name)}">Armar ${esc(pick.name)}</button></p>`:''}
       ${bsel?`<details class="bk-bsteps" data-k="bsteps"><summary>Cómo pagar con ${esc(bsel.name)}</summary>${(bsel.steps||[]).length?`<ol class="bk-steps">${bsel.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:'<p class="dim">Sin pasos cargados.</p>'}${bsel.notes?`<p class="bk-notes">${esc(bsel.notes)}</p>`:''}</details>`:''}
       ${bkPais&&bkWay?`<div class="bk-opts"><span class="bk-sn">${nOf}. Ofrecele, en este orden${opts.some(o=>o.falla)?' <small class="dim">· lo que falla va último, sin número</small>':''}</span>${opts.length?opts.map(bkOptHTML).join(''):`<div class="p-empty" style="padding:8px 0">No hay ${bkWay==='efectivo'?'efectivo':'pago digital'} cargado para ${esc(bkPais)}.${bkEd()?' Cargalo en Procesadores.':''}</div>`}</div>`:bkPais?'':'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué ofrecerle.</p>'}</section>`;
@@ -7065,7 +7120,7 @@ function bkpDraw(){
     .filter(p=>famOf(p).some(r=>hit(procName(r))||methodsOf(r.id).some(m=>inPais(m,bkPais)&&hit(m.name))))
     .filter(p=>!bkPais||famOf(p).some(r=>methodsOf(r.id).some(m=>inPais(m,bkPais)))||!bk.methods.some(m=>famOf(p).some(r=>r.id===m.processor_id))); // con un país: solo las cajas que tienen algo ahí (una caja vacía se ve igual)
   const qEl=body.querySelector('#bkQ'),focus=qEl&&document.activeElement===qEl,sel=qEl?[qEl.selectionStart,qEl.selectionEnd]:null;
-  body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${esc(p)}</button>`).join('')}</div>
+  body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${bandera(p)}${esc(p)}</button>`).join('')}</div>
       <input id="bkQ" type="search" placeholder="Buscar" autocomplete="off" aria-label="Buscar procesador o método" value="${esc(bkQ)}"><span class="grow"></span>
       ${ed?`<span class="p-sub bk-hint">Arrastrá <b>⋮⋮</b> para cambiar el orden</span><button type="button" class="btn pri" data-bka="padd">+ Procesador</button>`:''}</div>
     ${tops.length?`<div class="bk-grid" data-list="proc">${tops.map(p=>procBox(p,ed,false)).join('')}${ed?`<button type="button" class="bk-new" data-bka="padd">+ Procesador</button>`:''}</div>`:bkEmpty(bk.procs.length?'Nada con ese filtro.':ed?'Cargá el primer procesador con "+ Procesador".':'Todavía no hay procesadores cargados.')}`;
@@ -7118,7 +7173,7 @@ function bkbDraw(){
   const bRow=b=>`<section class="card bk-bank2${bkOrdB===b.id?' open':''}"><div class="bk-bh"><h4>${esc(b.name)}</h4>${flag(b.country)}<div class="bk-chips">${bankChips(b)}</div><span class="grow"></span>
       <button type="button" class="btn sm" data-bka="bank" data-id="${esc(b.id)}">Ver pasos</button>${ed?`<button type="button" class="btn sm${bkOrdB===b.id?' on':''}" data-bka="orden" data-id="${esc(b.id)}">${bkOrdB===b.id?'Cerrar el orden':'Ordenar'}</button><button type="button" class="btn sm" data-bka="bankEd" data-id="${esc(b.id)}">Editar</button>`:''}</div>
     ${ed&&bkOrdB===b.id?bkOrdHTML(b):''}</section>`;
-  body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${esc(p)}</button>`).join('')}</div><span class="grow"></span>
+  body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${bandera(p)}${esc(p)}</button>`).join('')}</div><span class="grow"></span>
       ${ed?`<span class="p-sub bk-hint">Con "Ordenar" elegís qué ofrecer a un cliente de ese banco, de mejor a peor</span><button type="button" class="btn pri" data-bka="badd">+ Banco</button>`:''}</div>
     ${ed&&bkPais?(()=>{const sa=bkBankList(bkPais).filter(x=>!x.b);return sa.length?`<section class="card bk-sinarmar"><div class="card-h"><h3>Sin armar en ${esc(bkPais)}</h3><span class="p-sub">el agente los ve en "¿qué banco tiene?" con todo lo digital; tocá uno para armarlo</span></div><div class="bk-chips">${sa.map(x=>`<button type="button" class="btn sm" data-bka="badd" data-name="${esc(x.name)}">+ ${esc(x.name)}</button>`).join('')}</div></section>`:''})():''}
     ${banks.length?banks.map(bRow).join(''):bkEmpty(bk.banks.length?'Ningún banco en ese país.':ed?'Cargá un banco con sus pasos con "+ Banco".':'Todavía no hay bancos cargados.')}`;
@@ -7766,7 +7821,13 @@ function lgChecks(){
   if(lgQue==='poi')return [['vig','Está vigente: mirá la fecha de vencimiento'],['caras','Todas las caras: las dos de la cédula (el pasaporte: la hoja de la foto)'],['entero','Se ve entero: las 4 esquinas, sin dedos ni reflejos'],['nitido','Nítido: se leen todas las letras y el número del documento'],['foto','Se ve bien la foto de la persona'],['nombre','El nombre y la fecha de nacimiento son los del registro'],['orig','Es una foto del documento, no una captura de pantalla ni una imagen editada']];
   return [['suyo','Está a nombre del cliente'],['dir','Tiene la dirección completa, la misma del registro (no un apartado postal)'],['fecha',`Se ve la fecha y es del ${lgFecha(lgDesde())} o después (últimos ${LG_MESES} meses)`],['entero','Se ve entero y nítido: quién lo emite, la fecha, el nombre y la dirección'],['orig','Es el PDF original o una foto del papel, no una captura de pantalla'],['otro','No es el mismo documento que mandó de identidad']];
 }
-const lgOps=(items,on,attr,cls='')=>`<div class="lg-ops${cls}">${items.map(([k,l,sub])=>`<button type="button" class="lg-op${on(k)?' on':''}" ${attr}="${esc(k)}"><b>${esc(l)}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`).join('')}</div>`;
+// el dibujito de cada documento y de cada forma de bajarlo (por palabras: sirve también para lo que se edite o se agregue)
+function lgIcon(k,l){const s=' '+norm(k+' '+l)+' ';
+  return /celular|movil| cel /.test(s)?'phone':/internet| net |wifi|cable/.test(s)?'wifi':/ luz|energia|electric/.test(s)?'bolt':/agua|acueducto/.test(s)?'drop':/ gas /.test(s)?'flame'
+    :/licencia| lic | cnh /.test(s)?'car':/pasaporte| pas /.test(s)?'passport':/arriend|alquil|arrend| alq /.test(s)?'key':/predial|iptu|iusi|inmueble| pred | inm /.test(s)?'home'
+    :/banco|extracto|cartola|estado de cuenta| conta /.test(s)?'bank2':/gobierno| gob |certificado| cert | rut |constancia| csf | rsh |registro social/.test(s)?'gov':'legal'}
+const lgWayIc=t=>{const s=norm(t);return /whats|sms|mensaje de texto/.test(s)?'chat':/telegram/.test(s)?'send':/correo|mail/.test(s)?'mail':/telefono|llama/.test(s)?'tel':/^si no/.test(s)?'quest':/\bapp\b|aplicacion/.test(s)?'phone':/oficina|notar|junta|en persona/.test(s)?'home':'globe'};
+const lgOps=(items,on,attr,cls='')=>`<div class="lg-ops${cls}">${items.map(([k,l,sub,ic])=>`<button type="button" class="lg-op${on(k)?' on':''}" ${attr}="${esc(k)}"><b>${ic||''}${esc(l)}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`).join('')}</div>`;
 // ---- Editar (el dueño, 1/12/2026: "necesito tener la capacidad de modificar la información para no pedirte todo cambio") ----
 // Lo editado de cada país va en legal_info (legal_set); sin fila, lo que trae el código (LG + LG_EMP). Editan admin y team leader, como Banking,
 // y es de todas las mesas. lgEdit = el modo editar (botón Editar / Listo arriba del paso a paso).
@@ -7899,7 +7960,7 @@ function lgEmpHTML(list,doc,n){
   const pick=lgEdit?`<div class="lg-edl">${list.map((x,i)=>`<div class="lg-er${x.n===lgEmp?' on':''}"><button type="button" class="lg-ern" data-lge="${esc(x.n)}"><b>${esc(x.n)}</b><small>${x.w.length} ${x.w.length===1?'forma':'formas'}</small></button>${lgTools('emp',i,list.length)}</div>`).join('')}${lgAdd('emp','Empresa')}</div>`
     :lgOps(list.map(x=>[x.n,x.n]),k=>k===lgEmp,'data-lge',' emp');
   return `<div class="lg-emp" id="lgEmpH"><span class="bk-sn">${n}. ¿No lo tiene a mano? Elegí la empresa</span>${pick}
-    ${e?`${e.d?`<p class="lg-ed">${esc(e.d)}</p>`:''}${e.w.map((w,i)=>`<details class="lg-way" data-k="lgw-${esc(e.n)}-${i}"${i?'':' open'}><summary><span class="lg-n">${i+1}</span><b>${esc(w.t)}</b></summary>
+    ${e?`${e.d?`<p class="lg-ed">${esc(e.d)}</p>`:''}${e.w.map((w,i)=>`<details class="lg-way" data-k="lgw-${esc(e.n)}-${i}"${i?'':' open'}><summary><span class="lg-n">${i+1}</span><b>${ico(lgWayIc(w.t),'lg-wi')}${esc(w.t)}</b></summary>
       <ol class="bk-steps">${(w.s||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
       ${lgUrl(w.l)||lgEdit?`<div class="lg-acts">${lgUrl(w.l)?`<a class="btn sm" href="${esc(w.l)}" target="_blank" rel="noopener">${esc(w.l.replace(/^https?:\/\/(www\.)?/,'').replace(/\/.*$/,''))}</a>`:''}${lgEdit?lgTools('way',i,e.w.length):''}</div>`:''}</details>`).join('')}${lgEdit?lgAdd('way','Forma de bajarlo'):''}`:''}</div>`;
 }
@@ -7924,14 +7985,14 @@ V.legal={
     if(P&&lgQue){
       const q3=`3. ¿Qué documento ${lgQue==='poi'?'tiene':'tiene para el domicilio'}?`;
       paso3=lgEdit
-        ?`<div class="bk-step lg-step"><span class="bk-sn">${q3}</span><div class="lg-edl">${list.map((x,i)=>`<div class="lg-er${x[0]===lgDoc?' on':''}"><button type="button" class="lg-ern" data-lgd="${esc(x[0])}"><b>${esc(x[1])}</b><span class="lg-vb ${esc(x[2])}">${LG_V[x[2]]||''}</span></button>${lgTools('doc',i,list.length)}</div>`).join('')}
+        ?`<div class="bk-step lg-step"><span class="bk-sn">${q3}</span><div class="lg-edl">${list.map((x,i)=>`<div class="lg-er${x[0]===lgDoc?' on':''}"><button type="button" class="lg-ern" data-lgd="${esc(x[0])}"><b>${ico(lgIcon(x[0],x[1]))}${esc(x[1])}</b><span class="lg-vb ${esc(x[2])}">${LG_V[x[2]]||''}</span></button>${lgTools('doc',i,list.length)}</div>`).join('')}
           ${lgQue==='por'?`<div class="lg-er${none?' on':''}"><button type="button" class="lg-ern" data-lgd="none"><b>No tiene ninguno</b><small>cómo conseguirlo</small></button></div>`:''}${lgAdd('doc','Documento')}</div></div>`
-        :`<div class="bk-step lg-step"><span class="bk-sn">${q3}</span>${lgOps([...list.map(x=>[x[0],x[1]]),...(lgQue==='por'?[['none','No tiene ninguno','te digo cómo conseguirlo']]:[])],k=>k===lgDoc,'data-lgd')}</div>`;
+        :`<div class="bk-step lg-step"><span class="bk-sn">${q3}</span>${lgOps([...list.map(x=>[x[0],x[1],'',ico(lgIcon(x[0],x[1]))]),...(lgQue==='por'?[['none','No tiene ninguno','te digo cómo conseguirlo',ico('quest')]]:[])],k=>k===lgDoc,'data-lgd')}</div>`;
       if(none)paso4=lgGetHTML(P);
       else if(doc){
         const v=LG_V[doc[2]]?doc[2]:'ask',cks=lgChecks();
         const emp=v==='no'?null:(lgEmpOf(lgPais,lgDoc)||(lgEdit&&lgQue==='por'?[]:null));let n=4;
-        paso4=`<div class="lg-v ${v}"><b>${LG_V[v]}</b>${doc[3]?`<span>${esc(doc[3])}</span>`:''}${v==='ask'?'<span>Preguntale a tu team leader antes de mandarlo.</span>':''}</div>`
+        paso4=`<div class="lg-v ${v}"><b>${ico(v==='ok'?'check':v==='ask'?'quest':'xx','lg-vi')}${LG_V[v]}</b>${doc[3]?`<span>${esc(doc[3])}</span>`:''}${v==='ask'?'<span>Preguntale a tu team leader antes de mandarlo.</span>':''}</div>`
           +(emp?lgEmpHTML(emp,doc,n++):'')
           +(v==='no'?'':`<div class="lg-chk"><span class="bk-sn">${n++}. Revisá antes de mandarlo</span>${cks.map(([k,l])=>`<label><input type="checkbox" data-lgc="${k}"${lgChk.has(k)?' checked':''}><span>${esc(l)}${k==='suyo'?'<small>Si está solo a nombre de otra persona (un familiar, el dueño de la casa), no sirve: pedile uno a su nombre.</small>':''}</span></label>`).join('')}
             <p class="lg-mm">¿Algún dato no coincide con el registro (nombre, dirección, fecha de nacimiento)? No lo mandes: avisale a tu team leader.</p><div class="lg-done" id="lgDone"></div></div>`);
@@ -7939,10 +8000,10 @@ V.legal={
     }
     const edBtn=lgEd()?`<button type="button" class="btn sm${lgEdit?' pri':''}" data-lga="mode" id="lgEdBtn">${lgEdit?'Listo':'Editar'}</button>`:'';
     const paisEd=lgEdit?`<div class="lg-pe">${lgAdd('pais','País').replace('data-lga="add" data-t="pais"','data-lga="pais"')}${lgPais&&LG[lgPais]&&lgDb[lgPais]?'<button type="button" class="btn sm" data-lga="orig">Volver a lo original</button>':''}${lgPais&&!LG[lgPais]&&lgDb[lgPais]?'<button type="button" class="btn sm danger" data-lga="delpais">Borrar país</button>':''}</div>`:'';
-    body.innerHTML=`<section class="card bk-paso lg-paso${lgEdit?' lg-editing':''}"><div class="card-h"><h3>${lgEdit?'Editando':'Paso a paso'}</h3><span class="grow"></span>${edBtn}${lgPais&&!lgEdit?'<button type="button" class="btn sm" data-lgreset>Empezar de nuevo</button>':''}</div>
+    body.innerHTML=`<section class="card bk-paso lg-paso${lgEdit?' lg-editing':''}"><div class="card-h"><h3>${lgEdit?'Editando':'Paso a paso'}</h3><span class="grow"></span>${lgPais&&!lgEdit?allaHora(lgPais):''}${edBtn}${lgPais&&!lgEdit?'<button type="button" class="btn sm" data-lgreset>Empezar de nuevo</button>':''}</div>
       ${lgEdit?'<p class="lg-edh">Tocá ✎ para cambiar, ✕ para borrar y ▲▼ para ordenar. Se guarda solo, y lo ven todas las mesas.</p>':''}
-      <div class="bk-step lg-step"><span class="bk-sn">1. País del cliente</span>${lgOps(lgPaises(),k=>k===lgPais,'data-lgp')}${paisEd}</div>
-      ${P?`<div class="bk-step lg-step"><span class="bk-sn">2. ¿Qué estás revisando?</span>${lgOps([['poi','Identidad (POI)','prueba quién es: cédula, pasaporte'],['por','Domicilio (POR)','prueba dónde vive: un recibo, el banco']],k=>k===lgQue,'data-lgq',' two')}</div>`:'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué documentos sirven.</p>'}
+      <div class="bk-step lg-step"><span class="bk-sn">1. País del cliente</span>${lgOps(lgPaises().map(([k,l])=>[k,l,'',bandera(k)]),k=>k===lgPais,'data-lgp')}${paisEd}</div>
+      ${P?`<div class="bk-step lg-step"><span class="bk-sn">2. ¿Qué estás revisando?</span>${lgOps([['poi','Identidad (POI)','prueba quién es: cédula, pasaporte',ico('legal')],['por','Domicilio (POR)','prueba dónde vive: un recibo, el banco',ico('home')]],k=>k===lgQue,'data-lgq',' two')}</div>`:'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué documentos sirven.</p>'}
       ${paso3}${paso4}
       ${P&&lgQue&&!doc&&!none&&!lgEdit?`<p class="p-sub bk-hint">${lgQue==='por'?`El comprobante tiene que ser de los últimos ${LG_MESES} meses, a nombre del cliente, con la dirección completa y la fecha a la vista.`:'Tiene que estar vigente, entero y nítido, con la foto y todas las caras.'}</p>`:''}
     </section>`;

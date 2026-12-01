@@ -1774,3 +1774,17 @@ body.dark #main{background-image:none}
 .lg-pe{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;width:100%}
 .lg-way .lg-acts .lg-et{margin-left:auto}
 .lg-mm{margin:10px 0 0;font-size:13px;color:var(--dim)}
+
+/* banderas e íconos en los paso a paso (el dueño, 1/12/2026) */
+svg.fl{width:20px;height:13.5px;border-radius:3px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.12);vertical-align:-2px}
+.seg button>svg.fl,.seg button>svg.ic{margin-right:7px}
+.seg button>svg.ic{width:16px;height:16px;vertical-align:-3px}
+.lg-op b,.lg-ern b,.lg-way summary b{display:inline-flex;align-items:center;gap:8px}
+.lg-op b svg.ic,.lg-ern b svg.ic{width:18px;height:18px;flex:none;color:var(--pri)}
+.lg-op.on b svg.ic{color:inherit}
+.lg-way summary b svg.lg-wi{width:17px;height:17px;flex:none;color:var(--pri)}
+.lg-v b{display:inline-flex;align-items:center;gap:8px}
+.lg-v svg.lg-vi{width:20px;height:20px;stroke-width:2.4}
+.tz-pill{display:inline-flex;align-items:center;gap:7px;background:var(--soft);border-radius:999px;padding:5px 12px 5px 9px;font-size:12.5px;color:var(--dim);white-space:nowrap}
+.tz-pill b{color:var(--fg);font-weight:600}
+.bk-opt summary svg.bk-ki{width:16px;height:16px;margin-right:6px;vertical-align:-3px;color:var(--pri)}

@@ -137,7 +137,7 @@ const GROUPS=[
   {g:'tareas',views:['tareas']},
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},
   {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el cliente?','procesadores','bancos'],def:'banking'},
-  {g:'legal',views:['legal']}, // legalizar la cuenta: qué POI y POR sirven (1/12/2026)
+  {g:'legal',views:['legal']}, // docs (antes "legalizar"): legalizar la cuenta, qué POI y POR sirven (1/12/2026)
   {g:'kb',views:['kb']},
   {g:'gerencia',views:['gerencia']}, // el director solo ve esto (su botón propio)
   {g:'ajustes',views:['config','snippets'],tabs:['ajustes','snippets']},

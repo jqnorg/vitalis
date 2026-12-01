@@ -196,7 +196,13 @@ function lgChecks(){
   if(lgQue==='poi')return [['vig','Está vigente: mirá la fecha de vencimiento'],['caras','Todas las caras: las dos de la cédula (el pasaporte: la hoja de la foto)'],['entero','Se ve entero: las 4 esquinas, sin dedos ni reflejos'],['nitido','Nítido: se leen todas las letras y el número del documento'],['foto','Se ve bien la foto de la persona'],['nombre','El nombre y la fecha de nacimiento son los del registro'],['orig','Es una foto del documento, no una captura de pantalla ni una imagen editada']];
   return [['suyo','Está a nombre del cliente'],['dir','Tiene la dirección completa, la misma del registro (no un apartado postal)'],['fecha',`Se ve la fecha y es del ${lgFecha(lgDesde())} o después (últimos ${LG_MESES} meses)`],['entero','Se ve entero y nítido: quién lo emite, la fecha, el nombre y la dirección'],['orig','Es el PDF original o una foto del papel, no una captura de pantalla'],['otro','No es el mismo documento que mandó de identidad']];
 }
-const lgOps=(items,on,attr,cls='')=>`<div class="lg-ops${cls}">${items.map(([k,l,sub])=>`<button type="button" class="lg-op${on(k)?' on':''}" ${attr}="${esc(k)}"><b>${esc(l)}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`).join('')}</div>`;
+// el dibujito de cada documento y de cada forma de bajarlo (por palabras: sirve también para lo que se edite o se agregue)
+function lgIcon(k,l){const s=' '+norm(k+' '+l)+' ';
+  return /celular|movil| cel /.test(s)?'phone':/internet| net |wifi|cable/.test(s)?'wifi':/ luz|energia|electric/.test(s)?'bolt':/agua|acueducto/.test(s)?'drop':/ gas /.test(s)?'flame'
+    :/licencia| lic | cnh /.test(s)?'car':/pasaporte| pas /.test(s)?'passport':/arriend|alquil|arrend| alq /.test(s)?'key':/predial|iptu|iusi|inmueble| pred | inm /.test(s)?'home'
+    :/banco|extracto|cartola|estado de cuenta| conta /.test(s)?'bank2':/gobierno| gob |certificado| cert | rut |constancia| csf | rsh |registro social/.test(s)?'gov':'legal'}
+const lgWayIc=t=>{const s=norm(t);return /whats|sms|mensaje de texto/.test(s)?'chat':/telegram/.test(s)?'send':/correo|mail/.test(s)?'mail':/telefono|llama/.test(s)?'tel':/^si no/.test(s)?'quest':/\bapp\b|aplicacion/.test(s)?'phone':/oficina|notar|junta|en persona/.test(s)?'home':'globe'};
+const lgOps=(items,on,attr,cls='')=>`<div class="lg-ops${cls}">${items.map(([k,l,sub,ic])=>`<button type="button" class="lg-op${on(k)?' on':''}" ${attr}="${esc(k)}"><b>${ic||''}${esc(l)}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`).join('')}</div>`;
 // ---- Editar (el dueño, 1/12/2026: "necesito tener la capacidad de modificar la información para no pedirte todo cambio") ----
 // Lo editado de cada país va en legal_info (legal_set); sin fila, lo que trae el código (LG + LG_EMP). Editan admin y team leader, como Banking,
 // y es de todas las mesas. lgEdit = el modo editar (botón Editar / Listo arriba del paso a paso).
@@ -329,7 +335,7 @@ function lgEmpHTML(list,doc,n){
   const pick=lgEdit?`<div class="lg-edl">${list.map((x,i)=>`<div class="lg-er${x.n===lgEmp?' on':''}"><button type="button" class="lg-ern" data-lge="${esc(x.n)}"><b>${esc(x.n)}</b><small>${x.w.length} ${x.w.length===1?'forma':'formas'}</small></button>${lgTools('emp',i,list.length)}</div>`).join('')}${lgAdd('emp','Empresa')}</div>`
     :lgOps(list.map(x=>[x.n,x.n]),k=>k===lgEmp,'data-lge',' emp');
   return `<div class="lg-emp" id="lgEmpH"><span class="bk-sn">${n}. ¿No lo tiene a mano? Elegí la empresa</span>${pick}
-    ${e?`${e.d?`<p class="lg-ed">${esc(e.d)}</p>`:''}${e.w.map((w,i)=>`<details class="lg-way" data-k="lgw-${esc(e.n)}-${i}"${i?'':' open'}><summary><span class="lg-n">${i+1}</span><b>${esc(w.t)}</b></summary>
+    ${e?`${e.d?`<p class="lg-ed">${esc(e.d)}</p>`:''}${e.w.map((w,i)=>`<details class="lg-way" data-k="lgw-${esc(e.n)}-${i}"${i?'':' open'}><summary><span class="lg-n">${i+1}</span><b>${ico(lgWayIc(w.t),'lg-wi')}${esc(w.t)}</b></summary>
       <ol class="bk-steps">${(w.s||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
       ${lgUrl(w.l)||lgEdit?`<div class="lg-acts">${lgUrl(w.l)?`<a class="btn sm" href="${esc(w.l)}" target="_blank" rel="noopener">${esc(w.l.replace(/^https?:\/\/(www\.)?/,'').replace(/\/.*$/,''))}</a>`:''}${lgEdit?lgTools('way',i,e.w.length):''}</div>`:''}</details>`).join('')}${lgEdit?lgAdd('way','Forma de bajarlo'):''}`:''}</div>`;
 }
@@ -354,14 +360,14 @@ V.legal={
     if(P&&lgQue){
       const q3=`3. ¿Qué documento ${lgQue==='poi'?'tiene':'tiene para el domicilio'}?`;
       paso3=lgEdit
-        ?`<div class="bk-step lg-step"><span class="bk-sn">${q3}</span><div class="lg-edl">${list.map((x,i)=>`<div class="lg-er${x[0]===lgDoc?' on':''}"><button type="button" class="lg-ern" data-lgd="${esc(x[0])}"><b>${esc(x[1])}</b><span class="lg-vb ${esc(x[2])}">${LG_V[x[2]]||''}</span></button>${lgTools('doc',i,list.length)}</div>`).join('')}
+        ?`<div class="bk-step lg-step"><span class="bk-sn">${q3}</span><div class="lg-edl">${list.map((x,i)=>`<div class="lg-er${x[0]===lgDoc?' on':''}"><button type="button" class="lg-ern" data-lgd="${esc(x[0])}"><b>${ico(lgIcon(x[0],x[1]))}${esc(x[1])}</b><span class="lg-vb ${esc(x[2])}">${LG_V[x[2]]||''}</span></button>${lgTools('doc',i,list.length)}</div>`).join('')}
           ${lgQue==='por'?`<div class="lg-er${none?' on':''}"><button type="button" class="lg-ern" data-lgd="none"><b>No tiene ninguno</b><small>cómo conseguirlo</small></button></div>`:''}${lgAdd('doc','Documento')}</div></div>`
-        :`<div class="bk-step lg-step"><span class="bk-sn">${q3}</span>${lgOps([...list.map(x=>[x[0],x[1]]),...(lgQue==='por'?[['none','No tiene ninguno','te digo cómo conseguirlo']]:[])],k=>k===lgDoc,'data-lgd')}</div>`;
+        :`<div class="bk-step lg-step"><span class="bk-sn">${q3}</span>${lgOps([...list.map(x=>[x[0],x[1],'',ico(lgIcon(x[0],x[1]))]),...(lgQue==='por'?[['none','No tiene ninguno','te digo cómo conseguirlo',ico('quest')]]:[])],k=>k===lgDoc,'data-lgd')}</div>`;
       if(none)paso4=lgGetHTML(P);
       else if(doc){
         const v=LG_V[doc[2]]?doc[2]:'ask',cks=lgChecks();
         const emp=v==='no'?null:(lgEmpOf(lgPais,lgDoc)||(lgEdit&&lgQue==='por'?[]:null));let n=4;
-        paso4=`<div class="lg-v ${v}"><b>${LG_V[v]}</b>${doc[3]?`<span>${esc(doc[3])}</span>`:''}${v==='ask'?'<span>Preguntale a tu team leader antes de mandarlo.</span>':''}</div>`
+        paso4=`<div class="lg-v ${v}"><b>${ico(v==='ok'?'check':v==='ask'?'quest':'xx','lg-vi')}${LG_V[v]}</b>${doc[3]?`<span>${esc(doc[3])}</span>`:''}${v==='ask'?'<span>Preguntale a tu team leader antes de mandarlo.</span>':''}</div>`
           +(emp?lgEmpHTML(emp,doc,n++):'')
           +(v==='no'?'':`<div class="lg-chk"><span class="bk-sn">${n++}. Revisá antes de mandarlo</span>${cks.map(([k,l])=>`<label><input type="checkbox" data-lgc="${k}"${lgChk.has(k)?' checked':''}><span>${esc(l)}${k==='suyo'?'<small>Si está solo a nombre de otra persona (un familiar, el dueño de la casa), no sirve: pedile uno a su nombre.</small>':''}</span></label>`).join('')}
             <p class="lg-mm">¿Algún dato no coincide con el registro (nombre, dirección, fecha de nacimiento)? No lo mandes: avisale a tu team leader.</p><div class="lg-done" id="lgDone"></div></div>`);
@@ -369,10 +375,10 @@ V.legal={
     }
     const edBtn=lgEd()?`<button type="button" class="btn sm${lgEdit?' pri':''}" data-lga="mode" id="lgEdBtn">${lgEdit?'Listo':'Editar'}</button>`:'';
     const paisEd=lgEdit?`<div class="lg-pe">${lgAdd('pais','País').replace('data-lga="add" data-t="pais"','data-lga="pais"')}${lgPais&&LG[lgPais]&&lgDb[lgPais]?'<button type="button" class="btn sm" data-lga="orig">Volver a lo original</button>':''}${lgPais&&!LG[lgPais]&&lgDb[lgPais]?'<button type="button" class="btn sm danger" data-lga="delpais">Borrar país</button>':''}</div>`:'';
-    body.innerHTML=`<section class="card bk-paso lg-paso${lgEdit?' lg-editing':''}"><div class="card-h"><h3>${lgEdit?'Editando':'Paso a paso'}</h3><span class="grow"></span>${edBtn}${lgPais&&!lgEdit?'<button type="button" class="btn sm" data-lgreset>Empezar de nuevo</button>':''}</div>
+    body.innerHTML=`<section class="card bk-paso lg-paso${lgEdit?' lg-editing':''}"><div class="card-h"><h3>${lgEdit?'Editando':'Paso a paso'}</h3><span class="grow"></span>${lgPais&&!lgEdit?allaHora(lgPais):''}${edBtn}${lgPais&&!lgEdit?'<button type="button" class="btn sm" data-lgreset>Empezar de nuevo</button>':''}</div>
       ${lgEdit?'<p class="lg-edh">Tocá ✎ para cambiar, ✕ para borrar y ▲▼ para ordenar. Se guarda solo, y lo ven todas las mesas.</p>':''}
-      <div class="bk-step lg-step"><span class="bk-sn">1. País del cliente</span>${lgOps(lgPaises(),k=>k===lgPais,'data-lgp')}${paisEd}</div>
-      ${P?`<div class="bk-step lg-step"><span class="bk-sn">2. ¿Qué estás revisando?</span>${lgOps([['poi','Identidad (POI)','prueba quién es: cédula, pasaporte'],['por','Domicilio (POR)','prueba dónde vive: un recibo, el banco']],k=>k===lgQue,'data-lgq',' two')}</div>`:'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué documentos sirven.</p>'}
+      <div class="bk-step lg-step"><span class="bk-sn">1. País del cliente</span>${lgOps(lgPaises().map(([k,l])=>[k,l,'',bandera(k)]),k=>k===lgPais,'data-lgp')}${paisEd}</div>
+      ${P?`<div class="bk-step lg-step"><span class="bk-sn">2. ¿Qué estás revisando?</span>${lgOps([['poi','Identidad (POI)','prueba quién es: cédula, pasaporte',ico('legal')],['por','Domicilio (POR)','prueba dónde vive: un recibo, el banco',ico('home')]],k=>k===lgQue,'data-lgq',' two')}</div>`:'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué documentos sirven.</p>'}
       ${paso3}${paso4}
       ${P&&lgQue&&!doc&&!none&&!lgEdit?`<p class="p-sub bk-hint">${lgQue==='por'?`El comprobante tiene que ser de los últimos ${LG_MESES} meses, a nombre del cliente, con la dirección completa y la fecha a la vista.`:'Tiene que estar vigente, entero y nítido, con la foto y todas las caras.'}</p>`:''}
     </section>`;

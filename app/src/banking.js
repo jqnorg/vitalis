@@ -18,6 +18,7 @@ const BK_BANCOS={
   'Costa Rica':[['Banco Nacional',['Banco Nacional de Costa Rica','BN']],['Banco de Costa Rica (BCR)',['Banco de Costa Rica','BCR']],'BAC','Banco Popular',['Davibank (ex Scotiabank)',['Davibank','Scotiabank']],'Davivienda','Promerica','Lafise','Banco Cathay','Banco BCT'],
   Perú:[['BCP',['Banco de Crédito','Banco de Crédito del Perú']],'Interbank',['BBVA',['BBVA Perú']],'Scotiabank','BanBif','Banco Pichincha','Banco de la Nación','Mibanco','Banco Falabella','Banco Ripley','Caja Arequipa','Caja Huancayo','Yape'],
 };
+const BK_APP=new Set(['nequi','daviplata','nu','lulo bank','mercado pago','spin by oxxo','hey banco','mach','tenpo','yape']); // los que son solo app: llevan el celular
 const bkN=s=>norm(s).replace(/\s*\(.*\)\s*$/,'').replace(/^banco (de (la )?)?/,'').replace(/\s+/g,' ').trim();
 function bkBankList(pais){ // la lista del país, con el banco de Bancos que corresponde a cada uno; los de Bancos que no están en la lista, al final
   const db=banksIn(pais),used=new Set(),out=[];
@@ -176,7 +177,7 @@ const banksIn=pais=>bk.banks.filter(b=>!b.country||b.country===pais).sort((a,b)=
 function bkOptHTML(o){
   const {p,m}=o,pf=procFails(p,o.pais),note=pf?(failsIn(p,o.pais)?p.status_note:(procParent(p)||{}).status_note):m.status_note,top=procParent(p)||p;
   const otros=methodsOf(p.id).filter(y=>y.id!==m.id&&inPais(y,o.pais));
-  return `<details class="bk-opt${o.falla?' falla':''}" data-k="${esc(m.id)}"><summary>${bkIcon(top.id)}<span>${o.n?`<span class="bk-n">${o.n}</span>`:''}<b>${esc(m.name)}</b> con ${esc(procName(p))}</span><span class="grow"></span>${o.falla?`<span class="badge bad">Falla</span>`:'<span class="badge paid">Anda</span>'}</summary>
+  return `<details class="bk-opt${o.falla?' falla':''}" data-k="${esc(m.id)}"><summary>${bkIcon(top.id)}<span>${o.n?`<span class="bk-n">${o.n}</span>`:''}${ico({efectivo:'cash',transferencia:'bank2',tarjeta:'banking'}[m.kind]||'banking','bk-ki')}<b>${esc(m.name)}</b> con ${esc(procName(p))}</span><span class="grow"></span>${o.falla?`<span class="badge bad">Falla</span>`:'<span class="badge paid">Anda</span>'}</summary>
     <div class="bk-od">${o.falla?`<p class="hot">⚠ ${esc(note||'Está fallando: no lo ofrezcas por ahora.')}</p>`:''}${m.note?`<div class="bk-mnote"><div class="bk-mnh"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><b>${esc(m.name)}</b></div><p>${esc(m.note)}</p></div>`:''}${p.notes?`<p class="bk-notes">${esc(p.notes)}</p>`:''}
       ${otros.length?`<p class="dim">${esc(procName(p))} también tiene: ${otros.map(y=>esc(y.name)).join(', ')}</p>`:''}${bkMini(top.id)}</div></details>`;
 }
@@ -186,7 +187,7 @@ function bankChips(b){ // los primeros del orden recomendado
   const more=U.length-4;
   return u.join('')+(more>0?`<span class="bk-chip">+${more}</span>`:'');
 }
-const bkSeg=(lab,items,on,attr)=>`<div class="bk-step"><span class="bk-sn">${lab}</span><div class="seg wrap" role="group" aria-label="${esc(lab)}">${items.map(([k,l])=>`<button type="button" ${attr}="${esc(k)}" class="${on(k)?'on':''}">${esc(l)}</button>`).join('')}</div></div>`;
+const bkSeg=(lab,items,on,attr)=>`<div class="bk-step"><span class="bk-sn">${lab}</span><div class="seg wrap" role="group" aria-label="${esc(lab)}">${items.map(([k,l,ic])=>`<button type="button" ${attr}="${esc(k)}" class="${on(k)?'on':''}">${ic||''}${esc(l)}</button>`).join('')}</div></div>`; // [clave, texto, ícono o bandera]
 const bkEmpty=t=>`<section class="card"><div class="p-empty">${t}</div></section>`;
 const bkStatus=body=>{if(bk.ok===false){body.innerHTML=bkEmpty('Banking se activa en un rato (falta actualizar la base).');return false}if(bk.ok==null){body.innerHTML=bkEmpty('Cargando…');return false}return true};
 
@@ -210,10 +211,10 @@ V.banking={
     const pick=list.find(x=>x.k===bkBank),bsel=pick&&pick.b||null;
     const opts=bkPais&&bkWay?bkRecom(bkPais,bkWay).map((o,i)=>({...o,n:o.falla?0:i+1})):[];
     const opened=openKeys(body),nOf=bkHow==='banco'?4:3;
-    body.innerHTML=`<section class="card bk-paso"><div class="card-h"><h3>¿Cómo paga el cliente?</h3></div>
-      ${bkSeg('1. País',PAISES.map(p=>[p,p]),k=>k===bkPais,'data-bkp')}
-      ${bkPais?bkSeg('2. ¿Cómo paga?',[['efectivo','En efectivo'],['banco','Desde su banco']],k=>k===bkHow,'data-bkw'):''}
-      ${bkHow==='banco'?bkSeg('3. ¿Qué banco tiene?',[...list.map(x=>[x.k,x.name]),['otro','Otro banco']],k=>k===bkBank,'data-bkb'):''}
+    body.innerHTML=`<section class="card bk-paso"><div class="card-h"><h3>¿Cómo paga el cliente?</h3><span class="grow"></span>${bkPais?allaHora(bkPais):''}</div>
+      ${bkSeg('1. País',PAISES.map(p=>[p,p,bandera(p)]),k=>k===bkPais,'data-bkp')}
+      ${bkPais?bkSeg('2. ¿Cómo paga?',[['efectivo','En efectivo',ico('cash')],['banco','Desde su banco',ico('bank2')]],k=>k===bkHow,'data-bkw'):''}
+      ${bkHow==='banco'?bkSeg('3. ¿Qué banco tiene?',[...list.map(x=>[x.k,x.name,BK_APP.has(bkN(x.name))?ico('phone'):'']),['otro','Otro banco',ico('quest')]],k=>k===bkBank,'data-bkb'):''}
       ${pick&&!pick.b&&bkEd()?`<p class="p-sub bk-hint">Para ${esc(pick.name)} todavía no armaste qué ofrecer: se ve todo lo digital. <button type="button" class="btn sm" data-bkarm="${esc(pick.name)}">Armar ${esc(pick.name)}</button></p>`:''}
       ${bsel?`<details class="bk-bsteps" data-k="bsteps"><summary>Cómo pagar con ${esc(bsel.name)}</summary>${(bsel.steps||[]).length?`<ol class="bk-steps">${bsel.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:'<p class="dim">Sin pasos cargados.</p>'}${bsel.notes?`<p class="bk-notes">${esc(bsel.notes)}</p>`:''}</details>`:''}
       ${bkPais&&bkWay?`<div class="bk-opts"><span class="bk-sn">${nOf}. Ofrecele, en este orden${opts.some(o=>o.falla)?' <small class="dim">· lo que falla va último, sin número</small>':''}</span>${opts.length?opts.map(bkOptHTML).join(''):`<div class="p-empty" style="padding:8px 0">No hay ${bkWay==='efectivo'?'efectivo':'pago digital'} cargado para ${esc(bkPais)}.${bkEd()?' Cargalo en Procesadores.':''}</div>`}</div>`:bkPais?'':'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué ofrecerle.</p>'}</section>`;
@@ -273,7 +274,7 @@ function bkpDraw(){
     .filter(p=>famOf(p).some(r=>hit(procName(r))||methodsOf(r.id).some(m=>inPais(m,bkPais)&&hit(m.name))))
     .filter(p=>!bkPais||famOf(p).some(r=>methodsOf(r.id).some(m=>inPais(m,bkPais)))||!bk.methods.some(m=>famOf(p).some(r=>r.id===m.processor_id))); // con un país: solo las cajas que tienen algo ahí (una caja vacía se ve igual)
   const qEl=body.querySelector('#bkQ'),focus=qEl&&document.activeElement===qEl,sel=qEl?[qEl.selectionStart,qEl.selectionEnd]:null;
-  body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${esc(p)}</button>`).join('')}</div>
+  body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${bandera(p)}${esc(p)}</button>`).join('')}</div>
       <input id="bkQ" type="search" placeholder="Buscar" autocomplete="off" aria-label="Buscar procesador o método" value="${esc(bkQ)}"><span class="grow"></span>
       ${ed?`<span class="p-sub bk-hint">Arrastrá <b>⋮⋮</b> para cambiar el orden</span><button type="button" class="btn pri" data-bka="padd">+ Procesador</button>`:''}</div>
     ${tops.length?`<div class="bk-grid" data-list="proc">${tops.map(p=>procBox(p,ed,false)).join('')}${ed?`<button type="button" class="bk-new" data-bka="padd">+ Procesador</button>`:''}</div>`:bkEmpty(bk.procs.length?'Nada con ese filtro.':ed?'Cargá el primer procesador con "+ Procesador".':'Todavía no hay procesadores cargados.')}`;
@@ -326,7 +327,7 @@ function bkbDraw(){
   const bRow=b=>`<section class="card bk-bank2${bkOrdB===b.id?' open':''}"><div class="bk-bh"><h4>${esc(b.name)}</h4>${flag(b.country)}<div class="bk-chips">${bankChips(b)}</div><span class="grow"></span>
       <button type="button" class="btn sm" data-bka="bank" data-id="${esc(b.id)}">Ver pasos</button>${ed?`<button type="button" class="btn sm${bkOrdB===b.id?' on':''}" data-bka="orden" data-id="${esc(b.id)}">${bkOrdB===b.id?'Cerrar el orden':'Ordenar'}</button><button type="button" class="btn sm" data-bka="bankEd" data-id="${esc(b.id)}">Editar</button>`:''}</div>
     ${ed&&bkOrdB===b.id?bkOrdHTML(b):''}</section>`;
-  body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${esc(p)}</button>`).join('')}</div><span class="grow"></span>
+  body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${bandera(p)}${esc(p)}</button>`).join('')}</div><span class="grow"></span>
       ${ed?`<span class="p-sub bk-hint">Con "Ordenar" elegís qué ofrecer a un cliente de ese banco, de mejor a peor</span><button type="button" class="btn pri" data-bka="badd">+ Banco</button>`:''}</div>
     ${ed&&bkPais?(()=>{const sa=bkBankList(bkPais).filter(x=>!x.b);return sa.length?`<section class="card bk-sinarmar"><div class="card-h"><h3>Sin armar en ${esc(bkPais)}</h3><span class="p-sub">el agente los ve en "¿qué banco tiene?" con todo lo digital; tocá uno para armarlo</span></div><div class="bk-chips">${sa.map(x=>`<button type="button" class="btn sm" data-bka="badd" data-name="${esc(x.name)}">+ ${esc(x.name)}</button>`).join('')}</div></section>`:''})():''}
     ${banks.length?banks.map(bRow).join(''):bkEmpty(bk.banks.length?'Ningún banco en ese país.':ed?'Cargá un banco con sus pasos con "+ Banco".':'Todavía no hay bancos cargados.')}`;
