@@ -164,21 +164,102 @@ function go(v,opts){
   sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===v}"${x===v?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>`).join('');
   try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
   $('#main').scrollTop=0;
-  if(ready){V[v].render(opts||{});hoyBand();lowerize($('#main'))}
+  if(ready){V[v].render(opts||{});hoyBand();lowerize($('#main'));iconize($('#main'))}
 }
-// todo en minúscula salvo las siglas (el dueño, 27/11/2026): baja las palabras que empiezan con mayúscula seguida de minúscula ("New" → "new", "Joaquín" → "joaquín");
+// todo en minúscula salvo las siglas (el dueño, 27/11/2026): baja las palabras que empiezan con mayúscula seguida de minúscula ("Marcar entrada" → "marcar entrada");
 // lo que es todo mayúsculas (FTD, CR, RMO, ID, USD, FB-01, PIN) queda. No toca lo que escribe la gente: chat, snippets, guías, comentarios, campos.
+// **Los nombres propios quedan con su mayúscula** (el dueño, 1/12/2026: "los nombres de personas y entidades y otras cosas importantes deberían tener sus
+// correspondientes mayúsculas"): en castellano una mayúscula en medio de la frase es un nombre propio y queda; al principio de un texto o de una frase baja,
+// salvo que ahí empiece un nombre conocido (properNames: la gente de la mesa, países, bancos, empresas, procesadores, afiliadores, campañas, marcas).
+// Los status del CRM y los nombres de las secciones bajan siempre (LOW_ALWAYS: "en New" → "en new", como pidió el dueño el 27/11).
 const LOW_SKIP='input,textarea,select,option,datalist,[contenteditable],pre,code,.ch-m,.ch-pv,.sn .bd,.kb-body,.kb-edmain,.chc-b,.fi-cm,.keep,script,style';
 const LOW_RE=/(^|[^\p{L}\p{N}])(\p{Lu})(\p{Ll}+)/gu;
+const LOW_ALWAYS=new Set(['New','Talking','Nuevo','Hablando','Vitalis','Home','Inicio','Rendimiento','Turnos','Agenda','Sueldo','Equipo','Gerencia','Ventas','Clientes','Filtros','Radar','Campañas','Tareas','Chat','Banking','Docs','Knowledgebase','Ajustes','Manager','Historial','Procesadores','Bancos','Análisis','Social','Cliente','Turno','Quality','Procesador']);
+const LOW_BRANDS=['Novara','Trade24Seven','Omega','Gizat','Voiso','MicroSIP','SquareTalk','WhatsApp','Telegram','Google','Chrome','Windows','Excel','Supabase','Khipu','Servipag','ClaveÚnica','Sinpe','SINPE Móvil','Yappy','Plin'];
+let pnIdx=null,pnSig='';
+const PN_NO=new Set(['Otro','Otra','Otros','Sin','Todos','Todas','Ninguno']);
+function properNames(){ // primera palabra → nombres conocidos que empiezan así (de más largo a más corto); se rehace cuando cambia lo cargado
+  let sig='';try{sig=[members.length,team.length,floor.length,teamInfo&&teamInfo.name,typeof crm!=='undefined'&&crm.rows?crm.rows.size:0,typeof bk!=='undefined'?(bk.banks||[]).length+'/'+(bk.procs||[]).length:0,typeof gerTeams!=='undefined'&&gerTeams?gerTeams.length:0,typeof roster!=='undefined'&&roster?JSON.stringify(roster).length:0].join('|')}catch(e){}
+  if(pnIdx&&sig===pnSig)return pnIdx;
+  const S=new Set(),add=x=>{x=String(x||'').replace(/\s*\(.*\)\s*$/,'').trim();if(x&&x.length<=60&&/\p{Lu}\p{Ll}/u.test(x)&&!PN_NO.has(x))S.add(x)};
+  try{
+    LOW_BRANDS.forEach(add);
+    for(const m of members||[])add(m.name),add(m.crm_name);
+    if(teamInfo)add(teamInfo.name);
+    if(typeof gerTeams!=='undefined')for(const t of gerTeams||[])add(t.name);
+    if(typeof roster!=='undefined'&&roster){add(roster.team);for(const x of roster.people||[])add(x.name);for(const x of roster.teams||[])add(x.name)}
+    if(typeof PAISES!=='undefined')PAISES.forEach(add);
+    if(typeof LG_PAISES!=='undefined')LG_PAISES.forEach(x=>add(x[0]));
+    ['Brasil','Argentina','Uruguay','Ecuador','Venezuela','Bolivia','Paraguay','Honduras','Nicaragua','El Salvador','República Dominicana','España','Estados Unidos'].forEach(add);
+    if(typeof BK_BANCOS!=='undefined')for(const k in BK_BANCOS)for(const x of BK_BANCOS[k]){if(Array.isArray(x)){add(x[0]);x[1].forEach(add)}else add(x)}
+    if(typeof bk!=='undefined'){for(const b of bk.banks||[])add(b.name);for(const p of bk.procs||[])add(p.name)}
+    if(typeof LG_EMP!=='undefined')for(const p in LG_EMP)for(const d in LG_EMP[p])for(const e of LG_EMP[p][d])add(e.n);
+    for(const f of team||[])add(f.aff),add(f.camp);
+    for(const f of floor||[])add(f.aff),add(f.camp),add(f.rep);
+    if(typeof crm!=='undefined'&&crm.rows)for(const r of crm.rows.values())add(r.aff),add(r.camp),add(r.agent);
+  }catch(e){}
+  const I=new Map();for(const x of S){const m=x.match(/^\p{L}+/u);if(!m)continue;const w=m[0];if(!I.has(w))I.set(w,[]);I.get(w).push(x)}
+  for(const l of I.values())l.sort((a,b)=>b.length-a.length);
+  pnIdx=I;pnSig=sig;return I;
+}
+const LOW_START=/(?:^|[.!?:→·•|+−"“«]|\s[-–—]\s)[\s"“'«(\[¿¡\d.)+−\-–—]*$/u; // principio del texto o de una frase, una opción numerada, "+ algo", algo entre comillas
+function lowText(v){
+  if(!/\p{Lu}\p{Ll}/u.test(v))return v;
+  const I=properNames();let keep=-1;
+  return v.replace(LOW_RE,(m,a,b,c,off)=>{
+    const at=off+a.length,w=b+c;
+    if(at<keep)return m; // adentro de un nombre conocido
+    const L=I.get(w);if(L)for(const x of L)if(v.startsWith(x,at)&&!/[\p{L}\p{N}]/u.test(v.charAt(at+x.length)||' ')){keep=at+x.length;return m} // un nombre conocido: queda entero
+    if(LOW_ALWAYS.has(w))return a+b.toLowerCase()+c;
+    if(!LOW_START.test(v.slice(0,at)))return m; // en medio de la frase: nombre propio
+    return a+b.toLowerCase()+c;
+  });
+}
 function lowerize(root){
   if(!root)return;
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;return p&&!p.closest(LOW_SKIP)&&/\p{Lu}\p{Ll}/u.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
   const l=[];while(w.nextNode())l.push(w.currentNode);
-  for(const n of l){const v=n.nodeValue.replace(LOW_RE,(m,a,b,c)=>a+b.toLowerCase()+c);if(v!==n.nodeValue)n.nodeValue=v}
-  for(const el of root.querySelectorAll?root.querySelectorAll('[title],[placeholder],[aria-label]'):[])for(const at of ['title','placeholder','aria-label']){const v=el.getAttribute(at);if(v&&/\p{Lu}\p{Ll}/u.test(v)&&!el.closest(LOW_SKIP))el.setAttribute(at,v.replace(LOW_RE,(m,a,b,c)=>a+b.toLowerCase()+c))}
+  for(const n of l){const v=lowText(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}
+  for(const el of root.querySelectorAll?root.querySelectorAll('[title],[placeholder],[aria-label]'):[])for(const at of ['title','placeholder','aria-label']){const v=el.getAttribute(at);if(v&&/\p{Lu}\p{Ll}/u.test(v)&&!el.closest(LOW_SKIP))el.setAttribute(at,lowText(v))}
+}
+// íconos en toda la app (el dueño, 1/12/2026: "quiero implementar lo de los íconos en toda la webapp"): un círculo suave con el ícono de trazo
+// delante del título de cada tarjeta (.card-h h3), elegido por las palabras del título (ICONS, sin acentos);
+// IC_MODE 'B' también en los botones por lo que dicen (ICONS_BTN). Lo hace iconize() en cada go y con el mismo MutationObserver.
+// Apagado ('') hasta que el dueño elija entre A (títulos) y B (títulos y botones) en las capturas.
+let IC_MODE='';
+const ICONS=[ // [palabras, ícono, tono]: el primero que coincide
+  [/registro de accesos|accesos/,'shield','r'],[/calidad|falla/,'alerta','r'],[/aguinaldo/,'gift','a'],[/simulador/,'calc','a'],[/dolar/,'cash','k'],
+  [/dias de cobro|sueldo|nominal|liquido|bono|premio|falta|cobr/,'sueldo','a'],
+  [/paga|banco|banking|procesador|metodo|sin armar/,'bank2','k'],[/extension/,'bolt','p'],[/target/,'diana','p'],
+  [/agenda|agendar|contacto/,'agenda','b'],[/turno|jornada|horas por dia|horario|dias de trabajo/,'turnos','p'],
+  [/llamada|rmo|ritmo/,'tel','p'],[/estacion/,'wifi','p'],[/embudo/,'filtros','p'],[/lead quality|afiliador/,'star','a'],
+  [/radar|mapa del dia|hora de los/,'grid','k'],[/campana|piso/,'diana','k'],[/donde vend/,'pin','k'],[/racha/,'flame','a'],[/lates/,'clock','a'],
+  [/pronostico|curva|mes por mes|por mes|por dia|rendimiento|dias por cantidad/,'trend','p'],[/por agente|ranking|que mas/,'equipo','a'],
+  [/ayer/,'clock','b'],[/venta|ftd/,'ventas','p'],[/cliente|news|\bnew\b|registro/,'clientes','b'],
+  [/mesa|equipo|agentes/,'mesa','b'],[/cuenta|perfil/,'user','b'],[/apariencia|tema/,'sun','a'],[/datos/,'list','b'],
+  [/docs|poi\b|por\b|legal/,'legal','k'],
+  [/primeros dias|categoria|guia|knowledge/,'kb','p'],[/tarea/,'tareas','b'],[/pedir|hoy\b|social/,'social','r'],[/filtrar|filtro/,'filtros','b']];
+const ICONS_BTN=[[/^\+|sumar|nuev|agregar|crear/,'plus'],[/agendar/,'agenda'],[/copiar/,'copy'],[/marcar entrada|entrada|volvi|salida/,'clock'],[/^ver|ver tabla|ver qu/,'ojo'],
+  [/guardar|listo|ya lo|ya la|hecho|voy\b/,'check'],[/editar|corregir|ordenar/,'pencil'],[/borrar|quitar|cancelar|sacar/,'xx'],[/compartir/,'share'],[/target/,'diana'],[/pedir ayuda/,'campana'],[/bloquear/,'candado']];
+const icNorm=t=>norm(t||'').toLowerCase();
+const icSvg=(n,c)=>`<span class="h-ic t-${c}" aria-hidden="true"><svg class="ic"><use href="#i-${n}"/></svg></span>`;
+function iconize(root){
+  if(!IC_MODE||!root||!root.querySelectorAll)return;
+  for(const h of root.querySelectorAll('.card-h > h3')){
+    if(h.querySelector('.h-ic')||h.closest('.keep,.fi-c,.modal-b'))continue;
+    const t=icNorm(h.textContent);if(!t)continue;
+    const m=ICONS.find(x=>x[0].test(t));if(m)h.insertAdjacentHTML('afterbegin',icSvg(m[1],m[2]));
+  }
+  if(IC_MODE!=='B')return;
+  for(const b of root.querySelectorAll('button.btn, .tb-pill, button.pill')){
+    if(b.querySelector('svg')||b.dataset.ic==='0')continue;
+    const t=icNorm(b.textContent).trim();if(!t||t.length>28)continue;
+    const m=ICONS_BTN.find(x=>x[0].test(t));if(m)b.insertAdjacentHTML('afterbegin',`<svg class="ic b-ic" aria-hidden="true"><use href="#i-${m[1]}"/></svg>`);
+  }
 }
 // lo que aparece después (avisos, modales, lo que se redibuja) también baja, en el mismo microtask de la mutación, antes de pintar: si no, el texto "tiembla" (se vio el 27/11)
-new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(!n.isConnected)continue;if(n.nodeType===1)lowerize(n);else if(n.nodeType===3&&n.parentElement)lowerize(n.parentElement)}}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(ms=>{const R=new Set();for(const m of ms)for(const n of m.addedNodes){if(!n.isConnected)continue;if(n.nodeType===1){lowerize(n);R.add(n.parentElement||n)}else if(n.nodeType===3&&n.parentElement){lowerize(n.parentElement);R.add(n.parentElement.parentElement||n.parentElement)}}
+  if(typeof iconize==='function')for(const r of R)if(r.isConnected&&!r.closest('svg,.h-ic'))iconize(r)}).observe(document.documentElement,{childList:true,subtree:true});
 let rT=null;
 // con la pestaña escondida no se dibuja la sección (nadie la ve): se dibuja al volver. La barra y la extensión sí se actualizan.
 let rDirty=false;

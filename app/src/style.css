@@ -1788,3 +1788,11 @@ svg.fl{width:20px;height:13.5px;border-radius:3px;flex:none;box-shadow:0 0 0 1px
 .tz-pill{display:inline-flex;align-items:center;gap:7px;background:var(--soft);border-radius:999px;padding:5px 12px 5px 9px;font-size:12.5px;color:var(--dim);white-space:nowrap}
 .tz-pill b{color:var(--fg);font-weight:600}
 .bk-opt summary svg.bk-ki{width:16px;height:16px;margin-right:6px;vertical-align:-3px;color:var(--pri)}
+/* ÍCONOS EN TODA LA APP (1/12/2026): círculo suave delante de cada título de tarjeta y de cada parte de home; tonos de la misma familia (morado de la marca, azul, ámbar, turquesa, rosa; el verde queda para lo que anda) */
+.card-h>h3,h2.hm-h{display:inline-flex;align-items:center}
+.h-ic{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;margin-right:11px;--t:var(--pri);background:color-mix(in srgb,var(--t) 13%,var(--panel));color:var(--t)}
+h2.hm-h .h-ic{width:36px;height:36px;background:color-mix(in srgb,var(--t) 13%,var(--bg))}
+.h-ic svg.ic,h3 .h-ic svg.ic{width:17px;height:17px;stroke-width:2;vertical-align:0;color:var(--t)}h2.hm-h .h-ic svg.ic{width:19px;height:19px}
+.h-ic.t-b{--t:#3b7bf6}.h-ic.t-a{--t:#e08a0b}.h-ic.t-k{--t:#0ea5a0}.h-ic.t-r{--t:#e5488f}
+body.dark .h-ic.t-b{--t:#7aa7ff}body.dark .h-ic.t-a{--t:#f5b544}body.dark .h-ic.t-k{--t:#3fd3c9}body.dark .h-ic.t-r{--t:#f47fb3}
+.btn svg.b-ic{width:1.1em;height:1.1em;stroke-width:2;flex:none}

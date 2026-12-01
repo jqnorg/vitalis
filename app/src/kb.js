@@ -166,7 +166,7 @@ function kbHomeHTML(){
   const cats=kb.cats.map(c=>{const n=kbArtsIn(c.id);return `<button type="button" class="kb-cat" data-kbgo="cat" data-id="${esc(c.id)}"><span class="kb-ci">${kbIcon(c.icon)}</span><b>${esc(c.name)}</b>${c.descr?`<span class="dim">${esc(c.descr)}</span>`:''}<small>${plural(n.length,'artículo')}${c.global?' · todas las mesas':''}</small></button>`}).join('');
   const loose=kbArtsIn('');
   return kbHeroHTML()+`<section class="kb-wrap">${rutaCard}
-    ${kb.cats.length?`<div class="kb-cats">${cats}</div>`:`<div class="card"><div class="p-empty">${ed?'Creá la primera categoría con el botón de arriba (por ejemplo: Primer día, El CRM, Banking…).':'Todavía no hay guías.'}</div></div>`}
+    ${kb.cats.length?`<div class="kb-cats">${cats}</div>`:`<div class="card"><div class="p-empty">${ed?'Creá la primera categoría con el botón de arriba (por ejemplo: primer día, el CRM, banking…).':'Todavía no hay guías.'}</div></div>`}
     ${loose.length?`<section class="card"><div class="card-h"><h3>Sin categoría</h3></div><div class="kb-list">${loose.map(kbRowHTML).join('')}</div></section>`:''}</section>`;
 }
 function kbRowHTML(a){const st=kb.stats.find(s=>s.id===a.id);return `<button type="button" class="kb-row${a.published?'':' draft'}" data-kbgo="art" data-id="${esc(a.id)}"><span class="grow"><b>${esc(a.title)}</b>${a.summary?`<small class="dim">${esc(a.summary)}</small>`:''}</span>

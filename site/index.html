@@ -1801,6 +1801,14 @@ svg.fl{width:20px;height:13.5px;border-radius:3px;flex:none;box-shadow:0 0 0 1px
 .tz-pill{display:inline-flex;align-items:center;gap:7px;background:var(--soft);border-radius:999px;padding:5px 12px 5px 9px;font-size:12.5px;color:var(--dim);white-space:nowrap}
 .tz-pill b{color:var(--fg);font-weight:600}
 .bk-opt summary svg.bk-ki{width:16px;height:16px;margin-right:6px;vertical-align:-3px;color:var(--pri)}
+/* ÍCONOS EN TODA LA APP (1/12/2026): círculo suave delante de cada título de tarjeta y de cada parte de home; tonos de la misma familia (morado de la marca, azul, ámbar, turquesa, rosa; el verde queda para lo que anda) */
+.card-h>h3,h2.hm-h{display:inline-flex;align-items:center}
+.h-ic{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;margin-right:11px;--t:var(--pri);background:color-mix(in srgb,var(--t) 13%,var(--panel));color:var(--t)}
+h2.hm-h .h-ic{width:36px;height:36px;background:color-mix(in srgb,var(--t) 13%,var(--bg))}
+.h-ic svg.ic,h3 .h-ic svg.ic{width:17px;height:17px;stroke-width:2;vertical-align:0;color:var(--t)}h2.hm-h .h-ic svg.ic{width:19px;height:19px}
+.h-ic.t-b{--t:#3b7bf6}.h-ic.t-a{--t:#e08a0b}.h-ic.t-k{--t:#0ea5a0}.h-ic.t-r{--t:#e5488f}
+body.dark .h-ic.t-b{--t:#7aa7ff}body.dark .h-ic.t-a{--t:#f5b544}body.dark .h-ic.t-k{--t:#3fd3c9}body.dark .h-ic.t-r{--t:#f47fb3}
+.btn svg.b-ic{width:1.1em;height:1.1em;stroke-width:2;flex:none}
 </style>
 </head>
 <body class="auth">
@@ -1879,7 +1887,7 @@ svg.fl{width:20px;height:13.5px;border-radius:3px;flex:none;box-shadow:0 0 0 1px
     <symbol id="i-xx" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
     <symbol id="i-quest" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></symbol>
     <symbol id="i-passport" viewBox="0 0 24 24"><rect x="5.5" y="3" width="13" height="18" rx="2"/><circle cx="12" cy="10.5" r="3"/><path d="M9 10.5h6M9.5 17h5"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol><symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></symbol><symbol id="i-funnel" viewBox="0 0 24 24"><path d="M3.5 4.5h17l-6.5 8v6l-4 2v-8z"/></symbol><symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M12 8v12.5M5.5 12v7.5a1 1 0 001 1h11a1 1 0 001-1V12"/><path d="M12 8S10.5 3.5 8 3.5a2.2 2.2 0 000 4.5M12 8s1.5-4.5 4-4.5a2.2 2.2 0 010 4.5"/></symbol><symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M2.5 12h2M19.5 12h2M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0115 0"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11.5M9 12h11.5M9 18h11.5"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5l-5.5 2v13l5.5-2 6 2 5.5-2v-13l-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol><symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15h.01M8.5 18h.01M12 18h.01"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4.5 19.5l4.2-1L19 8.2a2 2 0 00-2.9-2.9L5.8 15.6z"/><path d="M14.5 7l2.5 2.5"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></symbol>
   </defs>
 </svg>
 
@@ -2228,7 +2236,7 @@ svg.fl{width:20px;height:13.5px;border-radius:3px;flex:none;box-shadow:0 0 0 1px
    ============================================================ */
 const VERSION='1.69.0';
 // la pestaña se actualiza sola cuando hay una versión nueva (1/12/2026: una pestaña fijada de la estación seguía con el código viejo y cargó la venta de Dayana Se a la mesa)
-const BUILD='b92c79444d19';let newBuild=false,lastInput=Date.now();
+const BUILD='489ad34057e3';let newBuild=false,lastInput=Date.now();
 addEventListener('pointerdown',()=>{lastInput=Date.now()},true);addEventListener('keydown',()=>{lastInput=Date.now()},true);
 async function verCheck(){
   if(BUILD.startsWith('__'))return;
@@ -3258,21 +3266,102 @@ function go(v,opts){
   sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===v}"${x===v?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>`).join('');
   try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
   $('#main').scrollTop=0;
-  if(ready){V[v].render(opts||{});hoyBand();lowerize($('#main'))}
+  if(ready){V[v].render(opts||{});hoyBand();lowerize($('#main'));iconize($('#main'))}
 }
-// todo en minúscula salvo las siglas (el dueño, 27/11/2026): baja las palabras que empiezan con mayúscula seguida de minúscula ("New" → "new", "Joaquín" → "joaquín");
+// todo en minúscula salvo las siglas (el dueño, 27/11/2026): baja las palabras que empiezan con mayúscula seguida de minúscula ("Marcar entrada" → "marcar entrada");
 // lo que es todo mayúsculas (FTD, CR, RMO, ID, USD, FB-01, PIN) queda. No toca lo que escribe la gente: chat, snippets, guías, comentarios, campos.
+// **Los nombres propios quedan con su mayúscula** (el dueño, 1/12/2026: "los nombres de personas y entidades y otras cosas importantes deberían tener sus
+// correspondientes mayúsculas"): en castellano una mayúscula en medio de la frase es un nombre propio y queda; al principio de un texto o de una frase baja,
+// salvo que ahí empiece un nombre conocido (properNames: la gente de la mesa, países, bancos, empresas, procesadores, afiliadores, campañas, marcas).
+// Los status del CRM y los nombres de las secciones bajan siempre (LOW_ALWAYS: "en New" → "en new", como pidió el dueño el 27/11).
 const LOW_SKIP='input,textarea,select,option,datalist,[contenteditable],pre,code,.ch-m,.ch-pv,.sn .bd,.kb-body,.kb-edmain,.chc-b,.fi-cm,.keep,script,style';
 const LOW_RE=/(^|[^\p{L}\p{N}])(\p{Lu})(\p{Ll}+)/gu;
+const LOW_ALWAYS=new Set(['New','Talking','Nuevo','Hablando','Vitalis','Home','Inicio','Rendimiento','Turnos','Agenda','Sueldo','Equipo','Gerencia','Ventas','Clientes','Filtros','Radar','Campañas','Tareas','Chat','Banking','Docs','Knowledgebase','Ajustes','Manager','Historial','Procesadores','Bancos','Análisis','Social','Cliente','Turno','Quality','Procesador']);
+const LOW_BRANDS=['Novara','Trade24Seven','Omega','Gizat','Voiso','MicroSIP','SquareTalk','WhatsApp','Telegram','Google','Chrome','Windows','Excel','Supabase','Khipu','Servipag','ClaveÚnica','Sinpe','SINPE Móvil','Yappy','Plin'];
+let pnIdx=null,pnSig='';
+const PN_NO=new Set(['Otro','Otra','Otros','Sin','Todos','Todas','Ninguno']);
+function properNames(){ // primera palabra → nombres conocidos que empiezan así (de más largo a más corto); se rehace cuando cambia lo cargado
+  let sig='';try{sig=[members.length,team.length,floor.length,teamInfo&&teamInfo.name,typeof crm!=='undefined'&&crm.rows?crm.rows.size:0,typeof bk!=='undefined'?(bk.banks||[]).length+'/'+(bk.procs||[]).length:0,typeof gerTeams!=='undefined'&&gerTeams?gerTeams.length:0,typeof roster!=='undefined'&&roster?JSON.stringify(roster).length:0].join('|')}catch(e){}
+  if(pnIdx&&sig===pnSig)return pnIdx;
+  const S=new Set(),add=x=>{x=String(x||'').replace(/\s*\(.*\)\s*$/,'').trim();if(x&&x.length<=60&&/\p{Lu}\p{Ll}/u.test(x)&&!PN_NO.has(x))S.add(x)};
+  try{
+    LOW_BRANDS.forEach(add);
+    for(const m of members||[])add(m.name),add(m.crm_name);
+    if(teamInfo)add(teamInfo.name);
+    if(typeof gerTeams!=='undefined')for(const t of gerTeams||[])add(t.name);
+    if(typeof roster!=='undefined'&&roster){add(roster.team);for(const x of roster.people||[])add(x.name);for(const x of roster.teams||[])add(x.name)}
+    if(typeof PAISES!=='undefined')PAISES.forEach(add);
+    if(typeof LG_PAISES!=='undefined')LG_PAISES.forEach(x=>add(x[0]));
+    ['Brasil','Argentina','Uruguay','Ecuador','Venezuela','Bolivia','Paraguay','Honduras','Nicaragua','El Salvador','República Dominicana','España','Estados Unidos'].forEach(add);
+    if(typeof BK_BANCOS!=='undefined')for(const k in BK_BANCOS)for(const x of BK_BANCOS[k]){if(Array.isArray(x)){add(x[0]);x[1].forEach(add)}else add(x)}
+    if(typeof bk!=='undefined'){for(const b of bk.banks||[])add(b.name);for(const p of bk.procs||[])add(p.name)}
+    if(typeof LG_EMP!=='undefined')for(const p in LG_EMP)for(const d in LG_EMP[p])for(const e of LG_EMP[p][d])add(e.n);
+    for(const f of team||[])add(f.aff),add(f.camp);
+    for(const f of floor||[])add(f.aff),add(f.camp),add(f.rep);
+    if(typeof crm!=='undefined'&&crm.rows)for(const r of crm.rows.values())add(r.aff),add(r.camp),add(r.agent);
+  }catch(e){}
+  const I=new Map();for(const x of S){const m=x.match(/^\p{L}+/u);if(!m)continue;const w=m[0];if(!I.has(w))I.set(w,[]);I.get(w).push(x)}
+  for(const l of I.values())l.sort((a,b)=>b.length-a.length);
+  pnIdx=I;pnSig=sig;return I;
+}
+const LOW_START=/(?:^|[.!?:→·•|+−"“«]|\s[-–—]\s)[\s"“'«(\[¿¡\d.)+−\-–—]*$/u; // principio del texto o de una frase, una opción numerada, "+ algo", algo entre comillas
+function lowText(v){
+  if(!/\p{Lu}\p{Ll}/u.test(v))return v;
+  const I=properNames();let keep=-1;
+  return v.replace(LOW_RE,(m,a,b,c,off)=>{
+    const at=off+a.length,w=b+c;
+    if(at<keep)return m; // adentro de un nombre conocido
+    const L=I.get(w);if(L)for(const x of L)if(v.startsWith(x,at)&&!/[\p{L}\p{N}]/u.test(v.charAt(at+x.length)||' ')){keep=at+x.length;return m} // un nombre conocido: queda entero
+    if(LOW_ALWAYS.has(w))return a+b.toLowerCase()+c;
+    if(!LOW_START.test(v.slice(0,at)))return m; // en medio de la frase: nombre propio
+    return a+b.toLowerCase()+c;
+  });
+}
 function lowerize(root){
   if(!root)return;
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;return p&&!p.closest(LOW_SKIP)&&/\p{Lu}\p{Ll}/u.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
   const l=[];while(w.nextNode())l.push(w.currentNode);
-  for(const n of l){const v=n.nodeValue.replace(LOW_RE,(m,a,b,c)=>a+b.toLowerCase()+c);if(v!==n.nodeValue)n.nodeValue=v}
-  for(const el of root.querySelectorAll?root.querySelectorAll('[title],[placeholder],[aria-label]'):[])for(const at of ['title','placeholder','aria-label']){const v=el.getAttribute(at);if(v&&/\p{Lu}\p{Ll}/u.test(v)&&!el.closest(LOW_SKIP))el.setAttribute(at,v.replace(LOW_RE,(m,a,b,c)=>a+b.toLowerCase()+c))}
+  for(const n of l){const v=lowText(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}
+  for(const el of root.querySelectorAll?root.querySelectorAll('[title],[placeholder],[aria-label]'):[])for(const at of ['title','placeholder','aria-label']){const v=el.getAttribute(at);if(v&&/\p{Lu}\p{Ll}/u.test(v)&&!el.closest(LOW_SKIP))el.setAttribute(at,lowText(v))}
+}
+// íconos en toda la app (el dueño, 1/12/2026: "quiero implementar lo de los íconos en toda la webapp"): un círculo suave con el ícono de trazo
+// delante del título de cada tarjeta (.card-h h3), elegido por las palabras del título (ICONS, sin acentos);
+// IC_MODE 'B' también en los botones por lo que dicen (ICONS_BTN). Lo hace iconize() en cada go y con el mismo MutationObserver.
+// Apagado ('') hasta que el dueño elija entre A (títulos) y B (títulos y botones) en las capturas.
+let IC_MODE='';
+const ICONS=[ // [palabras, ícono, tono]: el primero que coincide
+  [/registro de accesos|accesos/,'shield','r'],[/calidad|falla/,'alerta','r'],[/aguinaldo/,'gift','a'],[/simulador/,'calc','a'],[/dolar/,'cash','k'],
+  [/dias de cobro|sueldo|nominal|liquido|bono|premio|falta|cobr/,'sueldo','a'],
+  [/paga|banco|banking|procesador|metodo|sin armar/,'bank2','k'],[/extension/,'bolt','p'],[/target/,'diana','p'],
+  [/agenda|agendar|contacto/,'agenda','b'],[/turno|jornada|horas por dia|horario|dias de trabajo/,'turnos','p'],
+  [/llamada|rmo|ritmo/,'tel','p'],[/estacion/,'wifi','p'],[/embudo/,'filtros','p'],[/lead quality|afiliador/,'star','a'],
+  [/radar|mapa del dia|hora de los/,'grid','k'],[/campana|piso/,'diana','k'],[/donde vend/,'pin','k'],[/racha/,'flame','a'],[/lates/,'clock','a'],
+  [/pronostico|curva|mes por mes|por mes|por dia|rendimiento|dias por cantidad/,'trend','p'],[/por agente|ranking|que mas/,'equipo','a'],
+  [/ayer/,'clock','b'],[/venta|ftd/,'ventas','p'],[/cliente|news|\bnew\b|registro/,'clientes','b'],
+  [/mesa|equipo|agentes/,'mesa','b'],[/cuenta|perfil/,'user','b'],[/apariencia|tema/,'sun','a'],[/datos/,'list','b'],
+  [/docs|poi\b|por\b|legal/,'legal','k'],
+  [/primeros dias|categoria|guia|knowledge/,'kb','p'],[/tarea/,'tareas','b'],[/pedir|hoy\b|social/,'social','r'],[/filtrar|filtro/,'filtros','b']];
+const ICONS_BTN=[[/^\+|sumar|nuev|agregar|crear/,'plus'],[/agendar/,'agenda'],[/copiar/,'copy'],[/marcar entrada|entrada|volvi|salida/,'clock'],[/^ver|ver tabla|ver qu/,'ojo'],
+  [/guardar|listo|ya lo|ya la|hecho|voy\b/,'check'],[/editar|corregir|ordenar/,'pencil'],[/borrar|quitar|cancelar|sacar/,'xx'],[/compartir/,'share'],[/target/,'diana'],[/pedir ayuda/,'campana'],[/bloquear/,'candado']];
+const icNorm=t=>norm(t||'').toLowerCase();
+const icSvg=(n,c)=>`<span class="h-ic t-${c}" aria-hidden="true"><svg class="ic"><use href="#i-${n}"/></svg></span>`;
+function iconize(root){
+  if(!IC_MODE||!root||!root.querySelectorAll)return;
+  for(const h of root.querySelectorAll('.card-h > h3')){
+    if(h.querySelector('.h-ic')||h.closest('.keep,.fi-c,.modal-b'))continue;
+    const t=icNorm(h.textContent);if(!t)continue;
+    const m=ICONS.find(x=>x[0].test(t));if(m)h.insertAdjacentHTML('afterbegin',icSvg(m[1],m[2]));
+  }
+  if(IC_MODE!=='B')return;
+  for(const b of root.querySelectorAll('button.btn, .tb-pill, button.pill')){
+    if(b.querySelector('svg')||b.dataset.ic==='0')continue;
+    const t=icNorm(b.textContent).trim();if(!t||t.length>28)continue;
+    const m=ICONS_BTN.find(x=>x[0].test(t));if(m)b.insertAdjacentHTML('afterbegin',`<svg class="ic b-ic" aria-hidden="true"><use href="#i-${m[1]}"/></svg>`);
+  }
 }
 // lo que aparece después (avisos, modales, lo que se redibuja) también baja, en el mismo microtask de la mutación, antes de pintar: si no, el texto "tiembla" (se vio el 27/11)
-new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(!n.isConnected)continue;if(n.nodeType===1)lowerize(n);else if(n.nodeType===3&&n.parentElement)lowerize(n.parentElement)}}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(ms=>{const R=new Set();for(const m of ms)for(const n of m.addedNodes){if(!n.isConnected)continue;if(n.nodeType===1){lowerize(n);R.add(n.parentElement||n)}else if(n.nodeType===3&&n.parentElement){lowerize(n.parentElement);R.add(n.parentElement.parentElement||n.parentElement)}}
+  if(typeof iconize==='function')for(const r of R)if(r.isConnected&&!r.closest('svg,.h-ic'))iconize(r)}).observe(document.documentElement,{childList:true,subtree:true});
 let rT=null;
 // con la pestaña escondida no se dibuja la sección (nadie la ve): se dibuja al volver. La barra y la extensión sí se actualizan.
 let rDirty=false;
@@ -8182,7 +8271,7 @@ function kbHomeHTML(){
   const cats=kb.cats.map(c=>{const n=kbArtsIn(c.id);return `<button type="button" class="kb-cat" data-kbgo="cat" data-id="${esc(c.id)}"><span class="kb-ci">${kbIcon(c.icon)}</span><b>${esc(c.name)}</b>${c.descr?`<span class="dim">${esc(c.descr)}</span>`:''}<small>${plural(n.length,'artículo')}${c.global?' · todas las mesas':''}</small></button>`}).join('');
   const loose=kbArtsIn('');
   return kbHeroHTML()+`<section class="kb-wrap">${rutaCard}
-    ${kb.cats.length?`<div class="kb-cats">${cats}</div>`:`<div class="card"><div class="p-empty">${ed?'Creá la primera categoría con el botón de arriba (por ejemplo: Primer día, El CRM, Banking…).':'Todavía no hay guías.'}</div></div>`}
+    ${kb.cats.length?`<div class="kb-cats">${cats}</div>`:`<div class="card"><div class="p-empty">${ed?'Creá la primera categoría con el botón de arriba (por ejemplo: primer día, el CRM, banking…).':'Todavía no hay guías.'}</div></div>`}
     ${loose.length?`<section class="card"><div class="card-h"><h3>Sin categoría</h3></div><div class="kb-list">${loose.map(kbRowHTML).join('')}</div></section>`:''}</section>`;
 }
 function kbRowHTML(a){const st=kb.stats.find(s=>s.id===a.id);return `<button type="button" class="kb-row${a.published?'':' draft'}" data-kbgo="art" data-id="${esc(a.id)}"><span class="grow"><b>${esc(a.title)}</b>${a.summary?`<small class="dim">${esc(a.summary)}</small>`:''}</span>

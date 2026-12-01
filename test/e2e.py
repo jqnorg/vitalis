@@ -72,7 +72,7 @@ async def main():
                 await ctx.add_init_script("try{const d=new Date(),z=n=>String(n).padStart(2,'0');localStorage.setItem('vitalis.cierre',JSON.stringify(d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())))}catch(e){}") # el cierre del día no se manda solo durante las pruebas (se prueba a mano)
                 pg = await ctx.new_page()
                 pg.on('pageerror', lambda e: errs.append(tag + ' ' + str(e)))
-                pg.on('console', lambda m: errs.append(tag + ' console ' + m.text + ' @ ' + str((m.location or {}).get('url', ''))[:160]) if m.type == 'error' and 'realtime' not in m.text and 'WebSocket' not in m.text and '404' not in m.text else None)
+                pg.on('console', lambda m: errs.append(tag + ' console ' + m.text + ' @ ' + str((m.location or {}).get('url', ''))[:160]) if m.type == 'error' and 'realtime' not in m.text and 'WebSocket' not in m.text and '404' not in m.text and '409' not in m.text else None) # 409: el método repetido que la prueba intenta a propósito (la app avisa)
                 return pg
             A = await newpage('A')
             await A.goto(URL + '#mesa=VIEJO'); await A.wait_for_timeout(1400)
@@ -110,13 +110,14 @@ async def main():
             ok(time.time() - t0 < 1.5, f'al volver a abrir, Vitalis se dibuja al instante con lo guardado ({time.time()-t0:.2f}s)')
             ok(await A.evaluate("cur") == 'home', 'después, entra directo a home')
             ok(await A.evaluate("!document.body.classList.contains('dark')&&cfg.tema==='claro'"), 'claro (estética Revolut) es el tema de todos desde el 27/11/2026')
+            ok(await A.evaluate("lowText('Marcar entrada')==='marcar entrada'&&lowText('Hablando con Sofía Ar')==='hablando con Sofía Ar'&&lowText('Joaquín Or vendió')==='Joaquín Or vendió'&&lowText('+ Banco Caja Social')==='+ Banco Caja Social'&&lowText('En New: llamalo ya')==='en new: llamalo ya'&&lowText('Toda la mesa · Team Matías')==='toda la mesa · Team Matías'"), 'minúscula salvo los nombres propios: la gente, la mesa, los bancos, los países (el dueño, 1/12/2026)')
             await A.evaluate("go('inicio')"); await A.wait_for_function("document.querySelector('#iHero .n')&&document.querySelector('#iHero .n').textContent.trim()==='13'", timeout=5000)
             await A.screenshot(path=OUT / 'b1_inicio.png', full_page=False)
             ok((await A.inner_text('#iHero .n')).strip() == '13', 'la pista muestra 13 FTDs')
             order = ['home', 'rend', 'turnos', 'agenda', 'sueldo', 'mesa', 'campanas', 'tareas', 'chat', 'banking', 'legal', 'kb', 'ajustes', 'gerencia']
             ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].map(b=>b.dataset.g)") == order, 'el menú (27/11/2026): home · yo (rendimiento, turnos, agenda, sueldo) · la mesa (rendimiento, campañas, tareas) · chat · banking · legalizar · knowledgebase')
             ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].filter(b=>b.offsetParent).length") == 12, 'el admin ve 12 botones en la compu (gerencia es solo del director; ajustes va abajo, junto a tu nombre)')
-            ok((await A.evaluate("[...document.querySelectorAll('#nav .grp')].map(x=>x.textContent)"))[:2] == ['yo', 'team matías'], 'los titulitos del menú: yo y el nombre de la mesa')
+            ok((await A.evaluate("[...document.querySelectorAll('#nav .grp')].map(x=>x.textContent)"))[:2] == ['yo', 'Team Matías'], 'los titulitos del menú: yo y el nombre de la mesa (con su mayúscula: es un nombre)')
             ok(await A.locator('#navPanel').count() == 0 and await A.locator('#v-cliente').count() == 0 and (await A.inner_text('#navAgenda .nm')).strip() == 'agenda', 'sin "Manager (agente)" ni sección Cliente: la agenda tiene su botón (el dueño, 26/11/2026)')
             tabs = {'home': ['home'], 'rend': ['inicio', 'historial'], 'turnos': ['turnos'], 'agenda': ['agenda'], 'sueldo': ['sueldo'], 'mesa': ['equipo', 'gerencia', 'ventas', 'clientes', 'filtros', 'radar'], 'campanas': ['campanas'], 'tareas': ['tareas'], 'chat': ['chat', 'social'], 'banking': ['banking', 'bkprocs', 'bkbancos']}
             i = 0
