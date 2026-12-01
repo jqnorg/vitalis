@@ -275,6 +275,18 @@ r = await say(A, TC, '  Buen día, mesa!  ');
 ok(!r.error && r.rows[0].body === 'Buen día, mesa!' && r.rows[0].user_id === A, 'A escribe en el chat de la mesa (sin espacios de más)');
 r = await as(B, 'select body from public.messages where chat_id = $1', [TC]);
 ok(r.rows.length === 1, 'B lo ve');
+// quien entra a la mesa no ve el historial (1/12/2026): add_member le pone chat_since; ve solo lo de después
+{
+  const NU = (await db.query("select id, chat_since from public.profiles where name = 'Nuevo Ag'")).rows[0];
+  ok(!!NU.chat_since, 'el que sumó el admin tiene chat_since');
+  await db.query("update public.profiles set chat_since = now() + interval '1 minute' where id = $1", [NU.id]); // como si hubiera entrado después de ese mensaje
+  r = await as(NU.id, 'select body from public.messages where chat_id = $1', [TC]);
+  ok(r.rows.length === 0, 'y no ve lo que se escribió antes de entrar');
+  await db.query("update public.profiles set chat_since = now() - interval '1 hour' where id = $1", [NU.id]);
+  r = await as(NU.id, 'select body from public.messages where chat_id = $1', [TC]);
+  ok(r.rows.length === 1, 'desde su chat_since sí ve los mensajes');
+  await db.query("update public.profiles set chat_since = now() where id = $1", [NU.id]);
+}
 r = await say(B, TC, '   ');
 ok(!!r.error, 'no se mandan mensajes vacíos');
 r = await as(B, 'insert into public.messages (chat_id, user_id, body) values ($1, $2, $3)', [TC, A, 'soy A']);

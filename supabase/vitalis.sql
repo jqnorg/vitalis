@@ -425,6 +425,7 @@ begin
     raise exception 'NAME_TAKEN: ya hay alguien con ese nombre';
   end if;
   uid := public._new_seat(public.my_team(), nm, rl);
+  update public.profiles set chat_since = now() where id = uid; -- el que entra no ve el historial del chat
   if rl = 'director' then update public.profiles set global = true where id = uid; end if; -- el director figura en todas las mesas
   return json_build_object('ok', true, 'id', uid);
 end $$;
@@ -993,8 +994,14 @@ drop policy if exists chats_read on public.chats;
 create policy chats_read on public.chats for select to authenticated using (team_id = (select public.my_team()) and public.in_chat(id));
 drop policy if exists chat_members_read on public.chat_members;
 create policy chat_members_read on public.chat_members for select to authenticated using (public.in_chat(chat_id));
+-- Quien entra a la mesa no ve el historial del chat (el dueño, 1/12/2026: Alejandro Ru pasó a la mesa): profiles.chat_since = desde cuándo ve mensajes.
+-- add_member lo pone en el momento de crear la cuenta; null = ve todo (la gente de siempre).
+alter table public.profiles add column if not exists chat_since timestamptz;
+create or replace function public.chat_since() returns timestamptz
+  language sql stable security definer set search_path = public as $$
+  select coalesce((select p.chat_since from public.profiles p where p.id = auth.uid()), '-infinity'::timestamptz) $$;
 drop policy if exists messages_read on public.messages;
-create policy messages_read on public.messages for select to authenticated using (public.in_chat(chat_id));
+create policy messages_read on public.messages for select to authenticated using (public.in_chat(chat_id) and created_at >= public.chat_since());
 drop policy if exists messages_insert on public.messages;
 create policy messages_insert on public.messages for insert to authenticated with check (user_id = (select auth.uid()) and public.in_chat(chat_id));
 drop policy if exists ut_read on public.user_targets;
