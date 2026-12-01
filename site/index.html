@@ -1854,6 +1854,8 @@ body.dark #main{background-image:none}
     <div class="tm-m" id="itMarks"></div>
     <div id="itTl"></div>
   </section>
+  <h2 class="hm-h" id="hmAyerH">¿qué pasó ayer?</h2>
+  <section class="card" id="iAyer" aria-label="Qué pasó ayer"></section>
   <h2 class="hm-h" id="hmMesaH">la mesa hoy</h2>
   <section class="card ms" id="iMesa" aria-label="La mesa" hidden></section>
   <section class="card" id="iHoy" aria-label="Ventas de hoy de la mesa"></section>
@@ -8592,12 +8594,13 @@ V.home={
     $('#hmHola').textContent=`${h<13?'buen día':h<20?'buenas tardes':'buenas noches'}, ${profile.name.split(/\s+/)[0]}`;
     $('#hmFecha').textContent=`${DIAL[now.getDay()]} ${+te.slice(8)} de ${MES[now.getMonth()]}`;
     $('#hmActs').innerHTML=hmActs(); // sin "para hacer ahora" (el dueño, 27/11/2026: "no sirve de nada"); `hmAhora` queda sin uso
-    $('#hmSel').innerHTML=[['hmTurnoH','mi turno',0],['hmMesaH','la mesa hoy',0]].map(([k,l,n],i)=>`<button type="button" data-sec="${k}"${i===0?' class="on"':''}>${esc(l)}${n?`<span class="n">${n}</span>`:''}</button>`).join('');
+    $('#hmSel').innerHTML=[['hmTurnoH','mi turno',0],['hmAyerH','ayer',0],['hmMesaH','la mesa hoy',0]].map(([k,l,n],i)=>`<button type="button" data-sec="${k}"${i===0?' class="on"':''}>${esc(l)}${n?`<span class="n">${n}</span>`:''}</button>`).join('');
     {const b=$('#nbHome');if(b)b.textContent=''}
     $('#iTurno').hidden=TL;$('#hmTurnoH').hidden=TL;
     crmLoad();
     $('#iMesa').hidden=false;$('#iMesa').innerHTML=TL?mesaBoard():mesaCard();
     $('#iHoy').innerHTML=hoyMesaCard();
+    ayerCard();
     const L=isLeader();$('#cmBody').hidden=!L;$('#cmSub').hidden=!L;if(L)V.callman.render({});
     hotNotify();
     this.turno(true);
@@ -8627,6 +8630,47 @@ V.home={
     lowerize($('#iTurno'));
   },
 };
+
+/* ---------- ¿qué pasó ayer? (el dueño, 1/12/2026) ----------
+   El último día de trabajo antes de hoy, con lo guardado (rmo_days, ventas, agendas): para el agente lo suyo —llamadas, hablado,
+   tiempo muerto y franja, FTDs, agendas— y la frase del cierre; para el team leader y el admin, la mesa: FTDs por agente,
+   llamadas y quién llegó, las franjas y el hablado. Se dibuja en #iAyer (home) apenas llega rmo_days. */
+function ayerDate(){let d=todayS();for(let k=0;k<10;k++){d=addDays(d,-1);const w=noTrabajo(d);if(!w||w==='falta')return d}return addDays(todayS(),-1)}
+let ayerBusy=false;
+async function ayerCard(){
+  const el=$('#iAyer');if(!el||ayerBusy)return;ayerBusy=true;
+  try{
+    const y=ayerDate(),TL=tlView(),rows=await rmoLoad(y,y);
+    const dt=`${DIAL[parseYMD(y).getDay()]} ${dm(y)}`,F=team.filter(f=>f.date===y&&!isArch(f.brand)),li=(k,v,c)=>`<li><span>${k}</span><b class="${c||''}">${v}</b></li>`;
+    const Rof=r=>r?{n:r.n,req:r.req||(teamInfo&&teamInfo.min_calls)||250,talk:r.talk_ms,dead:r.dead_ms,q:r.q||3,ok:r.n>=(r.req||250)||r.talk_ms>=TALK_MIN,talkOk:r.talk_ms>=TALK_MIN,young:false}:null;
+    let body;
+    if(!TL){
+      const r=rows.find(x=>x.user_id===me),R=Rof(r),mine=F.filter(f=>f.uid===me),hechas=agOf(me).filter(p=>p.done&&p.doneAt&&ymd(new Date(p.doneAt))===y).length;
+      body=!R&&!mine.length?`<p class="p-sub" style="margin:4px 2px 0">${esc(dt)}: sin datos de tu jornada (no hubo entrada ni llamadas).</p>`
+      :`<ul class="dia-l">
+        ${li('llamadas',R?`${R.n} de ${R.req}`:'—',R?(R.n>=R.req?'ok':R.ok?'':'hot'):'')}
+        ${li('hablado',R?`${esc(minsTxt(R.talk))} de 2 h 30`:'—',R?(R.talkOk?'ok':R.ok?'':'hot'):'')}
+        ${li('tiempo muerto',R?`${esc(minsTxt(R.dead))} ${qBadge(R)}`:'—',R?(R.q===3?'hot':R.q===2?'warn':'ok'):'')}
+        ${li('FTDs',`${mine.length}${F.length?` <span class="d">· la mesa ${F.length}</span>`:''}`,mine.length?'ok':'')}
+        ${li('agendas hechas',String(hechas))}
+      </ul>${R?`<p class="dia-f">${esc(cierreFrase({R,ftd:mine.length,venc:0}))}</p>`:''}`;
+    }else{
+      const ag=sellers(F),byU=new Map(rows.map(r=>[r.user_id,r])),cnt=new Map();for(const f of F)cnt.set(f.uid,(cnt.get(f.uid)||0)+1);
+      const top=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([u,n])=>`${esc(first(u))} ${n}`).join(' · ');
+      const con=ag.filter(m=>byU.has(m.id)),ok=con.filter(m=>{const R=Rof(byU.get(m.id));return R&&R.ok}),calls=con.reduce((a,m)=>a+byU.get(m.id).n,0),talk=con.reduce((a,m)=>a+byU.get(m.id).talk_ms,0);
+      const Q=[1,2,3].map(q=>con.filter(m=>byU.get(m.id).q===q).map(m=>first(m.id)));
+      body=!F.length&&!con.length?`<p class="p-sub" style="margin:4px 2px 0">${esc(dt)}: sin datos de la mesa.</p>`
+      :`<ul class="dia-l">
+        ${li('FTDs de la mesa',`${F.length}${top?` <span class="d">· ${top}</span>`:''}`,F.length?'ok':'')}
+        ${li('llamadas',`${nf(calls)} <span class="d">· llegaron ${ok.length} de ${con.length}${ok.length?`: ${esc(ok.map(m=>first(m.id)).join(', '))}`:''}</span>`)}
+        ${li('hablado',esc(minsTxt(talk)))}
+        ${li('RMO',Q.map((L,i)=>L.length?`<span class="qb q${i+1}">Q${i+1}</span> ${esc(L.join(', '))}`:'').filter(Boolean).join('<br>')||'—')}
+      </ul>`;
+    }
+    el.innerHTML=`<div class="card-h"><h3>¿qué pasó ayer?</h3><span class="p-sub">${esc(dt)}</span></div>${body}`;
+  }catch(e){el.innerHTML='';}
+  finally{ayerBusy=false}
+}
 
 /* ============================================================
    Gerencia: la mesa para los de arriba (pedido del dueño, noviembre 2026: "más análisis sobre el rendimiento y más resultados").

@@ -1,6 +1,7 @@
 # Prueba de punta a punta con Chrome headless contra la base de prueba (server.mjs).
 # Uso: cd test && python3 e2e.py   → capturas en test/shots/
-import re, asyncio, base64, subprocess, time, json, urllib.request, pathlib, sys
+import re, asyncio, base64, subprocess, time, json, urllib.request, pathlib, sys, os
+FAKE_AT = '2026-11-30T09:30:00-03:00' # las pruebas viven el lunes 30/11/2026 (los datos de ejemplo son de noviembre); el reloj sigue corriendo desde ahí
 from playwright.async_api import async_playwright
 # Vitalis escribe todo en minúscula salvo las siglas (27/11/2026): los textos que lee la prueba comparan sin distinguir mayúsculas
 class LowStr(str):
@@ -60,13 +61,14 @@ select p.team_id, p.id, 'saludo', 'Saludo inicial', E'Buenas! Te habla {yo} de N
 """
 
 async def main():
-    srv = subprocess.Popen(['node', 'server.mjs', str(PORT)], cwd=pathlib.Path(__file__).parent, stdout=subprocess.PIPE, stderr=subprocess.STDOUT); time.sleep(5)
+    srv = subprocess.Popen(['node', 'server.mjs', str(PORT)], cwd=pathlib.Path(__file__).parent, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, 'VITALIS_FAKE_AT': FAKE_AT}); time.sleep(5)
     errs = []
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--headless=new'])
             async def newpage(tag, w=1440, h=920, dark=False):
                 ctx = await b.new_context(viewport={'width': w, 'height': h}, color_scheme='dark' if dark else 'light')
+                await ctx.clock.set_system_time(FAKE_AT) # el mismo reloj que el servidor: los datos de ejemplo son de noviembre de 2026
                 await ctx.add_init_script("try{const d=new Date(),z=n=>String(n).padStart(2,'0');localStorage.setItem('vitalis.cierre',JSON.stringify(d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())))}catch(e){}") # el cierre del día no se manda solo durante las pruebas (se prueba a mano)
                 pg = await ctx.new_page()
                 pg.on('pageerror', lambda e: errs.append(tag + ' ' + str(e)))
@@ -906,6 +908,16 @@ async def main():
             ok('RMO por día' in eqr and 'Joaquín Or' in eqr and await D.locator('#eqRmo .qb.q3').count() >= 1, f'en Equipo, la tabla RMO por día con cada agente ({eqr[:120]!r})')
             await A.evaluate("go('home')"); await A.wait_for_timeout(600)
             await A.locator('#iTurno').screenshot(path=OUT / 'g9_mi_turno.png')
+            # ¿qué pasó ayer? (el dueño, 1/12/2026): el último día de trabajo, con lo guardado en rmo_days y las ventas
+            ay = await A.evaluate("ayerDate()")
+            sql(f"insert into public.rmo_days (team_id, user_id, date, n, talk_ms, dead_ms, req, q, open) select team_id, id, '{ay}', 180, 5400000, 1500000, 250, 2, false from public.profiles where name='Joaquín Or'")
+            await A.evaluate("rmoAt={};rmoRows={};go('agenda');go('home')"); await A.wait_for_timeout(1500)
+            ayt = LowStr(await A.inner_text('#iAyer'))
+            ok('qué pasó ayer' in ayt and '180 de 250' in ayt and '1 h 30 de 2 h 30' in ayt and 'q2' in ayt and 'ftds' in ayt, f'home → "¿qué pasó ayer?": llamadas, hablado, tiempo muerto con la franja y FTDs del último día de trabajo ({ayt[:220]!r})')
+            await D.evaluate("rmoAt={};rmoRows={};go('agenda');go('home')"); await D.wait_for_timeout(1500)
+            ayd = LowStr(await D.inner_text('#iAyer'))
+            ok('qué pasó ayer' in ayd and 'ftds de la mesa' in ayd and 'llamadas' in ayd and 'joaquín' in ayd, f'el team leader ve la mesa de ayer: FTDs, llamadas, quién llegó y las franjas ({ayd[:220]!r})')
+            await A.locator('#iAyer').screenshot(path=OUT / 'g9b_ayer.png')
             await A.click('#itRitmo [data-hy=ritmo]'); await A.wait_for_timeout(500)
             dt = await A.inner_text('.mbox')
             ok('Huecos sin marcar' in dt and 'después de llamar a' in dt and 'Conversaciones' in dt and 'con B' in dt and await A.locator('.mbox .rt-tl .rs.dead').count() >= 2 and await A.locator('.mbox .rt-tl .rs.talk').count() == 1, f'"Ver qué pasó": la línea de tiempo, los huecos y las conversaciones ({dt[:160]!r})')
@@ -936,7 +948,7 @@ async def main():
             await D.evaluate("go('cliente')"); await D.wait_for_timeout(300)
             ok(await D.evaluate('cur') == 'home', 'ir a Cliente ya no existe: cae en home')
             import datetime as _dt
-            r10 = (_dt.datetime.now() - _dt.timedelta(minutes=10)).strftime('%Y-%m-%d %H:%M')
+            r10 = await A.evaluate("(()=>{const d=new Date(Date.now()-10*6e4),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`})()") # con el reloj de las pruebas
             sql(f"""insert into public.crm_clients (team_id,brand,client_id,name,country,reg,status,status_group,crm_agent,first_seen) select team_id,'Novara Markets','500040','Nadie Lollama','Peru','{r10}','New','new','Joaquín Or','{r10}' from public.profiles where name='Matias Me'""")
             sql(f"""insert into public.crm_clients (team_id,brand,client_id,name,country,reg,status,status_group,crm_agent,first_seen) select team_id,'Novara Markets','500041','Ya Hablando','Chile','{r10}','Talking','new','Sofía Ar','{r10}' from public.profiles where name='Matias Me'""")
             await D.evaluate("crmLoad(true)"); await D.wait_for_timeout(900)

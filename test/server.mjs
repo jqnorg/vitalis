@@ -8,6 +8,14 @@ import crypto from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
+// VITALIS_FAKE_AT=2026-11-30T09:30:00-03:00: el reloj del servidor (y el de PGlite, que lee Date.now()) arranca ahí y sigue corriendo;
+// e2e.py pone la misma hora en el navegador (clock.set_system_time). Los datos de ejemplo son de noviembre de 2026 y las pruebas
+// miran "este mes", "hoy", "ayer": sin esto, en diciembre fallan.
+if (process.env.VITALIS_FAKE_AT) {
+  const RD = Date, off = new RD(process.env.VITALIS_FAKE_AT).getTime() - RD.now();
+  globalThis.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + off); } static now() { return RD.now() + off; } };
+  console.error('FAKE_AT', new Date().toISOString());
+}
 const PORT = +(process.argv[2] || 54321);
 const DIST = process.argv[3] || new URL('../site', import.meta.url).pathname;
 process.on('uncaughtException', (e) => console.error('UNCAUGHT', (e && e.stack) || e)); process.on('unhandledRejection', (e) => console.error('UNHANDLED', (e && e.stack) || e)); process.on('exit', (c) => console.error('EXIT', c));
