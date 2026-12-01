@@ -459,12 +459,9 @@ begin
   select id into uid from public.profiles
    where team_id = t and (lower(name) = lower(nm) or lower(crm_name) = lower(crm)) order by active desc, created_at limit 1;
   if uid is not null then return json_build_object('ok', true, 'id', uid, 'new', false); end if;
-  if (select count(*) from public.profiles where team_id = t and former and created_at > now() - interval '1 hour') >= 300 then
-    raise exception 'SLOW: demasiados desvinculados nuevos, esperá un rato';
-  end if;
-  uid := public._new_seat(t, nm, 'agent');
-  update public.profiles set active = false, former = true, crm_name = crm where id = uid;
-  return json_build_object('ok', true, 'id', uid, 'new', true);
+  -- ya no se crean desvinculados desde el CRM (el dueño, 1/12/2026: "cualquiera que no sea de la mesa de Matías no es de la mesa"):
+  -- un Sales Rep que no es de la mesa es de otra mesa y su venta va al piso (floor_add). Una pestaña con el código viejo recibe este error.
+  raise exception 'OTRA_MESA: % no es de la mesa (su venta va al piso)', nm;
 end $$;
 
 -- varios de una (una carga grande desde el CRM)
@@ -2932,3 +2929,24 @@ begin
 end $$;
 revoke all on function public.floor_add(jsonb) from public, anon;
 grant execute on function public.floor_add(jsonb) to authenticated;
+
+-- Solo la mesa cuenta para la mesa (el dueño, 1/12/2026: la venta de Dayana Se entró a Team Matías desde una pestaña con el código viejo):
+-- una venta nueva a nombre de alguien que no está activo en esa mesa (desvinculado, de otra mesa) no entra a sales: va al piso.
+create or replace function public.sales_mesa_guard() returns trigger
+  language plpgsql security definer set search_path = public as $$
+declare p record;
+begin
+  select id, name, crm_name, active, team_id into p from public.profiles where id = new.user_id;
+  if p.id is null or p.team_id is distinct from new.team_id or p.active then return new; end if; -- de la mesa (o de afuera: lo rechazan las reglas)
+  if auth.uid() is not null and (new.team_id is distinct from public.my_team() or coalesce(public.my_role(), '') not in ('admin', 'leader')) then return new; end if; -- solo el team leader o el admin de esa mesa
+  if exists (select 1 from public.sales s where s.team_id = new.team_id and s.client_id = new.client_id and lower(s.brand) = lower(coalesce(new.brand, 'Novara Markets'))) then return null; end if; -- ya estaba (una venta vieja)
+  if new.client_id is not null and new.date is not null then
+    insert into public.floor_sales (team_id, date, time, client_id, country, aff, camp, amount, tx, reg, brand, rep)
+      values (new.team_id, new.date, new.time, new.client_id, new.country, new.aff, new.camp, new.amount, new.tx, new.reg,
+              coalesce(new.brand, 'Novara Markets'), coalesce(p.crm_name, p.name))
+      on conflict (brand, client_id) do nothing;
+  end if;
+  return null;
+end $$;
+drop trigger if exists sales_mesa_guard on public.sales;
+create trigger sales_mesa_guard before insert on public.sales for each row execute function public.sales_mesa_guard();

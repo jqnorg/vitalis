@@ -260,6 +260,7 @@ async def main():
             ok([(x['client_id'], x['rep'], x['desk']) for x in fl] == [('88010', 'Dayana Se', 'Mesa 2'), ('88011', 'Julieta Tr', 'Mesa 3')], f'las dos quedan en el piso con su Sales Rep y su mesa ({fl})')
             ok(sql("select count(*)::int c from public.profiles where name in ('Dayana Se','Julieta Tr')")[0]['c'] == 0, 'y no se crean como desvinculados')
             ok(sql("select count(*)::int c from public.sales where client_id in ('88010','88011')")[0]['c'] == 0 and sql("select (select name from public.profiles where id=user_id) who from public.sales where client_id='88012'")[0]['who'] == 'Sofía Ar', 'la de Sofía entra a la mesa; las del piso no')
+            ok(await D.evaluate("(async()=>{const v=(await (await fetch('version.txt?t=1')).text()).trim();return BUILD.length===12&&v===BUILD&&!newBuild})()"), 'la página sabe su versión y es la publicada (si cambia, se actualiza sola)')
             ok(await D.evaluate("floor.length") == 2 and await D.evaluate("hotCamps().some(h=>h.n===3&&h.piso===2&&h.mesa===1)"), 'la campaña está caliente con el piso: 3 FTDs hoy, 2 de otras mesas')
             await D.evaluate("go('campanas')"); await D.wait_for_timeout(900)
             pt = LowStr(await D.inner_text('#clPiso'))

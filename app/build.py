@@ -44,7 +44,10 @@ html=f'''<!DOCTYPE html>
 </body>
 </html>
 '''
+BUILD=hashlib.sha256(html.encode()).hexdigest()[:12]   # la versión de esta página: la app compara con version.txt y se actualiza sola
+html=html.replace('__BUILD__',BUILD)
 (D/'index.html').write_text(html)
+(D/'version.txt').write_text(BUILD+'\n')
 for old in D.glob('supabase.*.js'):
     if old.name!=SUPA: old.unlink()
 (D/SUPA).write_bytes(vend)
@@ -52,7 +55,7 @@ shutil.copy(ROOT/'app'/'vendor'/'supabase.js', D/'supabase.js')   # por si algun
 (D/'config.js').write_text('// Datos públicos del proyecto de Supabase (la clave publishable es pública por diseño; los datos los protegen las reglas RLS).\nwindow.VITALIS_CONFIG = '+json.dumps(cfg,indent=2)+';\n')
 (D/'fonts').mkdir(exist_ok=True)
 for f in (ROOT/'app'/'fonts').iterdir(): shutil.copy(f, D/'fonts'/f.name)
-(D/'_headers').write_text('/*\n  X-Frame-Options: DENY\n  Referrer-Policy: same-origin\n  X-Content-Type-Options: nosniff\n/*.js\n  Cache-Control: no-cache\n/supabase.*.js\n  Cache-Control: public, max-age=31536000, immutable\n/index.html\n  Cache-Control: no-cache\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n')
+(D/'_headers').write_text('/*\n  X-Frame-Options: DENY\n  Referrer-Policy: same-origin\n  X-Content-Type-Options: nosniff\n/*.js\n  Cache-Control: no-cache\n/supabase.*.js\n  Cache-Control: public, max-age=31536000, immutable\n/index.html\n  Cache-Control: no-cache\n/version.txt\n  Cache-Control: no-store\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n')
 with zipfile.ZipFile(D/'vitalis-extension.zip','w',zipfile.ZIP_DEFLATED) as z:   # la extensión se descarga desde la app
     for p in sorted((ROOT/'extension').rglob('*')):
         if p.is_file(): z.write(p, p.relative_to(ROOT/'extension'))

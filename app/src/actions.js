@@ -428,7 +428,8 @@ async function importFromExt(rows){
   const mesOut=()=>{const s=calc(ymNow());return {n:s.n,usd:s.usd,next:s.next}};
   if(!nuevas.length)return {added:0,dup,bad,mes:mesOut()};
   if(isLeader()&&nuevas.some(x=>(x.uid&&x.uid!==me)||x.agent||x.rep)){ // team leader: cada venta a su vendedor
-    for(const x of nuevas){x.uid=x.uid&&members.some(m=>m.id===x.uid)?x.uid:x.agent?agentUid(x.agent):x.rep?null:me;delete x.rep}
+    const act=u=>u&&members.some(m=>m.id===u&&m.active)?u:null; // solo la gente activa de la mesa: un desvinculado o alguien que se fue a otra mesa (Melany) va al piso
+    for(const x of nuevas){x.uid=x.uid&&act(x.uid)?x.uid:x.agent?act(agentUid(x.agent)):x.rep?null:me;delete x.rep}
     // un Sales Rep con nombre que no es de la mesa es de otra mesa (el dueño, 30/11/2026): su venta va al piso, no a la mesa (antes se creaba como desvinculado y contaba)
     const piso=nuevas.filter(x=>!x.uid&&repName(x.agent)),mias=nuevas.filter(x=>x.uid||!repName(x.agent));
     let floorN=0;

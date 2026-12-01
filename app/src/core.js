@@ -3,7 +3,24 @@
    VITALIS — asistente de ventas para la mesa.
    Datos en Supabase: ventas compartidas en la mesa; sueldo, agenda, turnos y ajustes privados.
    ============================================================ */
-const VERSION='1.68.0';
+const VERSION='1.69.0';
+// la pestaña se actualiza sola cuando hay una versión nueva (1/12/2026: una pestaña fijada de la estación seguía con el código viejo y cargó la venta de Dayana Se a la mesa)
+const BUILD='__BUILD__';let newBuild=false,lastInput=Date.now();
+addEventListener('pointerdown',()=>{lastInput=Date.now()},true);addEventListener('keydown',()=>{lastInput=Date.now()},true);
+async function verCheck(){
+  if(BUILD.startsWith('__'))return;
+  try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(r.ok){const v=(await r.text()).trim();if(/^[0-9a-f]{8,}$/.test(v)&&v!==BUILD)newBuild=true}}catch(e){}
+  verReload();
+}
+function verBusy(){ // algo a medio hacer que se perdería: un modal, un campo con texto, una guía abierta para escribir
+  const a=document.activeElement;
+  if(typeof modals!=='undefined'&&modals.length)return true;
+  if(typeof kbMode!=='undefined'&&kbMode==='edit')return true;
+  if(a&&(a.isContentEditable||(/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.value)))return true;
+  const ci=document.getElementById('chIn');return !!(ci&&ci.value.trim());
+}
+function verReload(){if(newBuild&&!verBusy()&&(document.hidden||Date.now()-lastInput>3*6e4))location.reload()}
+setInterval(verCheck,5*6e4);document.addEventListener('visibilitychange',()=>{if(document.hidden)verReload()});
 const EXT_VER='__EXT_VER__'; // la extensión que se baja desde Ajustes (la pone build.py)
 const $=s=>document.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
