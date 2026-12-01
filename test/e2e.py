@@ -113,9 +113,9 @@ async def main():
             await A.evaluate("go('inicio')"); await A.wait_for_function("document.querySelector('#iHero .n')&&document.querySelector('#iHero .n').textContent.trim()==='13'", timeout=5000)
             await A.screenshot(path=OUT / 'b1_inicio.png', full_page=False)
             ok((await A.inner_text('#iHero .n')).strip() == '13', 'la pista muestra 13 FTDs')
-            order = ['home', 'rend', 'turnos', 'agenda', 'sueldo', 'mesa', 'campanas', 'tareas', 'chat', 'banking', 'kb', 'ajustes', 'gerencia']
-            ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].map(b=>b.dataset.g)") == order, 'el menú (27/11/2026): home · yo (rendimiento, turnos, agenda, sueldo) · la mesa (rendimiento, campañas, tareas) · chat · banking · knowledgebase')
-            ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].filter(b=>b.offsetParent).length") == 11, 'el admin ve 11 botones en la compu (gerencia es solo del director; ajustes va abajo, junto a tu nombre)')
+            order = ['home', 'rend', 'turnos', 'agenda', 'sueldo', 'mesa', 'campanas', 'tareas', 'chat', 'banking', 'legal', 'kb', 'ajustes', 'gerencia']
+            ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].map(b=>b.dataset.g)") == order, 'el menú (27/11/2026): home · yo (rendimiento, turnos, agenda, sueldo) · la mesa (rendimiento, campañas, tareas) · chat · banking · legalizar · knowledgebase')
+            ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].filter(b=>b.offsetParent).length") == 12, 'el admin ve 12 botones en la compu (gerencia es solo del director; ajustes va abajo, junto a tu nombre)')
             ok((await A.evaluate("[...document.querySelectorAll('#nav .grp')].map(x=>x.textContent)"))[:2] == ['yo', 'team matías'], 'los titulitos del menú: yo y el nombre de la mesa')
             ok(await A.locator('#navPanel').count() == 0 and await A.locator('#v-cliente').count() == 0 and (await A.inner_text('#navAgenda .nm')).strip() == 'agenda', 'sin "Manager (agente)" ni sección Cliente: la agenda tiene su botón (el dueño, 26/11/2026)')
             tabs = {'home': ['home'], 'rend': ['inicio', 'historial'], 'turnos': ['turnos'], 'agenda': ['agenda'], 'sueldo': ['sueldo'], 'mesa': ['equipo', 'gerencia', 'ventas', 'clientes', 'filtros', 'radar'], 'campanas': ['campanas'], 'tareas': ['tareas'], 'chat': ['chat', 'social'], 'banking': ['banking', 'bkprocs', 'bkbancos']}
@@ -880,9 +880,10 @@ async def main():
             # el ritmo del día: tiempo muerto y franja Q (hablar no suma ni resta)
             rt = await A.evaluate("(()=>{const t=openTurno()||turnos[todayS()];return t&&t.in?ritmo(me):null})()")
             ok(rt is not None and rt['n'] >= 2 and rt['q'] in (1, 2, 3) and rt['dead'] >= 0, f'el ritmo cuenta las llamadas y el tiempo muerto (el turno recién abierto por la primera llamada; los toques "futuros" de la prueba quedan afuera) ({rt})')
-            await A.evaluate("""(()=>{const now=Date.now();turnos[todayS()]={date:todayS(),in:now-3*36e5,breaks:[{k:10,s:now-2*36e5,e:now-2*36e5+10*6e4}]};
+            RT_DIA = """(()=>{const now=Date.now();turnos[todayS()]={date:todayS(),in:now-3*36e5,breaks:[{k:10,s:now-2*36e5,e:now-2*36e5+10*6e4}]};
               calls=[['A','omega',175],['A','gizat',174],['A','voiso',173],['B','omega',150],['C','omega',60],['C','gizat',59],['C','voiso',58]].map(([id,l,m])=>({uid:me,id,brand:'Novara Markets',line:l,at:now-m*6e4}));
-              stLog=[{id:'b',grp:'new',st:'talking',at:now-145*6e4}];pass++})()""")
+              stLog=[{id:'b',grp:'new',st:'talking',at:now-145*6e4}];pass++})()"""
+            await A.evaluate(RT_DIA)
             rt = await A.evaluate("(({n,dead,talk,req,q,ok,talkOk})=>({n,dead:Math.round(dead/6e4),talk:Math.round(talk/6e4),req,q,ok,talkOk}))(ritmo(me))")
             ok(rt['n'] == 7 and 85 <= rt['talk'] <= 91 and rt['req'] == 250 and not rt['ok'] and not rt['talkOk'], f'la llamada a B fue conversación (pasó a Talking): ese hueco es hablado; las 250 no bajan (se cumple con 250 llamadas o 2 h 30 habladas, sin compensar) ({rt})')
             ok(80 <= rt['dead'] <= 88 and rt['q'] == 3, f'lo demás (sin el descanso marcado ni los cambios de línea) es tiempo muerto, proyectado al día: Q3 ({rt})')
@@ -919,6 +920,7 @@ async def main():
             ayd = LowStr(await D.inner_text('#iAyer'))
             ok('qué pasó ayer' in ayd and 'ftds de la mesa' in ayd and 'llamadas' in ayd and 'joaquín' in ayd, f'el team leader ve la mesa de ayer: FTDs, llamadas, quién llegó y las franjas ({ayd[:220]!r})')
             await A.locator('#iAyer').screenshot(path=OUT / 'g9b_ayer.png')
+            await A.evaluate(RT_DIA); await A.evaluate("refresh()"); await A.wait_for_timeout(300) # el día de prueba otra vez: si en el medio se puso al día con la base, las llamadas de mentira se pisaron
             await A.click('#itRitmo [data-hy=ritmo]'); await A.wait_for_timeout(500)
             dt = await A.inner_text('.mbox')
             ok('Huecos sin marcar' in dt and 'después de llamar a' in dt and 'Conversaciones' in dt and 'con B' in dt and await A.locator('.mbox .rt-tl .rs.dead').count() >= 2 and await A.locator('.mbox .rt-tl .rs.talk').count() == 1, f'"Ver qué pasó": la línea de tiempo, los huecos y las conversaciones ({dt[:160]!r})')
@@ -1186,6 +1188,31 @@ async def main():
             await E.fill('#kbQ', 'refresh'); await E.keyboard.press('Enter'); await E.wait_for_timeout(300)
             ok(await E.locator('#v-kb .kb-row').count() == 1 and 'Tocá Refresh' in await E.inner_text('#v-kb .kb-row'), 'la búsqueda mira adentro del artículo y muestra el pedacito')
             await E.fill('#kbQ', 'zzz'); await E.wait_for_timeout(300); ok(await E.locator('#v-kb .kb-row').count() == 0, 'y sin coincidencia no muestra nada')
+            # legalizar la cuenta (1/12/2026): el paso a paso de POI y POR, para el agente
+            await E.keyboard.press('Escape'); await E.evaluate("document.activeElement&&document.activeElement.blur()"); await E.keyboard.press('8'); await E.wait_for_timeout(400)
+            ok(await E.is_visible('#v-legal') and await E.locator('#lgBody .lg-op').count() == 4, 'tecla 8: legalizar, empieza por el país (Colombia, México, Chile, otro)')
+            await E.click('#lgBody [data-lgp="Colombia"]'); await E.click('#lgBody [data-lgq="poi"]'); await E.click('#lgBody [data-lgd="cc"]'); await E.wait_for_timeout(200)
+            lt = LowStr(await E.inner_text('#lgBody'))
+            ok('sirve' in lt and 'no vence' in lt and await E.locator('#lgBody .lg-chk input').count() == 5, f'Colombia → identidad → cédula amarilla: sirve, no vence, y 5 cosas para revisar ({lt[:120]!r})')
+            ok('cédula de los dos lados' in await E.input_value('#lgMsg'), 'el mensaje para el cliente pide la cédula de los dos lados')
+            for i in range(5): await E.locator('#lgBody .lg-chk input').nth(i).check()
+            ok('listo' in LowStr(await E.inner_text('#lgDone')), 'con todo revisado: listo, sirve')
+            await E.screenshot(path=OUT / 'l1_legal_poi.png', full_page=True)
+            await E.click('#lgBody [data-lgp="México"]'); await E.click('#lgBody [data-lgq="por"]'); await E.click('#lgBody [data-lgd="inedom"]'); await E.wait_for_timeout(200)
+            ok(await E.locator('#lgBody .lg-v.no').count() == 1 and await E.locator('#lgBody .lg-chk').count() == 0, 'México → domicilio → la INE: no sirve (ya es la identificación), sin casillas')
+            await E.click('#lgBody [data-lgd="cfe"]'); await E.wait_for_timeout(200)
+            ok('30/8/2026' in await E.inner_text('#lgBody .lg-chk') and '30/8/2026' in await E.input_value('#lgMsg'), 'el comprobante: de los últimos 3 meses, con la fecha (30/8/2026 el 30/11)')
+            await E.click('#lgBody [data-lgd="none"]'); await E.wait_for_timeout(200)
+            gt = LowStr(await E.inner_text('#lgBody .lg-get'))
+            ok(await E.locator('#lgBody .lg-way').count() == 3 and 'cfe' in gt and 'número de servicio' in gt and await E.locator('#lgBody .lg-way a[href="https://www.cfe.mx"]').count() == 1, 'sin comprobante: cómo conseguirlo, del más fácil (la CFE, con su paso a paso y el link) al más difícil')
+            await E.click('#lgBody [data-lgp="Chile"]'); await E.click('#lgBody [data-lgq="por"]'); await E.click('#lgBody [data-lgd="none"]'); await E.wait_for_timeout(200)
+            ok('cartola hogar' in LowStr(await E.text_content('#lgBody .lg-get')) and 'carabineros' in LowStr(await E.text_content('#lgBody .lg-get')), 'Chile: la Cartola Hogar y el certificado de residencia (que Carabineros no da)')
+            await E.click('#lgBody [data-lgp="Colombia"]'); await E.click('#lgBody [data-lgq="por"]'); await E.click('#lgBody [data-lgd="none"]'); await E.wait_for_timeout(200)
+            await E.locator('#lgBody .lg-way').nth(3).locator('summary').click(); await E.wait_for_timeout(200)
+            await E.screenshot(path=OUT / 'l2_legal_conseguir.png', full_page=True)
+            await E.click('#lgBody [data-lgd="alq"]'); await E.wait_for_timeout(200)
+            ok(await E.locator('#lgBody .lg-v.ask').count() == 1 and 'team leader' in LowStr(await E.inner_text('#lgBody .lg-v')), 'lo dudoso (contrato de arriendo): preguntá a tu team leader antes de mandarlo')
+            await E.screenshot(path=OUT / 'l3_legal_preguntar.png', full_page=True)
             await A.evaluate("kbLoad(true)"); await A.wait_for_timeout(900); await A.evaluate("kbGo('cat', bk?kb.cats[0].id:'')"); await A.wait_for_timeout(300)
             ok('1👎' in await A.inner_text('#v-kb .kb-list'), 'el que escribe ve las cuentas (me sirvió / no) por artículo')
             await A.evaluate("kbGo('home')"); await A.wait_for_timeout(300)

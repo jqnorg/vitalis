@@ -701,6 +701,9 @@ function ayuda(){
   <h4>Clientes</h4><dl>
     <dt>Registro</dt><dd>Con la extensión, los news que ves en el CRM se guardan con su registro, campaña y agente (los otros status no). Una sola pestaña se actualiza sola: la que elegís con <b>Actualizar esta pestaña</b>; esa avisa cuando entra un new.</dd>
     <dt>CR (%) (conversión)</dt><dd>De los registrados en el período, cuántos depositaron el mismo día (new) y cuántos después (late). Late es cuando el FTD cae otro día calendario que el registro.</dd></dl>
+  <h4>Legalizar la cuenta</h4><dl>
+    <dt>POI y POR</dt><dd>POI prueba quién es el cliente (cédula, pasaporte). POR prueba dónde vive (un recibo de luz, agua o gas, el extracto del banco), de los últimos 3 meses y a su nombre.</dd>
+    <dt>Paso a paso</dt><dd>En <b>legalizar</b> (tecla 8): elegís el país, si revisás identidad o domicilio y el documento que tiene. Te dice si sirve, qué mirar antes de mandarlo y te deja el mensaje listo para copiarle. Si no tiene comprobante de domicilio, te dice cómo conseguirlo, del más fácil al más difícil. Lo dudoso, preguntale a tu team leader.</dd></dl>
   <h4>Banking</h4><dl>
     <dt>¿Cómo paga el cliente?</dt><dd>Elegí el país y si paga en efectivo o con qué banco: te dice qué ofrecerle, numerado de mejor a peor. Lo que falla va último, en rojo.</dd>
     <dt>Procesadores</dt><dd>Cada procesador es una caja con sus métodos adentro (nombre, tipo, país); un sub-procesador es una cajita adentro de la caja. El administrador y el team leader cargan, editan y arrastran ⋮⋮ para cambiar el orden. Si algo falla, te llega un aviso urgente; cuando vuelve, un aviso normal.</dd>

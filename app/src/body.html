@@ -33,6 +33,8 @@
     <symbol id="i-mudo" viewBox="0 0 24 24"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 9-4.200M17.500 11v5.500l1.500 2H8M10.500 20.500a1.800 1.800 0 0 0 3 0M4 4l16 16"/></symbol>
     <symbol id="i-campana" viewBox="0 0 24 24"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 2H5zM10.500 20.500a1.800 1.800 0 0 0 3 0"/></symbol>
     <symbol id="i-diana" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><path d="M12 12v.100"/></symbol>
+    <symbol id="i-legal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16.2a3 3 0 0 1 6 0M14 10h4M14 13.5h3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
     <symbol id="i-kb" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v13.5a1.5 1.5 0 0 0-1.5-1.5H4zM20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v13.5a1.5 1.5 0 0 1 1.5-1.5H20z"/></symbol>
     <symbol id="c-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
     <symbol id="c-book" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v13.5a1.5 1.5 0 0 0-1.5-1.5H4zM20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v13.5a1.5 1.5 0 0 1 1.5-1.5H20z"/></symbol>
@@ -69,6 +71,7 @@
     <div class="grp"></div>
     <button type="button" data-g="chat" data-v="chat"><svg><use href="#i-chat"/></svg><span class="nm">chat</span><span class="nb hot" id="nbChat"></span><kbd>4</kbd></button>
     <button type="button" data-g="banking" data-v="banking"><svg><use href="#i-banking"/></svg><span class="nm">banking</span><span class="nb hot" id="nbBk"></span><kbd>5</kbd></button>
+    <button type="button" data-g="legal" data-v="legal" title="Legalizar la cuenta: qué POI y POR sirven (8)"><svg><use href="#i-legal"/></svg><span class="nm">legalizar</span><kbd>8</kbd></button>
     <button type="button" data-g="kb" data-v="kb" title="Knowledgebase: las guías de la mesa (6)"><svg><use href="#i-kb"/></svg><span class="nm">knowledgebase</span><span class="nb hot" id="nbKb"></span><kbd>6</kbd></button>
     <button type="button" data-g="ajustes" data-v="config" class="mob-only"><svg><use href="#i-config"/></svg><span class="nm">ajustes</span></button>
     <button type="button" data-g="gerencia" data-v="gerencia" id="navGer" hidden title="Gerencia: la mesa para los de arriba (G)"><svg><use href="#i-ventas"/></svg><span class="nm">gerencia</span><kbd>G</kbd></button>
@@ -238,6 +241,11 @@
 <section class="view" id="v-bkbancos" hidden>
   <div class="vh"><div><h1>Bancos</h1><p class="sub">Cómo se paga con cada banco y qué conviene ofrecerle a un cliente de ese banco.</p></div></div>
   <div id="bkbBody"></div>
+</section>
+
+<section class="view" id="v-legal" hidden>
+  <div class="vh"><div><h1>Legalizar la cuenta</h1><p class="sub">POI: prueba quién es (cédula, pasaporte). POR: prueba dónde vive (un recibo, el extracto del banco).</p></div></div>
+  <div id="lgBody"></div>
 </section>
 
 <section class="view" id="v-kb" hidden>
