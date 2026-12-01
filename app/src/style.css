@@ -1749,3 +1749,9 @@ body.dark #main{background-image:none}
 .lg-n{grid-row:span 2;width:28px;height:28px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:700;font-size:13px}
 .lg-way[open] .lg-n{background:var(--fg);color:var(--panel)}
 .lg-way .bk-steps{margin:10px 0 10px}
+
+/* legalizar: la empresa y sus formas de bajar el comprobante */
+.lg-emp{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.lg-ops.emp .lg-op{min-height:40px;padding:6px 12px}.lg-ops.emp .lg-op b{font-size:14px}
+.lg-ed{margin:2px 0 0;font-size:13px;color:var(--dim)}
+.lg-mm{margin:10px 0 0;font-size:13px;color:var(--dim)}
