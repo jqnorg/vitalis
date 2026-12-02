@@ -131,48 +131,48 @@ function colChart(el,data,o={}){
 }
 
 /* ---------- navegación ---------- */
-const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','kb','ventas','clientes','campanas','agenda','turnos','sueldo','snippets','chat','social','config','equipo','trafico','tareas','filtros','radar'];
+const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar'];
 let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
 function cliBadge(){const c=$('#nbCli');if(c){c.textContent=curCl?curCl.id:'';c.title=curCl?'Cliente actual: '+(curCl.name||curCl.id):''}} // el cliente actual, en el botón del menú
-// el menú (27/11/2026, lo definió el dueño): home · yo (rendimiento · turnos · agenda · sueldo) · la mesa (rendimiento · campañas · tareas) · chat · banking · knowledgebase
+// el menú (2/12/2026, lo eligió el dueño entre capturas): home · agenda · tareas · chat · rendimiento (mis números · la mesa) · utilidades (banking · docs · knowledgebase) · lo mío (turnos · sueldo)
 const GROUPS=[
-  {g:'home',views:['home']}, // lo de hoy, tuyo y de la mesa: para hacer ahora, el turno, la mesa hoy y (team leader/admin) para atender ya
-  {g:'rend',views:['inicio','historial','analisis'],tabs:['tu mes','historial','análisis']}, // yo → rendimiento (análisis: dónde flojea y qué hizo bien, semana por semana)
-  {g:'turnos',views:['turnos']},
+  {g:'home',views:['home']}, // lo de hoy, tuyo y de la mesa: el turno, ayer, la mesa hoy (y las campañas calientes) y, para team leader/admin, el Manager
   {g:'agenda',views:['agenda']},
-  {g:'sueldo',views:['sueldo']},
-  {g:'mesa',views:['equipo','trafico','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','tráfico','gerencia','ventas','clientes','filtros','radar'],def:'equipo'}, // la mesa → rendimiento (equipo, tráfico, gerencia y clientes son de team leader y admin)
-  {g:'campanas',views:['campanas']},
   {g:'tareas',views:['tareas']},
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},
+  {g:'rend',views:['inicio','historial','analisis'],tabs:['tu mes','historial','análisis']}, // rendimiento → mis números (el team leader: "por agente", sin "tu mes")
+  {g:'mesa',views:['lamesa','equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','equipo','gerencia','ventas','clientes','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; equipo, gerencia y clientes son de team leader y admin)
   {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el cliente?','procesadores','bancos'],def:'banking'},
   {g:'legal',views:['legal']}, // docs (antes "legalizar"): legalizar la cuenta, qué POI y POR sirven (1/12/2026)
   {g:'kb',views:['kb']},
+  {g:'turnos',views:['turnos']}, // lo mío
+  {g:'sueldo',views:['sueldo']},
   {g:'gerencia',views:['gerencia']}, // el director solo ve esto (su botón propio)
   {g:'ajustes',views:['config','snippets'],tabs:['ajustes','snippets']},
 ];
 // lo del menú que depende del rol: Equipo y el Manager (team leader y admin); el team leader no tiene Cliente (no tiene clientes)
-function navRoles(){$('#navGer').hidden=!isDirector();document.body.classList.toggle('dir',isDirector());$('#navMesa').dataset.v=isLeader()?'equipo':'ventas';$('#navSueldo').hidden=tlView();const t=$('#navMesaT');if(t)t.textContent=teamInfo?teamInfo.name:'la mesa'}
+function navRoles(){$('#navGer').hidden=!isDirector();document.body.classList.toggle('dir',isDirector());$('#navMesa').dataset.v='lamesa';$('#navSueldo').hidden=tlView();const r=$('#navRend');if(r){r.querySelector('.nm').textContent=tlView()?'por agente':'mis números';r.dataset.v=tlView()?'analisis':'inicio'}}
 const groupOf=v=>GROUPS.find(G=>G.views.includes(v))||GROUPS[0];
 let lastTab=local.get('tabs',{});
-function goGroup(g){const G=GROUPS.find(x=>x.g===g);if(!G)return;const v=lastTab[g];go(G.views.includes(v)?v:G.def||G.views[0])}
-const NAVKEYS={1:'home',2:'agenda',3:'tareas',4:'chat',5:'banking',6:'kb',7:'mesa',8:'legal',0:'ajustes'}; // grupos; letras: L Cliente, B Banking, T Tareas, C Chat, F Filtros, E Equipo (Cliente es la L)
+function goGroup(g){const G=GROUPS.find(x=>x.g===g);if(!G)return;let v=lastTab[g];if(g==='rend'&&tlView()&&(!v||v==='inicio'))v='analisis';go(G.views.includes(v)?v:G.def||G.views[0])} // el team leader: "por agente" (su "tu mes" es el de la mesa, que ya está en home)
+const NAVKEYS={1:'home',2:'agenda',3:'tareas',4:'chat',5:'banking',6:'kb',7:'mesa',8:'legal',9:'rend',0:'ajustes'}; // grupos (las de antes no cambiaron; mis números en la 9); letras: B Banking, T Tareas, C Chat, F Filtros, E Equipo
 function go(v,opts){
   pass++;
+  if(v==='campanas'){lmVer='camp';v='lamesa'} // campañas y tráfico viven en la mesa (2/12/2026)
+  if(v==='trafico'){lmP={k:'dia',d:trDay||ayerDate()};v='lamesa'}
   if(!VIEWS.includes(v)||(v==='equipo'&&!isLeader())||(v==='gerencia'&&!isMgmt()))v=VIEWS.includes(v)&&v!=='gerencia'?'ventas':'home';
   if(v==='callman')v='home'; // el Manager vive en home
   if(isDirector()&&v!=='gerencia'&&v!=='config')v='gerencia'; // el director solo ve Gerencia (y sus Ajustes)
-  if(v==='clientes'&&!isLeader())v='campanas'; // la solapa Clientes es del team leader (y el admin)
-  if(v==='trafico'&&!isLeader())v='ventas'; // el tráfico también (2/12/2026)
+  if(v==='clientes'&&!isLeader())v='lamesa'; // la solapa Clientes es del team leader (y el admin)
   if(v!=='chat'&&typeof chatPadOff==='function')chatPadOff(); // el teclado del PIN del chat no se queda escuchando en otra sección
   cur=v;hideTip();document.body.dataset.view=v;
   $$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
   const G=groupOf(v);lastTab[G.g]=v;local.set('tabs',lastTab);
   $$('#nav [data-g]').forEach(b=>{const on=b.dataset.g===G.g;b.classList.toggle('on',on);if(on){b.dataset.v=v;b.setAttribute('aria-current','page')}else b.removeAttribute('aria-current')});
   {const a=$('#navAjustes');if(a)a.classList.toggle('on',G.g==='ajustes')}
-  const sn=$('#subnav'),tabs=G.views.filter(x=>((x!=='equipo'&&x!=='clientes'&&x!=='trafico')||isLeader())&&(x!=='gerencia'||isMgmt()));sn.hidden=tabs.length<2;
+  const sn=$('#subnav'),tabs=G.views.filter(x=>((x!=='equipo'&&x!=='clientes')||isLeader())&&(x!=='gerencia'||isMgmt())&&(x!=='inicio'||!tlView()));sn.hidden=tabs.length<2;
   sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===v}"${x===v?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>`).join('');
   try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
   $('#main').scrollTop=0;
@@ -293,7 +293,6 @@ const avatar=(name,cls='')=>{const m=members.find(x=>x.name===name)||(botU&&botU
   return a?`<span class="av pic ${cls}" aria-hidden="true"><img src="${a.url}" alt=""></span>`:`<span class="av ${cls}" style="--h:${avHue(name)}" aria-hidden="true">${esc(initials(name))}</span>`};
 const roleTxt=r=>r==='admin'?'Administrador':r==='leader'?'Team leader':r==='director'?'Director':'Agente';
 function status(){
-  {const t=$('#navMesaT'),n=teamInfo?teamInfo.name:'la mesa';if(t&&t.textContent.toLowerCase()!==n.toLowerCase())t.textContent=n} // el titulito de la mesa en el menú
   pass++;
   const now=new Date(),te=todayS();
   $('#sClock').textContent=`${z(now.getHours())}:${z(now.getMinutes())}`;$('#sClock').title=`${DIAL[now.getDay()]} ${dm(te)}`;

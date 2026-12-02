@@ -79,20 +79,19 @@
   <div class="brand"><svg class="mark" aria-hidden="true"><use href="#logo"/></svg><span class="word">vitalis</span></div>
   <nav id="nav" aria-label="Secciones">
     <button type="button" data-g="home" data-v="home" id="navHome" title="Home (1)"><svg><use href="#i-inicio"/></svg><span class="nm">home</span><span class="nb hot red" id="nbHome"></span><kbd>1</kbd></button>
-    <div class="grp">yo</div>
-    <button type="button" class="s2" data-g="rend" data-v="inicio" title="Tu rendimiento: tu mes y tu historial"><svg><use href="#i-ventas"/></svg><span class="nm">rendimiento</span></button>
+    <button type="button" data-g="agenda" data-v="agenda" id="navAgenda" title="Agenda (2)"><svg><use href="#i-agenda"/></svg><span class="nm">agenda</span><span class="nb hot" id="nbPanel"></span><kbd>2</kbd></button>
+    <button type="button" data-g="tareas" data-v="tareas" title="Tareas (3)"><svg><use href="#i-tareas"/></svg><span class="nm">tareas</span><span class="nb hot" id="nbTa"></span><kbd>3</kbd></button>
+    <button type="button" data-g="chat" data-v="chat" title="Chat (4)"><svg><use href="#i-chat"/></svg><span class="nm">chat</span><span class="nb hot" id="nbChat"></span><kbd>4</kbd></button>
+    <div class="grp">rendimiento</div>
+    <button type="button" class="s2" data-g="rend" data-v="inicio" id="navRend" title="Mis números: tu mes, tu historial y tu análisis (9)"><svg><use href="#i-ventas"/></svg><span class="nm">mis números</span><kbd>9</kbd></button>
+    <button type="button" class="s2" data-g="mesa" data-v="lamesa" id="navMesa" title="La mesa en números (7)"><svg><use href="#i-equipo"/></svg><span class="nm">la mesa</span><kbd>7</kbd></button>
+    <div class="grp">utilidades</div>
+    <button type="button" class="s2" data-g="banking" data-v="banking" title="Banking: cómo paga el cliente (5)"><svg><use href="#i-banking"/></svg><span class="nm">banking</span><span class="nb hot" id="nbBk"></span><kbd>5</kbd></button>
+    <button type="button" class="s2" data-g="legal" data-v="legal" title="Docs: legalizar la cuenta, qué POI y POR sirven (8)"><svg><use href="#i-legal"/></svg><span class="nm">docs</span><kbd>8</kbd></button>
+    <button type="button" class="s2" data-g="kb" data-v="kb" title="Knowledgebase: las guías de la mesa (6)"><svg><use href="#i-kb"/></svg><span class="nm">knowledgebase</span><span class="nb hot" id="nbKb"></span><kbd>6</kbd></button>
+    <div class="grp">lo mío</div>
     <button type="button" class="s2" data-g="turnos" data-v="turnos"><svg><use href="#i-turnos"/></svg><span class="nm">turnos</span></button>
-    <button type="button" class="s2" data-g="agenda" data-v="agenda" id="navAgenda" title="Agenda (2)"><svg><use href="#i-agenda"/></svg><span class="nm">agenda</span><span class="nb hot" id="nbPanel"></span><kbd>2</kbd></button>
     <button type="button" class="s2" data-g="sueldo" data-v="sueldo" id="navSueldo"><svg><use href="#i-sueldo"/></svg><span class="nm">sueldo</span></button>
-    <div class="grp" id="navMesaT">la mesa</div>
-    <button type="button" class="s2" data-g="mesa" data-v="equipo" id="navMesa" title="La mesa en números (7)"><svg><use href="#i-equipo"/></svg><span class="nm">rendimiento</span><kbd>7</kbd></button>
-    <button type="button" class="s2" data-g="campanas" data-v="campanas"><svg><use href="#i-diana"/></svg><span class="nm">campañas</span></button>
-    <button type="button" class="s2" data-g="tareas" data-v="tareas"><svg><use href="#i-tareas"/></svg><span class="nm">tareas</span><span class="nb hot" id="nbTa"></span><kbd>3</kbd></button>
-    <div class="grp"></div>
-    <button type="button" data-g="chat" data-v="chat"><svg><use href="#i-chat"/></svg><span class="nm">chat</span><span class="nb hot" id="nbChat"></span><kbd>4</kbd></button>
-    <button type="button" data-g="banking" data-v="banking"><svg><use href="#i-banking"/></svg><span class="nm">banking</span><span class="nb hot" id="nbBk"></span><kbd>5</kbd></button>
-    <button type="button" data-g="legal" data-v="legal" title="Docs: legalizar la cuenta, qué POI y POR sirven (8)"><svg><use href="#i-legal"/></svg><span class="nm">docs</span><kbd>8</kbd></button>
-    <button type="button" data-g="kb" data-v="kb" title="Knowledgebase: las guías de la mesa (6)"><svg><use href="#i-kb"/></svg><span class="nm">knowledgebase</span><span class="nb hot" id="nbKb"></span><kbd>6</kbd></button>
     <button type="button" data-g="ajustes" data-v="config" class="mob-only"><svg><use href="#i-config"/></svg><span class="nm">ajustes</span></button>
     <button type="button" data-g="gerencia" data-v="gerencia" id="navGer" hidden title="Gerencia: la mesa para los de arriba (G)"><svg><use href="#i-ventas"/></svg><span class="nm">gerencia</span><kbd>G</kbd></button>
   </nav>
@@ -144,6 +143,7 @@
   <h2 class="hm-h" id="hmAyerH">¿qué pasó ayer?</h2>
   <section class="card" id="iAyer" aria-label="Qué pasó ayer"></section>
   <h2 class="hm-h" id="hmMesaH">la mesa hoy</h2>
+  <section class="card hot-c" id="iHot" aria-label="Campañas calientes de hoy" hidden></section>
   <section class="card ms" id="iMesa" aria-label="La mesa" hidden></section>
   <section class="card" id="iHoy" aria-label="Ventas de hoy de la mesa"></section>
   <p class="sub" id="cmSub" hidden></p>
@@ -199,12 +199,10 @@
   </section>
 </section>
 
-<section class="view" id="v-campanas" hidden>
-  <div class="vh"><div><h1>Campañas</h1><p class="sub" id="cmSub">Afiliador · campaña · país: cuántos atienden, cuántos depositan y dónde se quedan.</p></div><span class="grow"></span>
-    <div class="tools"><span class="seg" id="cmPer"></span></div></div>
-  <section class="card cmp" id="clPiso" aria-label="Todo el piso"></section>
-  <section class="card cmp" id="clCamp" aria-label="Campañas" hidden></section>
-  <div class="p-empty" id="cmEmpty" hidden>Todavía no hay clientes del CRM en este período.</div>
+<section class="view" id="v-lamesa" hidden>
+  <div class="vh"><div><h1>la mesa</h1><p class="sub" id="lmSub"></p></div></div>
+  <div id="lmBar"></div>
+  <div id="lmBody"></div>
 </section>
 
 <section class="view" id="v-agenda" hidden>
@@ -391,13 +389,6 @@
   <div class="vh"><div><h1>Radar</h1><p class="sub" id="rdSub"></p></div></div>
   <div id="rdBody"></div>
 </section>
-
-<section class="view" id="v-trafico" hidden>
-  <div class="vh"><div><h1>Tráfico</h1><p class="sub" id="trSub"></p></div><span class="grow"></span>
-    <div class="tools"><span class="an-wk" id="trDay"></span></div></div>
-  <div id="trBody"></div>
-</section>
-
 <section class="view" id="v-gerencia" hidden>
   <div class="vh"><div><h1>Gerencia</h1><p class="sub">La mesa en números: por agente, el embudo y la calidad de los leads.</p></div></div>
   <div id="gerBody"></div>

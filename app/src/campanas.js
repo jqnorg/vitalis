@@ -1,5 +1,5 @@
 /* ============================================================
-   Campañas: la unidad es afiliador · campaña · país (en todo Vitalis). Información para todos, dentro de Clientes.
+   Campañas: la unidad es afiliador · campaña · país (en todo Vitalis). Información para todos: la tabla vive en la mesa → ver por campaña (trafico.js) y el detalle en campDetail.
    De los registrados en el período (los news que vio la extensión en el CRM): cuántos se llamaron, cuántos depositaron
    (en el mismo día o después) y en qué quedaron (en New, en llamada, dejó de ser new, depositó). Los FTD del período salen de las ventas.
    Lo que promete el anuncio, de campaign_info. Solo news y FTDs (el dueño, 24/11/2026): nada de otros status.
@@ -23,7 +23,6 @@ async function campLoad(from,to,force){
       const base=()=>{let q=sb.from('crm_clients').select('*').neq('brand',ARCH);if(from>'0000')q=q.gte('reg',from);if(to<'9999')q=q.lte('reg',to+' 23:59');return q.order('client_id')};
       const [rows,info]=await Promise.all([crmPage(base,30000),ficOk===false?Promise.resolve([]):QO(sb.from('campaign_info').select('*'))]);
       Object.assign(cmp,{key,rows:rows.map(C2X),info,at:Date.now()});
-      if(ready&&cur==='campanas')V.campanas.render({});
     }catch(e){}finally{cmp.busy=null}
   })();
   return cmp.busy;
@@ -72,48 +71,6 @@ async function comboStats(aff,cp,pais){
 /* ---------- todo el piso: la actividad de cada campaña en todas las mesas (el dueño, 30/11/2026) ----------
    Depósitos aprobados que ve la estación de otras mesas (floor_sales) más los de la mesa: por afiliador · campaña · país,
    cuántos FTDs hubo en el piso, cuántos son nuestros, cuántos agentes distintos y el último. Hoy, las calientes arriba. */
-function pisoCard(from,to,perTxt){
-  const te=todayS(),all=[...team.filter(f=>!isArch(f.brand)),...floor].filter(f=>f.date>=from&&f.date<=to),m=new Map();
-  for(const f of all){const k=comboKey(f.aff,f.camp,f.country);let g=m.get(k);if(!g)m.set(k,g={k,aff:String(f.aff||''),camp:camN(f.camp),pais:paisOf(f.country),n:0,mesa:0,piso:0,reps:new Set(),desks:new Set(),last:''});
-    g.n++;if(f.piso){g.piso++;if(f.rep)g.reps.add(norm(f.rep));if(f.desk)g.desks.add(f.desk)}else{g.mesa++;g.reps.add('mesa:'+f.uid)}
-    const at=f.date+' '+(f.time||'');if(at>g.last)g.last=at}
-  const L=[...m.values()].sort((a,b)=>b.n-a.n||b.mesa-a.mesa||a.k.localeCompare(b.k)),tot=L.reduce((a,g)=>{a.n+=g.n;a.mesa+=g.mesa;a.piso+=g.piso;return a},{n:0,mesa:0,piso:0});
-  const hot=from<=te&&to>=te?hotCamps():[];
-  const lastTxt=g=>g.last?(g.last.slice(0,10)===te?(g.last.slice(11)||'hoy'):dm(g.last.slice(0,10))):'';
-  const row=g=>`<tr><td><div class="cmp-n"><b>${esc(g.camp||'sin campaña')}</b><span class="d">${esc(g.aff||'sin afiliador')} · ${esc(g.pais||'sin país')}</span></div>
-    <td class="num"><b>${g.n}</b></td><td class="num">${g.mesa?`<b>${g.mesa}</b> <span class="d">${pctTxt(g.mesa,g.n)}</span>`:'<span class="d">—</span>'}</td>
-    <td class="num">${g.reps.size}${g.desks.size?` <span class="d">· ${plural(g.desks.size,'mesa')}</span>`:''}</td><td class="d">${esc(lastTxt(g))}</td></tr>`;
-  const body=!L.length?`<p class="p-sub" style="margin:8px 2px 0">${floor.length?'Sin depósitos en el piso en este período.':'Todavía no se vieron depósitos de otras mesas: entran cuando la estación del team leader lee la pestaña de Transactions.'}</p>`
-    :`${hot.length?`<div class="chips" style="margin:6px 0 10px">${hot.slice(0,6).map(h=>`<span class="chip hot">🔥 ${esc(h.txt)} · ${h.n} hoy${h.mesa?` (${h.mesa} nuestros)`:''}</span>`).join('')}</div>`:''}
-    <div class="tbl-w"><table class="tbl"><thead><tr><th>campaña</th><th class="num">FTDs en el piso</th><th class="num">de la mesa</th><th class="num">agentes</th><th>último</th></tr></thead>
-    <tbody>${L.slice(0,60).map(row).join('')}</tbody><tfoot><tr><td>${plural(L.length,'campaña')}</td><td class="num"><b>${tot.n}</b></td><td class="num"><b>${tot.mesa}</b> <span class="d">${pctTxt(tot.mesa,tot.n)}</span></td><td></td><td></td></tr></tfoot></table></div>`;
-  return `<div class="card-h"><h3>todo el piso</h3><span class="p-sub">depósitos de todas las mesas que ve la estación · ${esc(perTxt)}</span></div>${body}`;
-}
-function campCard(from,to,perTxt){
-  if(crm.ok===false)return '';
-  campLoad(from,to);
-  const loading=cmp.key!==from+'|'+to;
-  const sales=team.filter(f=>!isArch(f.brand)&&f.date>=from&&f.date<=to);
-  const rows=loading?[]:cmp.rows.filter(r=>regIn(r,from,to));
-  let L=campStats(rows,sales);
-  const affs=[...new Set(L.map(g=>g.aff).filter(Boolean))].sort(),q=norm(cmp.q).trim();
-  L=L.filter(g=>(!cmp.pais||g.pais===cmp.pais)&&(!cmp.aff||g.aff===cmp.aff)&&(!q||norm(campTxt(g.aff,g.camp,g.pais)).includes(q)))
-    .sort((a,b)=>b.reg-a.reg||b.ftd-a.ftd||a.k.localeCompare(b.k));
-  const tot=L.reduce((a,g)=>{a.reg+=g.reg;a.at+=g.at;a.no+=g.no;a.dep+=g.dep;a.ftd+=g.ftd;a.lt+=g.lt;return a},{reg:0,at:0,no:0,dep:0,ftd:0,lt:0});
-  const few=g=>g.reg&&g.reg<POCOS?' few" title="Pocos datos todavía':'';
-  const row=g=>{const i=infoOf(g.aff,g.camp,g.pais);return `<tr data-cmp="${esc(g.k)}" tabindex="0"><td><div class="cmp-n"><b>${esc(g.camp||'sin campaña')}</b><span class="d">${esc(g.aff||'sin afiliador')} · ${esc(g.pais||'sin país')}</span></div></td>
-    <td class="num">${g.reg||'<span class="d">—</span>'}</td>
-    <td class="num${few(g)}">${g.reg?`${pctTxt(g.dep,g.reg)} <span class="d">${g.nw} new · ${g.lt} late</span>`:'<span class="d">—</span>'}</td>
-    <td class="num">${g.ftd?`<b>${g.ftd}</b> <span class="d">${g.fnw} · ${g.flt}</span>`:'<span class="d">—</span>'}</td>
-    <td>${g.reg?stBar(g):''}</td><td class="trunc">${i&&i.min_amount?esc(i.min_amount):'<span class="d">—</span>'}</td></tr>`};
-  const sel=`<select data-cmpf="pais" aria-label="País"><option value="">Todos los países</option>${PAISES.map(p=>`<option${cmp.pais===p?' selected':''}>${esc(p)}</option>`).join('')}</select>
-    <select data-cmpf="aff" aria-label="Afiliador"><option value="">Todos los afiliadores</option>${affs.map(a=>`<option${cmp.aff===a?' selected':''}>${esc(a)}</option>`).join('')}</select>
-    <input data-cmpf="q" type="search" placeholder="Buscar campaña" value="${esc(cmp.q)}" aria-label="Buscar campaña" autocomplete="off">`;
-  return `<div class="card-h"><h3>Campañas</h3><span class="p-sub">afiliador · campaña · país · registrados ${esc(perTxt)}</span><span class="grow"></span><div class="cmp-f">${sel}</div></div>
-    ${loading?'<div class="p-empty">Cargando…</div>':L.length?`<p class="note" style="margin:0 0 10px">${tot.reg} news: ${pctTxt(tot.dep,tot.reg)} depositaron${tot.dep?` (${pctTxt(tot.lt,tot.dep)} late)`:''} · ${tot.ftd} FTDs en el período. Los news salen de lo que vio la extensión en el CRM; los FTDs, de las ventas.</p>
-      <div class="p-tablewrap"><table class="pt cmp-t"><thead><tr><th>Campaña</th><th class="num">News</th><th class="num" title="De los news del período">Depositaron</th><th class="num" title="Ventas del período (new · late)">FTDs</th><th>En qué quedaron</th><th>Mínimo del anuncio</th></tr></thead><tbody>${L.slice(0,cmp.open?500:40).map(row).join('')}</tbody></table></div>
-      ${L.length>40&&!cmp.open?`<button type="button" class="btn sm rk-more" data-cmpm>Ver las ${L.length}</button>`:''}`:'<div class="p-empty">Sin campañas con ese filtro.</div>'}`;
-}
 function campDetail(k,from,to,perTxt){
   pass++;
   const sales=team.filter(f=>!isArch(f.brand)&&f.date>=from&&f.date<=to);
@@ -129,7 +86,7 @@ function campDetail(k,from,to,perTxt){
     onOpen:api=>api.box.addEventListener('click',e=>{
       const o=e.target.closest('[data-cmo]');if(o){openFicha(o.dataset.cmo);return} // copia el ID
       const a=e.target.closest('[data-cma]');if(!a)return;
-      const after=async()=>{await campLoad(from,to,true);api.close();campDetail(k,from,to,perTxt)};
+      const after=async()=>{await campLoad(from,to,true);if(typeof trInfo!=='undefined')trInfo.at=0;api.close();campDetail(k,from,to,perTxt);if(cur==='lamesa')V.lamesa.render()};
       if(a.dataset.cma==='req')return campReqModal(d,g.camp);
       campModal(d,g.camp,a.dataset.cma==='edit',after);
     }),actions:[{l:'Cerrar'}]});

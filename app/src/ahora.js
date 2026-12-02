@@ -89,7 +89,7 @@ async function crmLoad(force){
 }
 let crmSnapAt=0;
 const tsMax=(L,k)=>{let m=0;for(const r of L){const t=Date.parse(r[k]);if(t>m)m=t}return m};
-const CRM_VIEWS=['home','inicio','clientes','campanas','equipo','agenda','callman','gerencia'];
+const CRM_VIEWS=['home','inicio','clientes','lamesa','equipo','agenda','callman','gerencia'];
 function crmApply(rows,rot){
   const m=new Map();for(const r of rows){const x=C2X(r);m.set(ckey(x.brand,x.id),x)}
   crm.seenMs=tsMax(rows,'last_seen');crm.rotMs=Math.max(tsMax(rot||[],'seen_at'),parseYMD(todayS()).getTime());

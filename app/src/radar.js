@@ -54,7 +54,7 @@ function newClock(r){
 /* ---------- 2) campaña caliente ---------- */
 const hotCamps=perPass(()=>{
   const te=todayS(),m=new Map();
-  for(const f of [...team,...floor]){if(f.date!==te||isArch(f.brand))continue;const k=comboKey(f.aff,f.camp,f.country);let o=m.get(k);if(!o)m.set(k,o={k,n:0,mesa:0,piso:0,txt:campTxt(f.aff,f.camp,f.country)});o.n++;if(f.piso)o.piso++;else o.mesa++} // con el piso: la campaña está caliente aunque no vendamos nosotros (el dueño, 30/11/2026)
+  for(const f of [...team,...floor]){if(f.date!==te||isArch(f.brand))continue;const k=comboKey(f.aff,f.camp,f.country);let o=m.get(k);if(!o)m.set(k,o={k,n:0,mesa:0,piso:0,txt:campTxt(f.aff,f.camp,f.country),aff:f.aff,camp:f.camp,country:f.country});o.n++;if(f.piso)o.piso++;else o.mesa++} // con el piso: la campaña está caliente aunque no vendamos nosotros (el dueño, 30/11/2026)
   return [...m.values()].filter(o=>o.n>=2).sort((a,b)=>b.n-a.n);
 });
 // de los días en que una campaña llegó a n FTDs, en cuántos llegó otro más

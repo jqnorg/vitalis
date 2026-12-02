@@ -739,26 +739,6 @@ V.clientes={
 };
 
 // Campañas (afiliador · campaña · país), con el mismo período que Clientes
-V.campanas={
-  build(){
-    $('#cmPer').innerHTML=CLP.map(([k,l])=>`<button type="button" data-clp="${k}">${l}</button>`).join('');
-    $('#cmPer').addEventListener('click',e=>{const b=e.target.closest('[data-clp]');if(!b)return;clPer=b.dataset.clp;clShow=60;this.render({})});
-    const cmpEl=$('#clCamp'),cmpOpen=k=>{const [from,to]=clRange();campDetail(k,from,to,clPerTxt())};
-    let cqt=null;
-    cmpEl.addEventListener('input',e=>{const f=e.target.closest('[data-cmpf=q]');if(!f)return;clearTimeout(cqt);cqt=setTimeout(()=>{cmp.q=f.value;this.render({})},200)});
-    cmpEl.addEventListener('change',e=>{const f=e.target.closest('[data-cmpf]');if(!f||f.dataset.cmpf==='q')return;cmp[f.dataset.cmpf]=f.value;this.render({})});
-    cmpEl.addEventListener('click',e=>{if(e.target.closest('[data-cmpm]')){cmp.open=true;this.render({});return}const tr=e.target.closest('tr[data-cmp]');if(tr)cmpOpen(tr.dataset.cmp)});
-    cmpEl.addEventListener('keydown',e=>{const tr=e.target.closest&&e.target.closest('tr[data-cmp]');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();cmpOpen(tr.dataset.cmp)}});
-  },
-  render(){
-    $$('[data-clp]',$('#cmPer')).forEach(b=>b.classList.toggle('on',b.dataset.clp===clPer));
-    crmLoad();
-    const [from,to]=clRange(),el=$('#clCamp'),qi=el.querySelector('[data-cmpf=q]'),foc=qi&&document.activeElement===qi,cc=campCard(from,to,clPerTxt());
-    el.hidden=!cc;el.innerHTML=cc;$('#cmEmpty').hidden=!!cc;$('#clPiso').innerHTML=pisoCard(from,to,clPerTxt());
-    if(foc){const n=el.querySelector('[data-cmpf=q]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}} // sin perder lo que escribís
-  },
-};
-
 /* ---------- snippets ---------- */
 let snQ='';
 const canEditSnip=s=>s.global?isAdmin():(s.uid===me||(s.shared&&isLeader())); // los globales, solo el admin
