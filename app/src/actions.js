@@ -696,6 +696,8 @@ function ayuda(){
     <dt>Paso a paso</dt><dd>En <b>docs</b> (tecla 8): elegís el país, si revisás identidad o domicilio y el documento que tiene. Te dice si sirve y qué mirar antes de mandarlo. Si no tiene comprobante de domicilio, te dice cómo conseguirlo, del más fácil al más difícil, y empresa por empresa los pasos para bajarlo (por la página, la app o WhatsApp). Lo dudoso, preguntale a tu team leader.</dd>
     <dt>Editar</dt><dd>El admin y el team leader tocan <b>editar</b> arriba del paso a paso: ✎ cambia, ✕ borra, ▲▼ ordena, y suman países, documentos, empresas y formas de bajarlo. Se guarda solo y lo ven todas las mesas. <b>Volver a lo original</b> deshace lo cambiado en un país.</dd>
     <dt>La regla</dt><dd>Lo que sirve en cada país sale de la lista de la empresa (México, Colombia, Chile, Brasil, Perú, Costa Rica y Guatemala). 1) ¿Ese documento está en la lista del país? Si no, pedile otro. 2) ¿Está entero, vigente y nítido? Si no, pedile una foto mejor. 3) ¿Los datos son los del registro? Si no, no lo mandes: avisale a tu team leader. El domicilio: a su nombre (si está solo a nombre de otra persona, no sirve), con la dirección completa y la fecha, de los últimos 3 meses.</dd></dl>
+  <h4>Cuestionario</h4><dl>
+    <dt>El de la plataforma</dt><dd>En <b>utilidades → cuestionario</b> (tecla Q): las 8 páginas del cuestionario que le sale al cliente al abrir la cuenta. Arriba, en inglés, lo que ve él; abajo, qué quiere decir; y todas las respuestas que puede elegir. Lo que marques ahí no se guarda: es para practicar y para seguirlo mientras lo completa. Las respuestas son del cliente: explicale qué le preguntan.</dd></dl>
   <h4>Banking</h4><dl>
     <dt>¿Cómo paga el cliente?</dt><dd>Elegí el país, si paga en efectivo o desde su banco y, si es desde su banco, qué banco tiene (están los bancos y las billeteras de cada país): te dice qué ofrecerle, numerado de mejor a peor. Lo que falla va último, en rojo.</dd>
     <dt>Procesadores</dt><dd>Cada procesador es una caja con sus métodos adentro (nombre, tipo, país); un sub-procesador es una cajita adentro de la caja. El administrador y el team leader cargan, editan y arrastran ⋮⋮ para cambiar el orden. Si algo falla, te llega un aviso urgente; cuando vuelve, un aviso normal.</dd>
@@ -814,6 +816,7 @@ document.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(k==='t'){e.preventDefault();go('tareas');return}
   if(k==='b'){e.preventDefault();go('banking');return}
+  if(k==='q'){e.preventDefault();go('cuest');return}
   if(k==='k'){e.preventDefault();if(cur==='kb'&&kbMode!=='edit')kbGo('home');else go('kb');return}
   if(k==='m'&&isLeader()){e.preventDefault();go('home');return}
   if(k==='c'){e.preventDefault();go('chat');return}

@@ -131,12 +131,12 @@ function colChart(el,data,o={}){
 }
 
 /* ---------- navegación ---------- */
-const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar'];
+const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','cuest','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar'];
 let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
 function cliBadge(){const c=$('#nbCli');if(c){c.textContent=curCl?curCl.id:'';c.title=curCl?'Cliente actual: '+(curCl.name||curCl.id):''}} // el cliente actual, en el botón del menú
-// el menú (2/12/2026, lo eligió el dueño entre capturas): home · agenda · tareas · chat · rendimiento (mis números · la mesa) · utilidades (banking · docs · knowledgebase) · lo mío (turnos · sueldo)
+// el menú (2/12/2026, lo eligió el dueño entre capturas): home · agenda · tareas · chat · rendimiento (mis números · la mesa) · utilidades (banking · docs · knowledgebase · cuestionario) · lo mío (turnos · sueldo)
 const GROUPS=[
   {g:'home',views:['home']}, // lo de hoy, tuyo y de la mesa: el turno, ayer, la mesa hoy (y las campañas calientes) y, para team leader/admin, el Manager
   {g:'agenda',views:['agenda']},
@@ -147,6 +147,7 @@ const GROUPS=[
   {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el cliente?','procesadores','bancos'],def:'banking'},
   {g:'legal',views:['legal']}, // docs (antes "legalizar"): legalizar la cuenta, qué POI y POR sirven (1/12/2026)
   {g:'kb',views:['kb']},
+  {g:'cuest',views:['cuest']}, // utilidades → cuestionario: el simulador del cuestionario de la plataforma (2/12/2026)
   {g:'turnos',views:['turnos']}, // lo mío
   {g:'sueldo',views:['sueldo']},
   {g:'gerencia',views:['gerencia']}, // el director solo ve esto (su botón propio)
@@ -243,7 +244,7 @@ function lowerize(root){
 // El dueño eligió B (títulos y botones) entre las dos capturas, 1/12/2026. '' apaga, 'A' solo títulos.
 let IC_MODE='B';
 const ICONS=[ // [palabras, ícono, tono]: el primero que coincide
-  [/registro de accesos|accesos/,'shield','r'],[/coaching|acordaste|mejoro lo que/,'chat','p'],[/lo que hay que mirar/,'ojo','b'],[/en que quedaron/,'filtros','k'],[/calidad|falla/,'alerta','r'],[/aguinaldo/,'gift','a'],[/simulador/,'calc','a'],[/dolar/,'cash','k'],
+  [/cuestionario|^pagina \d+ de \d+/,'quest','p'],[/registro de accesos|accesos/,'shield','r'],[/coaching|acordaste|mejoro lo que/,'chat','p'],[/lo que hay que mirar/,'ojo','b'],[/en que quedaron/,'filtros','k'],[/calidad|falla/,'alerta','r'],[/aguinaldo/,'gift','a'],[/simulador/,'calc','a'],[/dolar/,'cash','k'],
   [/dias de cobro|sueldo|nominal|liquido|bono|premio|falta|cobr/,'sueldo','a'],
   [/paga|banco|banking|procesador|metodo|sin armar/,'bank2','k'],[/extension/,'bolt','p'],[/target/,'diana','p'],
   [/agenda|agendar|contacto/,'agenda','b'],[/turno|jornada|horas por dia|horario|dias de trabajo/,'turnos','p'],

@@ -125,13 +125,13 @@ async def main():
             await A.evaluate("go('inicio')"); await A.wait_for_function("document.querySelector('#iHero .n')&&document.querySelector('#iHero .n').textContent.trim()==='13'", timeout=5000)
             await A.screenshot(path=OUT / 'b1_inicio.png', full_page=False)
             ok((await A.inner_text('#iHero .n')).strip() == '13', 'la pista muestra 13 FTDs')
-            order = ['home', 'agenda', 'tareas', 'chat', 'rend', 'mesa', 'banking', 'legal', 'kb', 'turnos', 'sueldo', 'ajustes', 'gerencia']
-            ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].map(b=>b.dataset.g)") == order, 'el menú (2/12/2026): home · agenda · tareas · chat · rendimiento (mis números, la mesa) · utilidades (banking, docs, knowledgebase) · lo mío (turnos, sueldo)')
-            ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].filter(b=>b.offsetParent).length") == 11, 'el admin ve 11 botones en la compu (sin campañas: se reubicó en la mesa; gerencia es solo del director; ajustes va abajo)')
+            order = ['home', 'agenda', 'tareas', 'chat', 'rend', 'mesa', 'banking', 'legal', 'kb', 'cuest', 'turnos', 'sueldo', 'ajustes', 'gerencia']
+            ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].map(b=>b.dataset.g)") == order, 'el menú (2/12/2026): home · agenda · tareas · chat · rendimiento (mis números, la mesa) · utilidades (banking, docs, knowledgebase, cuestionario) · lo mío (turnos, sueldo)')
+            ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].filter(b=>b.offsetParent).length") == 12, 'el admin ve 12 botones en la compu (sin campañas: se reubicó en la mesa; gerencia es solo del director; ajustes va abajo)')
             ok(await A.evaluate("[...document.querySelectorAll('#nav .grp')].map(x=>x.textContent)") == ['rendimiento', 'utilidades', 'lo mío'], 'los titulitos del menú: rendimiento, utilidades y lo mío (los nombres los eligió el dueño)')
             ok((await A.inner_text('#navRend .nm')).strip() == 'mis números' and (await A.inner_text('#navMesa .nm')).strip() == 'la mesa', 'rendimiento: mis números y la mesa')
             ok(await A.locator('#navPanel').count() == 0 and await A.locator('#v-cliente').count() == 0 and (await A.inner_text('#navAgenda .nm')).strip() == 'agenda', 'sin "Manager (agente)" ni sección Cliente: la agenda tiene su botón (el dueño, 26/11/2026)')
-            tabs = {'home': ['home'], 'agenda': ['agenda'], 'tareas': ['tareas'], 'chat': ['chat', 'social'], 'rend': ['inicio', 'historial'], 'turnos': ['turnos'], 'sueldo': ['sueldo'], 'banking': ['banking', 'bkprocs', 'bkbancos'], 'mesa': ['lamesa', 'equipo', 'gerencia', 'ventas', 'clientes', 'filtros', 'radar']}
+            tabs = {'home': ['home'], 'agenda': ['agenda'], 'tareas': ['tareas'], 'chat': ['chat', 'social'], 'rend': ['inicio', 'historial'], 'turnos': ['turnos'], 'sueldo': ['sueldo'], 'banking': ['banking', 'bkprocs', 'bkbancos'], 'mesa': ['lamesa', 'equipo', 'gerencia', 'ventas', 'clientes', 'filtros', 'radar'], 'legal': ['legal'], 'cuest': ['cuest']}
             i = 0
             for g, vs in tabs.items():
                 await A.click(f'#nav [data-g={g}]'); await A.wait_for_timeout(400)
@@ -1395,6 +1395,21 @@ async def main():
             await A.click('#lgBody [data-lga="orig"]'); await A.wait_for_timeout(300); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(900)
             ok(sql("select count(*)::int c from public.legal_info")[0]['c'] == 0 and await A.locator('#lgBody .lg-er:has([data-lgd="cel"]) .lg-vb.ask').count() == 1, '"volver a lo original" deshace lo cambiado en el país')
             await A.click('#lgEdBtn'); await A.wait_for_timeout(200)
+            # el cuestionario de la plataforma (el dueño, 2/12/2026): docs → cuestionario, 8 páginas con todas las respuestas
+            await E.evaluate("modals.slice().forEach(m=>m.close());go('home')"); await E.wait_for_timeout(300)
+            await E.locator('#nav [data-g="cuest"]').dispatch_event('click'); await E.wait_for_timeout(400)
+            cu = LowStr(await E.inner_text('#cuBody'))
+            ok(await E.evaluate('cur') == 'cuest' and 'second nationality' in cu and 'segunda nacionalidad' in cu and await E.locator('#cuBody .cu-st').count() == 8, 'utilidades → cuestionario: la página 1 con la pregunta en inglés y en castellano, y las 8 páginas arriba')
+            await E.click('#cuBody [data-cup="4"]'); await E.wait_for_timeout(200)
+            await E.click('#cuBody [data-cuo="4-0"][data-i="1"]'); await E.wait_for_timeout(200)
+            ok('politically exposed person' in LowStr(await E.inner_text('#cuBody')) and await E.locator('#cuBody .cu-op.on').count() == 1 and '1 de 6' in await E.inner_text('#cuBody .cu-cnt'), 'la página 5 (PEP y demás): se marca una respuesta y cuenta las marcadas')
+            await E.evaluate("document.querySelectorAll('#toasts .toast').forEach(t=>t.remove())")
+            await E.locator('#cuBody [data-cup="7"]').dispatch_event('click'); await E.locator('#cuBody [data-cugo="1"]').dispatch_event('click'); await E.wait_for_timeout(200)
+            ok(await E.locator('#cuBody .cu-end').count() == 1, 'después de la página 8, terminó')
+            await E.locator('#cuBody [data-cudocs]').dispatch_event('click'); await E.wait_for_timeout(300)
+            ok(await E.evaluate('cur') == 'legal', 'y lleva a qué documentos sirven')
+            await E.evaluate("go('cuest')"); await E.wait_for_timeout(200); await E.locator('#cuBody [data-cup="0"]').dispatch_event('click'); await E.wait_for_timeout(200)
+            await E.screenshot(path=OUT / 'q1_cuestionario.png')
             await A.evaluate("kbLoad(true)"); await A.wait_for_timeout(900); await A.evaluate("kbGo('cat', bk?kb.cats[0].id:'')"); await A.wait_for_timeout(300)
             ok('1👎' in await A.inner_text('#v-kb .kb-list'), 'el que escribe ve las cuentas (me sirvió / no) por artículo')
             await A.evaluate("kbGo('home')"); await A.wait_for_timeout(300)
