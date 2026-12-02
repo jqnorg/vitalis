@@ -3,7 +3,7 @@
    cada uno la marca como hecha. Avisos al instante (acá y en la extensión).
    ============================================================ */
 let tkPickMode='all';
-const T2X=r=>({_id:r.id,by:r.created_by,what:r.what||'',camps:r.campaigns||[],affs:r.affiliates||[],from:r.date_from||'',to:r.date_to||'',st:r.status||'',notes:r.notes||'',due:r.due||'',at:r.created_at,t:+new Date(r.created_at)});
+const T2X=r=>({_id:r.id,by:r.created_by,what:r.what||'',camps:r.campaigns||[],affs:r.affiliates||[],paises:r.countries||[],from:r.date_from||'',to:r.date_to||'',st:r.status||'',notes:r.notes||'',due:r.due||'',at:r.created_at,t:+new Date(r.created_at)});
 function tkRows(id){return taskPeople.filter(p=>p.task_id===id)}
 function myTk(t){return taskPeople.find(p=>p.task_id===t._id&&p.user_id===me)}
 function taskOf(id){return tasks.find(t=>t._id===id)}
@@ -13,6 +13,7 @@ function taskTxt(t){
   const p=[t.what];
   if(t.camps.length)p.push((t.camps.length>1?'las campañas ':'la campaña ')+listTxt(t.camps));
   if(t.affs.length)p.push((t.camps.length?(t.affs.length>1?'de los afiliadores ':'del afiliador '):(t.affs.length>1?'los afiliadores ':'el afiliador '))+listTxt(t.affs));
+  const pa=t.paises||[];if(pa.length)p.push((t.camps.length||t.affs.length?'de ':'los clientes de ')+listTxt(pa));
   if(t.from&&t.to)p.push(t.from===t.to?`del ${dm(t.from)}`:`del ${dm(t.from)} al ${dm(t.to)}`);else if(t.from)p.push(`desde el ${dm(t.from)}`);else if(t.to)p.push(`hasta el ${dm(t.to)}`);
   if(t.st)p.push(`en ${t.st}`);
   return p.join(' ');
@@ -64,7 +65,8 @@ async function taskPoll(){
 
 Object.assign(B,{
   async taskCreate(f){
-    try{const id=await Q(sb.rpc('task_create',{what:f.what,campaigns:f.camps,affiliates:f.affs,dfrom:f.from||null,dto:f.to||null,st:f.st||null,notes:f.notes||null,due:f.due||null,people:f.people||null}));await taskPoll();return id}
+    try{const a={what:f.what,campaigns:f.camps,affiliates:f.affs,dfrom:f.from||null,dto:f.to||null,st:f.st||null,notes:f.notes||null,due:f.due||null,people:f.people||null};if(f.paises&&f.paises.length)a.countries=f.paises; // sin país, la llamada de siempre
+      const id=await Q(sb.rpc('task_create',a));await taskPoll();return id}
     catch(e){toast(esc(errMsg(e)),'err');return null}
   },
   async taskDone(id,done=true){
@@ -89,7 +91,7 @@ function taskCard(t,mode){ // mine | done | sent
   const late=t.due&&t.due<te&&mode!=='done'&&(mode==='mine'||n<rows.length);
   const fechas=t.from||t.to?[t.from&&t.to?(t.from===t.to?dm(t.from):`${dm(t.from)} → ${dm(t.to)}`):t.from?`desde ${dm(t.from)}`:`hasta ${dm(t.to)}`]:[];
   const head=`<div class="tk-h"><b class="tk-what">${esc(t.what)}</b><span class="tk-meta">${mode==='sent'&&t.by===me?'Mandada':'De '+esc(first(t.by))} ${esc(tkWhen(t.at))}</span>${t.due?`<span class="badge${late?' bad':''}">${late?'Vencida':'Para'} ${esc(dueTxt(t.due))}</span>`:''}</div>`;
-  const body=`<div class="tk-fs">${tkField(t.camps.length>1?'Campañas':'Campaña',t.camps)}${tkField(t.affs.length>1?'Afiliadores':'Afiliador',t.affs)}${fechas.length?`<div class="tk-f"><span class="lb">Fechas</span><span class="tk-vals"><span class="tk-v">${esc(fechas[0])}</span></span></div>`:''}${tkField('Status',t.st?[t.st]:[])}</div>${t.notes?`<p class="tk-n">${esc(t.notes)}</p>`:''}`;
+  const body=`<div class="tk-fs">${tkField(t.camps.length>1?'Campañas':'Campaña',t.camps)}${tkField(t.affs.length>1?'Afiliadores':'Afiliador',t.affs)}${t.paises.length?`<div class="tk-f"><span class="lb">${t.paises.length>1?'Países':'País'}</span><span class="tk-vals">${t.paises.map(p=>`<span class="tk-v tk-pa">${bandera(p)}${esc(p)}</span>`).join('')}</span></div>`:''}${fechas.length?`<div class="tk-f"><span class="lb">Fechas</span><span class="tk-vals"><span class="tk-v">${esc(fechas[0])}</span></span></div>`:''}${tkField('Status',t.st?[t.st]:[])}</div>${t.notes?`<p class="tk-n">${esc(t.notes)}</p>`:''}`;
   let ft='';
   if(mode==='mine')ft=`<span class="p-sub">${rows.length>1?`${n} de ${rows.length} ya la hicieron`:''}</span><span class="grow"></span><button type="button" class="btn pri" data-ta="done" data-id="${esc(t._id)}">✓ Marcar hecha</button>`;
   else if(mode==='done')ft=`<span class="p-sub">Hecha ${esc(tkWhen(r.done_at))}</span><span class="grow"></span><button type="button" class="ib" data-ta="undo" data-id="${esc(t._id)}">Desmarcar</button>`;
@@ -103,6 +105,8 @@ function taskCard(t,mode){ // mine | done | sent
 }
 function topVals(key,n=8){const c={};for(const f of team){const v=String(f[key]??'').trim();if(v&&!/^(null|undefined|-|0)$/i.test(v))c[v]=(c[v]||0)+1}return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,n).map(x=>x[0])}
 function splitList(v){const seen=new Set();return String(v||'').split(/[,;\n]/).map(x=>x.trim().replace(/\s+/g,' ')).filter(x=>x&&!seen.has(x.toLowerCase())&&seen.add(x.toLowerCase()))}
+// los países para elegir: los de la mesa y, después, los que aparecen en las ventas
+function tkPaises(){const out=[...PAISES],seen=new Set(out.map(p=>paisOf(p)));for(const v of topVals('country',20)){const p=paisOf(v);if(p&&!seen.has(p)&&!/^otro/i.test(p)){seen.add(p);out.push(p)}}return out.slice(0,12)}
 function taskNew(pre){ // pre: valores para arrancar (desde Filtros)
   if(!isLeader())return;
   const act=members.filter(m=>m.active&&m.id!==me),camps=topVals('camp'),affs=topVals('aff');
@@ -111,6 +115,7 @@ function taskNew(pre){ // pre: valores para arrancar (desde Filtros)
   const body=`<div class="fgrid">
       <label class="fld"><span>Qué hay que hacer</span><input name="what" maxlength="120" value="Repasar" list="tkWhatL" autocomplete="off"></label>
       <label class="fld"><span>Status en el CRM</span><input name="st" maxlength="60" placeholder="Ej.: No answer" list="tkStL" autocomplete="off"></label>
+      <div class="fld full"><span>País <small class="dim">(opcional: sin elegir, todos)</small></span><span class="tk-pais" id="tkPais">${tkPaises().map(p=>`<button type="button" class="tk-pb" data-pais="${esc(p)}" aria-pressed="false">${bandera(p)}<b>${esc(p)}</b></button>`).join('')}</span></div>
       <label class="fld full"><span>Campañas <small class="dim">(separadas por coma)</small></span><input name="camps" autocomplete="off">${sug('camps',camps)}</label>
       <label class="fld full"><span>Afiliadores <small class="dim">(separados por coma)</small></span><input name="affs" autocomplete="off">${sug('affs',affs)}</label>
       <label class="fld"><span>Desde</span><input type="date" name="from"></label>
@@ -124,7 +129,7 @@ function taskNew(pre){ // pre: valores para arrancar (desde Filtros)
     <div class="ch-pick" id="tkPick" hidden>${act.map(m=>`<label class="ch-pk"><input type="checkbox" value="${esc(m.id)}">${avatar(m.name)}<span>${esc(m.name)}</span></label>`).join('')}</div>
     <div class="tk-prev"><span class="lb">Así le llega</span><p id="tkPrev"></p></div><div class="ebox" id="tkE"></div>`;
   const read=api=>({what:api.q('[name=what]').value.trim(),st:api.q('[name=st]').value.trim(),camps:splitList(api.q('[name=camps]').value),affs:splitList(api.q('[name=affs]').value),
-    from:api.q('[name=from]').value,to:api.q('[name=to]').value,notes:api.q('[name=notes]').value.trim(),due:api.q('[name=due]').value});
+    paises:[...api.box.querySelectorAll('#tkPais .tk-pb.on')].map(b=>b.dataset.pais),from:api.q('[name=from]').value,to:api.q('[name=to]').value,notes:api.q('[name=notes]').value.trim(),due:api.q('[name=due]').value});
   tkPickMode='all';
   modal({title:'Nueva tarea',wide:true,body,actions:[{l:'Cancelar'},{l:'Mandar',cls:'pri',fn:async api=>{
       const f=read(api),err=t=>{api.q('#tkE').textContent=t;return false};
@@ -140,10 +145,12 @@ function taskNew(pre){ // pre: valores para arrancar (desde Filtros)
       api.box.addEventListener('click',e=>{
         const a=e.target.closest('[data-add]');
         if(a){const i=api.q(`[name=${a.dataset.add}]`),l=splitList(i.value);if(!l.some(x=>x.toLowerCase()===a.dataset.v.toLowerCase()))l.push(a.dataset.v);i.value=l.join(', ');prev();return}
+        const pb=e.target.closest('#tkPais [data-pais]');
+        if(pb){const on=!pb.classList.contains('on');pb.classList.toggle('on',on);pb.setAttribute('aria-pressed',on);prev();return}
         const s=e.target.closest('#tkTo [data-to]');
         if(s){tkPickMode=s.dataset.to;api.box.querySelectorAll('#tkTo button').forEach(b=>b.classList.toggle('on',b===s));api.q('#tkPick').hidden=tkPickMode!=='pick'}
       });
-      if(pre){const set=(n,v)=>{if(v!=null&&v!=='')api.q(`[name=${n}]`).value=Array.isArray(v)?v.join(', '):v};set('what',pre.what);set('camps',pre.camps);set('affs',pre.affs);set('from',pre.from);set('to',pre.to);set('st',pre.st);prev()}
+      if(pre){const set=(n,v)=>{if(v!=null&&v!=='')api.q(`[name=${n}]`).value=Array.isArray(v)?v.join(', '):v};set('what',pre.what);set('camps',pre.camps);set('affs',pre.affs);set('from',pre.from);set('to',pre.to);set('st',pre.st);for(const p of pre.paises||[]){const b=[...api.box.querySelectorAll('#tkPais [data-pais]')].find(b=>paisOf(b.dataset.pais)===paisOf(p));if(b){b.classList.add('on');b.setAttribute('aria-pressed','true')}}prev()}
       setTimeout(()=>api.q('[name=camps]').focus(),0);
     }});
 }

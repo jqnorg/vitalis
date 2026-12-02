@@ -264,6 +264,8 @@ create table if not exists public.tasks (
   created_at timestamptz not null default now()
 );
 create index if not exists tasks_team_created on public.tasks (team_id, created_at desc);
+-- el país de los clientes de la tarea ("repasar los de Chile"; vacío = todos; 2/12/2026)
+alter table public.tasks add column if not exists countries text[] not null default '{}';
 create table if not exists public.task_people (
   task_id uuid not null references public.tasks(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -800,22 +802,25 @@ create or replace function public._clean_list(a text[]) returns text[]
      where v <> '' order by lower(v), o) d $$;
 
 -- mandar una tarea (team leader o admin). Sin gente elegida: a toda la mesa menos quien la manda.
+drop function if exists public.task_create(text, text[], text[], date, date, text, text, date, uuid[]); -- sumó countries (2/12/2026)
 create or replace function public.task_create(what text, campaigns text[] default '{}', affiliates text[] default '{}',
     dfrom date default null, dto date default null, st text default null, notes text default null, due date default null,
-    people uuid[] default null) returns uuid
+    people uuid[] default null, countries text[] default '{}') returns uuid
   language plpgsql security definer set search_path = public as $$
-declare tid uuid; t uuid := public.my_team(); c text[] := public._clean_list(campaigns); a text[] := public._clean_list(affiliates); n int;
+declare tid uuid; t uuid := public.my_team(); c text[] := public._clean_list(campaigns); a text[] := public._clean_list(affiliates);
+  k text[] := public._clean_list(countries); n int;
 begin
   if coalesce(public.my_role(), '') not in ('admin', 'leader') then raise exception 'TASK: solo el team leader manda tareas'; end if;
   what := regexp_replace(btrim(coalesce(what, '')), '\s+', ' ', 'g');
   if what = '' or length(what) > 120 then raise exception 'TASK: escribí qué hay que hacer (hasta 120 letras)'; end if;
   if array_length(c, 1) > 30 or array_length(a, 1) > 30 then raise exception 'TASK: hasta 30 campañas y 30 afiliadores'; end if;
+  if array_length(k, 1) > 12 then raise exception 'TASK: hasta 12 países'; end if;
   if dfrom is not null and dto is not null and dfrom > dto then raise exception 'TASK: la fecha desde es después de la fecha hasta'; end if;
   if (select count(*) from public.tasks where created_by = auth.uid() and created_at > now() - interval '1 hour') >= 30 then
     raise exception 'SLOW: muchas tareas en la última hora, esperá un rato';
   end if;
-  insert into public.tasks (team_id, created_by, what, campaigns, affiliates, date_from, date_to, status, notes, due)
-  values (t, auth.uid(), what, c, a, dfrom, dto, nullif(left(btrim(coalesce(st, '')), 60), ''), nullif(left(btrim(coalesce(notes, '')), 2000), ''), due)
+  insert into public.tasks (team_id, created_by, what, campaigns, affiliates, countries, date_from, date_to, status, notes, due)
+  values (t, auth.uid(), what, c, a, k, dfrom, dto, nullif(left(btrim(coalesce(st, '')), 60), ''), nullif(left(btrim(coalesce(notes, '')), 2000), ''), due)
   returning id into tid;
   insert into public.task_people (task_id, user_id)
     select tid, p.id from public.profiles p
@@ -847,8 +852,8 @@ revoke all on function public.team_days() from public, anon;
 grant execute on function public.team_days() to authenticated;
 
 revoke all on function public.can_see_task(uuid), public._clean_list(text[]),
-  public.task_create(text, text[], text[], date, date, text, text, date, uuid[]), public.task_done(uuid, boolean) from public, anon;
-grant execute on function public.can_see_task(uuid), public.task_create(text, text[], text[], date, date, text, text, date, uuid[]),
+  public.task_create(text, text[], text[], date, date, text, text, date, uuid[], text[]), public.task_done(uuid, boolean) from public, anon;
+grant execute on function public.can_see_task(uuid), public.task_create(text, text[], text[], date, date, text, text, date, uuid[], text[]),
   public.task_done(uuid, boolean) to authenticated;
 
 -- Solo el administrador cambia roles, mesa o si alguien sigue activo. La cuenta y el PIN no se tocan desde la app.

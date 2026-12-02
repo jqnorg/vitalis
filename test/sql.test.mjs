@@ -609,7 +609,7 @@ r = await as(X, 'select id from public.snippets where id = $1', [GS]);
 ok(r.rows.length === 1, 'alguien de otra mesa también lo ve (los globales son de la empresa)');
 
 // ---------- tareas ----------
-const task = (uid, args) => rid(uid, 'select public.task_create($1, $2::text[], $3::text[], $4::date, $5::date, $6, $7, $8::date, $9::uuid[])::text j', args);
+const task = (uid, args) => rid(uid, 'select public.task_create($1, $2::text[], $3::text[], $4::date, $5::date, $6, $7, $8::date, $9::uuid[], coalesce($10::text[], \'{}\'))::text j', args.length > 9 ? args : [...args, null]);
 R = await task(B, ['Repasar', [], [], null, null, null, null, null, null]);
 ok(!!R.error, 'un agente no manda tareas');
 R = await task(M, ['  Repasar  ', ['Camp A', ' camp a ', '', 'Camp B'], ['Aff 1'], '2026-11-01', '2026-11-15', 'No answer', 'Ojo con los de Perú', '2026-11-20', null]);
@@ -642,6 +642,10 @@ r = await as(B, "update public.tasks set what = 'nada' where id = $1", [T1]);
 ok(!!r.error, 'un agente no edita la tarea');
 r = await as(B, 'delete from public.tasks where id = $1 returning id', [T1]);
 ok(!r.error && r.rows.length === 0, 'ni la borra');
+R = await task(M, ['Repasar', [], [], null, null, null, null, null, [B], ['Chile', ' chile ', '', 'Perú']]);
+ok(typeof R === 'string' && JSON.stringify((await db.query('select countries from public.tasks where id = $1', [R])).rows[0].countries) === '["Chile","Perú"]', 'una tarea para un país (limpia los repetidos)');
+R = await task(M, ['Repasar', [], [], null, null, null, null, null, [B], Array.from({ length: 13 }, (_, i) => 'País ' + i)]);
+ok(!!R.error, 'hasta 12 países');
 R = await task(M, ['Repasar', [], [], '2026-11-15', '2026-11-01', null, null, null, null]);
 ok(!!R.error, 'fechas al revés: avisa');
 R = await task(M, ['Repasar', [], [], null, null, null, null, null, [X]]);

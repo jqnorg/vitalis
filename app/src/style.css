@@ -661,6 +661,13 @@ body.dark .badge.glob{color:#e8c9a8}
 .tk-act{margin-left:auto}
 .tk-sug{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .tk-sug .chip{font-size:12px}
+.tk-pais{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.tk-pb{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:6px 16px 6px 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg);font:inherit;cursor:pointer}
+.tk-pb b{font-size:14.5px;font-weight:650}
+.tk-pb:hover{border-color:var(--fg)}
+.tk-pb.on{background:var(--fg);border-color:var(--fg);color:var(--panel)}
+.tk-pb .fl,.tk-pa .fl{width:24px;height:16px;border-radius:3px;flex:none}
+.tk-pa{display:inline-flex;align-items:center;gap:6px}
 .tk-prev{margin-top:14px;padding:10px 12px;border-radius:12px;background:var(--raised)}
 .tk-prev .lb{color:var(--dim);font-size:12.5px;font-weight:600}
 .tk-prev p{margin:2px 0 0;font-weight:600}
