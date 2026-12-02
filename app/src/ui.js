@@ -131,7 +131,7 @@ function colChart(el,data,o={}){
 }
 
 /* ---------- navegación ---------- */
-const VIEWS=['gerencia','home','inicio','historial','banking','bkprocs','bkbancos','legal','kb','ventas','clientes','campanas','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar'];
+const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','kb','ventas','clientes','campanas','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar'];
 let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
@@ -139,7 +139,7 @@ function cliBadge(){const c=$('#nbCli');if(c){c.textContent=curCl?curCl.id:'';c.
 // el menú (27/11/2026, lo definió el dueño): home · yo (rendimiento · turnos · agenda · sueldo) · la mesa (rendimiento · campañas · tareas) · chat · banking · knowledgebase
 const GROUPS=[
   {g:'home',views:['home']}, // lo de hoy, tuyo y de la mesa: para hacer ahora, el turno, la mesa hoy y (team leader/admin) para atender ya
-  {g:'rend',views:['inicio','historial'],tabs:['tu mes','historial']}, // yo → rendimiento
+  {g:'rend',views:['inicio','historial','analisis'],tabs:['tu mes','historial','análisis']}, // yo → rendimiento (análisis: dónde flojea y qué hizo bien, semana por semana)
   {g:'turnos',views:['turnos']},
   {g:'agenda',views:['agenda']},
   {g:'sueldo',views:['sueldo']},
@@ -185,7 +185,7 @@ function go(v,opts){
 // Los status del CRM y los nombres de las secciones bajan siempre (LOW_ALWAYS: "en New" → "en new", como pidió el dueño el 27/11).
 const LOW_SKIP='input,textarea,select,option,datalist,[contenteditable],pre,code,.ch-m,.ch-pv,.sn .bd,.kb-body,.kb-edmain,.chc-b,.fi-cm,.keep,script,style';
 const LOW_RE=/(^|[^\p{L}\p{N}])(\p{Lu})(\p{Ll}+)/gu;
-const LOW_ALWAYS=new Set(['New','Talking','Nuevo','Hablando','Vitalis','Home','Inicio','Rendimiento','Turnos','Agenda','Sueldo','Equipo','Gerencia','Ventas','Clientes','Filtros','Radar','Campañas','Tareas','Chat','Banking','Docs','Knowledgebase','Ajustes','Manager','Historial','Procesadores','Bancos','Análisis','Social','Cliente','Turno','Quality','Procesador']);
+const LOW_ALWAYS=new Set(['New','Talking','Nuevo','Hablando','Vitalis','Home','Inicio','Rendimiento','Turnos','Agenda','Sueldo','Equipo','Gerencia','Ventas','Clientes','Filtros','Radar','Campañas','Tareas','Chat','Banking','Docs','Knowledgebase','Ajustes','Manager','Historial','Análisis','Procesadores','Bancos','Análisis','Social','Cliente','Turno','Quality','Procesador']);
 const LOW_BRANDS=['Novara','Trade24Seven','Omega','Gizat','Voiso','MicroSIP','SquareTalk','WhatsApp','Telegram','Google','Chrome','Windows','Excel','Supabase','Khipu','Servipag','ClaveÚnica','Sinpe','SINPE Móvil','Yappy','Plin'];
 let pnIdx=null,pnSig='';
 const PN_NO=new Set(['Otro','Otra','Otros','Sin','Todos','Todas','Ninguno']);

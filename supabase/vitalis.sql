@@ -3014,3 +3014,57 @@ create index if not exists pings_from on public.pings (from_id);
 create index if not exists chat_reads_chat on public.chat_reads (chat_id);
 create index if not exists polls_message on public.polls (message_id);
 create index if not exists profiles_team on public.profiles (team_id);
+
+-- ============================================================================
+-- El análisis de la semana (el dueño, 1/12/2026: "analizar debilidades de los agentes… que te lo envíe todos los lunes";
+-- a cada agente lo suyo, al team leader agente por agente). El texto lo arma la app (analisis.js) con lo que ya hay;
+-- acá solo se manda: Vitalis le escribe por privado a cada agente el suyo y a los team leaders y admins todos.
+-- Una vez por semana y mesa (week_reports frena al segundo que lo intenta). Re-ejecutable.
+create table if not exists public.week_reports (
+  team_id uuid not null references public.teams(id) on delete cascade,
+  week    date not null, -- el lunes de la semana analizada
+  sent_by uuid references public.profiles(id) on delete set null,
+  sent_at timestamptz not null default now(),
+  primary key (team_id, week)
+);
+alter table public.week_reports enable row level security; -- nadie la lee desde la app: solo frena el duplicado
+create or replace function public._vitalis_dm(t uuid, b uuid, u uuid, txt text) returns void
+  language plpgsql security definer set search_path = public as $$
+declare k text := least(b::text, u::text) || ':' || greatest(b::text, u::text); c uuid;
+begin
+  select id into c from public.chats where team_id = t and dm_key = k;
+  if c is null then insert into public.chats (team_id, kind, created_by, dm_key) values (t, 'dm', b, k) returning id into c; end if;
+  insert into public.chat_members (chat_id, user_id, added_by) values (c, b, b), (c, u, b) on conflict do nothing;
+  insert into public.messages (chat_id, user_id, body) values (c, b, txt);
+end $$;
+revoke all on function public._vitalis_dm(uuid, uuid, uuid, text) from public, anon, authenticated;
+create or replace function public.week_send(w date, items jsonb) returns json
+  language plpgsql security definer set search_path = public as $$
+declare t uuid := public.my_team(); b uuid; x jsonb; p record; u uuid; txt text; n int := 0;
+begin
+  if coalesce(public.my_role(), '') not in ('admin', 'leader') then raise exception 'Solo el team leader o el administrador manda el análisis'; end if;
+  if w is null or extract(isodow from w) <> 1 or w > current_date or w < current_date - 21 then raise exception 'Semana fuera de rango'; end if;
+  if items is null or jsonb_typeof(items) <> 'array' or jsonb_array_length(items) > 200 then raise exception 'DATOS'; end if;
+  begin
+    insert into public.week_reports (team_id, week, sent_by) values (t, w, auth.uid());
+  exception when unique_violation then return json_build_object('ok', true, 'dup', true);
+  end;
+  b := public.vitalis_bot(t);
+  for x in select value from jsonb_array_elements(items) loop
+    txt := left(btrim(coalesce(x->>'txt', '')), 2000);
+    if txt = '' then continue; end if;
+    if coalesce(x->>'lead', '') = 'true' then
+      for p in select id from public.profiles where team_id = t and active and not bot and role in ('leader', 'admin') loop
+        perform public._vitalis_dm(t, b, p.id, txt); n := n + 1;
+      end loop;
+    else
+      begin u := (x->>'uid')::uuid; exception when others then continue; end;
+      if exists (select 1 from public.profiles where id = u and team_id = t and active and not bot and role = 'agent') then
+        perform public._vitalis_dm(t, b, u, txt); n := n + 1;
+      end if;
+    end if;
+  end loop;
+  return json_build_object('ok', true, 'n', n);
+end $$;
+revoke all on function public.week_send(date, jsonb) from public, anon;
+grant execute on function public.week_send(date, jsonb) to authenticated;

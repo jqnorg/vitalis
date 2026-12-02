@@ -1813,3 +1813,14 @@ body.dark .h-ic.t-b{--t:#7aa7ff}body.dark .h-ic.t-a{--t:#f5b544}body.dark .h-ic.
 #toasts.many{max-height:calc(100vh - 120px);overflow-y:auto;overscroll-behavior:contain;padding-top:2px}
 #toasts.many .toast:not(:nth-last-child(-n+3)){max-height:44px;overflow:hidden;opacity:.85}
 #toasts.many .toast:not(:nth-last-child(-n+3)):hover{max-height:none;opacity:1}
+
+/* análisis de la semana (rendimiento → análisis, 1/12/2026) */
+.mv-i.an-ok .ic{background:color-mix(in srgb,var(--v-ok,#16a34a) 13%,var(--panel))}.mv-i.an-ok .ic svg{color:var(--v-ok,#16a34a)}
+.an-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:980px){.an-grid{grid-template-columns:1fr}}
+.an-grid>.card{margin:0}
+#v-analisis .card{margin-top:16px}#v-analisis .an-grid{margin-top:16px}
+#v-analisis .mv-i .tt{font-weight:500;line-height:1.45}
+.an-wk{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border-radius:999px;padding:4px 6px;box-shadow:var(--sh);font-weight:600;font-size:13px}
+.an-wk .ib{border:0;background:none;width:28px;height:28px;border-radius:999px;cursor:pointer;color:var(--fg);font-size:16px}.an-wk .ib:hover{background:var(--raised)}.an-wk .ib:disabled{opacity:.3;cursor:default}
+tr.an-miss td{background:color-mix(in srgb,var(--err) 6%,transparent)}
+.an-t tr.an-row{cursor:pointer}.an-t tr.an-row:hover td{background:var(--raised)}.an-t .an-w{font-size:13px;color:var(--dim);max-width:420px}

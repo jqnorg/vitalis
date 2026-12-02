@@ -1363,6 +1363,32 @@ ok(!r.error, 'con sesión sí (la usan las reglas del chat)');
 r = await as(A, 'select public.sales_mesa_guard()');
 ok(!!r.error, 'nadie llama directo a sales_mesa_guard (es de un trigger)');
 
+// ---------- el análisis de la semana (1/12/2026) ----------
+{
+  const W = "(date_trunc('week', current_date)::date - 7)";
+  const X = (await db.query("select id from public.profiles where role = 'agent' and active and not bot and id <> $1 and team_id = (select team_id from public.profiles where id = $1) limit 1", [B])).rows[0].id;
+  const items = JSON.stringify([{ uid: B, txt: 'tu semana: hola' }, { uid: M, txt: 'no soy agente' }, { lead: true, txt: 'Alfonso: hola' }]);
+  r = await as(B, `select public.week_send(${W}, $1::jsonb) j`, [items]);
+  ok(!!r.error, 'un agente no manda el análisis');
+  r = await as(M, `select public.week_send(${W}, $1::jsonb) j`, [items]);
+  ok(!r.error && r.rows[0].j.n >= 2, 'el team leader lo manda: al agente el suyo y a team leaders y admins el de todos');
+  r = await as(M, `select public.week_send(${W}, $1::jsonb) j`, [items]);
+  ok(!r.error && r.rows[0].j.dup === true, 'una sola vez por semana');
+  r = await as(B, "select m.body from public.messages m join public.chats c on c.id = m.chat_id where c.kind = 'dm' and m.body like 'tu semana%'");
+  ok(!r.error && r.rows.length === 1, 'al agente le llega por privado, de Vitalis');
+  r = await as(B, "select m.body from public.messages m where m.body like 'Alfonso:%'");
+  ok(!r.error && r.rows.length === 0, 'el agente no ve el de agente por agente');
+  r = await as(X, "select m.body from public.messages m where m.body like 'tu semana%' or m.body like 'Alfonso:%'");
+  ok(!r.error && r.rows.length === 0, 'otro agente no lo ve');
+  r = await as(M, "select count(*)::int c from public.messages m where m.body like 'Alfonso:%'");
+  ok(r.rows[0].c === 1, 'el team leader recibe el de agente por agente');
+  ok((await db.query("select count(*)::int c from public.messages m where m.body = 'no soy agente'")).rows[0].c === 0, 'solo a agentes de la mesa');
+  r = await as(M, `select public.week_send(current_date + 7, '[]'::jsonb) j`);
+  ok(!!r.error, 'no se manda una semana que no empezó');
+  r = await as(M, 'select * from public.week_reports');
+  ok(!!r.error || r.rows.length === 0, 'el registro de envíos no se lee desde la app');
+}
+
 // ---------- baja ----------
 r = await as(A, 'update public.profiles set active = false where id = $1 returning active', [B]);
 ok(!r.error && r.rows[0].active === false, 'A da de baja a B');
