@@ -373,6 +373,21 @@ async def main():
             await Nv.evaluate("document.getElementById('fic').innerHTML='<style>.uidb::before{content:\"ID \"}</style><div class=hd><b>Pedro Prueba</b><div class=uidb>68902</div></div><div class=calls><button>Gizat - 1371</button></div>'")
             await A2.wait_for_function("curCl&&curCl.id==='68902'", timeout=4000)
             ok(await A2.evaluate("curCl.id") == '68902', 'y el "ID" puesto por el estilo')
+            # la campaña de la lista (el dueño, 2/12/2026: "dentro de las pestañas dice Affiliate y User Source"): la ficha no la dice; la fila de la lista sí
+            await Nv.evaluate("()=>{const t=document.createElement('table');t.id='riList';t.innerHTML='<thead><tr><th>User ID</th><th>Country</th><th>Full Name</th><th>Affiliate</th><th>User Source</th></tr></thead><tbody><tr><td>68990</td><td>Chile</td><td>Viviana Prueba</td><td>95841</td><td>Kumbre Prentumbre</td></tr><tr><td>68991</td><td>Mexico</td><td>Rolando Prueba</td><td>108148</td><td>Trade ai</td></tr></tbody>';document.body.appendChild(t)}")
+            await Nv.wait_for_timeout(2500)
+            fic_old = await Nv.evaluate("document.getElementById('fic').innerHTML")
+            await Nv.evaluate("document.getElementById('fic').innerHTML='<div class=hd><b>Viviana Prueba</b><div>ID 68990</div></div><div class=calls><button>Omega - 9944418</button></div>'")
+            try:
+                await A2.wait_for_function("curCl&&curCl.id==='68990'&&curCl.info&&curCl.info.camp==='Kumbre Prentumbre'", timeout=8000)
+            except Exception:
+                pass
+            ok(await A2.evaluate("JSON.stringify(curCl&&curCl.info)") == '{"aff":"95841","camp":"Kumbre Prentumbre","country":"Chile"}', f'la ficha no dice la campaña: la toma de la fila de la lista (Affiliate y User Source) ({await A2.evaluate("JSON.stringify(curCl&&curCl.info)")})')
+            await Nv.wait_for_timeout(1500)
+            ok('Kumbre Prentumbre' in await Nv.evaluate(DKT), 'y la mini ficha la muestra')
+            await Nv.evaluate("document.getElementById('riList').remove()")
+            await Nv.evaluate("h=>{document.getElementById('fic').innerHTML=h}", fic_old)
+            await A2.wait_for_function("curCl&&curCl.id==='68902'", timeout=6000)
             # se cierra la ficha: no vuelve a la vieja escondida ni al de la dirección vieja
             await Nv.evaluate("document.getElementById('fic').remove()"); await Nv.wait_for_timeout(2200)
             ok(await A2.evaluate("curCl.id") == '68902', f'al cerrar la ficha queda el último (no la vieja escondida ni el de la dirección vieja) ({await A2.evaluate("curCl.id")})')

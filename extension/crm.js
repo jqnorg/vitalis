@@ -667,7 +667,7 @@
     const camps = c.camps, mine = camps ? camps.find((x) => x.mine) : null, others = camps ? camps.filter((x) => !x.mine) : [];
     const ed = dCamp.id === c.id && dCamp.open;
     let h = `<span class="lb">Campaña</span>`;
-    if (!c.aff && !c.camp) h += `<p class="note">No sé de qué campaña es: cuando aparezca en tu lista de news lo aprendo.</p>`;
+    if (!c.aff && !c.camp) h += `<p class="note">No sé de qué campaña es: cuando lo vea en una lista del CRM (con Affiliate y User Source) lo aprendo.</p>`;
     else {
       h += `<div class="kv"><span>afiliador</span><b>${c.aff ? escH(c.aff) : '<i>?</i>'}</b></div><div class="kv"><span>campaña</span><b>${c.camp ? escH(c.camp) : '<i>?</i>'}</b></div><div class="kv"><span>país</span><b>${c.country ? escH(c.country) : '<i>?</i>'}</b></div>`;
       if (camps == null) h += `<p class="note warn">No pude traer la info de la campaña: ¿hay internet?</p>`;
@@ -1000,10 +1000,53 @@
     } catch (e) {}
     return out;
   }
-  let curInfo = '';
+  /* afiliador · campaña · país de cada fila que se lee en cualquier pestaña (el dueño, 2/12/2026: "dentro de las pestañas dice Affiliate
+     y User Source"): la ficha del CRM no siempre los muestra, y Vitalis solo guarda los news. Solo ID → afiliador, campaña y país (nada del
+     cliente), en esta página y en storage.local (`rowInfo`, hasta RI_MAX, de cualquier pestaña: la ficha se abre en otra). */
+  const RI_MAX = 5000;
+  let riMem = new Map(), riMiss = new Map(), riStore = null, riAt = 0, riDirty = false, riT = null;
+  function riLearn(T) {
+    for (const t of T || []) {
+      const ix = idxOf(t.labels, CL.id), ia = idxOf(t.labels, CL.aff), ic = idxOf(t.labels, CL.camp), ip = idxOf(t.labels, CL.country);
+      if (ix < 0 || (ia < 0 && ic < 0)) continue;
+      for (const c of t.rows) {
+        const id = String(c[ix] || '').replace(/\D/g, ''); if (!id) continue;
+        const v = { aff: ia >= 0 ? String(c[ia] || '').trim().slice(0, 60) : '', camp: ic >= 0 ? String(c[ic] || '').trim().slice(0, 80) : '', country: ip >= 0 ? String(c[ip] || '').trim().slice(0, 40) : '' };
+        if (!v.aff && !v.camp) continue;
+        const o = riMem.get(id); if (o && o.aff === v.aff && o.camp === v.camp && o.country === v.country) continue;
+        riMem.set(id, v); riDirty = true;
+      }
+    }
+    if (riDirty && !riT) riT = setTimeout(riSave, 5000);
+  }
+  async function riSave() {
+    riT = null; if (!riDirty || !live()) return; riDirty = false;
+    try {
+      const s = (await chrome.storage.local.get('rowInfo')).rowInfo || {};
+      for (const [id, v] of riMem) s[id] = [v.aff, v.camp, v.country, Date.now()];
+      const ks = Object.keys(s); if (ks.length > RI_MAX) ks.sort((a, b) => s[a][3] - s[b][3]).slice(0, ks.length - RI_MAX).forEach((k) => delete s[k]);
+      await chrome.storage.local.set({ rowInfo: s }); riStore = s; riAt = Date.now();
+    } catch (e) {}
+  }
+  async function riGet(id) {
+    id = String(id || '').replace(/\D/g, ''); if (!id) return null;
+    if (riMem.has(id)) return riMem.get(id);
+    try { if (!riStore || Date.now() - riAt > 10000) { riStore = (await chrome.storage.local.get('rowInfo')).rowInfo || {}; riAt = Date.now(); } } catch (e) {}
+    const a = riStore && riStore[id]; return a ? { aff: a[0], camp: a[1], country: a[2] } : null;
+  }
+  let curInfo = '', riWait = '';
   function sendCurrent(id, name, force) {
     if ((watched && tlOnly()) || !id) return;
-    const info = fichaInfo(), sig = JSON.stringify(info);
+    const info = fichaInfo(), rid = String(id).replace(/\D/g, '');
+    if (!info.aff || !info.camp) { // la ficha no dice la campaña: la de la lista (de esta pestaña o de otra)
+      const m = riMem.get(rid);
+      if (m) { for (const k of ['aff', 'camp', 'country']) if (!info[k] && m[k]) info[k] = m[k]; }
+      else if (riWait !== rid && Date.now() - (riMiss.get(rid) || 0) > 30000) {
+        riWait = rid;
+        riGet(rid).then((v) => { riWait = ''; if (!v) { riMiss.set(rid, Date.now()); return; } riMem.set(rid, v); if (curSent === id) sendCurrent(id, name, true); });
+      }
+    }
+    const sig = JSON.stringify(info);
     if (!force && id === curSent && (curName || !name) && sig === curInfo) return; // ya lo mandé (salvo que recién aparezca el nombre o la campaña)
     curName = name || (id === curSent ? curName : ''); curSent = id; curInfo = sig;
     send({ type: 'crm-current', id, name: '', brand, info }).then((r) => curPill(id, r)); // aviso chico para saber que Vitalis lo tomó
@@ -1055,6 +1098,7 @@
     schedCur();
     for (const e of document.querySelectorAll('#ftd-crm-button')) if (!ui || e !== ui.h) e.remove(); // paneles de copias viejas
     const T = tables();
+    riLearn(T); // afiliador · campaña · país de cada fila, para la mini ficha
     sales = trial ? null : scanSales(T); // en la prueba no se pasan ventas
     seen = scanAll(T);
     clients = scanClients(seen);
