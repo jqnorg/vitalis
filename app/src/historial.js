@@ -4,7 +4,6 @@
 let hiWho='me',hiQ='',hiOpen={},hiTipo='';
 const hiList=()=>{const uid=hiWho==='me'?me:hiWho;return team.filter(f=>f.uid===uid)};
 const hiMed=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
-const hiDays=(a,b)=>Math.round((parseYMD(b)-parseYMD(a))/864e5);
 // cuánto tardó el late, en palabras: "1 día", "5 días"
 const hiBuckets=[[1,1,'al día siguiente'],[2,3,'a los 2–3 días'],[4,7,'a los 4–7 días'],[8,14,'a las 2 semanas'],[15,1e9,'más de 2 semanas']];
 function hiRachaMax(list){ // la racha más larga de días laborables seguidos con FTD

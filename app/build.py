@@ -13,7 +13,17 @@ js='\n'.join((S/f).read_text() for f in ['core.js','ui.js','dock.js','actions.js
 js=js.replace('\nboot();\n','\n')+'\nboot();\n'
 js=js.replace('__EXT_VER__', json.loads((ROOT/'extension'/'manifest.json').read_text())['version'])   # la versión de la extensión que se descarga   # boot() al final, después de auth.js
 cfg=json.loads((ROOT/'app'/'config.json').read_text())
-import hashlib
+import hashlib, subprocess
+# achicar el código y el estilo (1/12/2026): con esbuild si está (cd test && npm install); los nombres de arriba quedan iguales (no es un módulo)
+CSS=(S/'style.css').read_text()
+ESB=ROOT/'test'/'node_modules'/'.bin'/'esbuild'
+def mini(src, loader):
+    if not ESB.exists(): return src
+    r=subprocess.run([str(ESB),'--minify','--loader='+loader,'--target=es2020,chrome100','--legal-comments=none','--log-level=error'],input=src.encode(),capture_output=True)
+    if r.returncode: raise SystemExit('esbuild: '+r.stderr.decode()[:2000])
+    return r.stdout.decode()
+js=mini(js,'js'); CSS=mini(CSS,'css')
+if not ESB.exists(): print('aviso: sin esbuild (cd test && npm install): la página va sin achicar')
 vend=(ROOT/'app'/'vendor'/'supabase.js').read_bytes()
 SUPA='supabase.'+hashlib.sha256(vend).hexdigest()[:10]+'.js'   # con el hash en el nombre: el navegador lo guarda para siempre y no vuelve a preguntar
 cfgjs='window.VITALIS_CONFIG = '+json.dumps(cfg)+';'
@@ -34,7 +44,7 @@ html=f'''<!DOCTYPE html>
 <link rel="preload" href="{SUPA}" as="script">
 <link rel="preload" href="fonts/pjs.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-{(S/'style.css').read_text()}</style>
+{CSS}</style>
 </head>
 <body class="auth">
 {pre}{body}<script src="{SUPA}"></script>

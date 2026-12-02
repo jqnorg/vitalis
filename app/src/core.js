@@ -385,27 +385,54 @@ async function catchUp(force){
   if(catching)return catching;
   if(!force&&(Date.now()-lastCatch<4e3||apiCooling()))return; // la API está mal: espero a que afloje el freno
   lastCatch=Date.now();tcAuto();
-  catching=Promise.all([socialPoll(),chatPoll(),taskPoll(),snipPoll(),mesaPoll(),avPoll(),crmLoad(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}}),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}})]).catch(()=>{}).finally(()=>{catching=null});
+  // liviano (1/12/2026): con el tiempo real andando, lo que ya llega en vivo (tareas, snippets, la mesa, fotos, banking, reacciones, todas las
+  // llamadas del día) se vuelve a pedir entero solo cada 30 min; en cada vuelta, lo que no llega en vivo (pings recientes, chat nuevo, CRM,
+  // piso) y los cambios de status de hoy desde el último. Forzado (al volver, al despertar, sin canal): todo.
+  const full=!!force||!rtOk||Date.now()-slowAt>30*6e4||callsDay!==todayS();if(full)slowAt=Date.now();
+  const jobs=[socialPoll(),chatPoll(full),crmLoad(),floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}})];
+  if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}}));
+  else jobs.push(stLogDelta());
+  catching=Promise.all(jobs).catch(()=>{}).finally(()=>{catching=null});
   return catching;
 }
+let slowAt=0;
 // con el tiempo real andando todo llega solo: ponerse al día es solo una red de seguridad (cada 5 min, o al volver después de un rato).
 // Sin tiempo real: cada 5 s con la pestaña a la vista, cada minuto escondida. Los clientes del CRM no van en tiempo real: cada 45 s a la vista.
 let hidAt=0;
-const needCatch=()=>!rtOk?Date.now()-lastCatch>(document.hidden?60e3:10e3):Date.now()-lastCatch>5*6e4;
-setInterval(()=>{if(!ready||apiCooling())return;if(needCatch())catchUp();else if(!document.hidden&&Date.now()-crm.at>45e3)crmLoad();else newPoll()},5e3); // newPoll: los new de la estación, liviano
+const needCatch=()=>!rtOk?Date.now()-lastCatch>(document.hidden?60e3:10e3):Date.now()-lastCatch>10*6e4; // con el canal andando, la red de seguridad cada 10 min
+// Modo quieto (el dueño, 1/12/2026: "que funcione mientras alguien haya realizado un llamado o estado en Talking recientemente").
+// Si nadie de la mesa llamó ni pasó un cliente a Talking en 30 min (QUIET_MS) y nadie tocó este Vitalis, deja de consultar la base:
+// ponerse al día, los clientes del CRM, los news, lo que se redibuja solo. El tiempo real y la sesión siguen andando: una llamada (llega en
+// vivo), un Talking o un new (el aviso de la mesa), una venta, un mensaje o tocarlo lo despiertan, y al despertar se pone al día.
+const QUIET_MS=30*6e4;let actAt=Date.now(),quietWas=false;
+const touch=()=>{actAt=Date.now()};
+function lastWork(){ // la última llamada o el último paso a Talking de la mesa
+  let t=0;for(const c of calls)if(c.at>t)t=c.at;
+  for(const l of stLog)if(l.at>t&&/talk|habland/.test(l.st))t=l.at;
+  for(const r of crm.rows.values())if(r.since&&isTalking(r)){const x=+new Date(r.since);if(x>t)t=x}
+  return t;
+}
+const quieto=()=>!!ready&&Date.now()-Math.max(actAt,lastWork())>QUIET_MS;
+setInterval(()=>{
+  if(!ready||apiCooling())return;
+  if(quieto()){quietWas=true;document.body.classList.add('quieto');return}
+  if(quietWas){quietWas=false;document.body.classList.remove('quieto');catchUp(true);return} // se despertó: me pongo al día
+  if(needCatch())catchUp();else if(!document.hidden&&Date.now()-crm.at>45e3)crmLoad();else newPoll();
+},5e3); // newPoll: los new de la estación, liviano
+for(const ev of ['pointerdown','keydown','wheel','touchstart'])addEventListener(ev,touch,{capture:true,passive:true});
 addEventListener('online',()=>catchUp(true));
-addEventListener('focus',()=>{if(ready&&needCatch())catchUp()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}sessionFresh();if(ready&&(!rtOk||Date.now()-hidAt>2*6e4||needCatch()))catchUp(true);else if(ready&&Date.now()-crm.at>45e3)crmLoad()});
+addEventListener('focus',()=>{touch();if(ready&&needCatch())catchUp()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}touch();sessionFresh();if(ready&&(!rtOk||Date.now()-hidAt>2*6e4||needCatch()))catchUp(true);else if(ready&&Date.now()-crm.at>45e3)crmLoad()});
 function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde otro dispositivo
   if(chan)sb.removeChannel(chan);
   // canal de la mesa, solo para avisarse "cambió algo del CRM" (sin datos): así un new cuenta para todos apenas alguien lo ve, sin esperar los 45 s
-  try{if(mesaCh)sb.removeChannel(mesaCh);mesaCh=sb.channel('vitalis-mesa-'+profile.team_id,{config:{broadcast:{self:false}}}).on('broadcast',{event:'crm'},()=>{if(Date.now()-crmPingAt>4000){crmPingAt=Date.now();crmSoon(600)}}).on('broadcast',{event:'poll'},()=>{if(cur==='chat'&&chatCur)pollsLoad(chatCur,true)}).subscribe()}catch(e){mesaCh=null}
+  try{if(mesaCh)sb.removeChannel(mesaCh);mesaCh=sb.channel('vitalis-mesa-'+profile.team_id,{config:{broadcast:{self:false}}}).on('broadcast',{event:'crm'},()=>{touch();if(Date.now()-crmPingAt>4000){crmPingAt=Date.now();crmSoon(600)}}).on('broadcast',{event:'poll'},()=>{if(cur==='chat'&&chatCur)pollsLoad(chatCur,true)}).subscribe()}catch(e){mesaCh=null}
   const gen=++rtGen;rtOk=false;
   const up=(arr,item,key='_id')=>{const i=arr.findIndex(x=>x[key]===item[key]);if(i>=0)arr[i]=item;else arr.push(item)};
   chan=sb.channel('vitalis-'+me)
     .on('postgres_changes',{event:'*',schema:'public',table:'sales'},p=>{
       if(p.eventType==='DELETE'){team=team.filter(x=>x._id!==(p.old&&p.old.id))}
-      else{if(p.new.team_id!==profile.team_id)return;up(team,S2F(p.new))}
+      else{if(p.new.team_id!==profile.team_id)return;up(team,S2F(p.new));touch()}
       mine();refresh();
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'agenda',filter:'user_id=eq.'+me},p=>{
@@ -446,7 +473,7 @@ function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde o
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'messages'},p=>{
       if(p.eventType==='DELETE'){msgGone(p.old&&p.old.id);return}
-      if(p.eventType==='INSERT')msgIn(M2X(p.new),true);
+      if(p.eventType==='INSERT'){msgIn(M2X(p.new),true);touch()} // un mensaje despierta
       if(p.eventType==='UPDATE')msgEdit(M2X(p.new));
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'chats'},p=>{
@@ -795,7 +822,6 @@ function parseCSV(text){
   if(f||row.length){row.push(f);rows.push(row)}
   return rows.filter(r=>r.some(x=>x.trim()));
 }
-const brandSlug=b=>b==='Trade24Seven'?'t24':(norm(b).replace(/[^a-z0-9]/g,'').slice(0,10)||'x');
 function csvToRows(rows){ // filas del CSV (export de la plataforma o de este panel) → ventas
   const H=rows[0].map(h=>norm(h.trim()));
   const ix=(...n)=>H.findIndex(h=>n.includes(h));

@@ -32,6 +32,7 @@ function cmData(){
     cur.push(x);const p=u&&per.get(u);if(p){if(talk)p.talk++;else p.newN++;p.list.push(x)}
   }
   {const busy=new Set(cur.filter(x=>x.talk&&x.u).map(x=>x.u));for(const x of cur)if(x.wait&&x.u&&busy.has(x.u))x.wait=false} // con otro cliente en Talking, el new puede esperar (lo dijo el dueño)
+  {const rec=new Set(calls.filter(c=>now-c.at<3*6e4).map(c=>norm(c.id)));for(const x of cur)if(x.wait&&rec.has(norm(x.r.id)))x.wait=false} // lo están llamando ahora mismo: no es un aviso (1/12/2026, menos ruido)
   for(const f of team)if(f.date===te){const p=per.get(f.uid);if(p){p.ftd++;if(!isLate(f))p.ftdNew=(p.ftdNew||0)+1}} // ftdNew: depositó el mismo día que se registró (la conversión del día)
   for(const c of calls){const p=per.get(c.uid);if(p&&c.at>p.last)p.last=c.at}
   cur.sort((a,b)=>(b.wait?1:0)-(a.wait?1:0)||(a.talk?1:0)-(b.talk?1:0)||(a.k.last?1:0)-(b.k.last?1:0)||(a.a||now)-(b.a||now));
@@ -51,6 +52,7 @@ function cmData(){
     if(vz.length===1)al.push({w:2,k:'agenda',uid:p.m.id,key:'agenda:'+p.m.id+':'+vz[0]._id,msg:`Tenés la agenda de ${vz[0].id} (${vz[0].due.slice(11,16)}) vencida y sin cerrar. ¿Lo llamaste?`,id:vz[0].id,t:`${p.m.name}: ${vz[0].id} (${vz[0].due.slice(11,16)}) hace ${cmAgo(now-parseDue(vz[0].due))}`,html:`${nm} tiene la agenda de <b>${esc(vz[0].id)}</b> (${esc(vz[0].due.slice(11,16))}) vencida <b>${cmHace(now-parseDue(vz[0].due))}</b> y sin cerrar`});
     else if(vz.length)al.push({w:2,k:'agenda',uid:p.m.id,key:'agenda:'+p.m.id+':'+vz.map(x=>x._id).join(','),msg:`Tenés ${vz.length} agendas vencidas sin cerrar (${vz.map(x=>x.id).join(', ')}). ¿Las llamaste?`,t:`${p.m.name}: ${vz.length} vencidas, la más vieja hace ${cmAgo(now-parseDue(vz[0].due))}`,html:`<details class="cm-g"><summary>${nm} tiene <b>${vz.length}</b> agendas vencidas sin cerrar, la más vieja <b>${cmHace(now-parseDue(vz[0].due))}</b></summary><ul>${vz.map(x=>`<li><button type="button" class="lnkp" data-hy="ficha" data-id="${esc(x.id)}"><b>${esc(x.id)}</b></button> agenda de las ${esc(x.due.slice(11,16))} · ${cmHace(now-parseDue(x.due))}${x.kw?` · ${esc(x.kw)}`:''}</li>`).join('')}</ul></details>`});
     if(p.R&&!p.R.young&&p.R.q===3&&p.tu.k!=='out')al.push({w:3,k:'q3',uid:p.m.id,key:'q3:'+p.m.id+':'+te,msg:`Vas RMO Q3 hoy: ${minsTxt(p.R.dead)} de tiempo muerto. Mantené el ritmo.`,t:`${p.m.name}: RMO Q3, ${minsTxt(p.R.dead)} muertos`,html:`${nm} va <b>RMO Q3</b>: ${esc(minsTxt(p.R.dead))} de tiempo muerto hoy <button type="button" class="lnk" data-hy="ritmo" data-uid="${esc(p.m.id)}">Ver qué pasó</button>`});
+    if(p.R&&p.R.tries>=20&&!p.R.known)al.push({w:3,k:'nocrm',uid:p.m.id,key:'nocrm:'+p.m.id+':'+te,t:`${p.m.name}: ${p.R.tries} intentos y ninguno con la duración del CRM`,html:`${nm}: ningún intento de hoy trae la duración del CRM`}); // medición: extensión vieja o la ficha sin abrir (1/12/2026)
     if(p.tu.k==='in'&&!cmInCall(p.R,now)&&now-Math.max(p.last,p.tu.at||0)>=CM_QUIET)al.push({w:3,k:'quiet',uid:p.m.id,key:'quiet:'+p.m.id+':'+Math.floor(now/36e5),msg:p.last?`Hace ${cmAgo(now-p.last)} que no llamás. ¿Todo bien?`:'No llamaste todavía. ¿Todo bien?',t:`${p.m.name}: ${p.last?`no llama hace ${cmAgo(now-p.last)}`:'no llamó todavía'}`,html:`${nm} está en turno y ${p.last?`no llama hace ${cmAgo(now-p.last)}`:'no llamó todavía'}`}); // en llamada no se avisa: el tiempo está justificado
   }
   al.sort((a,b)=>a.w-b.w);
@@ -58,7 +60,7 @@ function cmData(){
 }
 function cmBadge(){const b=$('#nbCm');if(!b)return;if(!ready||!isLeader()||!crm.ok){b.textContent='';return}const n=cmData().al.filter(a=>a.w<=2).length;b.textContent=n||''}
 V.callman={
-  build(){setInterval(()=>{if(ready&&cur==='home'&&!document.hidden&&isLeader())V.callman.render({})},3e4)}, // los "hace X min" se mueven solos
+  build(){setInterval(()=>{if(ready&&cur==='home'&&!document.hidden&&isLeader()&&!quieto())V.callman.render({})},3e4)}, // los "hace X min" se mueven solos
   render(){
     const body=$('#cmBody');if(!body||!isLeader())return;
     $('#cmSub').textContent=`la mesa en vivo · ${hhmm(Date.now())}`;$('#cmSub').hidden=false;
@@ -81,7 +83,7 @@ V.callman={
       <td><span class="${p.tu.cls}">${esc(p.tu.txt)}</span></td>
       <td>${p.newN?sp(p.list.some(x=>x.wait)?'hot b':'b',String(p.newN)):'<span class="d">0</span>'}</td><td>${p.talk?sp('ok b',String(p.talk)):'<span class="d">0</span>'}</td>
       <td>${p.hoy}</td><td>${p.ftd?`<b>${p.ftd}</b>`:'<span class="d">0</span>'}</td><td>${p.hoy?`<b>${p.ftdNew||0}</b><span class="d">/${p.hoy} · ${Math.round(100*(p.ftdNew||0)/p.hoy)}%</span>`:'<span class="d">—</span>'}</td>
-      <td><b class="${p.R&&p.pc.n>=p.R.req?'ok':''}">${p.pc.n}</b><span class="d">/${p.R?p.R.req:p.pc.min}</span>${p.R?` <span class="d">· <b class="${p.R.talkOk?'ok':''}">${esc(minsTxt(p.R.talk))}</b> hablados</span>`:''}</td><td>${p.R?`<button type="button" class="lnkp" data-hy="ritmo" data-uid="${esc(p.m.id)}" title="Ver qué pasó">${esc(minsTxt(p.R.dead))}</button>`:'<span class="d">—</span>'}</td><td>${qBadge(p.R)}</td>
+      <td><b class="${p.R&&p.pc.n>=p.R.req?'ok':''}">${p.pc.n}</b><span class="d">/${p.R?p.R.req:p.pc.min}</span>${p.R?` <span class="d">· <b class="${p.R.talkOk?'ok':''}">${esc(minsTxt(p.R.talk))}</b> hablados</span>${estTag(p.R)}`:''}</td><td>${p.R?`<button type="button" class="lnkp" data-hy="ritmo" data-uid="${esc(p.m.id)}" title="Ver qué pasó">${esc(minsTxt(p.R.dead))}</button>`:'<span class="d">—</span>'}</td><td>${qBadge(p.R)}</td>
       <td>${p.sp&&p.sp.n?`<b class="${p.sp.med>5?'hot':'ok'}">${esc(minTxt2(p.sp.med))}</b>${p.sp.slow?` <span class="d">· ${p.sp.slow} +5 min</span>`:''}`:'<span class="d">—</span>'}</td>
       <td>${p.last?cmHace(D.now-p.last):'<span class="d">—</span>'}</td>
       <td>${p.venc?sp('hot b',String(p.venc)):'<span class="d">—</span>'}</td></tr>`;

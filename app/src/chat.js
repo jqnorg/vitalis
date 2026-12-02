@@ -8,7 +8,6 @@ const EMOJIS=['👍','❤️','😂','😮','😢','🙏','🔥','🧉'];
 let reacts={},reactVer=0,reactOk=false,chatReply=null; // reacciones por mensaje: id → [{uid,e}] · el mensaje al que estoy respondiendo
 const reactFetch=()=>QN(sb.from('message_reactions').select('message_id,user_id,emoji').gte('created_at',new Date(Date.now()-30*864e5).toISOString()).limit(5000));
 function reactApply(rows){if(rows)reactsLoaded(rows);else reactOk=false}
-async function loadReacts(){reactApply(await reactFetch())}
 function reactsLoaded(rows){reactOk=true;reacts={};for(const r of rows||[])(reacts[r.message_id]||(reacts[r.message_id]=[])).push({uid:r.user_id,e:r.emoji});reactVer++}
 function msgById(id){if(!id)return null;for(const k in msgs){const m=msgs[k].find(x=>x._id===id);if(m)return m}return null}
 function reactLive(p){ // en vivo
@@ -142,11 +141,11 @@ function msgEdit(m){const l=msgs[m.chat];if(!l)return;const x=l.find(y=>y._id===
 // quién leyó: hasta dónde leyó cada uno del chat (chat_reads_of), se trae al abrir el chat y cada 30 s mientras se mira
 let chatReads={},chatReadsAt={},chatEdit=null;
 /* ---------- encuestas (pedido del dueño, 24/11/2026) ----------
-   El mensaje es "[poll:id] pregunta"; los resultados se piden con polls_of al abrir el chat, cada 10 s mientras se mira, al votar y cuando
+   El mensaje es "[poll:id] pregunta"; los resultados se piden con polls_of al abrir el chat, cada 30 s como mucho mientras se mira, al votar y cuando
    otro vota (mesaPing('poll')). Se arma con el botón del chat o con "/vitalis encuesta ¿Pregunta? | opción | opción" (ahí el mensaje lo escribe Vitalis). */
 let polls={},pollsAt={}; // chat → {id → encuesta}
 async function pollsLoad(cid,force){
-  if(!cid||!sb||!ready)return;if(!force&&Date.now()-(pollsAt[cid]||0)<1e4)return;pollsAt[cid]=Date.now();
+  if(!cid||!sb||!ready)return;if(!force&&(Date.now()-(pollsAt[cid]||0)<3e4||document.hidden))return;pollsAt[cid]=Date.now();
   try{const L=await Q(sb.rpc('polls_of',{cid}));const m={};for(const p of L||[])m[p.id]=p;
     if(JSON.stringify(m)!==JSON.stringify(polls[cid]||{})){polls[cid]=m;chatSig='';if(cur==='chat'&&chatCur===cid)V.chat.render({})}}catch(e){}
 }
@@ -186,7 +185,7 @@ function pollModal(cid,pre){ // armar una encuesta
 }
 const pollPick={}; // encuesta → opciones marcadas (de varias opciones, antes de Votar)
 async function readsLoad(cid,force){
-  if(!cid||!sb||!ready)return;if(!force&&Date.now()-(chatReadsAt[cid]||0)<25e3)return;chatReadsAt[cid]=Date.now();
+  if(!cid||!sb||!ready)return;if(!force&&(Date.now()-(chatReadsAt[cid]||0)<45e3||document.hidden))return;chatReadsAt[cid]=Date.now();
   try{const rows=await Q(sb.rpc('chat_reads_of',{cid}));const m={};for(const r of rows||[])m[r.user_id]=+new Date(r.read_at);
     if(JSON.stringify(m)!==JSON.stringify(chatReads[cid]||{})){chatReads[cid]=m;chatSig='';if(cur==='chat'&&chatCur===cid)V.chat.render({})}}catch(e){}
 }
@@ -245,7 +244,7 @@ function markRead(cid){
   status();
 }
 // puesta al día (si el tiempo real se cortó): chats, integrantes y mensajes nuevos
-async function chatPoll(){
+async function chatPoll(full=true){
   if(!ready||!sb)return;
   try{
     let since=0;for(const k in msgs){const l=lastMsg(k);if(l&&l.t>since)since=l.t}
@@ -259,8 +258,8 @@ async function chatPoll(){
     chats=chatsMine(ch);chatMem=cm;
     for(const r of rows)msgIn(M2X(r));
     try{const ed=await Q(sb.from('messages').select('*').gte('edited_at',new Date(Date.now()-15*6e4).toISOString()).limit(100));for(const r of ed||[])msgEdit(M2X(r))}catch(e){} // lo editado hace poco
-    if(chatCur){readsLoad(chatCur);pollsLoad(chatCur)}
-    if(reactOk)try{ // reacciones de la última semana (por si se perdió alguna en vivo)
+    if(chatCur&&cur==='chat'&&!document.hidden){readsLoad(chatCur);pollsLoad(chatCur)} // quién leyó y encuestas: solo con el chat a la vista
+    if(reactOk&&full)try{ // reacciones de la última semana (por si se perdió alguna en vivo)
       const since7=Date.now()-7*864e5,rx=await Q(sb.from('message_reactions').select('message_id,user_id,emoji').gte('created_at',new Date(since7).toISOString()).limit(3000)),map={};
       for(const r of rx)(map[r.message_id]||(map[r.message_id]=[])).push({uid:r.user_id,e:r.emoji});
       let ch_=false;for(const k in msgs)for(const m of msgs[k])if(m.t>since7||map[m._id]){const a_=JSON.stringify(reacts[m._id]||[]),b_=JSON.stringify(map[m._id]||[]);if(a_!==b_&&(map[m._id]||reacts[m._id])){reacts[m._id]=map[m._id]||[];ch_=true}}

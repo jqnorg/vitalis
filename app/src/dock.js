@@ -6,6 +6,12 @@
 let dockSig='',dockAt=0,dockT=null,dockRun=false,dockAgain=false;
 const PF_KEYS=['edad','ocupacion','desocupado','desocupado_desde','objetivo','anuncio','vio_min','outcome','motivo'];
 const dockSoon=()=>{clearTimeout(dockT);dockT=setTimeout(()=>dockSync(),350)};
+// las guías del knowledgebase que sirven para el país del cliente (bancos y métodos de banking): en la mini ficha, donde se trabaja (1/12/2026)
+function dockGuides(pais){
+  if(kb.ok==null&&!kb.busy&&ready){kbLoad().then(()=>dockSoon()).catch(()=>{});return []}
+  if(!kb.ok||!pais)return [];
+  return kb.arts.filter(a=>kbVisible(a)&&(a.bk||[]).some(l=>l&&l.c===pais)).slice(0,4).map(a=>({id:a.id,t:clip(a.title,48),n:'sirve para '+[...new Set((a.bk||[]).filter(l=>l&&l.c===pais).map(l=>l.n))].slice(0,4).join(', ')}));
+}
 function dockCl(d){
   const id=String(d.id),r=crmStatusOf(id)||d.r,f=soldOf(id,r&&r.brand),pais=PAISES.includes(d.pais)?d.pais:'';
   const ags=[...pend,...teamAg].filter(p=>norm(p.id)===norm(id)&&!p.done).sort(byDue).map(p=>whenTxt(parseDue(p.due)));
@@ -18,7 +24,7 @@ function dockCl(d){
     stop:(f||(r&&paidCrm(r)))?'paid':'',
     paid:f?`Depositó ${f.date===todayS()?'hoy':dm(f.date)}`:r&&paidCrm(r)?'Tiene FTD en el CRM':'',
     kw:clientKw(id)||'',ag:ags.slice(0,2),
-    coms:(d.coms||[]).slice(0,3).map(c=>({w:first(c.created_by),t:rel(new Date(c.created_at)),x:clip(c.body,220)})),pay};
+    coms:(d.coms||[]).slice(0,3).map(c=>({w:first(c.created_by),t:rel(new Date(c.created_at)),x:clip(c.body,220)})),pay,guides:dockGuides(pais)};
 }
 // el tablero del ícono de la extensión (lo mismo que tenía la extensión de prueba, lo pidió el dueño el 27/11/2026): el team leader ve a todos los
 // que están en New (con agente y hace cuánto, sin gestionar en rojo) y en Talking, y hoy por agente; el agente ve sus news en New y sus números.
@@ -88,6 +94,7 @@ function dockCmd(d){
   if(d.cmd==='turno'){const k=String(d.k||'');if(['bano','d10','d30','vuelta'].includes(k))marcar(k);return}
   if(d.cmd==='campset'&&d.r&&typeof d.r==='object'){dockCampSet(d.r);return}
   if(d.cmd==='agendar'){const k=String(d.k||'').slice(0,60);if(k)agendarCliente(k);return} // desde la mini ficha: agendar en dos toques
+  if(d.cmd==='kb'){const k=String(d.k||'').slice(0,60);if(k)kbGo('art',k);return} // una guía desde la mini ficha
 }
 // el comentario para el CRM: lo traduce el traductor de Chrome de esta pestaña (si en la del CRM no anda)
 async function dockTr(txt){

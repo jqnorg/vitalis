@@ -372,7 +372,7 @@ function kbFor(t,n,c){ // los artículos asociados a ese banco o método (en ese
 }
 const kbGuideHTML=list=>list.length?`<span class="kb-guide">${list.map(a=>`<button type="button" class="kb-gl" data-kbguide="${esc(a.id)}">${ico('kb')}<span>guía: <b>${esc(a.title)}</b></span></button>`).join('')}</span>`:'';
 function kbNeed(){ // banking usa las guías: las trae si hace falta y redibuja cuando llegan
-  if(!ready||!me)return;const was=kb.at;kbLoad().then(()=>{if(kb.at!==was&&BK_VIEWS.includes(cur))V[cur].render({})}).catch(()=>{});
+  if(!ready||!me)return;const sig=()=>kb.ok?kb.arts.map(a=>a.id+(a.updated_at||'')+JSON.stringify(a.bk||[])).join():'',was=sig();kbLoad().then(()=>{if(sig()!==was&&BK_VIEWS.includes(cur))V[cur].render({})}).catch(()=>{}); // solo si cambió algo: si no, no se redibuja
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-kbguide]');if(!g)return;e.preventDefault();e.stopPropagation();kbGo('art',g.dataset.kbguide)},true); // antes que el <summary> o el arrastre
 function kbBkGo(l){ // de "sirve para …" a banking, con el país y el banco elegidos

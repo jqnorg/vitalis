@@ -67,14 +67,6 @@ async function comboStats(aff,cp,pais){
   if(g){g.last=sales.reduce((a,f)=>!a||byDate(f,a)>0?f:a,null);g.f30=sales.filter(f=>f.date>=addDays(todayS(),-29)).length}
   return g;
 }
-function comboHTML(d){
-  const g=d.cs,rw2=(k,v)=>`<div class="fi-r"><span>${k}</span><b>${v}</b></div>`;
-  if(!d.aff&&!d.camp)return `<div class="fi-c"><h4>Campaña</h4><p class="p-sub" style="margin:0">El CRM no la muestra en la lista.</p></div>`;
-  return `<div class="fi-c fi-combo"><h4>Campaña <span class="fi-v" title="${esc(campTxt(d.aff,d.camp,d.pais))}">${esc(campTxt(d.aff,d.camp,d.pais))}</span></h4>
-    ${g&&g.reg?`<p class="fi-cline">${campLine(g)}</p>${stBar(g)}`:''}${(h=>h?`<p class="fi-late">${esc(h)}</p>`:'')(affLateHint(d.aff))}
-    ${g&&g.reg>=POCOS?rw2('News vistos',g.reg)+rw2('Depositaron',`${g.dep} · ${pctTxt(g.dep,g.reg)}${g.dep?` <span class="d">(${g.nw} new · ${g.lt} late)</span>`:''}`):''}
-    ${g&&g.ftd?rw2('FTDs en 30 días',g.f30)+rw2('FTDs en total',`${g.ftd} · ${pctTxt(g.flt,g.ftd)} late`)+(g.last?rw2('Último FTD',`${esc(g.last.date===todayS()?'hoy':dm(g.last.date))} ${esc(g.last.time||'')}`):''):(g&&g.reg?'':'<p class="p-sub" style="margin:0">Sin datos de esta campaña todavía.</p>')}${fiCampsHTML(d)}</div>`;
-}
 
 /* ---------- la parte de Campañas en Clientes ---------- */
 /* ---------- todo el piso: la actividad de cada campaña en todas las mesas (el dueño, 30/11/2026) ----------

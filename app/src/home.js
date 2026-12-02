@@ -6,7 +6,6 @@
    y debajo de "la mesa hoy" el Manager (news en curso y por agente, `V.callman` en `#cmBody`). Se entra siempre acá (`landing`). ---------- */
 const HM_KEEP=2*864e5;
 const hmDone=()=>{const d=local.get('hmDone',{}),now=Date.now();let ch=false;for(const k in d)if(now-(d[k]||0)>HM_KEEP){delete d[k];ch=true}if(ch)local.set('hmDone',d);return d};
-function hmMark(key){const d=hmDone();d[key]=Date.now();local.set('hmDone',d);refresh()}
 const hmAgo=ms=>cmAgo(Math.max(0,ms));
 const hmRow=(lv,ic,t,s,acts)=>`<div class="mv-i ${lv}"><div class="ic"><svg class="ic" aria-hidden="true"><use href="#i-${ic}"/></svg></div><div><div class="tt">${t}</div>${s?`<div class="ss">${s}</div>`:''}</div><div class="ac">${acts}</div></div>`;
 const hmBtn=(l,a,cls='')=>`<button type="button" class="btn ${cls}" ${a}>${esc(l)}</button>`;
@@ -30,7 +29,7 @@ function hmAhora(){
     L.push({w:3,h:hmRow('inf','campana',av.length===1?`aviso de <b class="nm">${esc(first(m.uid))}</b>`:`<b>${av.length}</b> avisos, el último de <b class="nm">${esc(first(m.uid))}</b>`,esc(clip(txt,140)),hmBtn('ver',`data-hm="chat" data-id="${esc(c.id)}"`)+hmBtn('leído',`data-hm="ok" data-key="${av.map(x=>'av:'+x.m._id).join(' ')}"`,'pri'))})}
   if(isLeader()&&crm.ok){ // los avisos de la mesa, uno por tipo, con todos los agentes en la misma situación juntos (lo pidió el dueño)
     const by=new Map();for(const a of cmData().al){const k=a.k==='quiet'||a.k==='q3'?'ritmo':a.k;(by.get(k)||by.set(k,[]).get(k)).push(a)}
-    const KD={talk:[0,'urg','cliente','llamó a otro con uno en Talking','llamaron a otro con uno en Talking'],rest:[1,'imp','turnos','pasado del descanso','pasados del descanso'],agenda:[1,'imp','agenda','con agendas vencidas sin cerrar','con agendas vencidas sin cerrar'],ritmo:[2,'inf','alerta','sin llamar o RMO Q3','sin llamar o RMO Q3']};
+    const KD={talk:[0,'urg','cliente','llamó a otro con uno en Talking','llamaron a otro con uno en Talking'],rest:[1,'imp','turnos','pasado del descanso','pasados del descanso'],agenda:[1,'imp','agenda','con agendas vencidas sin cerrar','con agendas vencidas sin cerrar'],ritmo:[2,'inf','alerta','sin llamar o RMO Q3','sin llamar o RMO Q3'],nocrm:[3,'inf','alerta','sin la duración del CRM (¿extensión vieja?)','sin la duración del CRM (¿extensión vieja?)']};
     for(const [k,xs] of by){const d=KD[k];if(!d)continue;const us=[...new Set(xs.map(a=>a.uid))];
       L.push({w:4+d[0],h:hmRow(d[1],d[2],us.length===1?esc(xs[0].t):`<b>${us.length}</b> agentes ${d[4]}`,us.length===1&&xs.length===1?'':esc(xs.map(a=>a.t).join(' · ')),hmBtn('ver',`data-hmsec="cmBody"`))})}}
   L.sort((a,b)=>a.w-b.w);
@@ -59,7 +58,7 @@ V.home={
       else if(hm==='agPos'){const p=pend.find(x=>x._id===id);if(p&&noRO())posponer(p,60)}
       else if(hm==='tkHecha'){if(noRO())B.taskDone(id,true)}
     });
-    setInterval(()=>{if(ready&&cur==='home'&&!document.hidden)refresh()},6e4); // los "hace X min" se mueven solos
+    setInterval(()=>{if(ready&&cur==='home'&&!document.hidden&&!quieto())refresh()},6e4); // los "hace X min" se mueven solos
   },
   render(){
     const now=new Date(),te=todayS(),h=now.getHours(),TL=tlView();

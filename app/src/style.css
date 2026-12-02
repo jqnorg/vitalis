@@ -1807,3 +1807,9 @@ body.dark .h-ic.t-b{--t:#7aa7ff}body.dark .h-ic.t-a{--t:#f5b544}body.dark .h-ic.
 .kb-for{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 16px}.kb-for .chip{cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:0;font:inherit;font-size:13px;font-weight:600;background:var(--pri-soft);color:var(--pri)}.kb-for .chip svg.ic{width:15px;height:15px}
 .kb-bkl{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.kb-bkl .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}.kb-bkl .chip svg.ic{width:14px;height:14px}.kb-bkl .chip .ib{width:20px;height:20px;font-size:11px}
 .kb-bksug{display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow:auto;margin-top:6px}.kb-bksug .btn.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+/* muchos avisos a la vez: los más viejos se apilan y arriba un botón para cerrarlos todos (1/12/2026) */
+#toasts .t-all{pointer-events:auto;align-self:flex-end;border:0;border-radius:999px;padding:6px 12px;font:600 12px/1 inherit;font-family:inherit;background:var(--t,#111);color:var(--bg,#fff);cursor:pointer;box-shadow:var(--sh)}
+#toasts.many{max-height:calc(100vh - 120px);overflow-y:auto;overscroll-behavior:contain;padding-top:2px}
+#toasts.many .toast:not(:nth-last-child(-n+3)){max-height:44px;overflow:hidden;opacity:.85}
+#toasts.many .toast:not(:nth-last-child(-n+3)):hover{max-height:none;opacity:1}

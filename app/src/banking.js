@@ -50,12 +50,6 @@ const procFails=(p,pais)=>!!p&&(failsIn(p,pais)||failsIn(procParent(p),pais)); /
 const mFails=(m,pais)=>m.status==='falla'||procFails(procOf(m.processor_id),pais||m.country);
 const enTxt=c=>c&&c.length?' en '+c.join(', '):'';
 // lo que está fallando ahora (para el inicio y los avisos)
-function bkFallas(){
-  const out=[];
-  for(const p of bk.procs)if(p.active!==false&&p.status==='falla')out.push({pid:p.id,mid:null,note:p.status_note,at:p.status_at,by:p.status_by,fc:failCs(p)});
-  for(const m of bk.methods)if(m.status==='falla'){const p=procOf(m.processor_id);if(p&&p.active!==false&&!procFails(p,m.country))out.push({pid:p.id,mid:m.id,note:m.status_note,at:m.status_at,by:m.status_by,fc:m.country?[m.country]:[]})}
-  return out.sort((a,b)=>new Date(b.at||0)-new Date(a.at||0));
-}
 
 async function bkLoad(force){
   if(!sb||!me)return;
@@ -146,7 +140,6 @@ function bkPhotoWire(api,kind,getId){
   return async()=>{const id=getId();if(id&&inp&&inp.files.length)await bkUpload(kind,id,inp.files)};
 }
 const paisChecks=(sel,name)=>`<div class="bk-paises">${PAISES.map(p=>`<label class="chk"><input type="checkbox" name="${name}" value="${esc(p)}"${(sel||[]).includes(p)?' checked':''}>${esc(p)}</label>`).join('')}</div>`;
-const paisesTxt=cs=>cs&&cs.length?cs.join(', '):'Todos los países';
 const ISO={Chile:'CL',Colombia:'CO','México':'MX','Perú':'PE',Ecuador:'EC','Costa Rica':'CR',Guatemala:'GT','Panamá':'PA',Argentina:'AR',Uruguay:'UY','España':'ES'};
 const isoTxt=cs=>cs.map(c=>ISO[c]||c).join(' · ');
 // botones grandes para elegir uno (tipo, país): una sola acción, sin desplegables
@@ -335,12 +328,6 @@ function bkbDraw(){
   bkHydrate(body);
 }
 // en el inicio: si algo está fallando, arriba de todo (hoy escondido: #iBank)
-function bkCard(){
-  if(!bk.ok)return '';
-  const F=bkFallas();if(!F.length)return '';
-  return `<div class="card-h"><h3><svg class="ic" aria-hidden="true"><use href="#i-alerta"/></svg> Fallas de pago</h3><span class="p-sub">no lo ofrezcas hasta que vuelva</span><span class="grow"></span><button type="button" class="btn sm" data-go="banking">Ver Banking</button></div>
-    <div class="lst">${F.slice(0,4).map(f=>`<div class="li"><span class="t">${f.at?esc(rel(new Date(f.at))):''}</span><span class="n"><b>${esc(bkName(f.pid,f.mid)+(f.mid?'':enTxt(f.fc)))}</b>${f.note?`<small>${esc(f.note)}</small>`:''}</span><span></span><span></span><span></span></div>`).join('')}</div>`;
-}
 
 /* ---------- editores (admin y team leader) ---------- */
 async function bkSave(p){try{const r=await Q(p);await bkLoad(true);return r||true}catch(e){toast(esc(/23505|duplicate/i.test(String(e&&(e.code||e.message)))?'Ya hay uno con ese nombre, tipo y país en esa caja.':errMsg(e)),'err');return false}}

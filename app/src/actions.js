@@ -102,19 +102,6 @@ async function borrarFtd(f){
 /* ---------- desvinculados: gente del CRM que ya no está en la mesa ---------- */
 const NOREP=/^(-+|n\/?a|none|null|undefined|sin asignar|no asignado|unassigned|system|sistema|admin)$/i;
 const repName=n=>{n=String(n||'').replace(/\s+/g,' ').trim();return n&&!NOREP.test(n)&&/[a-zà-ÿ].*[a-zà-ÿ]/i.test(n)?n:''};
-async function ensureFormers(rows){ // crea (o encuentra) a cada uno y le pasa sus ventas
-  const names=[...new Set(rows.filter(x=>!x.uid&&repName(x.agent)).map(x=>repName(x.agent)))].slice(0,300),nuevos=[];
-  if(!names.length)return nuevos;
-  const {data,error}=await sb.rpc('add_formers',{nms:names}); // todos de una
-  if(error){if(/add_former|PGRST202|42883/.test(String(error.message||error.code)))toast('Los desvinculados se activan en un rato (falta actualizar la base).','warn');else toast(esc(errMsg(error)),'err');return nuevos}
-  for(const r of data||[])if(r&&r.id){for(const x of rows)if(!x.uid&&repName(x.agent)===r.name)x.uid=r.id;if(r.new)nuevos.push(r.id)}
-  if(names.length)try{setMembers(await Q(sb.from('profiles').select('*').eq('team_id',profile.team_id).order('name')))}catch(e){}
-  return nuevos;
-}
-function formersToast(ids,rows){
-  const L=ids.map(id=>`<b>${esc(memberName(id))}</b> (${rows.filter(x=>x.uid===id).length})`);
-  toast(`${ids.length===1?'Nuevo desvinculado':'Nuevos desvinculados'}: ${L.slice(0,8).join(', ')}${L.length>8?` y ${L.length-8} más`:''}. Sus ventas cuentan para la mesa.`,'ok',{sticky:1,key:'formers',actions:[{l:'¿Alguno es de la mesa?',fn:()=>formersModal(ids)}]});
-}
 function formersModal(ids){ // un desvinculado que en realidad es alguien de la mesa: se unen sus ventas
   const F=members.filter(m=>m.former&&(!ids||ids.includes(m.id))).sort((a,b)=>a.name.localeCompare(b.name));
   if(!F.length)return toast('No hay desvinculados para revisar.');
@@ -562,11 +549,11 @@ window.addEventListener('message',e=>{
   if(d&&d.type==='ftd-agenda-station'&&d.v===1&&Array.isArray(d.views)){stationFromExt(d.views);return}
   if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&d.cmd==='nuevo'){const k=String(d.k||'').slice(0,60);newMark(k);fichaNew(k);return} // entró un new: la ficha se abre cuando entres
   if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&d.cmd==='actual'){const k=String(d.k||'').slice(0,60),r=String(d.r||'').slice(0,120),i=d.i&&typeof d.i==='object'?{aff:String(d.i.aff||'').slice(0,80),camp:String(d.i.camp||'').slice(0,80),country:String(d.i.country||'').slice(0,80)}:null;if(!k)return;if(ready)setCurrent(k,r,'crm',i);else{curCl={id:k,name:r,src:'crm',at:Date.now(),info:i};local.set('curCl',curCl)}return} // el cliente abierto en el CRM (si Vitalis todavía está arrancando, queda para cuando entre)
-  if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&(d.cmd==='turno'||d.cmd==='ir'||d.cmd==='campset'||d.cmd==='agendar')){dockCmd(d);return} // desde la mini ficha del CRM
+  if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&(d.cmd==='turno'||d.cmd==='ir'||d.cmd==='campset'||d.cmd==='agendar'||d.cmd==='kb')){dockCmd(d);return} // desde la mini ficha del CRM
   if(d&&d.type==='ftd-agenda-tr'&&d.v===1){const src=e.source;dockTr(d.txt).catch(()=>({why:'no'})).then(r=>{try{src.postMessage({type:'ftd-agenda-tr-ack',v:1,reqId:d.reqId,...r},'*')}catch(x){}});return} // traducir el comentario de la mini ficha
   if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&d.cmd==='banking'){if(ready)go('banking');return} // desde la tarjeta de una falla de pago
   if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&d.cmd==='chat'){if(ready)go('chat',{chat:String(d.k||'').split(':')[0]});return} // un aviso trae chat:aId
-  if(d&&d.type==='ftd-agenda-tick'&&d.v===1){sessionFresh();extIdle(d.idle);newPoll();dockSync(true);if(Date.now()-extBeat>6e4){extSig='';syncExt()}if(needCatch())catchUp();return} // la extensión despierta a la pestaña: le confirmo que sigo (así sé que está) y me pongo al día solo si hace falta
+  if(d&&d.type==='ftd-agenda-tick'&&d.v===1){sessionFresh();extIdle(d.idle);if(!quieto())newPoll();dockSync(true);if(Date.now()-extBeat>6e4){extSig='';syncExt()}if(!quieto()&&needCatch())catchUp();return} // la extensión despierta a la pestaña: le confirmo que sigo (así sé que está) y me pongo al día solo si hace falta
   if(d&&d.type==='ftd-agenda-cmd'&&d.v===1&&d.cmd==='done'){ // "✔ hecho" tocado en el aviso de Chrome
     const p=pend.find(x=>x._id===d.k);
     if(p&&!p.done&&!readOnly)B.updPend(p,{done:true,doneAt:new Date().toISOString()}).then(ok=>{if(ok){clearAlert(p);toast(`✔ #${p.n} · <b>${esc(p.id)}</b> · ${esc(p.kw)} → hecho (desde el aviso)`)}});

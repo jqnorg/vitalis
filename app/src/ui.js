@@ -16,9 +16,20 @@ function toast(html,kind='ok',o={}){
   const xb=document.createElement('button');xb.className='tx';xb.type='button';xb.textContent='✕';xb.title='Cerrar';xb.onclick=close;t.appendChild(xb);
   box.appendChild(t);
   if(!o.sticky)setTimeout(close,o.ms||(kind==='err'?7000:kind==='warn'?6000:4200));
-  const all=[...box.children].filter(x=>!x.classList.contains('alert')&&!x.classList.contains('imp')&&!x.dataset.sticky);while(all.length>3)all.shift().remove(); // los urgentes, importantes y fijos no se pierden
+  const all=[...box.children].filter(x=>!x.classList.contains('alert')&&!x.classList.contains('imp')&&!x.dataset.sticky&&!x.classList.contains('t-all'));while(all.length>3)all.shift().remove(); // los urgentes, importantes y fijos no se pierden
+  toastAll();
   return {close,el:t,set:h=>{m.innerHTML=h}};
 }
+// con muchos avisos a la vez: los más viejos se apilan (se ven al pasar el mouse) y arriba "cerrar los N avisos"
+function toastAll(){
+  const box=$('#toasts');if(!box)return;const ts=[...box.children].filter(x=>x.classList.contains('toast')&&!x.classList.contains('out'));
+  let b=box.querySelector('.t-all');
+  if(ts.length<4){if(b)b.remove();box.classList.remove('many');return}
+  box.classList.add('many');
+  if(!b){b=document.createElement('button');b.type='button';b.className='t-all';b.dataset.ic='0';b.onclick=()=>{for(const x of [...box.querySelectorAll('.toast')]){x.classList.add('out');setTimeout(()=>x.remove(),180)}b.remove();box.classList.remove('many')};box.prepend(b)}
+  b.textContent=`cerrar los ${ts.length} avisos`;
+}
+new MutationObserver(()=>toastAll()).observe(document.getElementById('toasts')||document.body,{childList:true});
 
 let modals=[];
 function modal({title,body,actions=[],onOpen,onClose,wide}){

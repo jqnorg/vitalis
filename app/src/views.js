@@ -586,7 +586,7 @@ V.equipo={
     $('#eqTarget').innerHTML=eqTargetCard(eqYm);
     {const pr=eqYm===now?pronCard():'';$('#eqPron').hidden=!pr;$('#eqPron').innerHTML=pr;const cv=eqYm===now?curvaCard():'';$('#eqCurva').hidden=!cv;$('#eqCurva').innerHTML=cv} // pronóstico y curva del agente nuevo: solo team leader y admin
     {const pm=eqYm===now?callsMesaCard():'';$('#eqPool').hidden=!pm;$('#eqPool').innerHTML=pm} // las llamadas de hoy de cada uno
-    rmoLoad(eqYm+'-01',eqYm===now?todayS():eqYm+'-31').then(rows=>{if(cur!=='equipo')return;const h=rmoHistCard(rows,act.filter(m=>!isLeadUid(m.id)),'RMO por día');const el=$('#eqRmo');el.hidden=!h;el.innerHTML=h}); // la historia del ritmo
+    rmoLoad(eqYm+'-01',eqYm===now?todayS():(([y,m])=>eqYm+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0'))(eqYm.split('-').map(Number))).then(rows=>{if(cur!=='equipo')return;const h=rmoHistCard(rows,act.filter(m=>!isLeadUid(m.id)),'RMO por día');const el=$('#eqRmo');el.hidden=!h;el.innerHTML=h}); // la historia del ritmo
     stDraw();stLoad().then(()=>{if(cur==='equipo')stDraw()}); // la estación: hace cuánto se leyó cada vista del CRM
     crmLoad();
     $('#eqKpis').innerHTML=k('FTDs de la mesa',nf(R.n),T?`de ${T} de target · ${pct(R.n/T)}`:mLong(eqYm),true)+k('Monto',money(R.monto)+' USD',`prom ${nf(R.prom,1)} por FTD`)+

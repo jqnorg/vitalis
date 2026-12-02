@@ -18,7 +18,6 @@ const r5=x=>Math.max(5,Math.round(x/5)*5);
 const minTxt=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':'');
 const tenTxt=p=>{const k=Math.round(p*10);return k<=0?'casi nunca':k>=10?'casi siempre':k+' de cada 10 veces'};
 // días hábiles entre dos fechas (los del viernes vuelven el lunes)
-function bizDays(a,b){let n=0;const d=parseYMD(a),e=parseYMD(b);while(d<e){d.setDate(d.getDate()+1);const w=d.getDay();if(w!==0&&w!==6)n++}return n}
 
 /* ---------- 1) el reloj del new ---------- */
 // de los que depositan el mismo día: minutos del registro al FTD. Ventana fuerte = la mitad (por país); frío = pasado el 85%.
@@ -189,11 +188,6 @@ const affLate=perPass(()=>{
   const mesa=n?lt/n:0,L=[...m.values()].filter(o=>o.n>=15).map(o=>({...o,sh:o.lt/o.n,slow:o.lt/o.n>=mesa*1.8&&o.lt/o.n>=mesa+.08})).sort((x,y)=>y.sh-x.sh);
   return {mesa,L,n};
 });
-function affLateHint(aff){
-  const A=affLate(),o=A.L.find(x=>norm(x.a)===norm(String(aff||'').trim()));
-  // la base es la historia del afiliador entera (todas sus campañas y países, también Trade24Seven mientras falten datos), no esta campaña
-  return o&&o.slow?`El afiliador ${o.a} madura tarde: de sus ${o.n} ventas (todas sus campañas${rdBase().all?', con la historia de Trade24Seven':''}), ${pct(o.sh)} llegaron otro día; en la mesa, ${pct(A.mesa)}. Vale insistir varios días.`:'';
-}
 function lateCard(){
   const A=affLate();
   return `<section class="card"><div class="card-h"><h3>Afiliadores que maduran tarde</h3><span class="p-sub">cuánto de lo que venden llega otro día (late) · la mesa: ${pct(A.mesa)}</span></div>

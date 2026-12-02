@@ -1355,6 +1355,14 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(!r.error && r.rows.length === 0, 'volver a lo original borra lo editado');
 }
 
+// ---------- permisos de funciones (1/12/2026) ----------
+r = await as(null, 'select public.chat_since() t');
+ok(!!r.error, 'sin sesión no se puede usar chat_since');
+r = await as(B, 'select public.chat_since() t');
+ok(!r.error, 'con sesión sí (la usan las reglas del chat)');
+r = await as(A, 'select public.sales_mesa_guard()');
+ok(!!r.error, 'nadie llama directo a sales_mesa_guard (es de un trigger)');
+
 // ---------- baja ----------
 r = await as(A, 'update public.profiles set active = false where id = $1 returning active', [B]);
 ok(!r.error && r.rows[0].active === false, 'A da de baja a B');

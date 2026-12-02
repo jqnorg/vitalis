@@ -748,6 +748,7 @@
       <div class="cid"><b>${escH(c.id)}</b>${c.name ? `<span class="nm">${escH(c.name)}</span>` : ''}</div>
       <div class="meta">${[c.pais ? escH(c.pais) : '', c.hora ? `allá son las ${escH(c.hora)}` : ''].filter(Boolean).join(' · ') || '&nbsp;'}</div>
       ${dockCampHTML(c)}
+      ${c.guides && c.guides.length ? `<span class="lb">guías${c.pais ? ' de ' + escH(c.pais) : ''}</span><div class="row" style="flex-wrap:wrap;gap:6px">${c.guides.map((g) => `<button class="go alt sm" data-a="kb" data-k="${escH(g.id)}" title="${escH(g.n || '')}">${escH(g.t)}</button>`).join('')}</div>` : ''}
       <div class="row" style="margin-top:10px"><button class="go alt sm" data-a="agendar">agendar</button></div>`;
   }
   const dockComsHTML = (c) => `${c.coms && c.coms.length ? `<span class="lb">Comentarios de la mesa</span><div class="coms">${c.coms.map((x) => `<p><b>${escH(x.w)}</b> <i>${escH(x.t)}</i><br>${escH(x.x)}</p>`).join('')}</div>` : ''}
@@ -815,7 +816,7 @@
     const cl = dock && !dock.locked ? dock.cl : null;
     if (b.id === 'pill') return dockMin(false);
     if (b.id === 'dmin') return dockMin(true);
-    if (b.dataset.a) { const r = await send({ type: 'dock-act', a: b.dataset.a, id: dk.clId || '' }); if (!r || !r.ok) cmsg('err', 'Abrí Vitalis.'); return; }
+    if (b.dataset.a) { const r = await send({ type: 'dock-act', a: b.dataset.a, id: dk.clId || '', k: b.dataset.k || '' }); if (!r || !r.ok) cmsg('err', 'Abrí Vitalis.'); return; }
     if (b.dataset.t) { // baño, 10 min, 30 min, Volví: lo marca Vitalis (si está abierto)
       for (const x of dk.root.querySelectorAll('[data-t]')) x.disabled = true;
       const r = await send({ type: 'dock-act', a: b.dataset.t });

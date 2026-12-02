@@ -2999,3 +2999,18 @@ grant execute on function public.legal_set(text, jsonb) to authenticated;
 alter table public.kb_articles add column if not exists bk jsonb not null default '[]'::jsonb;
 alter table public.kb_articles drop constraint if exists kb_articles_bk_check;
 alter table public.kb_articles add constraint kb_articles_bk_check check (jsonb_typeof(bk) = 'array' and jsonb_array_length(bk) <= 30 and length(bk::text) <= 8000);
+
+-- ============================================================================
+-- Mejoras (1/12/2026, revisión de lo que ya existe): permisos e índices. Re-ejecutable, no toca datos.
+revoke all on function public.sales_mesa_guard() from public, anon, authenticated; -- es de un trigger: nadie la llama
+revoke all on function public.chat_since() from public, anon;
+grant execute on function public.chat_since() to authenticated;
+alter function public.poll_closed(public.polls) set search_path = public;
+create index if not exists agenda_user on public.agenda (user_id);
+create index if not exists calls_user on public.calls (user_id, at);
+create index if not exists leads_user on public.leads (user_id);
+create index if not exists pings_to on public.pings (to_id);
+create index if not exists pings_from on public.pings (from_id);
+create index if not exists chat_reads_chat on public.chat_reads (chat_id);
+create index if not exists polls_message on public.polls (message_id);
+create index if not exists profiles_team on public.profiles (team_id);

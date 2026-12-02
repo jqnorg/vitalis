@@ -198,7 +198,6 @@ async function crmSeenFromExt(rows){
   catch(e){const m=String(e&&(e.message||e.code));if(/crm_seen|PGRST202|42883|crm_clients|does not exist/.test(m)){crm.ok=false;crm.at=Date.now();return {err:'falta actualizar la base'}}return {err:errMsg(e)}}
 }
 function agendarCliente(id,kw){agendarModal(id,kw)}
-const noCrm=()=>'Todavía no llegaron clientes del CRM. '+(extOld()?`Actualizá la extensión a la ${EXT_VER} (Ajustes) y recargá el CRM.`:'Abrí la lista de news del CRM con la extensión.');
 
 /* ---------- conversión por día de registro (new = depositó el mismo día; late = después) ---------- */
 function cohort(from,to,uid){
@@ -215,7 +214,6 @@ function convCardsX(uid){ // con el registro del CRM: conversión de verdad; sin
   return `<div class="conv3">${P.map(([l,a,b])=>{const c=cohort(a,b,uid);
     return `<div class="cv"><div class="lb">${l}</div><div class="v${c.rate==null?' none':''}">${c.rate==null?'—':pct(c.rate)}</div><div class="s">${c.nw} new de ${plural(c.n,'registrado')}${c.lt?` · ${c.lt} late`:''}</div><div class="bar"><i style="width:${c.rate==null?0:Math.min(100,c.rate*100)}%"></i></div></div>`}).join('')}</div>`;
 }
-const convSubX=tl=>cohortOn()?(tl?'de la mesa: ':'')+'de los registrados, cuántos depositaron el mismo día (new)':(tl?'de la mesa: ':'')+'FTDs sobre clientes vistos (cuenta aproximada)';
 
 /* ---------- el new y su reloj (lo definió el dueño, 27/11/2026) ----------
    New = sin gestionar. Talking = lo está gestionando ahora. El agente, apenas lo ve, lo pasa a Talking (conteste o no) y al terminar el primer contacto a otro status: nunca vuelve a New.

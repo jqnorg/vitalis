@@ -13,6 +13,8 @@ const lc1=t=>t.charAt(0).toLowerCase()+t.slice(1); // "Sin sesión del CRM" → 
 const stEvery=v=>(ST_VIEWS.find(x=>x[0]===v)||[0,0,30])[2];
 const stLate=r=>!r.last_ok||Date.now()-Date.parse(r.last_ok)>Math.max(90e3,3*stEvery(r.vista)*1e3); // tres vueltas sin una lectura buena
 const stBeatAt=()=>Math.max(0,...stRows.map(r=>Date.parse(r.updated_at)||0));
+// la lista del CRM tiene más filas que las que se ven (varias páginas): se pueden perder clientes o depósitos (1/12/2026, el dueño: "que avise")
+const stPaged=r=>r.total!=null&&+r.n>0&&+r.total>+r.n;
 const stQuiet=()=>stRows.length&&stInHours()&&Date.now()-stBeatAt()>ST_QUIET;
 
 async function stLoad(force){
@@ -34,6 +36,7 @@ function stState(r){
   if(r.problem==='cerrada')return ['err','Pestaña cerrada'];
   if(r.problem==='sin-tabla')return ['hot','No ve la lista'];
   if(r.problem==='filtro')return ['hot',`Perdió el filtro (${r.off_pct}% no son de acá)`];
+  if(stPaged(r))return ['hot',`No ve todo: ${r.n} de ${r.total} (la lista tiene varias páginas)`];
   if(stInHours()&&stLate(r))return ['hot','Atrasada'];
   return ['ok','Al día'];
 }
@@ -59,13 +62,14 @@ function stDraw(){const el=$('#eqStation');if(!el)return;const h=stLoaded?statio
 let stWarn={};
 async function stationCheck(){
   if(!ready||!isLeader())return;
+  if(!stInHours()){stWarn={};return} // fuera de horario la estación no lee el CRM: no hay nada que mirar
   await stLoad(true);
   if(cur==='equipo')stDraw();
   if(!stRows.length||!stInHours()){stWarn={};return}
   const once=(k,html,kind,card)=>{if(stWarn[k])return;stWarn[k]=Date.now();toast(html,kind,{key:'st-'+k,sticky:kind==='alert',actions:[{l:'Ver Equipo',fn:()=>go('equipo')}]});if(card)extSocial({k:'so:st:'+k,lvl:kind==='alert'?'urg':'imp',title:'Estación del CRM',id:card,kw:'Abrí Equipo en Vitalis para ver qué vista.',meta:'',btns:[['close','Ok',1]]})};
-  const quiet=stQuiet(),dead=stRows.filter(r=>r.problem==='login'||r.problem==='cerrada'),soft=stRows.filter(r=>r.problem==='filtro'||r.problem==='sin-tabla'||r.problem==='orden');
+  const quiet=stQuiet(),dead=stRows.filter(r=>r.problem==='login'||r.problem==='cerrada'),soft=stRows.filter(r=>r.problem==='filtro'||r.problem==='sin-tabla'||r.problem==='orden'||(!r.problem&&stPaged(r)));
   if(quiet)once('quiet','<b>La estación dejó de leer el CRM.</b> Fijate que el Chrome del team leader esté prendido y con Vitalis abierto.','alert','Dejó de leer el CRM');else delete stWarn.quiet;
   if(!quiet&&dead.length)once('dead:'+dead.map(r=>r.vista+r.problem).join(),`<b>La estación tiene un problema:</b> ${dead.map(r=>esc(stName(r.vista))+': '+esc(lc1(stState(r)[1]))).join(' · ')}.`,'alert',dead.some(r=>r.problem==='login')?'Quedó sin sesión del CRM':'Se cerró una pestaña');
   if(!dead.length)for(const k of Object.keys(stWarn))if(k.startsWith('dead:'))delete stWarn[k];
-  if(!quiet&&soft.length)once('soft:'+soft.map(r=>r.vista+r.problem).join(),`La estación: ${soft.map(r=>esc(stName(r.vista))+' '+esc(lc1(stState(r)[1]))).join(' · ')}. Revisá esa pestaña en el Chrome del team leader.`,'warn');
+  if(!quiet&&soft.length)once('soft:'+soft.map(r=>r.vista+(r.problem||'pag')).join(),`La estación: ${soft.map(r=>esc(stName(r.vista))+' '+esc(lc1(stState(r)[1]))).join(' · ')}. Revisá esa pestaña en el Chrome del team leader${soft.some(r=>!r.problem)?': poné más filas por página para que entre toda la lista':''}.`,'warn');
 }

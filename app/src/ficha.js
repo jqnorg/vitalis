@@ -50,8 +50,6 @@ async function trEn(s,t){ // t: el traductor ya abierto
   try{const r=String(await tmo(t.translate(s),5000)||'').trim();if(r){trCache.set(s,r);return r}}catch(e){}
   return null;
 }
-const trWhy=()=>trState==='bajando'?'Chrome está bajando el traductor: lo que escribiste quedó en español. Probá de nuevo en un minuto.':'Este Chrome no tiene el traductor: lo que escribiste queda en español (hay que actualizar Chrome).';
-const closeAllModals=()=>modals.slice().forEach(m=>m.close());
 async function setClientKw(id,brand,kw){
   const r=await Q(sb.rpc('client_kw_set',{p_client:String(id),p_brand:brand||clientBrand(id),p_kw:kw||''}));
   const k=norm(id);if(r&&r.kw)ckw[k]={kw:r.kw,brand:brand||clientBrand(id)};else delete ckw[k];
@@ -74,13 +72,6 @@ function campReqModal(d,camp){
   modal({title:`Pedir un cambio · ${esc(camp)}`,body:`<p class="mp">Le llega al administrador y al team leader.</p><label class="fld"><span>¿Qué hay que cambiar?</span><textarea id="crB" rows="4" maxlength="1000" placeholder="Ej.: ahora el mínimo es 300 USD" autofocus></textarea></label><div class="ebox" id="crE"></div>`,
     actions:[{l:'Cancelar'},{l:'Pedir el cambio',cls:'pri',fn:async api=>{const body=api.q('#crB').value.trim();if(!body){api.q('#crE').textContent='Contá qué hay que cambiar.';return false}
       try{await Q(sb.from('campaign_requests').insert({aff:d.aff,camp,country:d.pais,body}));toast('Pedido enviado.')}catch(e){api.q('#crE').textContent=errMsg(e);return false}}}]});
-}
-function campReqsModal(d,camp,rerender){
-  const l=d.reqs.filter(q=>norm(q.camp)===norm(camp));
-  modal({title:`Pedidos de cambio · ${esc(camp)}`,body:l.map(q=>`<div class="fi-cm"><div class="fi-cmh"><b>${esc(first(q.created_by))}</b><span class="d">${esc(rel(new Date(q.created_at)))}</span><span class="grow"></span><button type="button" class="btn sm" data-done="${esc(q.id)}">Hecho</button></div><p>${esc(q.body)}</p></div>`).join('')||'<p class="dim">No hay pedidos.</p>',
-    onOpen:api=>api.box.addEventListener('click',async e=>{const b=e.target.closest('[data-done]');if(!b)return;
-      try{await Q(sb.from('campaign_requests').update({done:true,done_by:me,done_at:new Date().toISOString()}).eq('id',b.dataset.done));b.closest('.fi-cm').remove();await rerender(true);campReqPoll(true)}catch(err){toast(esc(errMsg(err)),'err')}}),
-    actions:[{l:'Editar la campaña',fn:()=>{setTimeout(()=>campModal(d,camp,true,rerender),0)}},{l:'Listo',cls:'pri'}]});
 }
 // al admin y al team leader les avisa cuando alguien pide un cambio de campaña
 let reqSeen=+local.get('reqSeen',0)||0;
@@ -105,7 +96,6 @@ function setCurrent(id,name,src,info){ // el cliente que tenés abierto en el CR
 // en vivo: comentarios y campañas del cliente que tenés abierto
 function fichaLive(){if(!curCl)return;fichaCache.delete(curCl.id);dockSoon()}
 const ficFetch=()=>QN(sb.from('client_comments').select('id').limit(1)).then(r=>!!r);
-async function ficInit(){ficOk=await ficFetch()}
 
 /* ---------- cuando entra un new ---------- */
 function fichaNew(id){if(id)setCurrent(id,'','new')}
