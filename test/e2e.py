@@ -60,6 +60,13 @@ insert into public.snippets (team_id,user_id,shortcut,title,body,shared)
 select p.team_id, p.id, 'saludo', 'Saludo inicial', E'Buenas! Te habla {yo} de Novara Markets. ¿Tenés un minuto?{cursor}', true from public.profiles p where p.name = 'Matias Me';
 """
 
+async def snap(loc, path): # una captura de un pedazo que se puede redibujar justo (banking trae las guías después): reintenta
+    for i in range(4):
+        try:
+            await loc.screenshot(path=path); return
+        except Exception:
+            await asyncio.sleep(0.5)
+
 async def main():
     srv = subprocess.Popen(['node', 'server.mjs', str(PORT)], cwd=pathlib.Path(__file__).parent, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, 'VITALIS_FAKE_AT': FAKE_AT}); time.sleep(5)
     errs = []
@@ -70,7 +77,7 @@ async def main():
                 ctx = await b.new_context(viewport={'width': w, 'height': h}, color_scheme='dark' if dark else 'light')
                 await ctx.clock.set_system_time(FAKE_AT) # el mismo reloj que el servidor: los datos de ejemplo son de noviembre de 2026
                 await ctx.add_init_script("try{const d=new Date(),z=n=>String(n).padStart(2,'0');localStorage.setItem('vitalis.cierre',JSON.stringify(d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())))}catch(e){}")
-                await ctx.add_init_script("try{localStorage.setItem('vitalis.anSent',JSON.stringify('9999-12-31'))}catch(e){}") # el análisis de los lunes tampoco (se prueba a mano) # el cierre del día no se manda solo durante las pruebas (se prueba a mano)
+                await ctx.add_init_script("try{localStorage.setItem('vitalis.anSent',JSON.stringify('9999-12-31'));localStorage.setItem('vitalis.previa',JSON.stringify('9999-12-31'))}catch(e){}") # ni la previa # el análisis de los lunes tampoco (se prueba a mano) # el cierre del día no se manda solo durante las pruebas (se prueba a mano)
                 pg = await ctx.new_page()
                 pg.on('pageerror', lambda e: errs.append(tag + ' ' + str(e)))
                 pg.on('console', lambda m: errs.append(tag + ' console ' + m.text + ' @ ' + str((m.location or {}).get('url', ''))[:160]) if m.type == 'error' and 'realtime' not in m.text and 'WebSocket' not in m.text and '404' not in m.text and '409' not in m.text else None) # 409: el método repetido que la prueba intenta a propósito (la app avisa)
@@ -1074,14 +1081,14 @@ async def main():
             ok(await A.locator('#bkBody .bk-opt').count() == 2 and 'Transferencia con Kushki' in LowStr(' '.join(await A.locator('#bkBody .bk-opt summary').all_inner_texts())), 'con otro banco muestra lo digital: transferencia y tarjeta con Kushki')
             await A.click('#bkBody .bk-opt summary:has-text("Transferencia con")'); await A.wait_for_timeout(300)
             ok(await A.locator('#bkBody .bk-opt[open]').count() == 1 and 'Pide el RUT' in await A.inner_text('#bkBody .bk-opt[open] .bk-od'), 'la opción se despliega con la nota del método')
-            await A.locator('#bkBody .bk-paso').screenshot(path=OUT / 'b3_como_paga.png')
+            await snap(A.locator('#bkBody .bk-paso'), OUT / 'b3_como_paga.png')
             await A.click('#bkBody [data-bkp="Colombia"]'); await A.wait_for_timeout(300)
             ok(await A.locator('#bkBody .bk-opt').count() == 0 and await A.locator('#bkBody [data-bkw]').count() >= 2, 'al cambiar de país se vuelve a preguntar cómo paga')
             await A.click('#bkBody [data-bkw=banco]'); await A.wait_for_timeout(300)
             ok(await A.locator('#bkBody [data-bkb="n:Bancolombia"]').count() == 1 and await A.locator('#bkBody [data-bkb="n:Nequi"]').count() == 1 and await A.locator('#bkBody [data-bkb="n:Davivienda (ex Scotiabank)"]').count() == 1, 'Colombia: Bancolombia, Davivienda (ex Scotiabank), Nequi…')
             await A.click('#bkBody [data-bkb="n:Bancolombia"]'); await A.wait_for_timeout(300)
             ok(await A.locator('#bkBody .bk-opt').count() == 1 and 'Tarjeta con Kushki' in await A.inner_text('#bkBody .bk-opt summary') and await A.locator('#bkBody [data-bkarm="Bancolombia"]').count() == 1, 'Bancolombia sin armar: todo lo digital (en Colombia Kushki solo tiene tarjeta) y el admin ve "Armar Bancolombia"')
-            await A.locator('#bkBody .bk-paso').screenshot(path=OUT / 'b3c_que_banco.png')
+            await snap(A.locator('#bkBody .bk-paso'), OUT / 'b3c_que_banco.png')
             # Bancos: pasos y el orden de qué ofrecer con ese banco
             await A.evaluate("bkPais='Colombia';go('bkbancos')"); await A.wait_for_timeout(400)
             ok(await A.locator('#bkbBody .bk-sinarmar [data-name="Bancolombia"]').count() == 1, 'en Bancos, los de la lista del país que faltan armar')
@@ -1649,6 +1656,23 @@ async def main():
             await D.screenshot(path=OUT / 'an2_analisis_mesa.png', full_page=True)
             await D.click('#anBody .an-t tr.an-row:has-text("Elias")'); await D.wait_for_timeout(800)
             ok('dónde puede mejorar' in (await D.inner_text('#anBody')).lower(), 'y toca uno para ver su análisis completo')
+            # el coaching de la semana (2/12/2026): el team leader charla un punto con cada uno y anota lo que acordaron
+            await D.wait_for_timeout(800); await D.click('#anBody [data-coach]'); await D.wait_for_timeout(600)
+            ok(await D.locator('.co-op').count() >= 2, 'lo hablamos: elige el punto del análisis')
+            await D.fill('#coAc', 'llamar primero los news de Camp Caliente'); await D.click('.mbox .mf .pri'); await D.wait_for_timeout(1800)
+            r = sql("select kind, punto, acuerdo from public.coaching")
+            ok(len(r) == 1 and r[0]['kind'] in ('camp', 'pais') and r[0]['acuerdo'] == 'llamar primero los news de Camp Caliente', f'queda anotado ({r!r})')
+            ok(sql("select count(*)::int c from public.messages where body like 'lo que charlaste con Matias%'")[0]['c'] == 1, 'a Elias le llega por privado lo que acordaron')
+            await E.evaluate("coachC={};anWk='2026-11-23';V.analisis.render()"); await E.wait_for_timeout(1800)
+            ok('lo que acordaste con tu team leader' in (await E.inner_text('#anBody')).lower(), 'y lo ve en su análisis')
+            await D.evaluate("anWho='mesa';V.analisis.render()"); await D.wait_for_timeout(1500)
+            ok('1 de' in (await D.inner_text('#anBody .co-c')).lower(), 'en "toda la mesa": un punto por agente y cuántos charlados')
+            await D.screenshot(path=OUT / 'an3_coaching.png', full_page=True)
+            sql("""insert into public.sales (team_id,user_id,date,time,client_id,country,aff,camp,brand,reg,amount) select team_id,id,'2026-11-30','09:10','A9200','Chile','777','Camp Caliente','Novara Markets','2026-11-30 09:00',200 from public.profiles where name='Elias Me'""")
+            await D.evaluate("loadAll().then(()=>{anWk='2026-11-30';anWho='mesa';anCache={};coachC={};go('analisis')})"); await D.wait_for_timeout(4000)
+            ok('¿mejoró lo que charlaron?' in (await D.inner_text('#anBody')).lower() and 'mejoró' in (await D.inner_text('#anBody .an-t')).lower(), 'la semana siguiente dice si mejoró')
+            await D.screenshot(path=OUT / 'an4_mejoro.png', full_page=True)
+            await D.evaluate("anWk='2026-11-23';anWho='mesa';V.analisis.render()")
             await D.evaluate("touch();local.set('anSent','');anMonday()"); await D.wait_for_timeout(3500)
             r = sql("""select p.name, m.body from public.messages m join public.chats c on c.id=m.chat_id join public.chat_members cm on cm.chat_id=c.id join public.profiles p on p.id=cm.user_id where c.kind='dm' and not p.bot and (m.body like 'tu semana del%' or m.body like 'el análisis de la semana%')""")
             ok(any(x['name'] == 'Elias Me' and x['body'].startswith('tu semana del 23/11 al 29/11') for x in r) and any(x['name'] == 'Matias Me' and x['body'].startswith('el análisis de la semana') for x in r), f'el lunes, Vitalis le manda a cada agente el suyo y al team leader todos ({[x["name"] for x in r]})')
@@ -1656,7 +1680,8 @@ async def main():
             await D.evaluate("local.set('anSent','');anMonday()"); await D.wait_for_timeout(1500)
             ok(sql("select count(*)::int c from public.messages where body like 'tu semana del%'")[0]['c'] == len([x for x in r if x['body'].startswith('tu semana del')]), 'una sola vez por semana')
             sql("delete from public.messages where body like 'tu semana del%' or body like 'el análisis de la semana%' or body like '%· semana del %'"); sql("delete from public.week_reports")
-            sql("delete from public.sales where client_id like 'A900%'"); sql("delete from public.crm_clients where client_id like 'A900%' or client_id like 'A910%'")
+            sql("delete from public.sales where client_id like 'A900%' or client_id = 'A9200'"); sql("delete from public.crm_clients where client_id like 'A900%' or client_id like 'A910%'")
+            sql("delete from public.coaching"); sql("delete from public.messages where body like 'lo que charlaste%'")
             await D.evaluate("local.set('anSent','9999-12-31');go('home');loadAll().then(()=>refresh())"); await E.close(); await D.wait_for_timeout(1200)
 
             # el tráfico de un día (2/12/2026): la mesa → tráfico, para el team leader (arranca en ayer: el viernes 27/11)
@@ -1676,6 +1701,23 @@ async def main():
             await D.click('#iAyer [data-trgo]'); await D.wait_for_timeout(1500)
             ok(await D.evaluate("cur==='trafico'&&trDay==='2026-11-27'"), 'y el botón abre el tráfico de ese día')
             sql("delete from public.sales where client_id like 'T800%'"); sql("delete from public.crm_clients where client_id like 'T800%'")
+
+            # la previa (2/12/2026): apenas arranca el día, Vitalis la escribe en Toda la mesa; en home, la tarjeta (la opción B)
+            await D.evaluate("touch();previaLoad(true).then(()=>go('home'))"); await D.wait_for_timeout(1500)
+            ok(await D.is_visible('#iPrevia') and 'sale sola' in (await D.inner_text('#iPrevia')).lower() and await D.locator('#iPrevia [data-pv=ya]').count() == 1, 'el team leader ve en home que la previa sale sola (y "mandarla ya")')
+            await D.click('#iPrevia [data-pv=ya]'); await D.wait_for_timeout(3500)
+            r = sql("select m.body from public.messages m join public.chats c on c.id=m.chat_id where c.kind='team' and m.body like 'la previa%'")
+            ok(len(r) == 1 and 'el mes' in r[0]['body'] and 'hoy:' in r[0]['body'] and 'regla' not in r[0]['body'] and 'tema' not in r[0]['body'] and 'guía' not in r[0]['body'], f'Vitalis la escribe en Toda la mesa: lo de ayer, el mes y hoy, sin regla, tema ni guía ({(r[0]["body"] if r else "")[:400]!r})')
+            ok(sql("select (data->'mes'->>'n') is not null ok from public.previas")[0]['ok'], 'con los datos de la tarjeta')
+            await D.evaluate("previaCheck(true)"); await D.wait_for_timeout(1500)
+            ok(sql("select count(*)::int c from public.messages where body like 'la previa%'")[0]['c'] == 1, 'una sola por día')
+            pt = (await D.inner_text('#iPrevia')).lower()
+            ok(await D.locator('#iPrevia .pv-hero').count() == 1 and 'el mes' in pt and 'regla' not in pt and 'tema' not in pt, 'en home queda la de hoy: el mes como titular, sin regla ni tema')
+            await D.screenshot(path=OUT / 'pv1_previa.png')
+            await A.evaluate("previaLoad(true).then(()=>go('home'))"); await A.wait_for_timeout(1500)
+            ok(await A.locator('#iPrevia .pv-hero').count() == 1, 'los demás la ven en home')
+            sql("delete from public.messages where body like 'la previa%'"); sql("delete from public.previas")
+            await D.evaluate("local.set('previa','9999-12-31');pv={d:'',row:null,at:0,busy:null,ok:false}"); await A.evaluate("pv={d:'',row:null,at:0,busy:null,ok:false};go('home')")
             await D.evaluate("go('home');loadAll().then(()=>refresh())"); await A.evaluate("go('home')"); await D.wait_for_timeout(1000)
 
             # privacidad: Vitalis no se tapa solo; el candado de la barra lo cierra y pide el PIN (y recargar no lo destapa)

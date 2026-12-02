@@ -17,6 +17,7 @@ const anOk=w=>!!(anCache[w]&&anCache[w].ok);
 async function anLoad(w,force){
   if(!sb||!w)return;const c=anCache[w]||(anCache[w]={rows:[],rmo:[],at:0,busy:null,ok:false});if(c.busy)return c.busy;
   if(!force&&c.ok&&Date.now()-c.at<5*6e4)return;
+  c.tried=Date.now();
   c.busy=(async()=>{try{
     const to=addDays(w,6);
     const base=()=>sb.from('crm_clients').select('*').neq('brand',ARCH).gte('reg',w).lte('reg',to+' 23:59').order('client_id');
@@ -63,10 +64,12 @@ function anCalc(uid,w){
   const hM={};for(const f of F){const h=hr(f);if(h!=null)hM[h]=(hM[h]||0)+1}
   let hb=null;for(let h=0;h<23;h++){const s=(hM[h]||0)+(hM[h+1]||0);if(s&&(!hb||s>hb.n))hb={h,n:s}}
   const hMine=hb?mine.filter(f=>{const h=hr(f);return h===hb.h||h===hb.h+1}).length:0;
+  const cm=new Map(),cmo=k=>cm.get(k)||cm.set(k,{news:0,ftd:0}).get(k);for(const r of mineR)cmo(comboKey(r.aff,r.camp,r.country)).news++;for(const f of mine)cmo(comboKey(f.aff,f.camp,f.country)).ftd++;
+  const hrs=Array(24).fill(0);for(const f of mine){const h=hr(f);if(h!=null)hrs[h]++}
   const act=new Set([...F.filter(f=>agIds.has(f.uid)).map(f=>f.uid),...own.values(),...rr.filter(r=>agIds.has(r.user_id)).map(r=>r.user_id)]); // los que trabajaron esa semana
   const ftdAvg=act.size?F.filter(f=>agIds.has(f.uid)).length/act.size:0;
   return {uid,w,ftd:mine.length,prev,ftdAvg,C,CM,paises,camps,missed,S,SM,lates:lates.length,lateRate:mine.length?lates.length/mine.length:null,lateMesa:lateM.length?lateM.filter(isLate).length/lateM.length:null,lateAff,
-    rmo:{days:myD.length,n:avg(myD,'n'),talk:avg(myD,'talk_ms'),dead:avg(myD,'dead_ms'),ok:okD},rmoM:{n:avg(allD,'n'),talk:avg(allD,'talk_ms'),dead:avg(allD,'dead_ms')},hb,hMine,
+    cm,hrs,rmo:{days:myD.length,n:avg(myD,'n'),talk:avg(myD,'talk_ms'),dead:avg(myD,'dead_ms'),ok:okD},rmoM:{n:avg(allD,'n'),talk:avg(allD,'talk_ms'),dead:avg(allD,'dead_ms')},hb,hMine,
     empty:!mine.length&&!mineR.length&&!myD.length};
 }
 
@@ -107,10 +110,11 @@ function anWords(A,tu){
   return {good,weak:weak.map(x=>x.t),weakX:weak,todo,nm};
 }
 // el texto del mensaje (máximo 2000 caracteres, lo que entra en un mensaje del chat)
-function anText(A,tu){
+function anText(A,tu,co){ // co: lo del coaching de la semana anterior, ya en palabras (si hubo)
   const W=anWords(A,tu),v=(a,b)=>tu?a:b,L=[];
   L.push(tu?`tu semana del ${anLabel(A.w)}`:`${memberName(A.uid)} · semana del ${anLabel(A.w)}`);
   L.push('');
+  if(co){L.push(co);L.push('')}
   L.push(`${plural(A.ftd,'FTD')} (la semana anterior, ${A.prev}); la mesa promedió ${nf(A.ftdAvg,1)} por agente.${A.C.n?` CR ${anPct(A.C.rate)}: ${A.C.d} de ${A.C.n} news (la mesa, ${anPct(A.CM.rate)}).`:''}`);
   if(W.good.length){L.push('');L.push(v('lo que hiciste bien','lo que hizo bien'));for(const g of W.good.slice(0,3))L.push('• '+g)}
   if(W.weak.length){L.push('');L.push(v('dónde podés mejorar','dónde puede mejorar'));for(const g of W.weak.slice(0,4))L.push('• '+g)}
@@ -131,15 +135,105 @@ async function anMonday(){
   anBusy=true;
   try{
     await anLoad(lw,true);if(!anOk(lw))return;
+    const pw=addDays(lw,-7);await coachLoad(pw,true);if(((coachC[pw]||{}).rows||[]).length)await anLoad(pw); // ¿mejoró lo que charlaron la semana anterior?
+    const coTxt=(A,tu)=>{const c=coachOf(pw,A.uid);if(!c||!anOk(pw))return '';const b=anBetter(c,anCalc(A.uid,pw),A);
+      return `${tu?'lo que acordaste con tu team leader':'lo que charlaron'}: ${clip(c.acuerdo||c.punto,200)} → ${b.v==='up'?'mejoró':b.v==='same'?'sigue igual':'todavía no se ve'} (${b.t}).`};
     const items=[],tl=[];
-    for(const m of anAgents()){const A=anCalc(m.id,lw);if(A.empty)continue;items.push({uid:m.id,txt:anText(A,true)});tl.push({lead:true,txt:anText(A,false)})}
+    for(const m of anAgents()){const A=anCalc(m.id,lw);if(A.empty)continue;items.push({uid:m.id,txt:anText(A,true,coTxt(A,true))});tl.push({lead:true,txt:anText(A,false,coTxt(A,false))})}
     if(!items.length){local.set('anSent',lw);return}
-    const head=`el análisis de la semana del ${anLabel(lw)}, agente por agente: abajo va uno por cada uno (${items.length}). a cada agente ya le llegó el suyo. también lo ves en rendimiento → análisis.`;
+    const head=`el análisis de la semana del ${anLabel(lw)}, agente por agente: abajo va uno por cada uno (${items.length}). a cada agente ya le llegó el suyo. en rendimiento → análisis ("toda la mesa") está el coaching de la semana: un punto por agente para charlar 10 minutos; tocá "lo hablamos" y anotá lo que acordaron.`;
     const r=await Q(sb.rpc('week_send',{w:lw,items:[...items,{lead:true,txt:head},...tl]}));
     local.set('anSent',lw);if(r&&!r.dup)toast('Vitalis mandó el análisis de la semana a cada agente.','ok');
   }catch(e){}finally{anBusy=false}
 }
 setInterval(anMonday,6e4);
+
+/* ---------- el coaching de la semana (el dueño, 2/12/2026: "sumemos … el coaching para el teamleader") ----------
+   Del análisis de la semana, el team leader charla 10 minutos con cada agente un punto (el más flojo, o el que elija) y anota lo que
+   acordaron (coaching_set: la primera vez Vitalis se lo escribe al agente por privado). La semana siguiente, el análisis dice si
+   mejoró (anBetter: el mismo número, semana contra semana). La fila es de la semana analizada (el lunes). */
+let coachC={},coachOk=null; // semana → {rows, at, busy, ok}; coachOk: la tabla existe (sin la migración no se ofrece)
+async function coachLoad(w,force){
+  if(!sb||!w||coachOk===false)return;
+  const c=coachC[w]||(coachC[w]={rows:[],at:0,busy:null,ok:false});if(c.busy)return c.busy;
+  if(!force&&c.ok&&Date.now()-c.at<2*6e4)return;
+  c.tried=Date.now();
+  c.busy=(async()=>{try{Object.assign(c,{rows:await Q(sb.from('coaching').select('*').eq('week',w))||[],at:Date.now(),ok:true});coachOk=true}
+    catch(e){if(/coaching|does not exist|PGRST20|42P01/i.test(String(e&&(e.message||e.code)||e)))coachOk=false}finally{c.busy=null}})();
+  return c.busy;
+}
+const coachOf=(w,uid)=>((coachC[w]||{}).rows||[]).find(r=>r.user_id===uid)||null;
+// ¿mejoró? c = lo charlado sobre la semana A0; A1 = la semana siguiente. {v: 'up' · 'same' · null (no se puede ver todavía), t}
+function anBetter(c,A0,A1){
+  if(!A1||A1.empty)return {v:null,t:'sin datos de la semana todavía'};
+  const tr=(x1,x0,low,tol,txt)=>{if(x1==null||x0==null)return {v:null,t:txt};const up=low?x1<x0*(1-tol):x1>x0*(1+tol);return {v:up?'up':'same',t:txt}};
+  switch(c.kind){
+    case 'camp':{const a=A1.cm.get(c.k)||{news:0,ftd:0};return a.ftd?{v:'up',t:`${plural(a.ftd,'FTD')} de esa campaña`}:a.news>=2?{v:'same',t:`${a.news} news de esa campaña y ningún FTD`}:{v:null,t:'no le entraron news de esa campaña'}}
+    case 'pais':{const p0=A0.paises.find(p=>p.k===c.k),p1=A1.paises.find(p=>p.k===c.k);if(!p1||p1.n<3)return {v:null,t:`pocos news de ${c.k}`};const r0=p0?p0.rate:0;return tr(p1.rate,r0,false,.1,`${c.k}: ${anPct(p1.rate)} (${p1.d} de ${p1.n}); antes ${anPct(r0)}`)}
+    case 'speed':{const m1=A1.S.med,m0=A0.S.med;if(m1==null)return {v:null,t:'sin news gestionados todavía'};return {v:m1<=5||m0!=null&&m1<m0*.8?'up':'same',t:`al new en ${minTxt2(m1)}; antes ${minTxt2(m0)}`}}
+    case 'dead':return tr(A1.rmo.dead,A0.rmo.dead,true,.15,`tiempo muerto ${A1.rmo.dead==null?'—':minsTxt(A1.rmo.dead)} por día; antes ${A0.rmo.dead==null?'—':minsTxt(A0.rmo.dead)}`);
+    case 'calls':return A1.rmo.days&&A1.rmo.ok===A1.rmo.days?{v:'up',t:`cumplió el mínimo los ${A1.rmo.days} días`}:tr(A1.rmo.n,A0.rmo.n,false,.1,`${A1.rmo.n==null?'—':Math.round(A1.rmo.n)} llamadas por día; antes ${A0.rmo.n==null?'—':Math.round(A0.rmo.n)}`);
+    case 'lates':if(!A1.ftd)return {v:null,t:'sin FTDs todavía'};return tr(A1.lateRate,A0.lateRate,true,.15,`${anPct(A1.lateRate)} late; antes ${anPct(A0.lateRate)}`);
+    case 'hora':{const h=+c.k,n=(A1.hrs[h]||0)+(A1.hrs[h+1]||0);return n?{v:'up',t:`${plural(n,'FTD')} entre las ${h} y las ${h+2}`}:{v:A1.ftd?'same':null,t:`ninguno entre las ${h} y las ${h+2}`}}
+    case 'ftd':return A1.ftd?{v:'up',t:plural(A1.ftd,'FTD')}:{v:A1.C.n>=AN_MIN?'same':null,t:`ningún FTD${A1.C.n?`, con ${A1.C.n} news`:''}`};
+    default:return tr(A1.C.rate,A0.C.rate,false,.1,`CR ${anPct(A1.C.rate)}; antes ${anPct(A0.C.rate)}`);
+  }
+}
+const coachChip=b=>b.v==='up'?'<span class="chip ok">mejoró</span>':b.v==='same'?'<span class="chip hot">sigue igual</span>':'<span class="chip">todavía no se ve</span>';
+function coachModal(uid,w){
+  if(!isLeader()||!noRO())return;
+  if(!anOk(w))return toast('Esperá que cargue la semana.','warn');
+  const A=anCalc(uid,w),W=anWords(A,true),was=coachOf(w,uid);
+  const opts=W.weakX.slice(0,4).map(x=>({kind:x.kind||'otro',k:x.k==null?'':String(x.k),t:x.t,hacer:x.hacer}));
+  let sel=was?opts.findIndex(o=>o.kind===was.kind&&o.k===(was.k||'')):opts.length?0:-1;
+  const o0=sel>=0?opts[sel]:null;
+  modal({title:`coaching con ${esc(memberName(uid))}`,
+    body:`<p class="mp">un punto, 10 minutos. Lo que anoten le llega a ${esc(first(uid))} por privado, y la semana que viene se ve si mejoró.</p>
+      <div class="co-ops">${opts.map((o,i)=>`<label class="co-op"><input type="radio" name="coOp" value="${i}"${i===sel?' checked':''}><span>${esc(o.t)}</span></label>`).join('')}<label class="co-op"><input type="radio" name="coOp" value="-1"${sel===-1?' checked':''}><span>otra cosa</span></label></div>
+      <label class="fld"><span>¿de qué hablaron?</span><textarea id="coPunto" rows="2" maxlength="400">${esc(was?was.punto:o0?o0.t:'')}</textarea></label>
+      <label class="fld"><span>¿qué acordaron?</span><textarea id="coAc" rows="3" maxlength="600" placeholder="lo concreto para esta semana">${esc(was?was.acuerdo||'':o0?o0.hacer:'')}</textarea></label><div class="ebox" id="coE"></div>`,
+    actions:[...(was?[{l:'Borrar',cls:'l',fn:async()=>{await coachSave(w,uid,{kind:'otro',k:'',punto:'',acuerdo:''})}}]:[]),{l:'Cancelar'},
+      {l:was?'Guardar':'Lo hablamos',cls:'pri',fn:async api=>{
+        const i=+((api.box.querySelector('[name=coOp]:checked')||{}).value??-1),o=i>=0?opts[i]:null,punto=api.q('#coPunto').value.trim();
+        if(!punto){api.q('#coE').textContent='Escribí de qué hablaron.';return false}
+        return await coachSave(w,uid,{kind:o?o.kind:'otro',k:o?o.k:'',punto,acuerdo:api.q('#coAc').value.trim()})?undefined:false}}],
+    onOpen:api=>{let edited=false;api.q('#coAc').addEventListener('input',()=>{edited=true});
+      api.box.addEventListener('change',e=>{if(e.target.name!=='coOp')return;const o=opts[+e.target.value];api.q('#coPunto').value=o?o.t:'';if(!edited)api.q('#coAc').value=o?o.hacer:'';if(!o)api.q('#coPunto').focus()})}});
+}
+async function coachSave(w,uid,c){
+  try{const r=await Q(sb.rpc('coaching_set',{w,uid,kind:c.kind,k:c.k||null,punto:c.punto,acuerdo:c.acuerdo||null}));
+    await coachLoad(w,true);if(cur==='analisis')V.analisis.render();
+    toast(r&&r.deleted?'Coaching borrado.':r&&r.new?`Anotado: a ${esc(first(uid))} le llegó por privado.`:'Coaching guardado.','ok');return true}
+  catch(e){toast('No se pudo guardar el coaching.','err');return false}
+}
+// el team leader, en "Toda la mesa": un punto por agente y "lo hablamos"; abajo, si mejoró lo de la semana anterior
+function coachMesaHTML(w,rows){
+  if(coachOk===false||!isLeader()||w>=weekStart(todayS()))return ''; // se charla sobre una semana cerrada (la que viene por defecto: la pasada)
+  const done=rows.filter(({m})=>coachOf(w,m.id)).length;
+  const it=rows.map(({m,A})=>{const c=coachOf(w,m.id),W=anWords(A,false),wk=c&&W.weakX.find(x=>(x.kind||'otro')===c.kind&&String(x.k??'')===(c.k||'')),p=c?(wk?wk.t:c.punto):W.weak[0]||''; // al team leader, en tercera persona
+    return `<div class="mv-i ${c?'an-ok':''}"><div class="ic">${avatar(m.name)}</div><div><div class="tt"><span class="co-n">${esc(first(m.id))}</span> · ${p?esc(clip(p,150)):'<span class="d">nada flojo: a felicitar</span>'}</div>${c&&c.acuerdo?`<div class="ss">acordaron: ${esc(clip(c.acuerdo,160))}</div>`:''}</div>
+      <div class="ac"><button type="button" class="btn sm${c?'':' pri'}" data-coach="${esc(m.id)}">${c?'✓ hablado':'lo hablamos'}</button></div></div>`}).join('');
+  return `<section class="card co-c"><div class="card-h"><h3>coaching de la semana</h3><span class="p-sub">un punto por agente, 10 minutos · ${done} de ${rows.length} charlados</span></div><div class="mv">${it}</div></section>`;
+}
+function coachBetterHTML(w,uids){ // lo charlado sobre la semana anterior, contra esta
+  if(coachOk===false)return '';
+  const pw=addDays(w,-7),L=((coachC[pw]||{}).rows||[]).filter(c=>uids.includes(c.user_id));
+  if(!L.length||!anOk(pw))return '';
+  const it=L.map(c=>{const A0=anCalc(c.user_id,pw),b=anBetter(c,A0,anCalc(c.user_id,w)),wk=anWords(A0,false).weakX.find(x=>(x.kind||'otro')===c.kind&&String(x.k??'')===(c.k||''));
+    return `<tr><td><span class="eq-who">${avatar(memberName(c.user_id))}${esc(first(c.user_id))}</span></td><td class="an-w">${esc(clip(wk?wk.t:c.punto,120))}${c.acuerdo?`<div class="d">acordaron: ${esc(clip(c.acuerdo,120))}</div>`:''}</td><td>${coachChip(b)}<div class="d">${esc(b.t)}</div></td></tr>`}).join('');
+  return `<section class="card co-c"><div class="card-h"><h3>¿mejoró lo que charlaron?</h3><span class="p-sub">el coaching de la semana del ${esc(anLabel(pw))}, contra esta</span></div><div class="p-tablewrap"><table class="pt an-t"><thead><tr><th>Agente</th><th>Lo que charlaron</th><th>Esta semana</th></tr></thead><tbody>${it}</tbody></table></div></section>`;
+}
+// el agente (o el team leader mirando a uno): lo acordado sobre esta semana y si mejoró lo de la anterior
+function coachAgentHTML(A){
+  if(coachOk===false)return '';
+  const tu=A.uid===me,w=A.w,pw=addDays(w,-7),c=coachOf(w,A.uid),c0=coachOf(pw,A.uid),lead=isLeader()&&!tu;
+  if(!c&&!c0&&!lead)return '';
+  let h='';
+  if(c)h+=`<div class="mv-i an-ok"><div class="ic"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></div><div><div class="tt">${esc(c.punto)}</div>${c.acuerdo?`<div class="ss">${tu?'acordaste':'acordaron'}: <b>${esc(c.acuerdo)}</b></div>`:''}<div class="ss">con ${esc(first(c.done_by)||'el team leader')} · ${esc(dm(ymd(new Date(c.done_at))))}</div></div><div class="ac">${lead?`<button type="button" class="btn sm" data-coach="${esc(A.uid)}">editar</button>`:''}</div></div>`;
+  else if(lead)h+=`<div class="mv-i"><div class="ic"><svg class="ic" aria-hidden="true"><use href="#i-diana"/></svg></div><div><div class="tt">${esc(anWords(A,false).weak[0]||'nada flojo: a felicitar')}</div><div class="ss">todavía no lo charlaron</div></div><div class="ac"><button type="button" class="btn sm pri" data-coach="${esc(A.uid)}">lo hablamos</button></div></div>`;
+  if(c0&&anOk(pw)){const b=anBetter(c0,anCalc(A.uid,pw),A);h+=`<div class="mv-i ${b.v==='up'?'an-ok':b.v==='same'?'urg':''}"><div class="ic"><svg class="ic" aria-hidden="true"><use href="#i-${b.v==='up'?'check':b.v==='same'?'alerta':'info'}"/></svg></div><div><div class="tt">la semana anterior: ${esc(clip(c0.punto,140))}</div><div class="ss">${coachChip(b)} ${esc(b.t)}</div></div><div class="ac"></div></div>`}
+  return `<section class="card co-c"><div class="card-h"><h3>${tu?'lo que acordaste con tu team leader':'coaching'}</h3></div><div class="mv">${h}</div></section>`;
+}
 
 /* ---------- la página: rendimiento → análisis ---------- */
 function anList(items,ic,cls,empty){ // como las filas de home (.mv-i): ícono redondo y el texto
@@ -156,6 +250,7 @@ function anAgentHTML(A){
   const tP=paises.length?`<div class="p-tablewrap"><table class="pt"><thead><tr><th>País</th><th class="r">News</th><th class="r">FTDs</th><th class="r">CR</th><th class="r">La mesa</th><th>A quién le va mejor</th></tr></thead><tbody>${paises.map(p=>{const low=p.n>=AN_MIN&&p.mesa!=null&&p.rate<p.mesa*0.6,hi=p.n>=AN_MIN&&p.mesa!=null&&p.rate>=p.mesa*1.5&&p.d>=2;
     return `<tr><td>${typeof bandera==='function'?bandera(p.k):''} ${esc(p.k)}</td><td class="r">${p.n}</td><td class="r">${p.d}</td><td class="r"><b class="${low?'hot':hi?'ok':''}">${anPct(p.rate)}</b></td><td class="r">${anPct(p.mesa)}</td><td>${p.best?`${esc(first(p.best.uid))} <span class="d">${anPct(p.best.rate)}</span>`:'<span class="d">—</span>'}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="p-empty">Sin news del CRM esa semana.</div>';
   return `<div class="kpis">${K}</div>
+    ${coachAgentHTML(A)}
     <div class="an-grid">
       <section class="card"><div class="card-h"><h3>${tu?'lo que hiciste bien':'lo que hizo bien'}</h3></div>${anList(W.good,'check','an-ok','esta semana no hay algo que se destaque.')}</section>
       <section class="card"><div class="card-h"><h3>${tu?'dónde podés mejorar':'dónde puede mejorar'}</h3></div>${anList(W.weak,'alerta','urg','nada flojo esta semana.')}</section>
@@ -167,7 +262,7 @@ function anAgentHTML(A){
 function anMesaHTML(w){ // el team leader: la mesa, agente por agente
   const rows=anAgents().map(m=>({m,A:anCalc(m.id,w)})).filter(x=>!x.A.empty).sort((a,b)=>b.A.ftd-a.A.ftd||a.m.name.localeCompare(b.m.name));
   if(!rows.length)return '<section class="card"><div class="p-empty">Sin datos de esa semana.</div></section>';
-  return `<section class="card"><div class="card-h"><h3>la mesa, agente por agente</h3><span class="p-sub">tocá uno para ver su análisis completo</span></div><div class="p-tablewrap"><table class="pt an-t"><thead><tr><th>Agente</th><th class="r">FTDs</th><th class="r">CR</th><th class="r">Al new en</th><th class="r">Muerto</th><th>Lo más flojo</th></tr></thead><tbody>${rows.map(({m,A})=>{const W=anWords(A,false);
+  return coachMesaHTML(w,rows)+coachBetterHTML(w,rows.map(x=>x.m.id))+`<section class="card"><div class="card-h"><h3>la mesa, agente por agente</h3><span class="p-sub">tocá uno para ver su análisis completo</span></div><div class="p-tablewrap"><table class="pt an-t"><thead><tr><th>Agente</th><th class="r">FTDs</th><th class="r">CR</th><th class="r">Al new en</th><th class="r">Muerto</th><th>Lo más flojo</th></tr></thead><tbody>${rows.map(({m,A})=>{const W=anWords(A,false);
     return `<tr class="an-row" data-anwho="${esc(m.id)}"><td><span class="eq-who">${avatar(m.name)}<b>${esc(m.name)}</b></span></td><td class="r"><b>${A.ftd}</b> ${arrow(A.ftd,A.prev)}</td><td class="r">${anPct(A.C.rate)}</td><td class="r">${minTxt2(A.S.med)}</td><td class="r">${A.rmo.dead==null?'—':esc(minsTxt(A.rmo.dead))}</td><td class="an-w">${W.weak.length?esc(clip(W.weak[0],120)):'<span class="ok">nada flojo</span>'}</td></tr>`}).join('')}</tbody></table></div></section>`;
 }
 V.analisis={
@@ -175,6 +270,7 @@ V.analisis={
     $('#anWho').addEventListener('change',e=>{anWho=e.target.value;this.render()});
     $('#v-analisis').addEventListener('click',e=>{
       const b=e.target.closest('[data-anwk]');if(b){const d=+b.dataset.anwk,nw=addDays(anWk,7*d),lim=weekStart(todayS());if(nw<=lim&&nw>=addDays(lim,-7*5)){anWk=nw;this.render()}return}
+      const co=e.target.closest('[data-coach]');if(co){coachModal(co.dataset.coach,anWk);return}
       const r=e.target.closest('[data-anwho]');if(r){anWho=r.dataset.anwho;this.render();$('#main').scrollTop=0}
     });
   },
@@ -195,6 +291,13 @@ V.analisis={
     const who=anWho==='mesa'?null:(anWho||me);
     $('#anSub').textContent=who?`${who===me?'lo tuyo':memberName(who)} · ${cur_?'esta semana (todavía en curso)':'semana del '+anLabel(w)} · contra la mesa`:`agente por agente · ${cur_?'esta semana (todavía en curso)':'semana del '+anLabel(w)}`;
     if(!anOk(w)){$('#anBody').innerHTML='<section class="card"><div class="p-empty">Trayendo la semana…</div></section>';anLoad(w).then(()=>{if(cur==='analisis')this.render()});return}
+    { // el coaching de esta semana y de la anterior (para ver si mejoró), y la semana anterior entera si hubo coaching
+      const pw=addDays(w,-7),need=[];
+      const fresh=c=>c&&(c.ok||c.busy||Date.now()-(c.tried||0)<3e4); // lo que falló no se pide de nuevo enseguida
+      for(const x of [w,pw])if(coachOk!==false&&!fresh(coachC[x]))need.push(coachLoad(x));
+      if(((coachC[pw]||{}).rows||[]).length&&!fresh(anCache[pw]))need.push(anLoad(pw));
+      if(need.length)Promise.all(need).then(()=>{if(cur==='analisis'&&anWk===w)this.render()});
+    }
     $('#anBody').innerHTML=who?anAgentHTML(anCalc(who,w)):anMesaHTML(w);
   }
 };

@@ -200,7 +200,9 @@ let botAsk=0;
 function cheerEvent(m,c){
   if(Date.now()-m.t>10*6e4)return;
   const txt=clip(msgTxt(m.body),160); // lo de Vitalis (felicitar una venta, anunciar algo a la mesa) no es privado: se ve aunque el chat pida el PIN
-  toast(`<b>${esc(memberName(m.uid))}</b>: ${esc(txt)}`,'win',{ms:9000,key:'venta'+m._id,actions:chatViewing(c.id)?[]:[{l:'Abrir',fn:()=>go('chat',{chat:c.id})}]});
+  const pv=/^la previa/.test(m.body); // la previa del día (previa.js): aviso importante y la tarjeta de home se pone al día
+  if(pv&&typeof previaLoad==='function')previaLoad(true).then(()=>{if(cur==='home')previaCard()});
+  toast(pv?`<b>${esc(memberName(m.uid))}</b>: la previa de hoy ya está en Toda la mesa.`:`<b>${esc(memberName(m.uid))}</b>: ${esc(txt)}`,pv?'imp':'win',{ms:pv?15000:9000,key:'venta'+m._id,actions:chatViewing(c.id)?[]:[{l:'Abrir',fn:()=>go('chat',{chat:c.id})}]});
   if(Date.now()-chatSound>2500){chatSound=Date.now();pop()}
   if(pageAway())extSocial({k:'so:c:'+c.id,v:m._id,lvl:'info',title:'Vitalis en el chat',id:'Toda la mesa',kw:txt,meta:'',btns:[['open','Abrir chat',1],['close','Ok']]});
 }

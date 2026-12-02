@@ -1393,6 +1393,44 @@ ok(!!r.error, 'nadie llama directo a sales_mesa_guard (es de un trigger)');
   await db.query("delete from public.messages where body like 'agente %: hola'");
 }
 
+// ---------- la previa y el coaching (2/12/2026) ----------
+{
+  const X2 = (await db.query("select id from public.profiles where role = 'agent' and active and not bot and id <> $1 and team_id = (select team_id from public.profiles where id = $1) limit 1", [B])).rows[0].id;
+  r = await as(B, "select public.previa_send(current_date, 'la previa · hoy') j");
+  ok(!!r.error, 'un agente no manda la previa');
+  r = await as(M, "select public.previa_send(current_date, 'la previa · hoy') j");
+  ok(!r.error && !!r.rows[0].j.msg, `el team leader la manda ${r.error || ''}`);
+  r = await as(M, "select public.previa_send(current_date, 'la previa · otra') j");
+  ok(!r.error && r.rows[0].j.dup === true, 'una sola por día');
+  r = await as(B, "select m.body, p.bot from public.messages m join public.chats c on c.id = m.chat_id join public.profiles p on p.id = m.user_id where c.kind = 'team' and m.body like 'la previa%'");
+  ok(!r.error && r.rows.length === 1 && r.rows[0].bot, 'sale en Toda la mesa, de Vitalis');
+  r = await as(M, `select public.previa_send(current_date + 1, 'la previa · mañana', '{"mes":{"n":5,"T":90}}'::jsonb) j`);
+  r = await as(B, 'select date, body, data from public.previas order by date');
+  ok(!r.error && r.rows.length === 2 && /la previa/.test(r.rows[0].body) && r.rows[1].data && r.rows[1].data.mes.T === 90, 'la mesa la lee, con los datos de la tarjeta');
+  r = await as(X, 'select * from public.previas');
+  ok(!r.error && r.rows.length === 0, 'otra mesa no');
+  const W = "(date_trunc('week', current_date)::date - 7)";
+  r = await as(B, `select public.coaching_set(${W}, $1, 'speed', null, 'tardaste 9 min', 'pasarlo a Talking') j`, [B]);
+  ok(!!r.error, 'un agente no anota coaching');
+  r = await as(M, `select public.coaching_set(${W}, $1, 'speed', null, 'tardaste 9 min en gestionar el new', 'pasarlo a Talking apenas llega') j`, [B]);
+  ok(!r.error && r.rows[0].j.new === true, `el team leader anota el coaching ${r.error || ''}`);
+  r = await as(B, "select m.body from public.messages m join public.chats c on c.id = m.chat_id where c.kind = 'dm' and m.body like 'lo que charlaste con Matias%'");
+  ok(!r.error && r.rows.length === 1 && /pasarlo a Talking/.test(r.rows[0].body), 'al agente le llega por privado lo que acordaron');
+  r = await as(M, `select public.coaching_set(${W}, $1, 'speed', null, 'tardaste 9 min', 'otra cosa') j`, [B]);
+  ok(!r.error && r.rows[0].j.new === false && (await db.query("select count(*)::int c from public.messages where body like 'lo que charlaste con Matias%'")).rows[0].c === 1, 'editarlo no le vuelve a escribir');
+  r = await as(B, 'select user_id, acuerdo from public.coaching');
+  ok(!r.error && r.rows.length === 1 && r.rows[0].acuerdo === 'otra cosa', 'el agente ve el suyo');
+  r = await as(X2, 'select * from public.coaching');
+  ok(!r.error && r.rows.length === 0, 'otro agente no');
+  r = await as(M, `select public.coaching_set(${W}, $1, 'otro', null, 'x', null) j`, [M]);
+  ok(!!r.error, 'solo con agentes de la mesa');
+  r = await as(M, `select public.coaching_set(current_date + 7, $1, 'otro', null, 'x', null) j`, [B]);
+  ok(!!r.error, 'no una semana que no empezó');
+  r = await as(M, `select public.coaching_set(${W}, $1, 'speed', null, '', null) j`, [B]);
+  ok(!r.error && r.rows[0].j.deleted === true && (await db.query('select count(*)::int c from public.coaching')).rows[0].c === 0, 'sin punto se borra');
+  await db.query("delete from public.messages where body like 'la previa%' or body like 'lo que charlaste%'"); await db.query('delete from public.previas');
+}
+
 // ---------- baja ----------
 r = await as(A, 'update public.profiles set active = false where id = $1 returning active', [B]);
 ok(!r.error && r.rows[0].active === false, 'A da de baja a B');

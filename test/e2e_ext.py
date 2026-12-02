@@ -99,7 +99,7 @@ async def main():
             ctx = await p.chromium.launch_persistent_context(tempfile.mkdtemp(), executable_path='/usr/bin/google-chrome', headless=False,
                 viewport={'width': 1366, 'height': 860},
                 args=['--headless=new', f'--disable-extensions-except={EXT}', f'--load-extension={EXT}', '--disable-features=DisableLoadExtensionCommandLineSwitch'])
-            await ctx.add_init_script("try{localStorage.setItem('vitalis.anSent',JSON.stringify('9999-12-31'))}catch(e){}") # el análisis de los lunes no sale solo en las pruebas
+            await ctx.add_init_script("try{localStorage.setItem('vitalis.anSent',JSON.stringify('9999-12-31'));localStorage.setItem('vitalis.previa',JSON.stringify('9999-12-31'))}catch(e){}") # el análisis de los lunes no sale solo en las pruebas
             async def to_local(route, path):
                 req = route.request
                 r = await route.fetch(url=LOCAL + path, method=req.method, headers=req.headers, post_data=req.post_data_buffer)

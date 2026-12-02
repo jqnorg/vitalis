@@ -1834,3 +1834,29 @@ tr.an-miss td{background:color-mix(in srgb,var(--err) 6%,transparent)}
 .tr-hours .hi-h i u{position:absolute;left:0;right:0;bottom:0;background:var(--v-ok,#16a34a);border-radius:inherit;text-decoration:none}
 .tr-hours .tr-n{font-size:11px;font-weight:600;text-align:center;color:var(--fg);height:14px;font-variant-numeric:tabular-nums}
 .tr-h4{margin:18px 2px 0;font-size:13px;font-weight:600}.tr-h4 .d{font-weight:400}
+/* el coaching de la semana (2/12/2026) */
+.co-c .mv-i .ic .av{width:40px;height:40px}.co-c .mv-i .ic:has(.av){background:none}.co-n{font-weight:700}
+.co-c .mv-i .ss b{font-family:inherit;color:var(--fg)}
+.co-ops{display:flex;flex-direction:column;gap:6px;margin:4px 0 12px}
+.co-op{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:var(--raised);cursor:pointer;font-size:14px;line-height:1.4}
+.co-op input{margin-top:3px;accent-color:var(--pri)}.co-op:has(input:checked){background:color-mix(in srgb,var(--pri) 12%,var(--panel));outline:1.5px solid var(--pri)}
+.chip.ok{background:color-mix(in srgb,var(--v-ok,#16a34a) 15%,var(--panel));color:var(--v-ok,#16a34a)}.chip.hot{background:color-mix(in srgb,var(--err) 12%,var(--panel));color:var(--err)}
+.co-c .chip{cursor:default;display:inline-block;margin-right:6px}
+/* la previa (home, 2/12/2026) */
+.pv-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pv-top .p-sub{margin:0}
+.pv-b{margin-top:10px}.pv-b p{margin:0 0 7px;line-height:1.5;font-size:15px}.pv-b p:last-child{margin-bottom:0}
+/* la tarjeta (la opción B, la eligió el dueño el 2/12/2026) */
+.pv-avs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pv-av{display:inline-flex;align-items:center;gap:4px;background:var(--panel);border-radius:99px;padding:2px 9px 2px 2px;font-size:12.5px}.pv-av .av{width:24px;height:24px;font-size:10px}
+.pv-bar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--pri) 14%,transparent);overflow:hidden;margin-top:8px}.pv-bar i{display:block;height:100%;background:var(--pri);border-radius:99px}
+.pv-box .lb,.pv-hero .lb{font-size:12.5px;font-weight:600;color:var(--dim)}.pv-box .s,.pv-hero .s{font-size:12.5px;color:var(--dim);margin-top:4px}
+.pv-box .h-ic{margin:0;width:40px;height:40px}
+/* B: el titular del mes */
+.pv-hero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;margin-top:14px;background:var(--hero);color:var(--hero-ink);border-radius:22px;padding:20px 22px}
+.pv-hero .lb,.pv-hero .s{color:color-mix(in srgb,var(--hero-ink) 62%,transparent)}.pv-hero .big{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.pv-hero .pv-bar{background:color-mix(in srgb,var(--hero-ink) 16%,transparent)}.pv-hero .pv-bar i{background:#a78bfa}
+.pv-hero .pv-av{background:color-mix(in srgb,var(--hero-ink) 12%,transparent);color:var(--hero-ink)}
+.pv-box{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:14px 16px;border-radius:18px;background:var(--raised)}.pv-box .pv-x{font-size:16px;font-weight:700;line-height:1.35;margin-top:1px}
+.pv-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.pv-chip{display:inline-flex;align-items:center;gap:8px;background:var(--raised);border:0;border-radius:99px;padding:5px 14px 5px 5px;font:inherit;font-size:13.5px;font-weight:600;color:var(--fg)}
+.pv-chip .h-ic{margin:0;width:28px;height:28px}.pv-chip .h-ic svg.ic{width:15px;height:15px}
+@media(max-width:760px){.pv-hero{grid-template-columns:1fr}}
+.pv-c .pv-top{padding-right:30px}

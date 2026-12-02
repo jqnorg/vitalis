@@ -3070,3 +3070,95 @@ begin
 end $$;
 revoke all on function public.week_send(date, jsonb) from public, anon;
 grant execute on function public.week_send(date, jsonb) to authenticated;
+
+-- ============================================================================
+-- La previa (el dueño, 2/12/2026: "sumemos la previa… que se mande un mensaje apenas esté pronto"): al arrancar el día de trabajo,
+-- Vitalis escribe en "Toda la mesa" la previa (lo de ayer, la campaña caliente y el objetivo del mes).
+-- El texto (y los datos de la tarjeta de home) los arma la app (previa.js); acá se manda una sola vez por día y mesa.
+-- Sin regla, tema ni guía del día (los sacó el dueño al elegir la tarjeta). Re-ejecutable.
+create table if not exists public.previas (
+  team_id uuid not null references public.teams(id) on delete cascade,
+  date    date not null,
+  body    text,          -- lo que mandó Vitalis (null: todavía no salió)
+  msg_id  uuid references public.messages(id) on delete set null,
+  sent_by uuid references public.profiles(id) on delete set null,
+  sent_at timestamptz,
+  primary key (team_id, date)
+);
+alter table public.previas add column if not exists data jsonb; -- lo mismo en datos: la tarjeta de home se dibuja de acá
+alter table public.previas enable row level security;
+drop policy if exists previas_read on public.previas;
+create policy previas_read on public.previas for select to authenticated using (team_id = public.my_team() and coalesce(public.my_role(), '') <> 'director');
+drop function if exists public.previa_send(date, text);
+create or replace function public.previa_send(d date, txt text, data jsonb default null) returns json
+  language plpgsql security definer set search_path = public as $$
+declare t uuid := public.my_team(); p record; b uuid; c uuid; msg text; m uuid;
+begin
+  if coalesce(public.my_role(), '') not in ('admin', 'leader') then raise exception 'Solo el team leader o el administrador manda la previa'; end if;
+  if d is null or d > current_date + 1 or d < current_date - 1 then raise exception 'Fecha fuera de rango'; end if;
+  txt := left(btrim(coalesce(txt, '')), 1500);
+  if txt = '' then raise exception 'Vacío'; end if;
+  insert into public.previas (team_id, date) values (t, d) on conflict do nothing;
+  select * into p from public.previas where team_id = t and date = d for update;
+  if p.sent_at is not null then return json_build_object('ok', true, 'dup', true); end if;
+  msg := left(txt, 2000);
+  select id into c from public.chats where team_id = t and kind = 'team' order by created_at limit 1;
+  if c is null then raise exception 'La mesa no tiene chat'; end if;
+  b := public.vitalis_bot(t);
+  insert into public.messages (chat_id, user_id, body) values (c, b, msg) returning id into m;
+  if data is not null and (jsonb_typeof(data) <> 'object' or pg_column_size(data) > 16000) then data := null; end if;
+  update public.previas set body = msg, data = previa_send.data, msg_id = m, sent_by = auth.uid(), sent_at = now() where team_id = t and date = d;
+  return json_build_object('ok', true, 'msg', m);
+end $$;
+revoke all on function public.previa_send(date, text, jsonb) from public, anon;
+grant execute on function public.previa_send(date, text, jsonb) to authenticated;
+drop function if exists public.previa_tema(date, text); -- el tema del día se fue (2/12/2026)
+
+-- ============================================================================
+-- El coaching de la semana (el dueño, 2/12/2026: "sumemos … el coaching para el teamleader"): del análisis de la semana, el team
+-- leader charla 10 minutos con cada agente un punto y anota lo que acordaron; la semana siguiente el análisis dice si mejoró.
+-- Una fila por agente y semana analizada (el lunes). La lee el agente (la suya) y el team leader y los admins (todas).
+-- La primera vez, Vitalis le escribe al agente por privado lo que acordaron. Re-ejecutable.
+create table if not exists public.coaching (
+  team_id uuid not null references public.teams(id) on delete cascade,
+  week    date not null,  -- el lunes de la semana analizada
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  kind    text not null default 'otro', -- de qué punto del análisis: camp · pais · speed · dead · calls · lates · hora · ftd · otro
+  k       text,                          -- la campaña (comboKey), el país o la hora
+  punto   text not null check (length(punto) between 1 and 400),
+  acuerdo text check (acuerdo is null or length(acuerdo) <= 600),
+  done_by uuid references public.profiles(id) on delete set null,
+  done_at timestamptz not null default now(),
+  primary key (team_id, week, user_id)
+);
+alter table public.coaching enable row level security;
+drop policy if exists coaching_read on public.coaching;
+create policy coaching_read on public.coaching for select to authenticated
+  using (team_id = public.my_team() and (user_id = auth.uid() or coalesce(public.my_role(), '') in ('leader', 'admin')));
+create or replace function public.coaching_set(w date, uid uuid, kind text, k text, punto text, acuerdo text) returns json
+  language plpgsql security definer set search_path = public as $$
+declare t uuid := public.my_team(); had boolean; nm text; b uuid; pt text := left(btrim(coalesce(punto, '')), 400); ac text := nullif(left(btrim(coalesce(acuerdo, '')), 600), '');
+  kd text := coalesce(nullif(btrim(coalesce(kind, '')), ''), 'otro');
+begin
+  if coalesce(public.my_role(), '') not in ('admin', 'leader') then raise exception 'Solo el team leader o el administrador anota el coaching'; end if;
+  if w is null or extract(isodow from w) <> 1 or w > current_date or w < current_date - 70 then raise exception 'Semana fuera de rango'; end if;
+  if not exists (select 1 from public.profiles where id = uid and team_id = t and active and not bot and role = 'agent') then raise exception 'Solo con agentes de la mesa'; end if;
+  if kd not in ('camp', 'pais', 'speed', 'dead', 'calls', 'lates', 'hora', 'ftd', 'otro') then kd := 'otro'; end if;
+  if pt = '' then
+    delete from public.coaching c where c.team_id = t and c.week = w and c.user_id = uid;
+    return json_build_object('ok', true, 'deleted', true);
+  end if;
+  select exists (select 1 from public.coaching c where c.team_id = t and c.week = w and c.user_id = uid) into had;
+  insert into public.coaching as c (team_id, week, user_id, kind, k, punto, acuerdo, done_by, done_at)
+    values (t, w, uid, kd, left(nullif(btrim(coalesce(k, '')), ''), 200), pt, ac, auth.uid(), now())
+    on conflict (team_id, week, user_id) do update set kind = excluded.kind, k = excluded.k, punto = excluded.punto, acuerdo = excluded.acuerdo, done_by = excluded.done_by, done_at = now();
+  if not had then
+    select split_part(name, ' ', 1) into nm from public.profiles where id = auth.uid();
+    b := public.vitalis_bot(t);
+    perform public._vitalis_dm(t, b, uid, left('lo que charlaste con ' || coalesce(nm, 'tu team leader') || E':\n• ' || pt ||
+      case when ac is not null then E'\n\nlo que acordaron: ' || ac else '' end || E'\n\nla semana que viene vemos si mejoró, en rendimiento → análisis.', 2000));
+  end if;
+  return json_build_object('ok', true, 'new', not had);
+end $$;
+revoke all on function public.coaching_set(date, uuid, text, text, text, text) from public, anon;
+grant execute on function public.coaching_set(date, uuid, text, text, text, text) to authenticated;
