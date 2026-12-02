@@ -1796,3 +1796,14 @@ h2.hm-h .h-ic{width:36px;height:36px;background:color-mix(in srgb,var(--t) 13%,v
 .h-ic.t-b{--t:#3b7bf6}.h-ic.t-a{--t:#e08a0b}.h-ic.t-k{--t:#0ea5a0}.h-ic.t-r{--t:#e5488f}
 body.dark .h-ic.t-b{--t:#7aa7ff}body.dark .h-ic.t-a{--t:#f5b544}body.dark .h-ic.t-k{--t:#3fd3c9}body.dark .h-ic.t-r{--t:#f47fb3}
 .btn svg.b-ic{width:1.1em;height:1.1em;stroke-width:2;flex:none}
+/* GUÍAS DE BANKING (1/12/2026): un artículo del knowledgebase asociado a un banco o método de pago */
+.kb-guide{display:inline-flex;flex-wrap:wrap;gap:6px}
+.kb-gl{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:999px;padding:6px 13px 6px 10px;background:var(--pri-soft);color:var(--pri);font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-align:left}
+.kb-gl b{font-weight:800}.kb-gl svg.ic{width:16px;height:16px;flex:none}.kb-gl:hover{filter:brightness(.96)}
+.bk-guides{margin:8px 0 4px}.bk-od .bk-guides{margin:0 0 10px}
+.bk-hasg{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--pri);margin-left:8px}.bk-hasg svg.ic{width:14px;height:14px}
+.bk-mr b .bk-gi{margin-left:6px;width:24px;height:24px;color:var(--pri);vertical-align:middle}.bk-mr b .bk-gi svg.ic{width:15px;height:15px}
+.bk-bank2 .kb-guide{margin-left:6px}
+.kb-for{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 16px}.kb-for .chip{cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:0;font:inherit;font-size:13px;font-weight:600;background:var(--pri-soft);color:var(--pri)}.kb-for .chip svg.ic{width:15px;height:15px}
+.kb-bkl{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.kb-bkl .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}.kb-bkl .chip svg.ic{width:14px;height:14px}.kb-bkl .chip .ib{width:20px;height:20px;font-size:11px}
+.kb-bksug{display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow:auto;margin-top:6px}.kb-bksug .btn.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}

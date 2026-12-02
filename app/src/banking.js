@@ -176,9 +176,9 @@ function bkRecom(pais,way){
 const banksIn=pais=>bk.banks.filter(b=>!b.country||b.country===pais).sort((a,b)=>a.name.localeCompare(b.name));
 function bkOptHTML(o){
   const {p,m}=o,pf=procFails(p,o.pais),note=pf?(failsIn(p,o.pais)?p.status_note:(procParent(p)||{}).status_note):m.status_note,top=procParent(p)||p;
-  const otros=methodsOf(p.id).filter(y=>y.id!==m.id&&inPais(y,o.pais));
-  return `<details class="bk-opt${o.falla?' falla':''}" data-k="${esc(m.id)}"><summary>${bkIcon(top.id)}<span>${o.n?`<span class="bk-n">${o.n}</span>`:''}${ico({efectivo:'cash',transferencia:'bank2',tarjeta:'banking'}[m.kind]||'banking','bk-ki')}<b>${esc(m.name)}</b> con ${esc(procName(p))}</span><span class="grow"></span>${o.falla?`<span class="badge bad">Falla</span>`:'<span class="badge paid">Anda</span>'}</summary>
-    <div class="bk-od">${o.falla?`<p class="hot">⚠ ${esc(note||'Está fallando: no lo ofrezcas por ahora.')}</p>`:''}${m.note?`<div class="bk-mnote"><div class="bk-mnh"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><b>${esc(m.name)}</b></div><p>${esc(m.note)}</p></div>`:''}${p.notes?`<p class="bk-notes">${esc(p.notes)}</p>`:''}
+  const otros=methodsOf(p.id).filter(y=>y.id!==m.id&&inPais(y,o.pais)),gs=kbFor('metodo',m.name,o.pais);
+  return `<details class="bk-opt${o.falla?' falla':''}" data-k="${esc(m.id)}"><summary>${bkIcon(top.id)}<span>${o.n?`<span class="bk-n">${o.n}</span>`:''}${ico({efectivo:'cash',transferencia:'bank2',tarjeta:'banking'}[m.kind]||'banking','bk-ki')}<b>${esc(m.name)}</b> con ${esc(procName(p))}</span>${gs.length?`<span class="bk-hasg" title="Tiene guía en el knowledgebase">${ico('kb')}guía</span>`:''}<span class="grow"></span>${o.falla?`<span class="badge bad">Falla</span>`:'<span class="badge paid">Anda</span>'}</summary>
+    <div class="bk-od">${gs.length?`<p class="bk-guides">${kbGuideHTML(gs)}</p>`:''}${o.falla?`<p class="hot">⚠ ${esc(note||'Está fallando: no lo ofrezcas por ahora.')}</p>`:''}${m.note?`<div class="bk-mnote"><div class="bk-mnh"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><b>${esc(m.name)}</b></div><p>${esc(m.note)}</p></div>`:''}${p.notes?`<p class="bk-notes">${esc(p.notes)}</p>`:''}
       ${otros.length?`<p class="dim">${esc(procName(p))} también tiene: ${otros.map(y=>esc(y.name)).join(', ')}</p>`:''}${bkMini(top.id)}</div></details>`;
 }
 const comboTxt=x=>{const m=methOf(x.m);return m?m.name+' con '+procName(procOf(m.processor_id)):''};
@@ -203,7 +203,7 @@ V.banking={
     });
   },
   render(){
-    bkLoad();const body=$('#bkBody');if(!bkStatus(body))return;
+    bkLoad();kbNeed();const body=$('#bkBody');if(!bkStatus(body))return;
     if(bkWay==='efectivo')bkHow='efectivo';else if(bkWay){bkHow='banco';if(bkWay!=='otro')bkBank=bkWay;else if(!bkBank||!/^n:|^otro$/.test(bkBank))bkBank='otro'} // bkWay manda (lo ponen también otras secciones y las pruebas)
     const list=bkPais&&bkHow==='banco'?bkBankList(bkPais):[];
     if(/^n:/.test(bkBank)){const hit=list.find(x=>x.b&&x.name===bkBank.slice(2));if(hit){bkBank=hit.k;bkWay=hit.k}} // lo acaban de armar en Bancos
@@ -215,6 +215,7 @@ V.banking={
       ${bkSeg('1. País',PAISES.map(p=>[p,p,bandera(p)]),k=>k===bkPais,'data-bkp')}
       ${bkPais?bkSeg('2. ¿Cómo paga?',[['efectivo','En efectivo',ico('cash')],['banco','Desde su banco',ico('bank2')]],k=>k===bkHow,'data-bkw'):''}
       ${bkHow==='banco'?bkSeg('3. ¿Qué banco tiene?',[...list.map(x=>[x.k,x.name,BK_APP.has(bkN(x.name))?ico('phone'):'']),['otro','Otro banco',ico('quest')]],k=>k===bkBank,'data-bkb'):''}
+      ${pick?(g=>g.length?`<p class="bk-guides">${kbGuideHTML(g)}</p>`:'')(kbFor('banco',pick.name,bkPais)):''}
       ${pick&&!pick.b&&bkEd()?`<p class="p-sub bk-hint">Para ${esc(pick.name)} todavía no armaste qué ofrecer: se ve todo lo digital. <button type="button" class="btn sm" data-bkarm="${esc(pick.name)}">Armar ${esc(pick.name)}</button></p>`:''}
       ${bsel?`<details class="bk-bsteps" data-k="bsteps"><summary>Cómo pagar con ${esc(bsel.name)}</summary>${(bsel.steps||[]).length?`<ol class="bk-steps">${bsel.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:'<p class="dim">Sin pasos cargados.</p>'}${bsel.notes?`<p class="bk-notes">${esc(bsel.notes)}</p>`:''}</details>`:''}
       ${bkPais&&bkWay?`<div class="bk-opts"><span class="bk-sn">${nOf}. Ofrecele, en este orden${opts.some(o=>o.falla)?' <small class="dim">· lo que falla va último, sin número</small>':''}</span>${opts.length?opts.map(bkOptHTML).join(''):`<div class="p-empty" style="padding:8px 0">No hay ${bkWay==='efectivo'?'efectivo':'pago digital'} cargado para ${esc(bkPais)}.${bkEd()?' Cargalo en Procesadores.':''}</div>`}</div>`:bkPais?'':'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué ofrecerle.</p>'}</section>`;
@@ -225,8 +226,8 @@ V.banking={
 /* ---------- solapa 2: Procesadores (cajas que se arrastran) ---------- */
 const flag=c=>`<span class="bk-flag">${esc(c||'Todos')}</span>`;
 function mRow(m,ed){ // un renglón: nombre · tipo · país · anda/falla · ✎ ⚠
-  const f=mFails(m,'');
-  return `<div class="bk-mr${f?' falla':''}" data-drag="meth" data-id="${esc(m.id)}"${ed?' draggable="true"':''}>${ed?'<span class="bk-grip" aria-hidden="true">⋮⋮</span>':'<span></span>'}<b>${esc(m.name)}</b><span class="k">${esc(KINDS[m.kind]||'sin tipo')}</span>${flag(m.country)}<span class="st${m.status==='falla'?' f':''}">${m.status==='falla'?'falla':f?'falla (el procesador)':'anda'}</span>
+  const f=mFails(m,''),g=kbFor('metodo',m.name,m.country||'');
+  return `<div class="bk-mr${f?' falla':''}" data-drag="meth" data-id="${esc(m.id)}"${ed?' draggable="true"':''}>${ed?'<span class="bk-grip" aria-hidden="true">⋮⋮</span>':'<span></span>'}<b>${esc(m.name)}${g.length?`<button type="button" class="ib bk-gi" data-kbguide="${esc(g[0].id)}" title="Guía: ${esc(g[0].title)}" aria-label="Guía de ${esc(m.name)}">${ico('kb')}</button>`:''}</b><span class="k">${esc(KINDS[m.kind]||'sin tipo')}</span>${flag(m.country)}<span class="st${m.status==='falla'?' f':''}">${m.status==='falla'?'falla':f?'falla (el procesador)':'anda'}</span>
     ${m.note?`<button type="button" class="ib" data-bka="mnote" data-id="${esc(m.id)}" title="Ver la nota" aria-label="Ver la nota de ${esc(m.name)}"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></button>`:'<span></span>'}
     ${ed?`<span class="bk-mi2"><button type="button" class="ib" data-bka="medit" data-id="${esc(m.id)}" title="Editar" aria-label="Editar ${esc(m.name)}">✎</button><button type="button" class="ib${m.status==='falla'?' on':''}" data-bka="${m.status==='falla'?'mvuelve':'mfalla'}" data-id="${esc(m.id)}" title="${m.status==='falla'?'Volvió a andar':'Reportar falla'}" aria-label="${m.status==='falla'?'Volvió a andar':'Reportar falla de'} ${esc(m.name)}">⚠</button></span>`:'<span></span>'}</div>`;
 }
@@ -268,7 +269,7 @@ V.bkprocs={
   render(){bkLoad();bkpDraw()},
 };
 function bkpDraw(){
-  const body=$('#bkpBody');if(!bkStatus(body))return;
+  kbNeed();const body=$('#bkpBody');if(!bkStatus(body))return;
   const ed=bkEd(),q=norm(bkQ).trim(),hit=t=>!q||norm(t).includes(q);
   const tops=bk.procs.filter(p=>!p.parent_id&&p.active!==false).sort(bySort)
     .filter(p=>famOf(p).some(r=>hit(procName(r))||methodsOf(r.id).some(m=>inPais(m,bkPais)&&hit(m.name))))
@@ -322,9 +323,9 @@ V.bkbancos={
   render(){bkLoad();bkbDraw()},
 };
 function bkbDraw(){
-  const body=$('#bkbBody');if(!bkStatus(body))return;
+  kbNeed();const body=$('#bkbBody');if(!bkStatus(body))return;
   const ed=bkEd(),banks=bk.banks.filter(b=>!bkPais||!b.country||b.country===bkPais).sort((a,b)=>(a.country||'').localeCompare(b.country||'')||a.name.localeCompare(b.name));
-  const bRow=b=>`<section class="card bk-bank2${bkOrdB===b.id?' open':''}"><div class="bk-bh"><h4>${esc(b.name)}</h4>${flag(b.country)}<div class="bk-chips">${bankChips(b)}</div><span class="grow"></span>
+  const bRow=b=>`<section class="card bk-bank2${bkOrdB===b.id?' open':''}"><div class="bk-bh"><h4>${esc(b.name)}</h4>${flag(b.country)}<div class="bk-chips">${bankChips(b)}</div>${kbGuideHTML(kbFor('banco',b.name,b.country||''))}<span class="grow"></span>
       <button type="button" class="btn sm" data-bka="bank" data-id="${esc(b.id)}">Ver pasos</button>${ed?`<button type="button" class="btn sm${bkOrdB===b.id?' on':''}" data-bka="orden" data-id="${esc(b.id)}">${bkOrdB===b.id?'Cerrar el orden':'Ordenar'}</button><button type="button" class="btn sm" data-bka="bankEd" data-id="${esc(b.id)}">Editar</button>`:''}</div>
     ${ed&&bkOrdB===b.id?bkOrdHTML(b):''}</section>`;
   body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${bandera(p)}${esc(p)}</button>`).join('')}</div><span class="grow"></span>

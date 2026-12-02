@@ -20,11 +20,14 @@ const kbText=html=>{const t=document.createElement('template');t.innerHTML=html|
 const kbMins=a=>Math.max(1,Math.round(kbText(a.body).split(/\s+/).filter(Boolean).length/180));
 const kbIcon=k=>`<svg class="ic" aria-hidden="true"><use href="#c-${KB_ICONS.includes(k)?k:'book'}"/></svg>`;
 
+const KB_COLS='id,team_id,global,category_id,title,summary,body,published,ruta,sort,created_by,created_at,updated_by,updated_at';
+const kbArtsFetch=()=>Q(sb.from('kb_articles').select(KB_COLS+',bk').order('sort').order('title')).then(r=>{kbBkOk=true;return r})
+  .catch(e=>{if(/\bbk\b|42703|column/i.test(String(e&&(e.code+' '+e.message))))return Q(sb.from('kb_articles').select(KB_COLS).order('sort').order('title')).then(r=>{kbBkOk=false;return r});throw e}); // sin la migración de las guías de banking, igual anda
 async function kbFetch(){
   const ed=kbEd();
   const [cats,arts,reads,votes,tr,st]=await Promise.all([
     Q(sb.from('kb_categories').select('*').order('sort').order('name')),
-    Q(sb.from('kb_articles').select('id,team_id,global,category_id,title,summary,body,published,ruta,sort,created_by,created_at,updated_by,updated_at').order('sort').order('title')),
+    kbArtsFetch(),
     Q(sb.from('kb_reads').select('article_id').eq('user_id',me)),
     Q(sb.from('kb_votes').select('article_id,ok').eq('user_id',me)),
     ed?Q(sb.from('kb_reads').select('article_id,user_id,read_at')):[],
@@ -135,6 +138,7 @@ V.kb={
       const dt=e.target.closest('[data-kbdot]');if(dt){kbCarMove(dt.closest('.kb-car').dataset.car,+dt.dataset.kbdot,true);return}
       const z=e.target.closest('[data-kbzoom]');if(z){kbLightbox(z.dataset.kbzoom);return}
       const q=e.target.closest('[data-kbq]');if(q){const box=q.closest('[data-quiz]');kbCar['q'+box.dataset.quiz]=+q.dataset.kbq;this.render({});return}
+      const bl=e.target.closest('[data-kbbk]');if(bl){const ar=kbArt(bl.dataset.id),l=ar&&(ar.bk||[])[+bl.dataset.kbbk];if(l)kbBkGo(l);return}
       const toc=e.target.closest('[data-kbtoc]');if(toc){const h=document.getElementById(toc.dataset.kbtoc);if(h)h.scrollIntoView({behavior:'smooth',block:'start'});return}
       const a=e.target.closest('[data-kba]');if(!a)return;const act=a.dataset.kba,id=a.dataset.id;
       if(act==='new')return kbEditOpen(null,kbCat||null);
@@ -178,7 +182,7 @@ function kbCatHTML(c){
 }
 function kbSearchHTML(){
   const q=norm(kbQ).trim();if(!q)return '<p class="dim">Escribí para buscar.</p>';
-  const hits=kb.arts.filter(a=>kbVisible(a)&&norm(a.title+' '+(a.summary||'')+' '+kbText(a.body)).includes(q));
+  const hits=kb.arts.filter(a=>kbVisible(a)&&norm(a.title+' '+(a.summary||'')+' '+(a.bk||[]).map(l=>l.n).join(' ')+' '+kbText(a.body)).includes(q));
   const snip=a=>{const t=kbText(a.body),i=norm(t).indexOf(q);if(i<0)return a.summary||'';const s=Math.max(0,i-60);return (s?'…':'')+t.slice(s,i+100)+'…'};
   return `<h3 class="kb-rh">${plural(hits.length,'resultado')} para «${esc(kbQ)}»</h3><div class="kb-list">${hits.map(a=>`<button type="button" class="kb-row" data-kbgo="art" data-id="${esc(a.id)}"><span class="grow"><b>${esc(a.title)}</b><small class="dim">${esc(snip(a))}</small></span>${a.category_id&&kbCatOf(a.category_id)?`<span class="kb-tp">${esc(kbCatOf(a.category_id).name)}</span>`:''}</button>`).join('')||'<div class="p-empty">Nada con esas palabras.</div>'}</div>`;
 }
@@ -190,6 +194,7 @@ function kbArtHTML(a){
     <article class="kb-art card"><div class="kb-topb"><button type="button" class="btn sm" data-kbgo="${c?'cat':'home'}" data-id="${esc(c?c.id:'')}">‹ Volver</button>${kbCrumbs(c?[[c.name,'cat',c.id],[a.title]]:[[a.title]])}</div>
       <h1 class="kb-h">${esc(a.title)}</h1>${a.summary?`<p class="kb-sum">${esc(a.summary)}</p>`:''}
       <div class="kb-meta">${who?`<span class="who-cell">${avatar(memberName(who))}${esc(memberName(who))}</span>`:''}<span class="dim">${kbMins(a)} min de lectura · actualizado ${esc(rel(new Date(a.updated_at)))}</span>${a.ruta!=null?`<span class="badge">Paso ${a.ruta} de tus primeros días</span>`:''}${a.published?'':'<span class="badge">Borrador</span>'}${a.global?'<span class="badge">Todas las mesas</span>':''}<span class="grow"></span>${ed?`<button type="button" class="btn sm" data-kba="edit" data-id="${esc(a.id)}">Editar</button>`:''}</div>
+      ${(a.bk||[]).length?`<div class="kb-for"><span class="dim">sirve para</span>${a.bk.map((l,i)=>`<button type="button" class="chip" data-kbbk="${i}" data-id="${esc(a.id)}" title="Ver en banking">${kbBkIc(l)}${esc(l.n)}${l.c?' · '+esc(l.c):''}</button>`).join('')}</div>`:''}
       <div class="kb-body">${html||'<p class="dim">Este artículo todavía no tiene contenido.</p>'}</div>
       <div class="kb-foot"><div class="kb-fb"><span>¿Te sirvió?</span><button type="button" class="btn sm${v===true?' on':''}" data-kba="vote" data-ok="1" data-id="${esc(a.id)}">Sí</button><button type="button" class="btn sm${v===false?' on':''}" data-kba="vote" data-ok="0" data-id="${esc(a.id)}">No me quedó claro</button></div>
         <div class="kb-fb">${read?'<span class="badge paid">Leído ✓</span>':`<button type="button" class="btn sm pri" data-kba="read" data-id="${esc(a.id)}">Lo leí</button>`}${next?`<button type="button" class="btn sm" data-kbgo="art" data-id="${esc(next.id)}">Siguiente: ${esc(next.title)} ›</button>`:''}</div></div>
@@ -227,7 +232,8 @@ function kbCatModal(c){
 let kbE=null; // {a, id, createdDraft, saved, dirty}
 function kbEditOpen(a,catId){
   if(!kbEd())return;
-  kbE={a:a?{...a}:{title:'',summary:'',body:'',category_id:catId||null,published:false,ruta:null,global:false},id:a?a.id:null,createdDraft:false,saved:false,dirty:false};
+  kbE={a:a?{...a,bk:[...(a.bk||[])]}:{title:'',summary:'',body:'',category_id:catId||null,published:false,ruta:null,global:false,bk:[]},id:a?a.id:null,createdDraft:false,saved:false,dirty:false};
+  if(kbBkOk)bkLoad(); // los nombres de banking para asociar
   kbMode='edit';if(cur!=='kb')go('kb');else V.kb.render({});$('#main').scrollTop=0;
 }
 const KB_TB=[['h2','Título','T'],['h3','Subtítulo','t'],['bold','Negrita','<b>B</b>'],['italic','Cursiva','<i>I</i>'],['underline','Subrayado','<u>U</u>'],['ul','Lista','•'],['ol','Lista numerada','1.'],['link','Link','Link'],['av','Aviso','Aviso']];
@@ -246,6 +252,7 @@ function kbEditHTML(){
       <label class="fld"><span>Estado</span><select id="kbEdP"><option value="1"${a.published?' selected':''}>Publicado</option><option value="0"${a.published?'':' selected'}>Borrador (solo lo ven los que escriben)</option></select></label>
       <label class="fld"><span>Paso de "Tus primeros días" <small class="dim">(vacío: no está en la ruta)</small></span><input type="number" id="kbEdR" min="1" max="99" value="${a.ruta||''}" placeholder="—"></label>
       ${isAdmin()?`<label class="chk"><input type="checkbox" id="kbEdG"${a.global?' checked':''}>Para todas las mesas</label>`:''}
+      ${kbBkOk?`<div class="fld kb-bkf"><span>Guía de banking <small class="dim">(sale en banking junto a ese banco o método de pago)</small></span><div class="kb-bkl" id="kbEdBk">${kbBkChipsEd()}</div><button type="button" class="btn sm" data-kbed="bkadd">Asociar banco o método</button></div>`:''}
       <div class="ebox" id="kbEdE"></div>
       <div class="kb-edacts"><button type="button" class="btn pri" data-kbed="save">Guardar</button><button type="button" class="btn" data-kbed="cancel">Cancelar</button>${kbE.id?`<button type="button" class="btn danger" data-kbed="del">Borrar</button>`:''}</div>
       <p class="note">Pegá capturas con Ctrl+V donde quieras. "Paso a paso" arma una galería con un paso por captura. Un link de YouTube o Loom pegado solo queda como video.</p></aside></div>`;
@@ -320,6 +327,8 @@ function kbEditWire(){
     const act=e.target.closest('[data-kbed]');if(!act)return;
     if(act.dataset.kbed==='cancel'){if(kbE.dirty&&!await confirmar('Salir sin guardar','¿Salís sin guardar los cambios?','Salir',true))return;await kbEditClose();return}
     if(act.dataset.kbed==='del'){const a=kbArt(kbE.id);if(!a)return;if(!await confirmar('Borrar artículo',`¿Borrar <b>${esc(a.title)}</b> con sus capturas?`,'borrar',true))return;try{await Q(sb.from('kb_articles').delete().eq('id',a.id));kbE=null;kbMode='home';await kbLoad(true);toast('Artículo borrado.')}catch(err){toast(esc(errMsg(err)),'err')}return}
+    if(act.dataset.kbed==='bkadd')return kbBkModal();
+    if(act.dataset.kbed==='bkdel'){kbE.a.bk.splice(+act.dataset.i,1);kbE.dirty=true;$('#kbEdBk').innerHTML=kbBkChipsEd();return}
     if(act.dataset.kbed==='save')await kbEditSave();
   });
   root.addEventListener('change',async e=>{
@@ -340,6 +349,7 @@ function kbEditSerialize(){
 async function kbEditSave(){
   const title=$('#kbEdT').value.trim();if(!title){$('#kbEdE').textContent='Poné el título.';return}
   const row={title:title.slice(0,120),summary:$('#kbEdS').value.trim().slice(0,300)||null,body:kbEditSerialize(),category_id:$('#kbEdC').value||null,published:$('#kbEdP').value==='1',ruta:+$('#kbEdR').value||null,global:!!($('#kbEdG')&&$('#kbEdG').checked),updated_by:me,updated_at:new Date().toISOString()};
+  if(kbBkOk)row.bk=(kbE.a.bk||[]).slice(0,30);
   try{if(kbE.id)await Q(sb.from('kb_articles').update(row).eq('id',kbE.id));else{const r=await Q(sb.from('kb_articles').insert(row).select('id'));kbE.id=r[0].id}
     const id=kbE.id;kbE=null;kbMode='art';await kbLoad(true);kbGo('art',id);toast(row.published?`<b>${esc(title)}</b> publicado.`:`<b>${esc(title)}</b> guardado como borrador.`)}
   catch(e){toast(esc(errMsg(e)),'err')}
@@ -347,4 +357,49 @@ async function kbEditSave(){
 async function kbEditClose(){ // cancelar: si se creó el borrador solo para subir capturas y no se guardó, se borra
   if(kbE&&kbE.createdDraft){try{await Q(sb.from('kb_articles').delete().eq('id',kbE.id))}catch(e){}}
   const back=kbE&&kbE.a&&kbE.a.id?['art',kbE.a.id]:kbCat?['cat',kbCat]:['home'];kbE=null;kbMode=back[0];await kbLoad(true);kbGo(...back);
+}
+
+/* ---------- guías de banking (el dueño, 1/12/2026: "necesito poder asociar un banco o método de pago a un artículo del knowledgebase") ----------
+   kb_articles.bk = [{t:'banco'|'metodo', n: nombre, c: país ('' = todos)}], por nombre: así sirve para un banco de la lista que todavía no se armó
+   y para el mismo método en cualquier procesador ("Nequi" de PayPros o de Kushki). En banking, el banco elegido y cada opción muestran
+   "guía: …" (kbGuideHTML); en el artículo, "sirve para …" lleva a banking (kbBkGo). Se asocia desde la ficha del editor (kbBkModal). */
+let kbBkOk=false; // la columna kb_articles.bk existe (sin la migración no se ofrece asociar)
+const kbBkKey=(t,n)=>t==='banco'?bkN(n):norm(n||'').trim();
+const kbBkIc=l=>ico(l.t==='banco'?'bank2':'cash');
+function kbFor(t,n,c){ // los artículos asociados a ese banco o método (en ese país; un artículo sin país vale para todos)
+  if(!kb.ok||!n)return [];const k=kbBkKey(t,n);
+  return kb.arts.filter(a=>kbVisible(a)&&(a.bk||[]).some(l=>l&&l.t===t&&kbBkKey(t,l.n)===k&&(!l.c||!c||l.c===c)));
+}
+const kbGuideHTML=list=>list.length?`<span class="kb-guide">${list.map(a=>`<button type="button" class="kb-gl" data-kbguide="${esc(a.id)}">${ico('kb')}<span>guía: <b>${esc(a.title)}</b></span></button>`).join('')}</span>`:'';
+function kbNeed(){ // banking usa las guías: las trae si hace falta y redibuja cuando llegan
+  if(!ready||!me)return;const was=kb.at;kbLoad().then(()=>{if(kb.at!==was&&BK_VIEWS.includes(cur))V[cur].render({})}).catch(()=>{});
+}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-kbguide]');if(!g)return;e.preventDefault();e.stopPropagation();kbGo('art',g.dataset.kbguide)},true); // antes que el <summary> o el arrastre
+function kbBkGo(l){ // de "sirve para …" a banking, con el país y el banco elegidos
+  if(l.c){bkPais=l.c;bkTipo='';bkHow='';bkBank='';bkWay='';
+    if(l.t==='banco'){const x=bkBankList(l.c).find(y=>bkN(y.name)===bkN(l.n));bkHow='banco';if(x){bkBank=x.k;bkWay=x.b?x.k:'otro'}else{bkBank='otro';bkWay='otro'}}}
+  if(cur==='banking')V.banking.render({});else go('banking');
+}
+const kbBkChipsEd=()=>{const L=kbE&&kbE.a.bk||[];return L.length?L.map((l,i)=>`<span class="chip">${kbBkIc(l)}${esc(l.n)}${l.c?' · '+esc(l.c):' · todos los países'}<button type="button" class="ib" data-kbed="bkdel" data-i="${i}" title="Sacar" aria-label="Sacar ${esc(l.n)}">✕</button></span>`).join(''):'<span class="dim">Ninguno.</span>'};
+function kbBkNames(t,c){ // lo que hay en banking para elegir: los bancos de la lista del país (y los armados) o los métodos cargados
+  const S=new Map(),add=n=>{n=String(n||'').trim();if(n&&!S.has(kbBkKey(t,n)))S.set(kbBkKey(t,n),n)};
+  if(t==='banco')for(const p of (c?[c]:PAISES))for(const x of bkBankList(p))add(x.name);
+  else for(const m of bk.methods)if(!c||!m.country||m.country===c)add(m.name);
+  return [...S.values()].sort((a,b)=>a.localeCompare(b));
+}
+function kbBkModal(){
+  if(!kbE)return;let t='banco',c=bkPais||'';
+  const sugg=()=>{const L=kbBkNames(t,c);return L.length?L.slice(0,40).map(n=>`<button type="button" class="btn sm" data-kbbn="${esc(n)}">${esc(n)}</button>`).join(''):`<span class="dim">${t==='banco'?'No hay bancos de ese país en banking.':'No hay métodos cargados en Procesadores'+(c?' para '+esc(c):'')+'.'}</span>`};
+  modal({title:'Asociar a banking',body:`<div class="fld"><span>¿Qué es?</span>${segPick('t',[['banco','Un banco'],['metodo','Un método de pago']],t)}</div>
+    <div class="fld"><span>País</span>${segPick('c',[['','Todos'],...PAISES.map(p=>[p,p])],c)}</div>
+    <label class="fld"><span id="kbBnL">Banco</span><input id="kbBn" maxlength="80" placeholder="Elegilo abajo o escribilo" autocomplete="off"></label>
+    <div class="kb-bksug" id="kbBs">${sugg()}</div><div class="ebox" id="kbBe"></div>`,
+    onOpen:api=>{pickWire(api);api.box.addEventListener('click',e=>{
+      const pk=e.target.closest('[data-pick]');if(pk){setTimeout(()=>{t=pickVal(api,'t')||'banco';c=pickVal(api,'c');api.q('#kbBnL').textContent=t==='banco'?'Banco':'Método de pago';api.q('#kbBs').innerHTML=sugg()},0);return}
+      const bn=e.target.closest('[data-kbbn]');if(bn){api.q('#kbBn').value=bn.dataset.kbbn;api.q('#kbBs').querySelectorAll('[data-kbbn]').forEach(x=>x.classList.toggle('on',x===bn))}})},
+    actions:[{l:'Cancelar'},{l:'Asociar',cls:'pri',fn:api=>{
+      const n=api.q('#kbBn').value.trim().slice(0,80);if(!n){api.q('#kbBe').textContent=t==='banco'?'Elegí el banco.':'Elegí el método de pago.';return false}
+      const L=kbE.a.bk||(kbE.a.bk=[]);if(L.some(l=>l.t===t&&kbBkKey(t,l.n)===kbBkKey(t,n)&&(l.c||'')===c)){api.q('#kbBe').textContent='Ya está asociado.';return false}
+      if(L.length>=30){api.q('#kbBe').textContent='Como mucho 30.';return false}
+      L.push({t,n,c});kbE.dirty=true;const el=$('#kbEdBk');if(el)el.innerHTML=kbBkChipsEd();toast(`Asociado: <b>${esc(n)}</b>${c?' · '+esc(c):''}. Guardá el artículo.`,'ok')}}]});
 }

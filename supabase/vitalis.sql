@@ -2991,3 +2991,11 @@ begin
 end $$;
 revoke all on function public.legal_set(text, jsonb) from public, anon;
 grant execute on function public.legal_set(text, jsonb) to authenticated;
+
+-- ============================================================================
+-- Knowledgebase ↔ banking (el dueño, 1/12/2026: "necesito poder asociar un banco o método de pago a un artículo del knowledgebase").
+-- kb_articles.bk = [{t: 'banco'|'metodo', n: nombre, c: país ('' = todos)}], por nombre (sirve para un banco de la lista sin armar y para el
+-- mismo método en cualquier procesador). Lo escriben los mismos que escriben guías (kb_art_write). Re-ejecutable.
+alter table public.kb_articles add column if not exists bk jsonb not null default '[]'::jsonb;
+alter table public.kb_articles drop constraint if exists kb_articles_bk_check;
+alter table public.kb_articles add constraint kb_articles_bk_check check (jsonb_typeof(bk) = 'array' and jsonb_array_length(bk) <= 30 and length(bk::text) <= 8000);
