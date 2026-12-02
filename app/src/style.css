@@ -1824,3 +1824,13 @@ body.dark .h-ic.t-b{--t:#7aa7ff}body.dark .h-ic.t-a{--t:#f5b544}body.dark .h-ic.
 .an-wk .ib{border:0;background:none;width:28px;height:28px;border-radius:999px;cursor:pointer;color:var(--fg);font-size:16px}.an-wk .ib:hover{background:var(--raised)}.an-wk .ib:disabled{opacity:.3;cursor:default}
 tr.an-miss td{background:color-mix(in srgb,var(--err) 6%,transparent)}
 .an-t tr.an-row{cursor:pointer}.an-t tr.an-row:hover td{background:var(--raised)}.an-t .an-w{font-size:13px;color:var(--dim);max-width:420px}
+
+/* la mesa → tráfico: los news de un día (2/12/2026) */
+#v-trafico .card{margin-top:16px}#v-trafico .an-grid{margin-top:16px}#v-trafico .an-grid>.card{margin-top:0}
+#v-trafico .mv-i .tt{font-weight:500;line-height:1.45}
+.tr-t td:first-child{max-width:340px}.tr-t .cb-bar{min-width:140px}.tr-t td .d.hot{color:var(--err);font-weight:600}
+.tr-st .cb-bar{width:100%;height:12px}.tr-st .lq-leg{margin-top:8px;font-size:12.5px}
+.tr-hours{height:130px;gap:6px}.tr-hours .hi-h i{position:relative;opacity:1;background:color-mix(in srgb,var(--pri) 38%,transparent);border-radius:6px 6px 0 0}
+.tr-hours .hi-h i u{position:absolute;left:0;right:0;bottom:0;background:var(--v-ok,#16a34a);border-radius:inherit;text-decoration:none}
+.tr-hours .tr-n{font-size:11px;font-weight:600;text-align:center;color:var(--fg);height:14px;font-variant-numeric:tabular-nums}
+.tr-h4{margin:18px 2px 0;font-size:13px;font-weight:600}.tr-h4 .d{font-weight:400}

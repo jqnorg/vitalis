@@ -4,7 +4,7 @@
    también tengas una página en rendimiento para poder verlo." A cada agente lo suyo por privado; al team leader, agente por agente.
    Sale de lo que ya hay: las ventas de la mesa (`team`), el piso (`floor`), los news del CRM registrados esa semana (crm_clients) y el
    ritmo guardado (`rmo_days`). En la base solo `week_send` (el mensaje del lunes: una vez por semana y mesa, `week_reports`). */
-let anWho='',anWk='',anData={key:'',rows:[],rmo:[],at:0,busy:null};
+let anWho='',anWk='',anCache={}; // semana (el lunes) → {rows, rmo, at, busy}
 const AN_MIN=8;           // con menos news de un país o una campaña no se compara
 const AN_HOT=3;           // una campaña "se vendió" con 3 FTDs o más entre la mesa y el piso
 const AN_SEND='09:30';    // el lunes (o el primer día de trabajo de la semana), desde esta hora
@@ -13,16 +13,17 @@ const anLabel=w=>`${dm(w)} al ${dm(addDays(w,6))}`;
 const anPct=x=>x==null?'—':Math.round(x*100)+'%';
 const anAgents=()=>sellers(team).filter(m=>!isLeadUid(m.id)&&m.role!=='director');
 
+const anOk=w=>!!(anCache[w]&&anCache[w].ok);
 async function anLoad(w,force){
-  if(!sb)return;if(anData.busy)return anData.busy;
-  if(!force&&anData.key===w&&Date.now()-anData.at<5*6e4)return;
-  anData.busy=(async()=>{try{
+  if(!sb||!w)return;const c=anCache[w]||(anCache[w]={rows:[],rmo:[],at:0,busy:null,ok:false});if(c.busy)return c.busy;
+  if(!force&&c.ok&&Date.now()-c.at<5*6e4)return;
+  c.busy=(async()=>{try{
     const to=addDays(w,6);
     const base=()=>sb.from('crm_clients').select('*').neq('brand',ARCH).gte('reg',w).lte('reg',to+' 23:59').order('client_id');
     const [rows,rmo]=await Promise.all([crmPage(base,30000),rmoLoad(w,to)]);
-    Object.assign(anData,{key:w,rows:rows.map(C2X),rmo:rmo||[],at:Date.now()});
-  }catch(e){}finally{anData.busy=null}})();
-  return anData.busy;
+    Object.assign(c,{rows:rows.map(C2X),rmo:rmo||[],at:Date.now(),ok:true});
+  }catch(e){}finally{c.busy=null}})();
+  return c.busy;
 }
 
 // los números de un agente en la semana, contra la mesa
@@ -31,7 +32,7 @@ function anCalc(uid,w){
   const F=team.filter(f=>inW(f)&&!isArch(f.brand)),mine=F.filter(f=>f.uid===uid),P=floor.filter(inW);
   const pw=addDays(w,-7),prev=team.filter(f=>f.uid===uid&&!isArch(f.brand)&&f.date>=pw&&f.date<w).length;
   const sold=new Set(team.map(f=>norm(f.id))),dep=r=>r.grp==='ftd'||sold.has(norm(r.id));
-  const R=anData.key===w?anData.rows.filter(r=>!isArch(r.brand)):[],own=new Map();
+  const AC=anCache[w]&&anCache[w].ok?anCache[w]:{rows:[],rmo:[]},R=AC.rows.filter(r=>!isArch(r.brand)),own=new Map();
   for(const r of R){const u=convOwner(r);if(u&&agIds.has(u))own.set(r,u)}
   const mineR=R.filter(r=>own.get(r)===uid),allR=R.filter(r=>own.has(r));
   const cr=L=>{const n=L.length,d=L.filter(dep).length;return {n,d,rate:n?d/n:null}};
@@ -54,7 +55,7 @@ function anCalc(uid,w){
   // lates
   const lates=mine.filter(isLate),lateM=F.filter(f=>agIds.has(f.uid)),lateAff={};for(const f of lates){const k=f.aff||'sin afiliador';lateAff[k]=(lateAff[k]||0)+1}
   // el ritmo (rmo_days): llamadas, hablado y muerto por día, y cuántos días cumplió el mínimo
-  const rr=anData.key===w?anData.rmo:[],avg=(L,k)=>L.length?L.reduce((a,r)=>a+(+r[k]||0),0)/L.length:null;
+  const rr=AC.rmo,avg=(L,k)=>L.length?L.reduce((a,r)=>a+(+r[k]||0),0)/L.length:null;
   const myD=rr.filter(r=>r.user_id===uid),allD=rr.filter(r=>agIds.has(r.user_id));
   const okD=myD.filter(r=>(r.req&&r.n>=r.req)||(+r.talk_ms||0)>=TALK_MIN).length;
   // las horas: cuándo vende la mesa y cuánto vendió él ahí
@@ -83,27 +84,27 @@ function anWords(A,tu){
   else if(A.rmo.dead!=null&&A.rmoM.dead!=null&&A.rmo.days>=3&&A.rmo.dead<A.rmoM.dead*0.8)good.push(`poco tiempo muerto: ${minsTxt(A.rmo.dead)} por día (la mesa, ${minsTxt(A.rmoM.dead)}).`);
   // dónde puede mejorar (con un peso para ordenar)
   for(const c of A.missed)weak.push({w:10+c.mesa+c.piso,t:`${camN(c.camp)||'sin campaña'} (${c.aff||'sin afiliador'} · ${c.pais||'sin país'}) se vendió ${c.mesa+c.piso} veces${c.piso?` (${c.mesa} en la mesa, ${c.piso} en el piso)`:''}: ${v('tuviste','tuvo')} ${c.news} news de esa campaña y ningún FTD.`,
-    hacer:`cuando ${v('te','le')} entre un new de ${camN(c.camp)||'esa campaña'} (${c.pais||'ese país'}), ${v('llamalo','que lo llame')} primero: es la que se está vendiendo.`});
+    hacer:`cuando ${v('te','le')} entre un new de ${camN(c.camp)||'esa campaña'} (${c.pais||'ese país'}), ${v('llamalo','que lo llame')} primero: es la que se está vendiendo.`,kind:'camp',k:c.k});
   for(const p of A.paises.filter(p=>p.n>=AN_MIN&&p.mesa!=null&&p.mesa>0&&p.rate<p.mesa*0.6).slice(0,2)){
     const b=p.best&&p.best.rate>p.rate?p.best:null;
     weak.push({w:8+(p.mesa-p.rate)*p.n,t:`en ${p.k} ${v('convertiste','convirtió')} ${p.d} de ${p.n} news (${anPct(p.rate)}); la mesa, ${anPct(p.mesa)}.`,
-      hacer:b?`${v('preguntale','que le pregunte')} a ${first(b.uid)} cómo encara a los de ${p.k}: le va ${anPct(b.rate)}.`:`${v('repasá','que repase')} cómo ${v('encarás','encara')} a los de ${p.k}.`});
+      hacer:b?`${v('preguntale','que le pregunte')} a ${first(b.uid)} cómo encara a los de ${p.k}: le va ${anPct(b.rate)}.`:`${v('repasá','que repase')} cómo ${v('encarás','encara')} a los de ${p.k}.`,kind:'pais',k:p.k});
   }
   if(A.S.n>=5&&A.S.med!=null&&A.S.med>5)weak.push({w:7.5,t:`${v('tardaste','tardó')} ${minTxt2(A.S.med)} de mediana en gestionar el new${A.SM.med!=null?` (la mesa, ${minTxt2(A.SM.med)})`:''}; ${A.S.slow} de ${A.S.n} ${A.S.slow===1?'pasó':'pasaron'} de 5 min.`,
-    hacer:`${v('pasalo','que lo pase')} a Talking apenas ${v('te','le')} llega, aunque no conteste.`});
+    hacer:`${v('pasalo','que lo pase')} a Talking apenas ${v('te','le')} llega, aunque no conteste.`,kind:'speed'});
   if(A.rmo.dead!=null&&A.rmoM.dead!=null&&A.rmo.days>=2&&A.rmo.dead>A.rmoM.dead*1.2&&A.rmo.dead>60*6e4)weak.push({w:6,t:`tiempo muerto: ${minsTxt(A.rmo.dead)} por día en promedio; la mesa, ${minsTxt(A.rmoM.dead)}.`,
-    hacer:`${v('mirá','que mire')} "ver qué pasó" en el RMO: ahí se ven los huecos más largos y después de qué llamada fueron.`});
+    hacer:`${v('mirá','que mire')} "ver qué pasó" en el RMO: ahí se ven los huecos más largos y después de qué llamada fueron.`,kind:'dead'});
   if(A.rmo.days>=2&&A.rmo.ok<A.rmo.days&&A.rmo.n!=null&&A.rmoM.n!=null&&A.rmo.n<A.rmoM.n*0.8)weak.push({w:5,t:`${Math.round(A.rmo.n)} llamadas por día en promedio (la mesa, ${Math.round(A.rmoM.n)}); ${v('llegaste','llegó')} al mínimo ${A.rmo.ok} de ${A.rmo.days} días.`,
-    hacer:`${v('apuntá','que apunte')} a ${minCalls()} llamadas o 2 h 30 habladas por día.`});
+    hacer:`${v('apuntá','que apunte')} a ${minCalls()} llamadas o 2 h 30 habladas por día.`,kind:'calls'});
   if(A.ftd>=4&&A.lateRate!=null&&A.lateMesa!=null&&A.lateRate>A.lateMesa+0.15){const top=Object.entries(A.lateAff).sort((a,b)=>b[1]-a[1])[0];
     weak.push({w:4,t:`${A.lates} de ${v('tus','sus')} ${A.ftd} FTDs fueron late (${anPct(A.lateRate)}; la mesa, ${anPct(A.lateMesa)})${top&&top[1]>1?`, sobre todo de ${top[0]}`:''}.`,
-      hacer:`${v('intentá','que intente')} cerrar el depósito el mismo día: el new en caliente convierte más.`})}
+      hacer:`${v('intentá','que intente')} cerrar el depósito el mismo día: el new en caliente convierte más.`,kind:'lates'})}
   if(A.hb&&A.hb.n>=4&&!A.hMine&&A.ftd)weak.push({w:3,t:`la mesa vendió más entre las ${A.hb.h} y las ${A.hb.h+2} (${plural(A.hb.n,'FTD')}); ${v('vos','él')}, ninguno a esa hora.`,
-    hacer:`${v('guardate','que se guarde')} esa franja para los news más calientes.`});
-  if(!A.ftd&&A.C.n>=AN_MIN)weak.push({w:9,t:`ningún FTD en la semana, con ${A.C.n} news.`,hacer:`${v('hablá','que hable')} con el team leader para repasar juntos un par de llamadas.`});
+    hacer:`${v('guardate','que se guarde')} esa franja para los news más calientes.`,kind:'hora',k:String(A.hb.h)});
+  if(!A.ftd&&A.C.n>=AN_MIN)weak.push({w:9,t:`ningún FTD en la semana, con ${A.C.n} news.`,hacer:`${v('hablá','que hable')} con el team leader para repasar juntos un par de llamadas.`,kind:'ftd'});
   weak.sort((a,b)=>b.w-a.w);
   for(const x of weak.slice(0,2))todo.push(x.hacer);
-  return {good,weak:weak.map(x=>x.t),todo,nm};
+  return {good,weak:weak.map(x=>x.t),weakX:weak,todo,nm};
 }
 // el texto del mensaje (máximo 2000 caracteres, lo que entra en un mensaje del chat)
 function anText(A,tu){
@@ -129,7 +130,7 @@ async function anMonday(){
   const lw=addDays(w0,-7);if((local.get('anSent','')||'')>=lw)return;
   anBusy=true;
   try{
-    await anLoad(lw,true);if(anData.key!==lw)return;
+    await anLoad(lw,true);if(!anOk(lw))return;
     const items=[],tl=[];
     for(const m of anAgents()){const A=anCalc(m.id,lw);if(A.empty)continue;items.push({uid:m.id,txt:anText(A,true)});tl.push({lead:true,txt:anText(A,false)})}
     if(!items.length){local.set('anSent',lw);return}
@@ -193,7 +194,7 @@ V.analisis={
     $('#anWk').innerHTML=`<button type="button" class="ib" data-anwk="-1" aria-label="Semana anterior"${w<=addDays(lim,-7*5)?' disabled':''}>‹</button><span>${cur_?'esta semana':'semana del '+esc(anLabel(w))}</span><button type="button" class="ib" data-anwk="1" aria-label="Semana siguiente"${w>=lim?' disabled':''}>›</button>`;
     const who=anWho==='mesa'?null:(anWho||me);
     $('#anSub').textContent=who?`${who===me?'lo tuyo':memberName(who)} · ${cur_?'esta semana (todavía en curso)':'semana del '+anLabel(w)} · contra la mesa`:`agente por agente · ${cur_?'esta semana (todavía en curso)':'semana del '+anLabel(w)}`;
-    if(anData.key!==w){$('#anBody').innerHTML='<section class="card"><div class="p-empty">Trayendo la semana…</div></section>';anLoad(w).then(()=>{if(cur==='analisis')this.render()});return}
+    if(!anOk(w)){$('#anBody').innerHTML='<section class="card"><div class="p-empty">Trayendo la semana…</div></section>';anLoad(w).then(()=>{if(cur==='analisis')this.render()});return}
     $('#anBody').innerHTML=who?anAgentHTML(anCalc(who,w)):anMesaHTML(w);
   }
 };

@@ -591,7 +591,9 @@ begin
     raise exception 'AVISO: los avisos los manda el team leader o un administrador';
   end if;
   new.created_at := now();
-  if (select count(*) from public.messages where user_id = new.user_id and created_at > now() - interval '30 seconds') >= 15 then
+  -- Vitalis (el bot) no tiene freno: el análisis de los lunes manda decenas de privados juntos (2/12/2026: sin esto, week_send fallaba al 16º)
+  if not coalesce((select bot from public.profiles where id = new.user_id), false)
+     and (select count(*) from public.messages where user_id = new.user_id and created_at > now() - interval '30 seconds') >= 15 then
     raise exception 'SLOW: vas muy rápido, esperá unos segundos';
   end if;
   return new;

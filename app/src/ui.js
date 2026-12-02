@@ -131,7 +131,7 @@ function colChart(el,data,o={}){
 }
 
 /* ---------- navegación ---------- */
-const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','kb','ventas','clientes','campanas','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar'];
+const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','kb','ventas','clientes','campanas','agenda','turnos','sueldo','snippets','chat','social','config','equipo','trafico','tareas','filtros','radar'];
 let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
@@ -143,7 +143,7 @@ const GROUPS=[
   {g:'turnos',views:['turnos']},
   {g:'agenda',views:['agenda']},
   {g:'sueldo',views:['sueldo']},
-  {g:'mesa',views:['equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','gerencia','ventas','clientes','filtros','radar'],def:'equipo'}, // la mesa → rendimiento (equipo, gerencia y clientes son de team leader y admin)
+  {g:'mesa',views:['equipo','trafico','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','tráfico','gerencia','ventas','clientes','filtros','radar'],def:'equipo'}, // la mesa → rendimiento (equipo, tráfico, gerencia y clientes son de team leader y admin)
   {g:'campanas',views:['campanas']},
   {g:'tareas',views:['tareas']},
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},
@@ -165,13 +165,14 @@ function go(v,opts){
   if(v==='callman')v='home'; // el Manager vive en home
   if(isDirector()&&v!=='gerencia'&&v!=='config')v='gerencia'; // el director solo ve Gerencia (y sus Ajustes)
   if(v==='clientes'&&!isLeader())v='campanas'; // la solapa Clientes es del team leader (y el admin)
+  if(v==='trafico'&&!isLeader())v='ventas'; // el tráfico también (2/12/2026)
   if(v!=='chat'&&typeof chatPadOff==='function')chatPadOff(); // el teclado del PIN del chat no se queda escuchando en otra sección
   cur=v;hideTip();document.body.dataset.view=v;
   $$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
   const G=groupOf(v);lastTab[G.g]=v;local.set('tabs',lastTab);
   $$('#nav [data-g]').forEach(b=>{const on=b.dataset.g===G.g;b.classList.toggle('on',on);if(on){b.dataset.v=v;b.setAttribute('aria-current','page')}else b.removeAttribute('aria-current')});
   {const a=$('#navAjustes');if(a)a.classList.toggle('on',G.g==='ajustes')}
-  const sn=$('#subnav'),tabs=G.views.filter(x=>((x!=='equipo'&&x!=='clientes')||isLeader())&&(x!=='gerencia'||isMgmt()));sn.hidden=tabs.length<2;
+  const sn=$('#subnav'),tabs=G.views.filter(x=>((x!=='equipo'&&x!=='clientes'&&x!=='trafico')||isLeader())&&(x!=='gerencia'||isMgmt()));sn.hidden=tabs.length<2;
   sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===v}"${x===v?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>`).join('');
   try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
   $('#main').scrollTop=0;
@@ -185,7 +186,7 @@ function go(v,opts){
 // Los status del CRM y los nombres de las secciones bajan siempre (LOW_ALWAYS: "en New" → "en new", como pidió el dueño el 27/11).
 const LOW_SKIP='input,textarea,select,option,datalist,[contenteditable],pre,code,.ch-m,.ch-pv,.sn .bd,.kb-body,.kb-edmain,.chc-b,.fi-cm,.keep,script,style';
 const LOW_RE=/(^|[^\p{L}\p{N}])(\p{Lu})(\p{Ll}+)/gu;
-const LOW_ALWAYS=new Set(['New','Talking','Nuevo','Hablando','Vitalis','Home','Inicio','Rendimiento','Turnos','Agenda','Sueldo','Equipo','Gerencia','Ventas','Clientes','Filtros','Radar','Campañas','Tareas','Chat','Banking','Docs','Knowledgebase','Ajustes','Manager','Historial','Análisis','Procesadores','Bancos','Análisis','Social','Cliente','Turno','Quality','Procesador']);
+const LOW_ALWAYS=new Set(['New','Talking','Nuevo','Hablando','Vitalis','Home','Inicio','Rendimiento','Turnos','Agenda','Sueldo','Equipo','Gerencia','Ventas','Clientes','Filtros','Radar','Campañas','Tareas','Chat','Banking','Docs','Knowledgebase','Ajustes','Manager','Historial','Análisis','Tráfico','Procesadores','Bancos','Análisis','Social','Cliente','Turno','Quality','Procesador']);
 const LOW_BRANDS=['Novara','Trade24Seven','Omega','Gizat','Voiso','MicroSIP','SquareTalk','WhatsApp','Telegram','Google','Chrome','Windows','Excel','Supabase','Khipu','Servipag','ClaveÚnica','Sinpe','SINPE Móvil','Yappy','Plin'];
 let pnIdx=null,pnSig='';
 const PN_NO=new Set(['Otro','Otra','Otros','Sin','Todos','Todas','Ninguno']);

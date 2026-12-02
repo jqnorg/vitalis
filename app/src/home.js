@@ -108,10 +108,17 @@ V.home={
    llamadas y quién llegó, las franjas y el hablado. Se dibuja en #iAyer (home) apenas llega rmo_days. */
 function ayerDate(){let d=todayS();for(let k=0;k<10;k++){d=addDays(d,-1);const w=noTrabajo(d);if(!w||w==='falta')return d}return addDays(todayS(),-1)}
 let ayerBusy=false;
+function trNewsLi(y,li){ // el team leader y el admin: los news de ayer y cuántos depositaron, con el link al tráfico
+  if(!trC[y]||!trC[y].ok)return '';
+  const R=trC[y].rows.filter(r=>regDay(r)===y&&trMine(r));if(!R.length)return '';
+  const g=trGroup(R,()=>'t',()=>'').get('t');
+  return li('news',`${g.n} <span class="d">· ${g.dep} depositaron (${trPc(g.rate)})</span> <button type="button" class="btn sm" data-trgo="${y}">ver el tráfico</button>`,g.dep?'ok':'');
+}
 async function ayerCard(){
   const el=$('#iAyer');if(!el||ayerBusy)return;ayerBusy=true;
   try{
     const y=ayerDate(),TL=tlView(),rows=await rmoLoad(y,y);
+    if(isLeader()&&!quieto())await trLoad(y); // los news de ayer (el tráfico)
     const dt=`${DIAL[parseYMD(y).getDay()]} ${dm(y)}`,F=team.filter(f=>f.date===y&&!isArch(f.brand)),li=(k,v,c)=>`<li><span>${k}</span><b class="${c||''}">${v}</b></li>`;
     const Rof=r=>r?{n:r.n,req:r.req||(teamInfo&&teamInfo.min_calls)||250,talk:r.talk_ms,dead:r.dead_ms,q:r.q||3,ok:r.n>=(r.req||250)||r.talk_ms>=TALK_MIN,talkOk:r.talk_ms>=TALK_MIN,young:false}:null;
     let body;
@@ -133,6 +140,7 @@ async function ayerCard(){
       body=!F.length&&!con.length?`<p class="p-sub" style="margin:4px 2px 0">${esc(dt)}: sin datos de la mesa.</p>`
       :`<ul class="dia-l">
         ${li('FTDs de la mesa',`${F.length}${top?` <span class="d">· ${top}</span>`:''}`,F.length?'ok':'')}
+        ${trNewsLi(y,li)}
         ${li('llamadas',`${nf(calls)} <span class="d">· llegaron ${ok.length} de ${con.length}${ok.length?`: ${esc(ok.map(m=>first(m.id)).join(', '))}`:''}</span>`)}
         ${li('hablado',esc(minsTxt(talk)))}
         ${li('RMO',Q.map((L,i)=>L.length?`<span class="qb q${i+1}">Q${i+1}</span> ${esc(L.join(', '))}`:'').filter(Boolean).join('<br>')||'—')}

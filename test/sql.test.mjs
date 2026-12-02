@@ -1387,6 +1387,10 @@ ok(!!r.error, 'nadie llama directo a sales_mesa_guard (es de un trigger)');
   ok(!!r.error, 'no se manda una semana que no empezó');
   r = await as(M, 'select * from public.week_reports');
   ok(!!r.error || r.rows.length === 0, 'el registro de envíos no se lee desde la app');
+  const many = JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ lead: true, txt: 'agente ' + i + ': hola' })));
+  r = await as(M, `select public.week_send(${W} - 7, $1::jsonb) j`, [many]);
+  ok(!r.error && r.rows[0].j.n >= 20, `Vitalis no tiene freno: manda decenas de privados juntos (2/12/2026) ${r.error || ''}`);
+  await db.query("delete from public.messages where body like 'agente %: hola'");
 }
 
 // ---------- baja ----------
