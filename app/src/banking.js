@@ -28,7 +28,7 @@ function bkBankList(pais){ // la lista del país, con el banco de Bancos que cor
   return out;
 }
 const KINDS={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta'};
-const kindGuess=n=>/transf|spei|pse|khipu|wire|nequi|daviplata|yape|plin/i.test(n)?'transferencia':/tarjeta|card|cr[eé]dito|d[eé]bito|visa|master/i.test(n)?'tarjeta':/efectivo|boleto|cash|oxxo|efecty|baloto|pagoefectivo|servipag/i.test(n)?'efectivo':null;
+const kindGuess=n=>/transf|spei|pse|khipu|wire|nequi|daviplata|yape|plin|yappy/i.test(n)?'transferencia':/tarjeta|card|cr[eé]dito|d[eé]bito|visa|master/i.test(n)?'tarjeta':/efectivo|boleto|cash|oxxo|efecty|baloto|pagoefectivo|servipag/i.test(n)?'efectivo':null;
 const kindOkFor=(tipo,k)=>!tipo||(tipo==='digital'?k==='transferencia'||k==='tarjeta':k===tipo);
 let bkSeenAt=+local.get('bkSeen',0)||0;
 const bkImgs=new Map(); // id → data URL (se piden cuando se muestran)
@@ -42,7 +42,13 @@ const methodsOf=pid=>bk.methods.filter(m=>m.processor_id===pid).sort(bySort);
 const famOf=p=>[p,...subsOf(p)]; // el procesador con sus sub-procesadores
 // los países de un método (el dueño, 2/12/2026: "que pueda asignarlos a más de un país"): [] = todos
 const mCs=m=>m&&m.countries&&m.countries.length?m.countries:m&&m.country?[m.country]:[];
-const inPais=(m,pais)=>{const c=mCs(m);return !pais||!c.length||c.includes(pais)}; // sin país en el método: en todos
+// los países de una caja: los suyos o, si no tiene, los de su caja grande ([] = todos)
+const procCs=p=>{for(let x=p,i=0;x&&i<4;x=x.parent_id?procOf(x.parent_id):null,i++)if(x.countries&&x.countries.length)return x.countries;return []};
+// los países donde vale un método: los suyos; sin país, los de su caja (el dueño, 2/12/2026: en Panamá salían procesadores que no son de Panamá)
+const mCsE=m=>{const c=mCs(m);return c.length?c:procCs(m&&procOf(m.processor_id))};
+const inPais=(m,pais)=>{const c=mCsE(m);return !pais||!c.length||c.includes(pais)}; // sin país en el método ni en la caja: en todos
+// con un país elegido, una caja sale si tiene algún método ahí o si el procesador dice que está ahí; una caja sin métodos ni países, también
+const procIn=(p,pais)=>!pais||famOf(p).some(r=>methodsOf(r.id).some(m=>inPais(m,pais))||procCs(r).includes(pais))||famOf(p).every(r=>!methodsOf(r.id).length&&!procCs(r).length);
 const bkName=(pid,mid)=>{const p=procOf(pid),m=mid?methOf(mid):null;return procName(p)+(m?' · '+m.name:'')};
 const incName=i=>{const ids=i.method_ids&&i.method_ids.length>1?i.method_ids:null;return ids?procName(procOf(i.processor_id))+' · '+ids.map(id=>(methOf(id)||{}).name||'?').join(', '):bkName(i.processor_id,i.method_id)};
 // una falla del procesador puede ser en todos los países o solo en algunos (fail_countries): null = anda · [] = en todos · [..] = ahí
@@ -50,7 +56,7 @@ const failCs=r=>r&&r.status==='falla'?(r.fail_countries||[]):null;
 const failsIn=(r,pais)=>{const c=failCs(r);return c!=null&&(!c.length||!pais||c.includes(pais))}; // sin país: cualquier falla cuenta
 const procFails=(p,pais)=>!!p&&(failsIn(p,pais)||failsIn(procParent(p),pais)); // la caja, o la caja grande de la cajita
 // el método falla ahí (en sus países, o en los que diga fail_countries) o falla su procesador; sin país: en alguno de los del método
-const mFails=(m,pais)=>{const p=procOf(m.processor_id);if(pais)return failsIn(m,pais)||procFails(p,pais);const c=mCs(m);return failCs(m)!=null||(c.length?c.some(x=>procFails(p,x)):procFails(p,''))};
+const mFails=(m,pais)=>{const p=procOf(m.processor_id);if(pais)return failsIn(m,pais)||procFails(p,pais);const c=mCsE(m);return failCs(m)!=null||(c.length?c.some(x=>procFails(p,x)):procFails(p,''))};
 const failTxt=(r,scope)=>{const c=failCs(r);return c==null?'anda':c.length&&!(scope&&scope.length&&scope.every(x=>c.includes(x)))?'falla en '+c.join(', '):'falla'+(scope&&scope.length>1?' en todos':'')};
 const enTxt=c=>c&&c.length?' en '+c.join(', '):'';
 // lo que está fallando ahora (para el inicio y los avisos)
@@ -264,7 +270,7 @@ V.banking={
 const flag=c=>`<span class="bk-flag">${esc(c||'Todos')}</span>`;
 const flags=cs=>cs.length?`<span class="bk-flag" title="${esc(cs.join(', '))}">${esc(cs.length===1?cs[0]:isoTxt(cs))}</span>`:flag('');
 function mRow(m,ed){ // un renglón: nombre · tipo · país · anda/falla · ✎ ⚠
-  const f=mFails(m,''),fc=failCs(m),cs=mCs(m),g=kbFor('metodo',m.name,cs.length===1?cs[0]:'');
+  const f=mFails(m,''),fc=failCs(m),cs=mCsE(m),g=kbFor('metodo',m.name,cs.length===1?cs[0]:'');
   return `<div class="bk-mr${f?' falla':''}" data-drag="meth" data-id="${esc(m.id)}"${ed?' draggable="true"':''}>${ed?'<span class="bk-grip" aria-hidden="true">⋮⋮</span>':'<span></span>'}<b>${esc(m.name)}${g.length?`<button type="button" class="ib bk-gi" data-kbguide="${esc(g[0].id)}" title="Guía: ${esc(g[0].title)}" aria-label="Guía de ${esc(m.name)}">${ico('kb')}</button>`:''}</b><span class="k">${esc(KINDS[m.kind]||'sin tipo')}</span>${flags(cs)}<span class="st${fc!=null?' f':''}">${fc!=null?esc(fc.length?'falla en '+isoTxt(fc):'falla'):f?'falla (el procesador)':'anda'}</span>
     ${m.note?`<button type="button" class="ib" data-bka="mnote" data-id="${esc(m.id)}" title="Ver la nota" aria-label="Ver la nota de ${esc(m.name)}"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></button>`:'<span></span>'}
     ${ed?`<span class="bk-mi2"><button type="button" class="ib" data-bka="medit" data-id="${esc(m.id)}" title="Editar" aria-label="Editar ${esc(m.name)}">✎</button><button type="button" class="ib${fc!=null?' on':''}" data-bka="${fc!=null?'mvuelve':'mfalla'}" data-id="${esc(m.id)}" title="¿Dónde falla?" aria-label="¿Dónde falla ${esc(m.name)}?">⚠</button></span>`:'<span></span>'}</div>`;
@@ -312,7 +318,7 @@ function bkpDraw(){
   const ed=bkEd(),q=norm(bkQ).trim(),hit=t=>!q||norm(t).includes(q);
   const tops=bk.procs.filter(p=>!p.parent_id&&p.active!==false).sort(bySort)
     .filter(p=>famOf(p).some(r=>hit(procName(r))||methodsOf(r.id).some(m=>inPais(m,bkPais)&&hit(m.name))))
-    .filter(p=>!bkPais||famOf(p).some(r=>methodsOf(r.id).some(m=>inPais(m,bkPais)))||!bk.methods.some(m=>famOf(p).some(r=>r.id===m.processor_id))); // con un país: solo las cajas que tienen algo ahí (una caja vacía se ve igual)
+    .filter(p=>procIn(p,bkPais)); // con un país: solo las cajas de ese país
   const qEl=body.querySelector('#bkQ'),focus=qEl&&document.activeElement===qEl,sel=qEl?[qEl.selectionStart,qEl.selectionEnd]:null;
   body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${bandera(p)}${esc(p)}</button>`).join('')}</div>
       <input id="bkQ" type="search" placeholder="Buscar" autocomplete="off" aria-label="Buscar procesador o método" value="${esc(bkQ)}"><span class="grow"></span>
@@ -388,7 +394,7 @@ function procModal(p,parentId){ // un procesador, o un sub-procesador (parentId:
       <label class="btn sm"><input type="file" accept="image/*" hidden id="bpIcF"><span id="bpIcL">${hasIc?'Cambiar ícono':'Subir ícono'}</span></label><button type="button" class="btn sm" id="bpIcX"${hasIc?'':' hidden'}>Quitar ícono</button></div></div>`:'';
   modal({title:tit,wide:true,body:`${icField}<label class="fld"><span>Nombre</span><input id="bpN" maxlength="60" value="${esc(p&&p.name||'')}" placeholder="${par?'Ej.: Cash, Bank':'Ej.: PayPros'}" autofocus></label>
     ${hasKids?'':`<div class="fld"><span>Dónde va</span><select id="bpP"><option value="">Es un procesador (caja propia)</option>${tops.map(x=>`<option value="${esc(x.id)}"${par&&par.id===x.id?' selected':''}>Adentro de ${esc(x.name)}</option>`).join('')}</select></div>`}
-    <div class="fld"><span>Países donde está <small class="dim">(solo informa; cada método tiene el suyo)</small></span>${paisChecks(p&&p.countries,'bpC')}</div>
+    <div class="fld"><span>Países donde está <small class="dim">(la caja sale en estos países; un método sin país vale para estos)</small></span>${paisChecks(p&&p.countries,'bpC')}</div>
     <label class="fld"><span>Notas <small class="dim">(cómo se usa, límites, horarios…)</small></span><textarea id="bpNo" rows="3" maxlength="4000">${esc(p&&p.notes||'')}</textarea></label>
     ${par||parentId?'':bkPhotoField('processor',p&&p.id)}<div class="ebox" id="bpE"></div>`,
     onOpen:api=>{api._up=(par||parentId)?async()=>{}:bkPhotoWire(api,'processor',()=>savedId);bkHydrate(api.box);
@@ -413,7 +419,7 @@ function methModal(pid,m){ // un método de una caja: nombre, tipo, país, nota 
   const top=procParent(p)||p,boxes=famOf(top);
   modal({title:m?`Editar método · ${esc(procName(p))}`:`Nuevo método en ${esc(procName(p))}`,body:`<label class="fld"><span>Nombre</span><input id="bmN" maxlength="60" value="${esc(m&&m.name||'')}" placeholder="Ej.: Nequi, OXXO, Tarjeta" autofocus></label>
     <div class="fld"><span>¿Cómo paga el cliente?</span>${segPick('kind',Object.entries(KINDS),m&&m.kind||'')}</div>
-    <div class="fld"><span>Países <small class="dim">(uno o varios; sin elegir, todos)</small></span><div class="seg wrap" id="bmC">${PAISES.map(c=>`<button type="button" data-mc="${esc(c)}" class="${(m?mCs(m):bkPais?[bkPais]:[]).includes(c)?'on':''}">${bandera(c)}${esc(c)}</button>`).join('')}<button type="button" data-mc="" class="${(m?mCs(m):bkPais?[bkPais]:[]).length?'':'on'}">Todos</button></div></div>
+    <div class="fld"><span>Países <small class="dim">(uno o varios; sin elegir, ${procCs(p).length?'los del procesador: '+esc(procCs(p).join(', ')):'todos'})</small></span><div class="seg wrap" id="bmC">${PAISES.map(c=>`<button type="button" data-mc="${esc(c)}" class="${(m?mCs(m):bkPais?[bkPais]:[]).includes(c)?'on':''}">${bandera(c)}${esc(c)}</button>`).join('')}<button type="button" data-mc="" class="${(m?mCs(m):bkPais?[bkPais]:[]).length?'':'on'}">Todos</button></div></div>
     ${boxes.length>1?`<div class="fld"><span>Dónde va</span><select id="bmP">${boxes.map(x=>`<option value="${esc(x.id)}"${x.id===pid?' selected':''}>${esc(procName(x))}</option>`).join('')}</select></div>`:''}
     <label class="fld"><span>Nota <small class="dim">(opcional: cómo se usa, qué le pide al cliente)</small></span><textarea id="bmNo" rows="2" maxlength="1000">${esc(m&&m.note||'')}</textarea></label><div class="ebox" id="bmE"></div>`,
     onOpen:api=>{pickWire(api);
@@ -436,13 +442,13 @@ function reportModal(pid,falla,mid0){ // ¿dónde falla?: todo el procesador o u
   const p=procOf(pid);if(!p)return;
   const ms=methodsOf(pid),pScope=p.countries&&p.countries.length?[...p.countries]:[...PAISES];
   let sel=mid0&&methOf(mid0)?[mid0]:[],cs=[],incId=null; // sel vacío = todo el procesador
-  const scopeOf=()=>sel.length?PAISES.filter(c=>sel.some(id=>{const x=mCs(methOf(id));return !x.length||x.includes(c)})):pScope;
+  const scopeOf=()=>sel.length?PAISES.filter(c=>sel.some(id=>{const x=mCsE(methOf(id));return !x.length||x.includes(c)})):pScope;
   const curOf=()=>{const r=sel.length?methOf(sel[0]):p,fc=failCs(r);return fc==null?[]:fc.length?fc.filter(c=>scopeOf().includes(c)):scopeOf()};
   const pre=()=>{cs=falla?curOf():[]}; // "falla": lo que ya falla; "volvió": nada
   pre();
   modal({title:`¿Dónde falla? · ${esc(procName(p))}`,body:`${ms.length?`<div class="fld"><span>¿Qué? <small class="dim">(todo el procesador, o uno o varios métodos)</small></span>
       <label class="chk blk"><input type="checkbox" id="brAll"${sel.length?'':' checked'}><b>Todo el procesador</b> <small class="dim">· ${esc(failTxt(p,pScope))}</small></label>
-      <div id="brMs">${ms.map(m=>`<label class="chk blk"><input type="checkbox" name="brM" value="${esc(m.id)}"${sel.includes(m.id)?' checked':''}>${esc(m.name)} <small class="dim">· ${esc(mCs(m).length?mCs(m).join(', '):'todos los países')} · ${esc(failTxt(m,mCs(m)))}</small></label>`).join('')}</div></div>`:''}
+      <div id="brMs">${ms.map(m=>`<label class="chk blk"><input type="checkbox" name="brM" value="${esc(m.id)}"${sel.includes(m.id)?' checked':''}>${esc(m.name)} <small class="dim">· ${esc(mCsE(m).length?mCsE(m).join(', '):'todos los países')} · ${esc(failTxt(m,mCsE(m)))}</small></label>`).join('')}</div></div>`:''}
     <div class="fld"><span>¿En qué países falla? <small class="dim">(en uno, en varios, en todos o en ninguno)</small></span><div id="brCW"></div></div>
     <label class="fld"><span>Qué pasa <small class="dim">(opcional; lo ve toda la mesa)</small></span><textarea id="brN" rows="3" maxlength="1000" placeholder="Ej.: rechaza todas las tarjetas desde las 14 h"></textarea></label>
     ${bkPhotoField('incident',null)}<p class="note">Donde empieza a fallar, le llega a toda la mesa un aviso urgente; donde vuelve a andar, un aviso.</p><div class="ebox" id="brE"></div>`,
@@ -508,7 +514,7 @@ function bkOrdList(b){ // disponibles con el banco (use_pm, en orden) y no dispo
 }
 function bkOrdHTML(b){
   if(!bkOrd||bkOrd.b!==b.id)bkOrd={b:b.id,...bkOrdList(b),dirty:false};
-  const pais=b.country||bkPais,li=(o,i,l)=>`<li class="bk-ord${o.falla?' falla':''}" draggable="true" data-i="${i}"><span class="bk-grip" aria-hidden="true">⋮⋮</span>${l?`<span class="bk-on">${i+1}</span>`:''}${bkIcon(o.p.id,{sz:'sm'})}<span class="grow"><b>${esc(o.m.name)}</b> con ${esc(procName(o.p))}${o.m.kind?` <small class="dim">· ${esc(KINDS[o.m.kind])}</small>`:''}${mCs(o.m).length?'':' <small class="dim">· todos los países</small>'}</span>
+  const pais=b.country||bkPais,li=(o,i,l)=>`<li class="bk-ord${o.falla?' falla':''}" draggable="true" data-i="${i}"><span class="bk-grip" aria-hidden="true">⋮⋮</span>${l?`<span class="bk-on">${i+1}</span>`:''}${bkIcon(o.p.id,{sz:'sm'})}<span class="grow"><b>${esc(o.m.name)}</b> con ${esc(procName(o.p))}${o.m.kind?` <small class="dim">· ${esc(KINDS[o.m.kind])}</small>`:''}${mCsE(o.m).length?'':' <small class="dim">· todos los países</small>'}</span>
     ${l?`<button type="button" class="ib" data-bkmv="up" title="Subir"${i?'':' disabled'}>▲</button><button type="button" class="ib" data-bkmv="down" title="Bajar"${i<bkOrd.l.length-1?'':' disabled'}>▼</button><button type="button" class="ib" data-bkmv="out" title="No disponible">✕</button>`:`<button type="button" class="ib" data-bkmv="in" title="Disponible">+</button>`}</li>`;
   return `<div class="bk-ord2">
     <div class="bk-ordb"><h4>Disponibles con ${esc(b.name)} <small class="dim">· de mejor a peor</small></h4><ol class="bk-ordl" id="bkOrdL" data-lst="l">${bkOrd.l.length?bkOrd.l.map((o,i)=>li(o,i,true)).join(''):`<li class="dim bk-ordv">Arrastrá acá (o tocá +) lo que anda con ${esc(b.name)}. Si no hay nada, el agente ve todo.</li>`}</ol></div>
