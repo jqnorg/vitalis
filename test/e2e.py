@@ -111,6 +111,8 @@ async def main():
             ok(await A.evaluate("cur") == 'home', 'después, entra directo a home')
             ok(await A.evaluate("!document.body.classList.contains('dark')&&cfg.tema==='claro'"), 'claro (estética Revolut) es el tema de todos desde el 27/11/2026')
             ok(await A.evaluate("lowText('Marcar entrada')==='marcar entrada'&&lowText('Hablando con Sofía Ar')==='hablando con Sofía Ar'&&lowText('Joaquín Or vendió')==='Joaquín Or vendió'&&lowText('+ Banco Caja Social')==='+ Banco Caja Social'&&lowText('En New: llamalo ya')==='en new: llamalo ya'&&lowText('Toda la mesa · Team Matías')==='toda la mesa · Team Matías'"), 'minúscula salvo los nombres propios: la gente, la mesa, los bancos, los países (el dueño, 1/12/2026)')
+            await A.evaluate("go('sueldo')"); await A.wait_for_timeout(500)
+            ok(await A.evaluate("[...document.querySelectorAll('#v-sueldo .card-h > h3')].filter(h=>h.offsetParent).every(h=>h.querySelector('.h-ic svg use'))") and await A.evaluate("!!document.querySelector('#v-sueldo .card-h > h3 .h-ic use[href=\"#i-gift\"]')"), 'íconos en toda la app: cada tarjeta lleva su ícono en el título (el aguinaldo, un regalo)')
             await A.evaluate("go('inicio')"); await A.wait_for_function("document.querySelector('#iHero .n')&&document.querySelector('#iHero .n').textContent.trim()==='13'", timeout=5000)
             await A.screenshot(path=OUT / 'b1_inicio.png', full_page=False)
             ok((await A.inner_text('#iHero .n')).strip() == '13', 'la pista muestra 13 FTDs')

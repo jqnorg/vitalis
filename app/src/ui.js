@@ -179,12 +179,12 @@ const LOW_BRANDS=['Novara','Trade24Seven','Omega','Gizat','Voiso','MicroSIP','Sq
 let pnIdx=null,pnSig='';
 const PN_NO=new Set(['Otro','Otra','Otros','Sin','Todos','Todas','Ninguno']);
 function properNames(){ // primera palabra → nombres conocidos que empiezan así (de más largo a más corto); se rehace cuando cambia lo cargado
-  let sig='';try{sig=[members.length,team.length,floor.length,teamInfo&&teamInfo.name,typeof crm!=='undefined'&&crm.rows?crm.rows.size:0,typeof bk!=='undefined'?(bk.banks||[]).length+'/'+(bk.procs||[]).length:0,typeof gerTeams!=='undefined'&&gerTeams?gerTeams.length:0,typeof roster!=='undefined'&&roster?JSON.stringify(roster).length:0].join('|')}catch(e){}
+  let sig='';try{sig=[members.length,team.length,floor.length,teamInfo&&teamInfo.name,typeof crm!=='undefined'&&crm.rows?crm.rows.size:0,typeof bk!=='undefined'?(bk.banks||[]).length+'/'+(bk.procs||[]).length:0,typeof gerTeams!=='undefined'&&gerTeams?gerTeams.length:0,typeof roster!=='undefined'&&roster?JSON.stringify(roster).length:0,typeof lgDbAt!=='undefined'?lgDbAt:0].join('|')}catch(e){}
   if(pnIdx&&sig===pnSig)return pnIdx;
   const S=new Set(),add=x=>{x=String(x||'').replace(/\s*\(.*\)\s*$/,'').trim();if(x&&x.length<=60&&/\p{Lu}\p{Ll}/u.test(x)&&!PN_NO.has(x))S.add(x)};
   try{
     LOW_BRANDS.forEach(add);
-    for(const m of members||[])add(m.name),add(m.crm_name);
+    for(const m of members||[]){add(m.name);add(m.crm_name);const f=String(m.name||'').split(' ')[0];if(f.length>=3)add(f)} // también el nombre solo: "Sofía, felicitaciones"
     if(teamInfo)add(teamInfo.name);
     if(typeof gerTeams!=='undefined')for(const t of gerTeams||[])add(t.name);
     if(typeof roster!=='undefined'&&roster){add(roster.team);for(const x of roster.people||[])add(x.name);for(const x of roster.teams||[])add(x.name)}
@@ -194,6 +194,7 @@ function properNames(){ // primera palabra → nombres conocidos que empiezan as
     if(typeof BK_BANCOS!=='undefined')for(const k in BK_BANCOS)for(const x of BK_BANCOS[k]){if(Array.isArray(x)){add(x[0]);x[1].forEach(add)}else add(x)}
     if(typeof bk!=='undefined'){for(const b of bk.banks||[])add(b.name);for(const p of bk.procs||[])add(p.name)}
     if(typeof LG_EMP!=='undefined')for(const p in LG_EMP)for(const d in LG_EMP[p])for(const e of LG_EMP[p][d])add(e.n);
+    if(typeof lgDb!=='undefined')for(const p in lgDb){const E=(lgDb[p]||{}).emp||{};for(const d in E)for(const e of E[d]||[])add(e&&e.n)}
     for(const f of team||[])add(f.aff),add(f.camp);
     for(const f of floor||[])add(f.aff),add(f.camp),add(f.rep);
     if(typeof crm!=='undefined'&&crm.rows)for(const r of crm.rows.values())add(r.aff),add(r.camp),add(r.agent);
@@ -225,8 +226,8 @@ function lowerize(root){
 // íconos en toda la app (el dueño, 1/12/2026: "quiero implementar lo de los íconos en toda la webapp"): un círculo suave con el ícono de trazo
 // delante del título de cada tarjeta (.card-h h3), elegido por las palabras del título (ICONS, sin acentos);
 // IC_MODE 'B' también en los botones por lo que dicen (ICONS_BTN). Lo hace iconize() en cada go y con el mismo MutationObserver.
-// Apagado ('') hasta que el dueño elija entre A (títulos) y B (títulos y botones) en las capturas.
-let IC_MODE='';
+// El dueño eligió B (títulos y botones) entre las dos capturas, 1/12/2026. '' apaga, 'A' solo títulos.
+let IC_MODE='B';
 const ICONS=[ // [palabras, ícono, tono]: el primero que coincide
   [/registro de accesos|accesos/,'shield','r'],[/calidad|falla/,'alerta','r'],[/aguinaldo/,'gift','a'],[/simulador/,'calc','a'],[/dolar/,'cash','k'],
   [/dias de cobro|sueldo|nominal|liquido|bono|premio|falta|cobr/,'sueldo','a'],
@@ -254,7 +255,9 @@ function iconize(root){
   for(const b of root.querySelectorAll('button.btn, .tb-pill, button.pill')){
     if(b.querySelector('svg')||b.dataset.ic==='0')continue;
     const t=icNorm(b.textContent).trim();if(!t||t.length>28)continue;
-    const m=ICONS_BTN.find(x=>x[0].test(t));if(m)b.insertAdjacentHTML('afterbegin',`<svg class="ic b-ic" aria-hidden="true"><use href="#i-${m[1]}"/></svg>`);
+    const m=ICONS_BTN.find(x=>x[0].test(t));if(!m)continue;
+    if(m[1]==='plus'){const w=document.createTreeWalker(b,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())&&!n.nodeValue.trim());if(n&&/^\s*\+\s*/.test(n.nodeValue))n.nodeValue=n.nodeValue.replace(/^\s*\+\s*/,'')} // "+ procesador" → el ícono hace de "+"
+    b.insertAdjacentHTML('afterbegin',`<svg class="ic b-ic" aria-hidden="true"><use href="#i-${m[1]}"/></svg>`);
   }
 }
 // lo que aparece después (avisos, modales, lo que se redibuja) también baja, en el mismo microtask de la mutación, antes de pintar: si no, el texto "tiembla" (se vio el 27/11)
