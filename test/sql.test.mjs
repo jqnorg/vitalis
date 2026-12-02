@@ -898,6 +898,29 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(!q.error, 'fotos: el admin sube una');
   q = await as(B, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('bank', $1, 'image/webp', 'AAAA') returning 1", [pid]);
   ok(!!q.error, 'un agente no sube fotos');
+  // íconos de los procesadores: solo el administrador (el dueño, 2/12/2026)
+  q = await as(C, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('icon', $1, 'image/webp', 'AAAA') returning 1", [pid]);
+  ok(!!q.error, 'el team leader no sube el ícono de un procesador');
+  q = await as(C, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('processor', $1, 'image/webp', 'AAAA') returning 1", [pid]);
+  ok(!q.error, 'pero sigue subiendo fotos del procesador');
+  q = await as(A, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('icon', $1, 'image/webp', 'AAAA') returning id", [pid]);
+  ok(!q.error, 'el administrador sí');
+  const ic = q.rows[0].id;
+  q = await as(A, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('icon', $1, 'image/webp', 'BBBB') returning id", [pid]);
+  ok(!!q.error, 'un solo ícono por procesador');
+  q = await as(A, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('icon', $1, 'image/webp', repeat('A', 130000)) returning id", [rid]);
+  ok(!!q.error, 'el ícono es chico');
+  q = await as(C, 'delete from public.pay_files where id = $1 returning 1', [ic]);
+  ok(!q.error && q.rows.length === 0, 'el team leader no lo borra');
+  q = await as(C, "update public.pay_files set data = 'CCCC' where id = $1 returning 1", [ic]);
+  ok(!q.error && q.rows.length === 0, 'ni lo cambia');
+  q = await as(B, 'select id from public.pay_files where id = $1', [ic]);
+  ok(q.rows.length === 1, 'todos lo ven');
+  q = await as(C, "insert into public.processors (name) values ('Para borrar') returning id");
+  const gp = q.rows[0].id;
+  await as(A, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('icon', $1, 'image/webp', 'AAAA'), ('processor', $1, 'image/webp', 'AAAA')", [gp]);
+  q = await as(C, 'delete from public.processors where id = $1 returning 1', [gp]);
+  ok(!q.error && q.rows.length === 1 && (await db.query('select count(*)::int c from public.pay_files where ref_id = $1', [gp])).rows[0].c === 0, 'al borrar un procesador se van su ícono y sus fotos');
 }
 
 // ---------- ficha: campañas y comentarios ----------

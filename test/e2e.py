@@ -119,6 +119,7 @@ async def main():
             ok(await A.evaluate("cur") == 'home', 'después, entra directo a home')
             ok(await A.evaluate("!document.body.classList.contains('dark')&&cfg.tema==='claro'"), 'claro (estética Revolut) es el tema de todos desde el 27/11/2026')
             ok(await A.evaluate("lowText('Marcar entrada')==='marcar entrada'&&lowText('Hablando con Sofía Ar')==='hablando con Sofía Ar'&&lowText('Joaquín Or vendió')==='Joaquín Or vendió'&&lowText('+ Banco Caja Social')==='+ Banco Caja Social'&&lowText('En New: llamalo ya')==='en new: llamalo ya'&&lowText('Toda la mesa · Team Matías')==='toda la mesa · Team Matías'"), 'minúscula salvo los nombres propios: la gente, la mesa, los bancos, los países (el dueño, 1/12/2026)')
+            ok(await A.evaluate("(()=>{const o=bk.procs;bk.procs=[...o,{id:'x1',name:'PayPros'},{id:'x3',name:'Cash',parent_id:'x1'},{id:'x2',name:'SafetyPay Cash'}];try{return lowText('PayPros')==='PayPros'&&lowText('Nequi con PayPros · Cash')==='Nequi con PayPros · Cash'&&lowText('SafetyPay Cash: falla')==='SafetyPay Cash: falla'&&lowText('Probá con PayPros')==='probá con PayPros'}finally{bk.procs=o}})()"), 'los procesadores se ven tal cual se crearon, también "PayPros" (el dueño, 2/12/2026)')
             await A.evaluate("go('sueldo')"); await A.wait_for_timeout(500)
             ok(await A.evaluate("[...document.querySelectorAll('#v-sueldo .card-h > h3')].filter(h=>h.offsetParent).every(h=>h.querySelector('.h-ic svg use'))") and await A.evaluate("!!document.querySelector('#v-sueldo .card-h > h3 .h-ic use[href=\"#i-gift\"]')"), 'íconos en toda la app: cada tarjeta lleva su ícono en el título (el aguinaldo, un regalo)')
             await A.evaluate("go('inicio')"); await A.wait_for_function("document.querySelector('#iHero .n')&&document.querySelector('#iHero .n').textContent.trim()==='13'", timeout=5000)
@@ -942,7 +943,7 @@ async def main():
             await A.locator('#iAyer').screenshot(path=OUT / 'g9b_ayer.png')
             await A.evaluate(RT_DIA); await A.evaluate("refresh()"); await A.wait_for_timeout(300) # el día de prueba otra vez: si en el medio se puso al día con la base, las llamadas de mentira se pisaron
             await A.click('#itRitmo [data-hy=ritmo]'); await A.wait_for_timeout(500)
-            dt = await A.inner_text('.mbox')
+            dt = LowStr(await A.inner_text('.mbox'))
             ok('Huecos sin marcar' in dt and 'después de llamar a' in dt and 'Conversaciones' in dt and 'con B' in dt and await A.locator('.mbox .rt-tl .rs.dead').count() >= 2 and await A.locator('.mbox .rt-tl .rs.talk').count() == 1, f'"Ver qué pasó": la línea de tiempo, los huecos y las conversaciones ({dt[:160]!r})')
             await A.screenshot(path=OUT / 'h3_ritmo_detalle.png')
             await A.evaluate("modals.slice().forEach(m=>m.close())")
@@ -1047,6 +1048,25 @@ async def main():
             await addM(pid, 'Tarjeta', 'Chile'); await addM(pid, 'Tarjeta', 'Colombia')
             ok(sql("select count(*)::int c from public.methods m join public.processors p on p.id=m.processor_id where p.name='Kushki'")[0]['c'] == 3, 'banking: el admin carga un procesador con tres métodos (la Tarjeta en Chile y en Colombia conviven)')
             ok(sql("select count(*)::int c from public.pay_files where ref_kind='processor'")[0]['c'] == 1, 'con su foto')
+            # el ícono del procesador (solo el administrador; el dueño, 2/12/2026)
+            LOGO = b'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48" viewBox="0 0 96 48"><rect width="96" height="48" rx="10" fill="#0d9488"/><circle cx="24" cy="24" r="12" fill="#fff"/></svg>'
+            ok(await A.locator(f'#bkpBody .bk-proc[data-id="{pid}"] > .bk-bh button.bk-pi:not(.img)').count() == 1, 'sin ícono, la caja muestra las iniciales y el admin las puede tocar')
+            async with A.expect_file_chooser() as fc:
+                await A.click(f'#bkpBody .bk-proc[data-id="{pid}"] > .bk-bh [data-bkpi]')
+            await (await fc.value).set_files(files=[{'name': 'logo.svg', 'mimeType': 'image/svg+xml', 'buffer': LOGO}]); await A.wait_for_timeout(1500)
+            ok(sql(f"select count(*)::int c from public.pay_files where ref_kind='icon' and ref_id='{pid}'")[0]['c'] == 1, 'el admin toca el ícono, elige la imagen y queda guardado')
+            ok(await A.locator(f'#bkpBody .bk-proc[data-id="{pid}"] > .bk-bh .bk-pi.img img[src^="data:image"]').count() == 1, 'y se ve en la caja del procesador')
+            ok(sql("select count(*)::int c from public.pay_files where ref_kind='processor'")[0]['c'] == 1, 'la foto sigue siendo una foto (el ícono es aparte)')
+            await A.click(f'#bkpBody [data-bka=edit][data-id="{pid}"]'); await A.wait_for_timeout(400)
+            ok(await A.locator('.mbox .bk-pi.lg.img').count() == 1 and await A.is_visible('#bpIcX'), 'en el editor se ve el ícono, con cambiar y quitar')
+            await A.click('#bpIcX'); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(1500)
+            ok(sql(f"select count(*)::int c from public.pay_files where ref_kind='icon' and ref_id='{pid}'")[0]['c'] == 0, 'quitar ícono')
+            await A.click(f'#bkpBody [data-bka=edit][data-id="{pid}"]'); await A.wait_for_timeout(400)
+            await A.set_input_files('#bpIcF', files=[{'name': 'logo.svg', 'mimeType': 'image/svg+xml', 'buffer': LOGO}]); await A.wait_for_timeout(300)
+            ok(await A.locator('.mbox #bpIco .bk-pi.img').count() == 1, 'al elegir otro, se ve antes de guardar')
+            await A.click('.mbox .mf .pri'); await A.wait_for_timeout(1500)
+            ok(sql(f"select mime, w from public.pay_files where ref_kind='icon' and ref_id='{pid}'")[0] in ({'mime': 'image/webp', 'w': 128}, {'mime': 'image/png', 'w': 128}), 'y se guarda chico (128 px)')
+            await A.screenshot(path=OUT / 'bk0_icono.png')
             ok(sql("select string_agg(kind, ',' order by name, country) k from public.methods")[0]['k'] == 'tarjeta,tarjeta,transferencia', 'cada método con su tipo de pago')
             tid = sql("select id from public.methods where name='Transferencia'")[0]['id']; cid = sql("select id from public.methods where name='Tarjeta' and country='Chile'")[0]['id']; cco = sql("select id from public.methods where name='Tarjeta' and country='Colombia'")[0]['id']
             ok(sql(f"select note from public.methods where id='{tid}'")[0]['note'] == 'Pide el RUT del titular.\nSolo cuentas a su nombre.', 'cada método guarda su nota')
@@ -1143,6 +1163,11 @@ async def main():
             ok(await E.is_hidden('#iBank') and (await E.inner_text('#nbBk')).strip() == '', 'el inicio no muestra la falla y el menú no lleva marca: queda en Banking')
             await E.evaluate("go('bkprocs')"); await E.wait_for_timeout(500)
             ok(await E.locator('#bkpBody [data-bka=padd]').count() == 0 and await E.locator('#bkpBody [draggable]').count() == 0 and await E.locator('#bkpBody .bk-mr.falla').count() == 1, 'el agente ve los procesadores sin editar ni arrastrar, con el método en falla tachado')
+            ok(await E.locator('#bkpBody span.bk-pi.img').count() >= 1 and await E.locator('#bkpBody [data-bkpi]').count() == 0, 'el agente ve el ícono del procesador, sin poder cambiarlo')
+            await D.evaluate("bkLoad(true).then(()=>go('bkprocs'))"); await D.wait_for_timeout(900)
+            await D.click(f'#bkpBody [data-bka=edit][data-id="{pid}"]'); await D.wait_for_timeout(400)
+            ok(await D.locator('.mbox #bpIcF').count() == 0 and await D.locator('#bkpBody [data-bkpi]').count() == 0, 'el team leader edita el procesador pero no el ícono (solo los administradores)')
+            await D.evaluate("modals.slice().forEach(m=>m.close())")
             await E.evaluate("bkPais='Colombia';bkWay='otro';bkTipo='digital';go('banking')"); await E.wait_for_timeout(400)
             ok(await E.locator('#bkBody .bk-opt:not(.falla)').count() == 1, 'en Colombia, la tarjeta de Kushki se puede ofrecer (la falla es la de Chile)')
             await E.evaluate("bkPais='Chile';bkWay='otro';bkTipo='digital';V.banking.render({})"); await E.wait_for_timeout(300)
@@ -1597,9 +1622,10 @@ async def main():
             ok(await pl.count() == 1 and '¿Pizza o empanadas?' in await pl.inner_text() and await pl.locator('.po').count() == 2 and 'Nadie votó todavía' in await pl.inner_text() and 'La cierra quien la armó' in await pl.inner_text(), f'A arma una encuesta desde el botón y aparece en el chat ({(await pl.inner_text())[:120]!r})')
             await D.evaluate('catchUp(true)'); await D.wait_for_timeout(1500)
             dpl = D.locator('#chMsgs .ch-poll')
-            try: await dpl.locator('.po').first.wait_for(timeout=8000) # la encuesta llega con el mensaje y sus resultados se piden aparte: a veces tarda un poco más
-            except Exception: pass
-            ok(await dpl.count() == 1 and await dpl.locator('.po').count() == 2, 'a Matias le llega')
+            for _ in range(3): # la encuesta llega con el mensaje y sus resultados se piden aparte: a veces tarda un poco más
+                try: await dpl.locator('.po').first.wait_for(timeout=6000); break
+                except Exception: await D.evaluate('catchUp(true)')
+            ok(await dpl.count() == 1 and await dpl.locator('.po').count() == 2, f"a Matias le llega ({await dpl.count()} {await dpl.locator('.po').count()} {await D.evaluate('cur')} {await D.evaluate('modals.length')} {await D.evaluate('(chats.find(c=>c.id===chatCur)||{}).kind')} {await D.evaluate('chatLocked()')})")
             await dpl.locator('.po').nth(1).click(); await D.wait_for_timeout(1200)
             ok('Empanadas' in await dpl.locator('.po.on').inner_text() and 'Votaron 1 de' in await dpl.inner_text() and 'votaste' in await dpl.inner_text(), f'Matias vota con un toque y ve su voto ({(await dpl.inner_text())[:160]!r})')
             await A.evaluate("pollsLoad(chatCur,true)"); await A.wait_for_timeout(900)

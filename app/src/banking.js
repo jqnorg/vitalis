@@ -95,18 +95,58 @@ function bkNotify(list){
 
 /* ---------- fotos ---------- */
 const bkFilesOf=(kind,id)=>bk.files.filter(f=>f.ref_kind===kind&&f.ref_id===id);
-// la foto de un procesador va chica, como un ícono (la primera, al lado del nombre; las demás, en miniatura)
-const bkIcon=pid=>{const f=bkFilesOf('processor',pid)[0];return f?`<button type="button" class="bk-ico" data-bkimg="${esc(f.id)}" title="${esc(f.caption||'Ver la foto')}"><img alt=""></button>`:''};
-const bkMini=pid=>{const fs=bkFilesOf('processor',pid).slice(1);return fs.length?`<div class="bk-mini">${fs.map(f=>`<button type="button" class="bk-ico sm" data-bkimg="${esc(f.id)}" title="${esc(f.caption||'Ver la foto')}"><img alt=""></button>`).join('')}</div>`:''};
+// el ícono de cada procesador (el dueño, 2/12/2026: "iconos personalizados… que los podamos cargar solo los administradores"):
+// pay_files con ref_kind 'icon', uno por procesador o sub-procesador; la cajita sin ícono propio usa el de su caja; sin ícono, las iniciales
+const bkIconOwn=pid=>pid?bk.files.find(f=>f.ref_kind==='icon'&&f.ref_id===pid):null;
+const bkIni=n=>{const s=String(n||'').trim(),up=s.match(/\p{Lu}/gu)||[];return (up.length?up.slice(0,2).join(''):s.slice(0,1).toUpperCase())||'?'};
+const bkTone=n=>{let h=0;for(const c of String(n||''))h=(h*31+c.codePointAt(0))>>>0;return ['t-p','t-b','t-a','t-k','t-r'][h%5]};
+function bkIcon(pid,o={}){ // o.sz: xs · sm · lg; o.sub: en la cajita (solo si tiene uno propio); o.ed: el admin lo toca para cambiarlo
+  const p=procOf(pid);if(!p)return '';
+  const own=bkIconOwn(p.id),f=own||(o.sub?null:bkIconOwn(p.parent_id)),adm=!!o.ed&&isAdmin(),top=procParent(p)||p;
+  if(o.sub&&!own&&!adm)return '';
+  const inner=f?`<img alt="" data-bkic="${esc(f.id)}">`:o.sub?'+':`<b>${esc(bkIni(top.name))}</b>`;
+  const cls=`bk-pi${o.sz?' '+o.sz:''}${f?' img':o.sub?' add':' '+bkTone(top.name)}`;
+  return adm?`<button type="button" class="${cls}" data-bkpi="${esc(p.id)}" data-ic="0" title="${f?'Cambiar el ícono':'Poner un ícono'}" aria-label="${f?'Cambiar el ícono':'Poner un ícono'} de ${esc(procName(p))}">${inner}</button>`:`<span class="${cls}" aria-hidden="true">${inner}</span>`;
+}
+async function prepIcon(file){ // cuadrado de 128 px con la imagen entera adentro (no se recorta el logo), fondo transparente
+  if(!file||!/^image\//.test(file.type))throw new Error('IMG: eso no es una imagen');
+  let src,done=()=>{};
+  try{src=await createImageBitmap(file);done=()=>src.close&&src.close()}
+  catch(e){const u=URL.createObjectURL(file);done=()=>URL.revokeObjectURL(u);src=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('IMG: no pude leer la imagen'));i.src=u})} // un SVG
+  const W=src.naturalWidth||src.width||128,H=src.naturalHeight||src.height||128,S=128,k=Math.min(S/W,S/H),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
+  const cv=document.createElement('canvas');cv.width=S;cv.height=S;const c=cv.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(src,Math.round((S-w)/2),Math.round((S-h)/2),w,h);done();
+  const enc=t=>new Promise(r=>cv.toBlob(r,t,.92));let blob=await enc('image/webp');if(!blob||blob.type!=='image/webp')blob=await enc('image/png');
+  const data=await b64(blob);if(data.length>120000)throw new Error('IMG: el ícono quedó muy pesado');
+  return {mime:blob.type,data,w:S,h:S};
+}
+async function bkIconSet(pid,file){ // solo el administrador; sin archivo, lo quita
+  if(!isAdmin()||!pid)return false;
+  try{
+    const im=file?await prepIcon(file):null;
+    await Q(sb.from('pay_files').delete().eq('ref_kind','icon').eq('ref_id',pid));
+    bk.files=bk.files.filter(f=>!(f.ref_kind==='icon'&&f.ref_id===pid));
+    if(im){const r=await Q(sb.from('pay_files').insert({ref_kind:'icon',ref_id:pid,mime:im.mime,data:im.data,w:im.w,h:im.h}).select('id,ref_kind,ref_id,w,h,caption,created_at'));
+      if(r&&r[0]){bk.files.push(r[0]);bkImgs.set(r[0].id,`data:${im.mime};base64,${im.data}`);imgCachePut(r[0].id,{mime:im.mime,data:im.data,at:Date.now()})}}
+    return true;
+  }catch(e){toast(esc(errMsg(e)),'err');return false}
+}
+function bkIconPick(pid){ // el admin toca el ícono en Procesadores: elige la imagen y queda
+  if(!isAdmin())return;
+  const i=document.createElement('input');i.type='file';i.accept='image/*';
+  i.addEventListener('change',async()=>{const f=i.files[0];if(!f)return;if(await bkIconSet(pid,f)){toast('Ícono listo.','ok');bkpDraw()}});
+  i.click();
+}
+const bkMini=pid=>{const fs=bkFilesOf('processor',pid);return fs.length?`<div class="bk-mini">${fs.map(f=>`<button type="button" class="bk-ico sm" data-bkimg="${esc(f.id)}" title="${esc(f.caption||'Ver la foto')}"><img alt=""></button>`).join('')}</div>`:''};
 const bkThumbs=(kind,id,edit)=>{const fs=bkFilesOf(kind,id);if(!fs.length)return '';
   return `<div class="bk-ph${kind==='processor'?' ico':''}">${fs.map(f=>`<figure${edit?' class="ed"':''}><button type="button" class="bk-img" data-bkimg="${esc(f.id)}" title="${esc(f.caption||'Ver la foto')}"><img alt="${esc(f.caption||'Foto')}"></button>${edit?`<input class="bk-cap" data-bkcap="${esc(f.id)}" value="${esc(f.caption||'')}" placeholder="Para qué es" maxlength="200"><button type="button" class="ib" data-bkdelimg="${esc(f.id)}" title="Borrar la foto">✕</button>`:f.caption?`<figcaption>${esc(f.caption)}</figcaption>`:''}</figure>`).join('')}</div>`};
 async function bkHydrate(root){
-  let need=[...new Set([...root.querySelectorAll('[data-bkimg]')].map(b=>b.dataset.bkimg).filter(id=>!bkImgs.has(id)))];
+  let need=[...new Set([...root.querySelectorAll('[data-bkimg],[data-bkic]')].map(b=>b.dataset.bkimg||b.dataset.bkic).filter(id=>!bkImgs.has(id)))];
   if(need.length){const miss=[]; // primero las que ya bajé antes en esta compu
     for(const id of need){try{const c=await imgCacheGet(id);if(c&&c.data){bkImgs.set(id,`data:${c.mime};base64,${c.data}`);continue}}catch(e){}miss.push(id)}
     need=miss;}
   if(need.length){try{for(const r of await Q(sb.from('pay_files').select('id,mime,data').in('id',need.slice(0,60)))){bkImgs.set(r.id,`data:${r.mime};base64,${r.data}`);imgCachePut(r.id,{mime:r.mime,data:r.data,at:Date.now()})}}catch(e){}}
   root.querySelectorAll('[data-bkimg]').forEach(b=>{const u=bkImgs.get(b.dataset.bkimg),im=b.querySelector('img');if(u&&im&&im.src!==u)im.src=u});
+  root.querySelectorAll('img[data-bkic]').forEach(im=>{const u=bkImgs.get(im.dataset.bkic);if(u&&im.src!==u)im.src=u});
 }
 function bkLightbox(id){const u=bkImgs.get(id),f=bk.files.find(x=>x.id===id);if(!u)return;
   modal({title:esc(f&&f.caption||'Foto'),wide:true,body:`<img class="bk-big" src="${u}" alt="${esc(f&&f.caption||'Foto')}">`,actions:[{l:'Cerrar',cls:'pri'}]})}
@@ -170,13 +210,13 @@ const banksIn=pais=>bk.banks.filter(b=>!b.country||b.country===pais).sort((a,b)=
 function bkOptHTML(o){
   const {p,m}=o,pf=procFails(p,o.pais),note=pf?(failsIn(p,o.pais)?p.status_note:(procParent(p)||{}).status_note):m.status_note,top=procParent(p)||p;
   const otros=methodsOf(p.id).filter(y=>y.id!==m.id&&inPais(y,o.pais)),gs=kbFor('metodo',m.name,o.pais);
-  return `<details class="bk-opt${o.falla?' falla':''}" data-k="${esc(m.id)}"><summary>${bkIcon(top.id)}<span>${o.n?`<span class="bk-n">${o.n}</span>`:''}${ico({efectivo:'cash',transferencia:'bank2',tarjeta:'banking'}[m.kind]||'banking','bk-ki')}<b>${esc(m.name)}</b> con ${esc(procName(p))}</span>${gs.length?`<span class="bk-hasg" title="Tiene guía en el knowledgebase">${ico('kb')}guía</span>`:''}<span class="grow"></span>${o.falla?`<span class="badge bad">Falla</span>`:'<span class="badge paid">Anda</span>'}</summary>
+  return `<details class="bk-opt${o.falla?' falla':''}" data-k="${esc(m.id)}"><summary><span>${o.n?`<span class="bk-n">${o.n}</span>`:''}${bkIcon(p.id,{sz:'sm'})}${ico({efectivo:'cash',transferencia:'bank2',tarjeta:'banking'}[m.kind]||'banking','bk-ki')}<b>${esc(m.name)}</b> con ${esc(procName(p))}</span>${gs.length?`<span class="bk-hasg" title="Tiene guía en el knowledgebase">${ico('kb')}guía</span>`:''}<span class="grow"></span>${o.falla?`<span class="badge bad">Falla</span>`:'<span class="badge paid">Anda</span>'}</summary>
     <div class="bk-od">${gs.length?`<p class="bk-guides">${kbGuideHTML(gs)}</p>`:''}${o.falla?`<p class="hot">⚠ ${esc(note||'Está fallando: no lo ofrezcas por ahora.')}</p>`:''}${m.note?`<div class="bk-mnote"><div class="bk-mnh"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><b>${esc(m.name)}</b></div><p>${esc(m.note)}</p></div>`:''}${p.notes?`<p class="bk-notes">${esc(p.notes)}</p>`:''}
       ${otros.length?`<p class="dim">${esc(procName(p))} también tiene: ${otros.map(y=>esc(y.name)).join(', ')}</p>`:''}${bkMini(top.id)}</div></details>`;
 }
 const comboTxt=x=>{const m=methOf(x.m);return m?m.name+' con '+procName(procOf(m.processor_id)):''};
 function bankChips(b){ // los primeros del orden recomendado
-  const U=(b.use_pm||[]).filter(x=>methOf(x.m)),u=U.slice(0,4).map((x,i)=>{const m=methOf(x.m),f=mFails(m,b.country||'');return `<span class="bk-chip use${f?' warn':''}" title="${f?'Ahora está fallando':''}">${i+1}. ${esc(comboTxt(x))}${f?' · ⚠ falla':''}</span>`});
+  const U=(b.use_pm||[]).filter(x=>methOf(x.m)),u=U.slice(0,4).map((x,i)=>{const m=methOf(x.m),f=mFails(m,b.country||'');return `<span class="bk-chip use${f?' warn':''}" title="${f?'Ahora está fallando':''}">${bkIcon(m.processor_id,{sz:'xs'})}${i+1}. ${esc(comboTxt(x))}${f?' · ⚠ falla':''}</span>`});
   const more=U.length-4;
   return u.join('')+(more>0?`<span class="bk-chip">+${more}</span>`:'');
 }
@@ -229,7 +269,7 @@ function procBadge(p,ms){const pf=failCs(p)||(procParent(p)?failCs(procParent(p)
 function procBox(p,ed,sub){ // la caja de un procesador (o la cajita de un sub-procesador)
   const q=norm(bkQ).trim(),hit=t=>!q||norm(t).includes(q);
   const ms=methodsOf(p.id).filter(m=>inPais(m,bkPais)&&(hit(m.name)||hit(procName(p)))),b=procBadge(p,ms),subs=sub?[]:subsOf(p);
-  const head=`<div class="bk-bh">${ed?'<span class="bk-grip" aria-hidden="true">⋮⋮</span>':''}${sub?'':bkIcon(p.id)}<${sub?'h5':'h4'}>${esc(p.name)}</${sub?'h5':'h4'}>${p.countries&&p.countries.length?`<span class="dim bk-iso">${esc(isoTxt(p.countries))}</span>`:''}${b.html}<span class="grow"></span>
+  const head=`<div class="bk-bh">${ed?'<span class="bk-grip" aria-hidden="true">⋮⋮</span>':''}${bkIcon(p.id,{sub,ed,sz:sub?'sm':'md'})}<${sub?'h5':'h4'}>${esc(p.name)}</${sub?'h5':'h4'}>${p.countries&&p.countries.length?`<span class="dim bk-iso">${esc(isoTxt(p.countries))}</span>`:''}${b.html}<span class="grow"></span>
     ${ed?`<button type="button" class="btn sm" data-bka="${failCs(p)!=null?'vuelve':'falla'}" data-id="${esc(p.id)}">${failCs(p)!=null?'Volvió':'Falla'}</button><button type="button" class="btn sm" data-bka="edit" data-id="${esc(p.id)}">Editar</button>`:''}</div>`;
   const list=`<div class="bk-ml" data-list="meth" data-pid="${esc(p.id)}">${ms.map(m=>mRow(m,ed)).join('')||(subs.length&&!ed?'':`<div class="bk-mv dim">${bkPais?'Nada en '+esc(bkPais):'Sin métodos'}${ed?' · tocá + Método':''}</div>`)}</div>`;
   const add=ed?`<div class="bk-add"><button type="button" class="btn sm" data-bka="madd" data-id="${esc(p.id)}">+ Método</button>${sub?'':`<button type="button" class="btn sm" data-bka="sadd" data-id="${esc(p.id)}">+ Sub-procesador</button>`}</div>`:'';
@@ -244,6 +284,7 @@ V.bkprocs={
     body.addEventListener('input',e=>{if(e.target.id==='bkQ'){bkQ=e.target.value;bkpDraw()}});
     body.addEventListener('click',e=>{
       const pa=e.target.closest('[data-bkp]');if(pa){bkPais=pa.dataset.bkp;bkpDraw();return}
+      const pi=e.target.closest('[data-bkpi]');if(pi)return bkIconPick(pi.dataset.bkpi);
       const v=e.target.closest('[data-bkimg]');if(v)return bkLightbox(v.dataset.bkimg);
       const b=e.target.closest('[data-bka]');if(!b)return;const a=b.dataset.bka,id=b.dataset.id;
       if(a==='padd')return procModal(null);
@@ -336,12 +377,20 @@ function procModal(p,parentId){ // un procesador, o un sub-procesador (parentId:
   let savedId=p&&p.id;
   const par=p?procParent(p):parentId?procOf(parentId):null,hasKids=p&&bk.procs.some(x=>x.parent_id===p.id),tops=bk.procs.filter(x=>!x.parent_id&&x.active!==false&&(!p||x.id!==p.id)).sort(bySort);
   const tit=par?(p?'Editar sub-procesador':'Nuevo sub-procesador'):(p?'Editar procesador':'Nuevo procesador');
-  modal({title:tit,wide:true,body:`<label class="fld"><span>Nombre</span><input id="bpN" maxlength="60" value="${esc(p&&p.name||'')}" placeholder="${par?'Ej.: Cash, Bank':'Ej.: PayPros'}" autofocus></label>
+  const adm=isAdmin(),hasIc=!!(p&&bkIconOwn(p.id));let icAct=null; // null: no cambia · {f}: el nuevo · 'del': quitarlo
+  const icNone='<span class="bk-pi lg add">+</span>',icPrev=()=>p?bkIcon(p.id,{sz:'lg'}):par?bkIcon(par.id,{sz:'lg'}):icNone; // sin propio: el de su caja o las iniciales
+  const icField=adm?`<div class="fld bk-icf"><span>Ícono <small class="dim">(solo los administradores; un logo cuadrado queda mejor)</small></span><div class="bk-icrow"><span id="bpIco">${icPrev()}</span>
+      <label class="btn sm"><input type="file" accept="image/*" hidden id="bpIcF"><span id="bpIcL">${hasIc?'Cambiar ícono':'Subir ícono'}</span></label><button type="button" class="btn sm" id="bpIcX"${hasIc?'':' hidden'}>Quitar ícono</button></div></div>`:'';
+  modal({title:tit,wide:true,body:`${icField}<label class="fld"><span>Nombre</span><input id="bpN" maxlength="60" value="${esc(p&&p.name||'')}" placeholder="${par?'Ej.: Cash, Bank':'Ej.: PayPros'}" autofocus></label>
     ${hasKids?'':`<div class="fld"><span>Dónde va</span><select id="bpP"><option value="">Es un procesador (caja propia)</option>${tops.map(x=>`<option value="${esc(x.id)}"${par&&par.id===x.id?' selected':''}>Adentro de ${esc(x.name)}</option>`).join('')}</select></div>`}
     <div class="fld"><span>Países donde está <small class="dim">(solo informa; cada método tiene el suyo)</small></span>${paisChecks(p&&p.countries,'bpC')}</div>
     <label class="fld"><span>Notas <small class="dim">(cómo se usa, límites, horarios…)</small></span><textarea id="bpNo" rows="3" maxlength="4000">${esc(p&&p.notes||'')}</textarea></label>
     ${par||parentId?'':bkPhotoField('processor',p&&p.id)}<div class="ebox" id="bpE"></div>`,
-    onOpen:api=>{api._up=(par||parentId)?async()=>{}:bkPhotoWire(api,'processor',()=>savedId)},
+    onOpen:api=>{api._up=(par||parentId)?async()=>{}:bkPhotoWire(api,'processor',()=>savedId);bkHydrate(api.box);
+      const f=api.q('#bpIcF');if(f){
+        f.addEventListener('change',()=>{const x=f.files[0];if(!x)return;icAct={f:x};const u=URL.createObjectURL(x);api.q('#bpIco').innerHTML=`<span class="bk-pi lg img"><img alt="" src="${u}"></span>`;api.q('#bpIcX').hidden=false;api.q('#bpIcL').textContent='Cambiar ícono'});
+        api.q('#bpIcX').addEventListener('click',()=>{icAct=hasIc?'del':null;f.value='';api.q('#bpIco').innerHTML=icNone;api.q('#bpIcX').hidden=true;api.q('#bpIcL').textContent='Subir ícono'});
+      }},
     actions:[...(p?[{l:'Borrar',cls:'danger',fn:async()=>{if(!await confirmar('Borrar',`¿Borrar <b>${esc(procName(p))}</b> con sus métodos${hasKids?', sus sub-procesadores':''}, fotos e historial?`,'borrar',true))return false;
         await bkSave(sb.from('pay_files').delete().eq('ref_kind','processor').eq('ref_id',p.id));if(await bkSave(sb.from('processors').delete().eq('id',p.id)))toast('Borrado.')}}]:[]),
       {l:'Cancelar'},{l:'Guardar',cls:'pri',fn:async api=>{
@@ -349,7 +398,7 @@ function procModal(p,parentId){ // un procesador, o un sub-procesador (parentId:
         if(!name){api.q('#bpE').textContent='Poné el nombre.';return false}
         const row={name:name.slice(0,60),countries,notes,parent_id:hasKids?null:((api.q('#bpP')||{}).value||null),updated_at:new Date().toISOString()};
         const r=await bkSave(p?sb.from('processors').update(row).eq('id',p.id).select('id'):sb.from('processors').insert({...row,sort:bk.procs.length+1}).select('id'));if(!r)return false;
-        savedId=p?p.id:r[0].id;await api._up();await bkLoad(true);toast(p?'Guardado.':`<b>${esc(name)}</b> cargado.${row.parent_id?'':' Ahora agregale métodos con "+ Método".'}`);
+        savedId=p?p.id:r[0].id;await api._up();if(icAct)await bkIconSet(savedId,icAct==='del'?null:icAct.f);await bkLoad(true);toast(p?'Guardado.':`<b>${esc(name)}</b> cargado.${row.parent_id?'':' Ahora agregale métodos con "+ Método".'}`);
         if(!p&&!row.parent_id)setTimeout(()=>methModal(savedId,null),150); // un procesador nuevo: enseguida su primer método
       }}]});
 }
@@ -441,7 +490,7 @@ function bkOrdList(b){ // disponibles con el banco (use_pm, en orden) y no dispo
 }
 function bkOrdHTML(b){
   if(!bkOrd||bkOrd.b!==b.id)bkOrd={b:b.id,...bkOrdList(b),dirty:false};
-  const pais=b.country||bkPais,li=(o,i,l)=>`<li class="bk-ord${o.falla?' falla':''}" draggable="true" data-i="${i}"><span class="bk-grip" aria-hidden="true">⋮⋮</span>${l?`<span class="bk-on">${i+1}</span>`:''}${bkIcon((procParent(o.p)||o.p).id)}<span class="grow"><b>${esc(o.m.name)}</b> con ${esc(procName(o.p))}${o.m.kind?` <small class="dim">· ${esc(KINDS[o.m.kind])}</small>`:''}${o.m.country?'':' <small class="dim">· todos los países</small>'}</span>
+  const pais=b.country||bkPais,li=(o,i,l)=>`<li class="bk-ord${o.falla?' falla':''}" draggable="true" data-i="${i}"><span class="bk-grip" aria-hidden="true">⋮⋮</span>${l?`<span class="bk-on">${i+1}</span>`:''}${bkIcon(o.p.id,{sz:'sm'})}<span class="grow"><b>${esc(o.m.name)}</b> con ${esc(procName(o.p))}${o.m.kind?` <small class="dim">· ${esc(KINDS[o.m.kind])}</small>`:''}${o.m.country?'':' <small class="dim">· todos los países</small>'}</span>
     ${l?`<button type="button" class="ib" data-bkmv="up" title="Subir"${i?'':' disabled'}>▲</button><button type="button" class="ib" data-bkmv="down" title="Bajar"${i<bkOrd.l.length-1?'':' disabled'}>▼</button><button type="button" class="ib" data-bkmv="out" title="No disponible">✕</button>`:`<button type="button" class="ib" data-bkmv="in" title="Disponible">+</button>`}</li>`;
   return `<div class="bk-ord2">
     <div class="bk-ordb"><h4>Disponibles con ${esc(b.name)} <small class="dim">· de mejor a peor</small></h4><ol class="bk-ordl" id="bkOrdL" data-lst="l">${bkOrd.l.length?bkOrd.l.map((o,i)=>li(o,i,true)).join(''):`<li class="dim bk-ordv">Arrastrá acá (o tocá +) lo que anda con ${esc(b.name)}. Si no hay nada, el agente ve todo.</li>`}</ol></div>
