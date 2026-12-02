@@ -2790,7 +2790,7 @@ create table if not exists public.methods (
   src          uuid, -- de qué pay_methods vino (migración)
   created_at   timestamptz not null default now()
 );
-create unique index if not exists methods_uniq on public.methods (processor_id, lower(btrim(name)), coalesce(kind, ''), country);
+-- (methods_uniq se fue el 2/12/2026: un método ahora tiene varios países y no se pisa con otro igual en esos países: methods_guard)
 create index if not exists methods_proc on public.methods (processor_id, sort);
 alter table public.methods enable row level security;
 drop policy if exists methods_read on public.methods;
@@ -3191,3 +3191,134 @@ end $$;
 revoke all on function public.processors_files_gc() from public, anon, authenticated;
 drop trigger if exists processors_files_gc on public.processors;
 create trigger processors_files_gc after delete on public.processors for each row execute function public.processors_files_gc();
+
+-- ---------- Métodos en varios países y fallas por país (el dueño, 2/12/2026: "que los métodos que agrego dentro de procesadores o
+-- sub-procesadores pueda asignarlos a más de un país… al reportar fallas en procesadores o métodos no tiene por qué ser en todos los
+-- países: puede ser en uno, en más de uno, en todos o ninguno") ----------
+-- countries: los países del método ('{}' = todos); fail_countries: dónde falla ('{}' con status 'falla' = en todos sus países).
+-- La columna country queda de antes (la nueva app la deja en '').
+alter table public.methods add column if not exists countries text[] not null default '{}';
+alter table public.methods add column if not exists fail_countries text[] not null default '{}';
+drop index if exists public.methods_uniq;
+update public.methods set countries = array[country] where country <> '' and cardinality(countries) = 0;
+-- limpia los países, deja la falla dentro de los países del método y no deja dos iguales (nombre y tipo) en los mismos países de una caja
+create or replace function public.methods_guard() returns trigger
+  language plpgsql set search_path = public as $$
+begin
+  if cardinality(coalesce(new.countries, '{}')) = 0 and coalesce(new.country, '') <> '' then new.countries := array[new.country]; end if; -- una pestaña vieja
+  new.countries := coalesce((select array_agg(distinct btrim(x) order by btrim(x)) from unnest(coalesce(new.countries, '{}')) x where btrim(x) <> ''), '{}');
+  new.fail_countries := coalesce((select array_agg(distinct btrim(x) order by btrim(x)) from unnest(coalesce(new.fail_countries, '{}')) x
+    where btrim(x) <> '' and (cardinality(new.countries) = 0 or btrim(x) = any (new.countries))), '{}');
+  if new.status <> 'falla' then new.fail_countries := '{}';
+  elsif cardinality(new.fail_countries) > 0 and cardinality(new.countries) > 0 and new.countries <@ new.fail_countries then new.fail_countries := '{}'; -- en todos sus países
+  elsif cardinality(new.fail_countries) = 0 and tg_op = 'UPDATE' and old.status = 'falla' and cardinality(old.fail_countries) > 0 and not (old.countries @> new.countries and new.countries @> old.countries) then
+    new.status := 'ok'; -- le sacaron los países donde fallaba
+  end if;
+  if exists (select 1 from public.methods o where o.processor_id = new.processor_id and o.id <> new.id
+               and lower(btrim(o.name)) = lower(btrim(new.name)) and coalesce(o.kind, '') = coalesce(new.kind, '')
+               and (cardinality(o.countries) = 0 or cardinality(new.countries) = 0 or o.countries && new.countries)) then
+    raise exception using errcode = '23505', message = 'METODO: ya hay uno con ese nombre y tipo en esos países';
+  end if;
+  return new;
+end $$;
+drop trigger if exists methods_guard on public.methods;
+create trigger methods_guard before insert or update on public.methods for each row execute function public.methods_guard();
+
+-- la falla de un procesador o de un método: dónde falla (con 'falla' agrega esos países; con vuelta, los saca; sin países, en todos / ninguno)
+create or replace function public._pay_set(pid uuid, mid uuid, falla boolean, n text, c text[]) returns text[]
+  language plpgsql security definer set search_path = public as $$
+declare st text; fc text[]; scope text[]; nf text[]; nst text;
+begin
+  if mid is null then
+    select status, fail_countries, countries into st, fc, scope from public.processors where id = pid;
+  else
+    select status, fail_countries, countries into st, fc, scope from public.methods where id = mid and processor_id = pid;
+    if not found then raise exception 'METODO: ese procesador no tiene ese método'; end if;
+  end if;
+  if cardinality(scope) = 0 then scope := array['Colombia','México','Chile','Panamá','Guatemala','Costa Rica','Perú']; end if;
+  if falla then
+    nst := 'falla';
+    if cardinality(c) = 0 or (st = 'falla' and cardinality(fc) = 0) then nf := '{}';
+    elsif st = 'falla' then nf := (select array_agg(distinct x order by x) from unnest(fc || c) x);
+    else nf := c; end if;
+    if cardinality(nf) > 0 and scope <@ nf then nf := '{}'; end if;
+  elsif cardinality(c) = 0 or st <> 'falla' then
+    nst := 'ok'; nf := '{}';
+  else
+    nf := (select coalesce(array_agg(x order by x), '{}') from unnest(case when cardinality(fc) = 0 then scope else fc end) x where x <> all (c));
+    nst := case when cardinality(nf) = 0 then 'ok' else 'falla' end;
+  end if;
+  if mid is null then
+    update public.processors set status = nst, fail_countries = nf, status_note = case when falla then case when st = 'falla' then coalesce(n, status_note) else n end when nst = 'falla' then status_note end,
+      status_at = now(), status_by = auth.uid(), updated_at = now() where id = pid;
+  else
+    update public.methods set status = nst, fail_countries = nf, status_note = case when falla then case when st = 'falla' then coalesce(n, status_note) else n end when nst = 'falla' then status_note end,
+      status_at = now(), status_by = auth.uid() where id = mid;
+  end if;
+  return nf;
+end $$;
+revoke all on function public._pay_set(uuid, uuid, boolean, text, text[]) from public, anon, authenticated;
+
+-- "¿dónde falla?": deja exactamente esos países fallando en todo el procesador (mids vacío) o en esos métodos; sin países = anda.
+-- Avisa lo que cambió: un aviso de falla con los países nuevos y uno de vuelta con los que volvieron.
+create or replace function public.pay_fail_set(pid uuid, mids uuid[], cs text[], note text default null) returns json
+  language plpgsql security definer set search_path = public as $$
+declare
+  t uuid := public.my_team(); n text := nullif(left(btrim(coalesce(note, '')), 1000), '');
+  c text[] := coalesce((select array_agg(distinct btrim(x) order by btrim(x)) from unnest(coalesce(cs, '{}')) x where btrim(x) <> ''), '{}');
+  ms uuid[] := coalesce((select array_agg(distinct x) from unnest(coalesce(mids, '{}')) x), '{}');
+  allp text[] := array['Colombia','México','Chile','Panamá','Guatemala','Costa Rica','Perú'];
+  tg uuid; st text; fc text[]; sc text[]; old text[]; nw text[]; a text[]; d text[];
+  add_c text[] := '{}'; rem_c text[] := '{}'; add_m uuid[] := '{}'; rem_m uuid[] := '{}'; add_all boolean := true; rem_all boolean := true; fi uuid; vi uuid;
+begin
+  if not public.pay_editor() then raise exception 'Solo el administrador o el team leader'; end if;
+  if not exists (select 1 from public.processors where id = pid) then raise exception 'PROC: no existe ese procesador'; end if;
+  if cardinality(c) > 12 then raise exception 'PAIS: hasta 12 países'; end if;
+  foreach tg in array (case when cardinality(ms) = 0 then array[null::uuid] else ms end) loop
+    if tg is null then
+      select status, fail_countries, countries into st, fc, sc from public.processors where id = pid;
+    else
+      select status, fail_countries, countries into st, fc, sc from public.methods where id = tg and processor_id = pid;
+      if not found then raise exception 'METODO: ese procesador no tiene ese método'; end if;
+    end if;
+    if cardinality(sc) = 0 then sc := allp; end if;
+    if tg is null then sc := (select array_agg(distinct x order by x) from unnest(sc || c) x); -- los países del procesador solo informan
+    end if;
+    old := case when st <> 'falla' then '{}' when cardinality(fc) = 0 then sc else fc end;
+    nw := coalesce((select array_agg(x order by x) from unnest(c) x where x = any (sc)), '{}');
+    a := coalesce((select array_agg(x order by x) from unnest(nw) x where x <> all (old)), '{}');
+    d := coalesce((select array_agg(x order by x) from unnest(old) x where x <> all (nw)), '{}');
+    if cardinality(a) > 0 then
+      add_c := (select array_agg(distinct x order by x) from unnest(add_c || a) x); if tg is not null then add_m := add_m || tg; end if;
+      if not (cardinality(old) = 0 and sc <@ nw) then add_all := false; end if;
+    end if;
+    if cardinality(d) > 0 then
+      rem_c := (select array_agg(distinct x order by x) from unnest(rem_c || d) x); if tg is not null then rem_m := rem_m || tg; end if;
+      if not (cardinality(nw) = 0 and sc <@ old) then rem_all := false; end if;
+    end if;
+    if tg is null then
+      update public.processors set status = case when cardinality(nw) > 0 then 'falla' else 'ok' end,
+        fail_countries = case when cardinality(nw) > 0 and sc <@ nw then '{}' else nw end,
+        status_note = case when cardinality(nw) = 0 then null else coalesce(n, status_note) end,
+        status_at = case when cardinality(a) + cardinality(d) > 0 then now() else status_at end, status_by = case when cardinality(a) + cardinality(d) > 0 then auth.uid() else status_by end,
+        updated_at = now() where id = pid;
+    else
+      update public.methods set status = case when cardinality(nw) > 0 then 'falla' else 'ok' end,
+        fail_countries = case when cardinality(nw) > 0 and sc <@ nw then '{}' else nw end,
+        status_note = case when cardinality(nw) = 0 then null else coalesce(n, status_note) end,
+        status_at = case when cardinality(a) + cardinality(d) > 0 then now() else status_at end, status_by = case when cardinality(a) + cardinality(d) > 0 then auth.uid() else status_by end
+        where id = tg;
+    end if;
+  end loop;
+  if cardinality(add_c) > 0 then
+    insert into public.pay_incidents (team_id, processor_id, method_id, method_ids, kind, note, countries, created_by)
+    values (t, pid, case when cardinality(add_m) = 1 then add_m[1] end, add_m, 'falla', n, case when add_all then '{}' else add_c end, auth.uid()) returning id into fi;
+  end if;
+  if cardinality(rem_c) > 0 then
+    insert into public.pay_incidents (team_id, processor_id, method_id, method_ids, kind, note, countries, created_by)
+    values (t, pid, case when cardinality(rem_m) = 1 then rem_m[1] end, rem_m, 'vuelve', case when cardinality(add_c) = 0 then n end, case when rem_all then '{}' else rem_c end, auth.uid()) returning id into vi;
+  end if;
+  return json_build_object('ok', true, 'falla', fi, 'vuelve', vi, 'added', add_c, 'removed', rem_c);
+end $$;
+revoke all on function public.pay_fail_set(uuid, uuid[], text[], text) from public, anon;
+grant execute on function public.pay_fail_set(uuid, uuid[], text[], text) to authenticated;

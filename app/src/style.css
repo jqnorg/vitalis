@@ -1001,16 +1001,19 @@ body.dark .ah-n{color:var(--pri-h)}
 .bk-pi b{font:inherit}
 .bk-pi.t-b{--t:#3b7bf6}.bk-pi.t-a{--t:#e08a0b}.bk-pi.t-k{--t:#0ea5a0}.bk-pi.t-r{--t:#e5488f}
 body.dark .bk-pi.t-b{--t:#7aa7ff}body.dark .bk-pi.t-a{--t:#f5b544}body.dark .bk-pi.t-k{--t:#3fd3c9}body.dark .bk-pi.t-r{--t:#f47fb3}
-.bk-pi.img{background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
-.bk-pi img{width:100%;height:100%;object-fit:contain;display:block;padding:3px;box-sizing:border-box}
+.bk-pi.img{background:transparent} /* el logo llena la cajita, sin margen blanco (el dueño, 2/12/2026) */
+.bk-pi img{width:100%;height:100%;object-fit:cover;display:block}
 .bk-pi.add{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--dim);font-size:16px;font-weight:600}
-.bk-pi.sm{width:26px;height:26px;border-radius:8px;font-size:10.5px}.bk-pi.sm img{padding:2px}
-.bk-pi.xs{width:18px;height:18px;border-radius:5px;font-size:8px;margin-right:6px;vertical-align:-4px}.bk-pi.xs img{padding:1px}
-.bk-pi.md{width:40px;height:40px;border-radius:12px;font-size:14px}.bk-pi.md img{padding:4px}
+.bk-pi.sm{width:26px;height:26px;border-radius:8px;font-size:10.5px}
+.bk-pi.xs{width:18px;height:18px;border-radius:5px;font-size:8px;margin-right:6px;vertical-align:-4px}
+.bk-pi.md{width:40px;height:40px;border-radius:12px;font-size:14px}
 .bk-opt summary .bk-pi{margin-right:8px}
-.bk-pi.lg{width:56px;height:56px;border-radius:16px;font-size:19px}.bk-pi.lg img{padding:5px}
+.bk-pi.lg{width:56px;height:56px;border-radius:16px;font-size:19px}
 button.bk-pi{cursor:pointer}button.bk-pi:hover{box-shadow:inset 0 0 0 2px var(--fg)}button.bk-pi:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 .bk-icrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bk-cs button{display:inline-flex;align-items:center;gap:7px}
+.bk-csq{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+#bmC button{display:inline-flex;align-items:center;gap:7px}
 .bk-mini{display:flex;flex-wrap:wrap;gap:6px}
 .bk-ph.ico .bk-img{width:48px;height:48px;border-radius:10px}.bk-ph.ico .bk-img img{object-fit:contain}.bk-ph.ico figure.ed{max-width:none;flex-direction:row;align-items:center}
 .bk-opt summary .bk-ico{width:22px;height:22px;border-radius:6px}

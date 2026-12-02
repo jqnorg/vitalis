@@ -384,7 +384,7 @@ const kbBkChipsEd=()=>{const L=kbE&&kbE.a.bk||[];return L.length?L.map((l,i)=>`<
 function kbBkNames(t,c){ // lo que hay en banking para elegir: los bancos de la lista del país (y los armados) o los métodos cargados
   const S=new Map(),add=n=>{n=String(n||'').trim();if(n&&!S.has(kbBkKey(t,n)))S.set(kbBkKey(t,n),n)};
   if(t==='banco')for(const p of (c?[c]:PAISES))for(const x of bkBankList(p))add(x.name);
-  else for(const m of bk.methods)if(!c||!m.country||m.country===c)add(m.name);
+  else for(const m of bk.methods)if(inPais(m,c))add(m.name);
   return [...S.values()].sort((a,b)=>a.localeCompare(b));
 }
 function kbBkModal(){
