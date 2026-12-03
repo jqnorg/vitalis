@@ -507,7 +507,7 @@ function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde o
   if(callsOk)chan.on('postgres_changes',{event:'*',schema:'public',table:'calls'},callLive); // las llamadas de la mesa, en vivo (INSERT y, con la duración del CRM, UPDATE)
   chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'teams'},p=>{if(p.new&&teamInfo&&p.new.id===teamInfo.id){teamInfo={...teamInfo,...p.new};refresh()}}); // tope de la cola, mínimo de llamadas
   if(ficOk){for(const t of ['client_comments','campaign_info'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},fichaLive);if(bkEd())chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'campaign_requests'},()=>campReqPoll())} // la ficha: comentarios y campañas en vivo
-  if(bk.ok)for(const t of ['pay_incidents','processors','methods','banks','cash_orders'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},()=>bkLoad(true)); // Banking: una falla avisa al instante
+  if(bk.ok)for(const t of ['pay_incidents','processors','methods','banks','cash_orders',...(foldOk()?['pay_folders']:[])])chan.on('postgres_changes',{event:'*',schema:'public',table:t},()=>bkLoad(true)); // Banking: una falla avisa al instante
   if(reactOk)chan.on('postgres_changes',{event:'*',schema:'public',table:'message_reactions'},reactLive); // si la base todavía no tiene la tabla, no la pido (se caería el canal)
   // el team leader ve en vivo la agenda, los turnos y los FTDs sin detalle de todos
   if(isLeader())for(const t of ['agenda','shifts','adjustments'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},p=>mesaLive(t,p));

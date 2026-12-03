@@ -1981,7 +1981,7 @@ tr.an-miss td{background:color-mix(in srgb,var(--err) 6%,transparent)}
 .bk-opt summary{gap:10px;padding:10px 14px;min-height:54px}
 .bk-opt summary::before{display:none}
 .bk-opt summary::after{content:"";flex:none;width:7px;height:7px;margin:0 6px 3px 4px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(45deg);transition:transform .15s}
-.bk-opt[open] summary::after{transform:rotate(-135deg);margin-bottom:-3px}
+.bk-opt[open]>summary::after{transform:rotate(-135deg);margin-bottom:-3px}
 .bk-opt summary .bk-pi{margin-right:0}
 .bk-opt .bk-n{margin-right:0}
 .bk-ot{display:grid;gap:2px;min-width:0}
@@ -1990,9 +1990,9 @@ tr.an-miss td{background:color-mix(in srgb,var(--err) 6%,transparent)}
 .bk-ot small{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--dim)}
 .bk-ot small svg.bk-ki,.bk-opt summary .bk-ot svg.bk-ki{width:14px;height:14px;margin:0;vertical-align:0;color:var(--dim)}
 .bk-opt.top{border:2px solid var(--fg)}
-.bk-opt.top summary{padding:14px 16px;min-height:68px}
-.bk-opt.top .bk-ot>span{font-size:17px}
-.bk-opt.top .bk-n{min-width:30px;height:30px;font-size:15px;background:var(--fg);color:var(--panel)}
+.bk-opt.top>summary{padding:14px 16px;min-height:68px}
+.bk-opt.top>summary .bk-ot>span{font-size:17px}
+.bk-opt.top>summary .bk-n{min-width:30px;height:30px;font-size:15px;background:var(--fg);color:var(--panel)}
 .bk-opt .bk-od{padding:0 16px 14px 16px}
 .bk-opt.falla{background:color-mix(in srgb,var(--err) 4%,var(--panel))}
 .bk-opt.falla .bk-ot b{text-decoration:line-through}
@@ -2061,6 +2061,27 @@ body.dark .bk-bav.t-b{--t:#7aa7ff}body.dark .bk-bav.t-a{--t:#f5b544}body.dark .b
 .cu-lang{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:14px;color:var(--dim)}
 .cu-ast{color:var(--err);font-weight:700}
 .bk-bav.ef{--t:var(--v-ok)}.bk-bav svg.ic{width:20px;height:20px}
+
+/* ---------- BANKING: carpetas en el orden (3/12/2026) ---------- */
+.bk-pi.bk-fi svg.ic{width:56%;height:56%}
+.bk-pi.xs.bk-fi svg.ic{width:12px;height:12px}
+.bk-ord.bk-fo{display:block;padding:8px 10px;background:color-mix(in srgb,var(--pri) 5%,var(--panel));border-color:color-mix(in srgb,var(--pri) 25%,var(--line))}
+.bk-foh{display:flex;align-items:center;gap:10px}
+.bk-foh b{overflow-wrap:anywhere}
+.bk-fol{margin:8px 0 2px 34px;min-height:44px}
+.bk-fol .bk-ord{background:var(--panel);cursor:grab}
+.bk-fol .bk-ordv{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bk-fol .bk-ordv svg.ic{width:15px;height:15px}
+.bk-fb svg.ic{width:16px;height:16px;vertical-align:-3px}
+.bk-fnew{display:inline-flex;align-items:center;gap:6px;margin-top:2px}.bk-fnew svg.ic{width:16px;height:16px}
+@container (max-width:560px){.bk-fol{margin-left:8px}}
+/* para el agente: la carpeta es un renglón numerado; adentro, sus métodos */
+.bk-fold{background:var(--soft);border-color:transparent}
+.bk-fold>.bk-fl{display:grid;gap:6px;padding:0 10px 10px}
+.bk-fold .bk-opt{background:var(--panel)}
+.bk-fold .bk-ot small{flex-wrap:wrap}
+.bk-fpick{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.bk-fpick .bk-tile .bk-pi{flex:none}
+.bk-chip .bk-pi.xs{margin-right:4px}
 
 /* ---------- CHAT: GIFs y audios (3/12/2026) ---------- */
 .ch-gif{cursor:default;background:var(--soft)}

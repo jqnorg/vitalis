@@ -77,13 +77,14 @@ async function bkFetch(){
   const [pr,ms,bn,inc,fl]=await Promise.all([Q(sb.from('processors').select('*').order('sort').order('name')),Q(sb.from('methods').select('*').order('sort').order('name')),
     Q(sb.from('banks').select('*').order('country').order('name')),
     Q(sb.from('pay_incidents').select('*').order('created_at',{ascending:false}).limit(60)),Q(sb.from('pay_files').select('id,ref_kind,ref_id,w,h,caption,created_at').order('created_at'))]);
-  const co=await Q(sb.from('cash_orders').select('*')).catch(()=>null); // el orden del efectivo por país (sin la tabla todavía: null, no se ofrece)
-  return {pr,ms,bn,inc,fl,co};
+  const [co,fo]=await Promise.all([Q(sb.from('cash_orders').select('*')).catch(()=>null), // el orden del efectivo por país (sin la tabla todavía: null, no se ofrece)
+    Q(sb.from('pay_folders').select('*').order('name')).catch(()=>null)]); // las carpetas de los órdenes (sin la tabla: null, no se ofrecen)
+  return {pr,ms,bn,inc,fl,co,fo};
 }
 const BK_VIEWS=['banking','bkprocs','bkbancos'];
 function bkApply(x,quiet){
   if(!x){bk.ok=false;return}
-  const {pr,ms,bn,inc,fl,co}=x,was=bk.ok;Object.assign(bk,{ok:true,procs:pr,methods:ms,banks:bn,inc,files:fl,cash:co===undefined?bk.cash:co,at:Date.now()});
+  const {pr,ms,bn,inc,fl,co,fo}=x,was=bk.ok;Object.assign(bk,{ok:true,procs:pr,methods:ms,banks:bn,inc,files:fl,cash:co===undefined?bk.cash:co,folders:fo===undefined?bk.folders:fo,at:Date.now()});
   if(was!==true||quiet){bkSeenAt=Math.max(bkSeenAt,0,...inc.map(i=>+new Date(i.created_at)));local.set('bkSeen',bkSeenAt)}else bkNotify(inc); // al entrar no avisa lo viejo
   if(ready&&[...BK_VIEWS,'home'].includes(cur))refresh();else if(ready)status();
 }
@@ -131,13 +132,13 @@ async function prepIcon(file){ // cuadrado de 128 px: si es casi cuadrada la lle
   const data=await b64(blob);if(data.length>120000)throw new Error('IMG: el ícono quedó muy pesado');
   return {mime:blob.type,data,w:S,h:S};
 }
-async function bkIconSet(pid,file){ // solo el administrador; sin archivo, lo quita
-  if(!isAdmin()||!pid)return false;
+async function bkIconSet(pid,file,kind='icon'){ // el ícono de un procesador (solo el administrador) o el logo de una carpeta (kind 'folder': admin y team leader); sin archivo, lo quita
+  if(!pid||(kind==='icon'?!isAdmin():!bkEd()))return false;
   try{
     const im=file?await prepIcon(file):null;
-    await Q(sb.from('pay_files').delete().eq('ref_kind','icon').eq('ref_id',pid));
-    bk.files=bk.files.filter(f=>!(f.ref_kind==='icon'&&f.ref_id===pid));
-    if(im){const r=await Q(sb.from('pay_files').insert({ref_kind:'icon',ref_id:pid,mime:im.mime,data:im.data,w:im.w,h:im.h}).select('id,ref_kind,ref_id,w,h,caption,created_at'));
+    await Q(sb.from('pay_files').delete().eq('ref_kind',kind).eq('ref_id',pid));
+    bk.files=bk.files.filter(f=>!(f.ref_kind===kind&&f.ref_id===pid));
+    if(im){const r=await Q(sb.from('pay_files').insert({ref_kind:kind,ref_id:pid,mime:im.mime,data:im.data,w:im.w,h:im.h}).select('id,ref_kind,ref_id,w,h,caption,created_at'));
       if(r&&r[0]){bk.files.push(r[0]);bkImgs.set(r[0].id,`data:${im.mime};base64,${im.data}`);imgCachePut(r[0].id,{mime:im.mime,data:im.data,at:Date.now()})}}
     return true;
   }catch(e){toast(esc(errMsg(e)),'err');return false}
@@ -207,16 +208,31 @@ function bkOptions(pais=bkPais,tipo=bkTipo){ // {p, m, pais, falla}: los método
     out.push({p,m,pais,falla:mFails(m,pais)})}
   return out.sort((a,b)=>(a.falla?1:0)-(b.falla?1:0)||bySort(procParent(a.p)||a.p,procParent(b.p)||b.p)||bySort(a.p,b.p)||bySort(a.m,b.m));
 }
-const optHit=(c,o)=>c.m===o.m.id;
+// las carpetas del orden (el dueño, 3/12/2026: "meter varios métodos en una carpeta, tanto para efectivo como para bancos… con su nombre y logo"):
+// pay_folders (nombre; el logo en pay_files 'folder'), compartidas entre bancos y mesas; en use_pm una carpeta es {f: id, ms: [ids de métodos]} y un método suelto {m: id}
+const foldOk=()=>Array.isArray(bk.folders),foldOf=id=>id&&(bk.folders||[]).find(f=>f.id===id);
+const foldPic=id=>id?bk.files.find(f=>f.ref_kind==='folder'&&f.ref_id===id):null;
+function foldIcon(id,sz,ed){ // el logo de la carpeta; sin logo, el ícono de carpeta en un tono suave. ed: se toca para cambiarlo
+  const fo=foldOf(id),f=foldPic(id),cls=`bk-pi bk-fi${sz?' '+sz:''}${f?' img':' '+bkTone(fo?fo.name:'')}`,inner=f?`<img alt="" data-bkic="${esc(f.id)}">`:ico('folder');
+  return ed?`<button type="button" class="${cls}" data-bkfic="${esc(id)}" data-ic="0" title="${f?'Cambiar el logo':'Poner un logo'}" aria-label="${f?'Cambiar el logo':'Poner un logo'} de ${esc(fo?fo.name:'la carpeta')}">${inner}</button>`:`<span class="${cls}" aria-hidden="true">${inner}</span>`;
+}
+// lo que el orden tiene, en su orden: [{f, fo, ms:[método]}] o [{m}] (lo que ya no existe no sale; una carpeta borrada deja sus métodos sueltos)
+function ordEntries(U){const out=[];
+  for(const x of U||[]){if(x&&x.f){const ms=(x.ms||[]).map(methOf).filter(Boolean),fo=foldOf(x.f);if(fo)out.push({f:x.f,fo,ms});else ms.forEach(m=>out.push({m}))}else{const m=x&&methOf(x.m);if(m)out.push({m})}}
+  return out}
 // lo que conviene ofrecerle según cómo paga: efectivo → los de efectivo; un banco → solo lo que el admin puso como disponible, en su orden; otro banco → todo lo digital. Lo que falla, siempre último.
+// los métodos de una carpeta salen juntos y llevan o.f (la carpeta)
 function bkRecom(pais,way){
   if(!pais||!way)return [];
   const ef=way==='efectivo',L=bkOptions(pais,ef?'efectivo':'digital'),b=ef?cashOf(pais):way==='otro'?null:bk.banks.find(x=>x.id===way);
   if(!b)return L;
   const U=b.use_pm||[];if(!U.length)return L; // sin orden armado: se ve todo
-  const rank=o=>U.findIndex(c=>optHit(c,o));
-  return L.map((o,i)=>({o,r:rank(o),i})).filter(x=>x.r>=0).sort((a,c)=>(a.o.falla?1:0)-(c.o.falla?1:0)||a.r-c.r||a.i-c.i).map(x=>x.o);
+  const R=new Map(),F=new Map();
+  U.forEach((c,i)=>{if(c&&c.f&&Array.isArray(c.ms))c.ms.forEach((id,j)=>{if(!R.has(id)){R.set(id,i*1000+j);if(foldOf(c.f))F.set(id,c.f)}});else if(c&&c.m&&!R.has(c.m))R.set(c.m,i*1000)});
+  return L.map((o,i)=>({o,r:R.has(o.m.id)?R.get(o.m.id):-1,i})).filter(x=>x.r>=0).sort((a,c)=>(a.o.falla?1:0)-(c.o.falla?1:0)||a.r-c.r||a.i-c.i).map(x=>{const f=F.get(x.o.m.id);return f?{...x.o,f}:x.o});
 }
+// para mostrarlas: los seguidos de la misma carpeta, juntos → [{o}] o [{f, ms:[o]}]
+const bkGroup=L=>{const out=[];for(const o of L){const last=out[out.length-1];if(o.f&&last&&last.f===o.f)last.ms.push(o);else out.push(o.f?{f:o.f,ms:[o]}:{o})}return out};
 // el orden del efectivo de un país (el dueño, 3/12/2026): se arma como el de un banco; id 'ef:<país>'
 const cashRow=pais=>(bk.cash||[]).find(r=>r.country===pais)||null;
 const cashOf=pais=>{const r=cashRow(pais)||{};return {id:'ef:'+pais,name:'efectivo',country:pais,use_pm:r.use_pm||[],avoid_pm:r.avoid_pm||[],_ef:true}};
@@ -225,14 +241,19 @@ const banksIn=pais=>bk.banks.filter(b=>!b.country||b.country===pais).sort((a,b)=
 function bkOptHTML(o){
   const {p,m}=o,pf=procFails(p,o.pais),note=pf?(failsIn(p,o.pais)?p.status_note:(procParent(p)||{}).status_note):m.status_note,top=procParent(p)||p;
   const otros=methodsOf(p.id).filter(y=>y.id!==m.id&&inPais(y,o.pais)),gs=kbFor('metodo',m.name,o.pais),k=m.kind&&KINDS[m.kind];
-  return `<details class="bk-opt${o.falla?' falla':''}${o.top?' top':''}" data-k="${esc(m.id)}"${o.top?' open':''}><summary>${o.n?`<span class="bk-n">${o.n}</span>`:''}${bkIcon(p.id,{sz:o.top?'md':'sm'})}<span class="bk-ot"><span><b>${esc(m.name)}</b> con ${esc(procName(p))}</span>${k?`<small>${ico(BK_KIC[m.kind],'bk-ki')}${esc(k)}</small>`:''}</span>${gs.length?`<span class="bk-hasg" title="Tiene guía en el knowledgebase">${ico('kb')}guía</span>`:''}<span class="grow"></span>${o.falla?`<span class="badge bad">falla</span>`:''}</summary>
+  return `<details class="bk-opt${o.falla?' falla':''}${o.top?' top':''}" data-k="${esc(m.id)}"${o.top||o.open?' open':''}><summary>${o.n?`<span class="bk-n">${o.n}</span>`:''}${bkIcon(p.id,{sz:o.top?'md':'sm'})}<span class="bk-ot"><span><b>${esc(m.name)}</b> con ${esc(procName(p))}</span>${k?`<small>${ico(BK_KIC[m.kind],'bk-ki')}${esc(k)}</small>`:''}</span>${gs.length?`<span class="bk-hasg" title="Tiene guía en el knowledgebase">${ico('kb')}guía</span>`:''}<span class="grow"></span>${o.falla?`<span class="badge bad">falla</span>`:''}</summary>
     <div class="bk-od">${gs.length?`<p class="bk-guides">${kbGuideHTML(gs)}</p>`:''}${o.falla?`<p class="hot">⚠ ${esc(note||'Está fallando: no lo ofrezcas por ahora.')}</p>`:''}${m.note?`<div class="bk-mnote"><div class="bk-mnh"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><b>${esc(m.name)}</b></div><p>${esc(m.note)}</p></div>`:''}${p.notes?`<p class="bk-notes">${esc(p.notes)}</p>`:''}
       ${otros.length?`<p class="dim">${esc(procName(p))} también tiene: ${otros.map(y=>esc(y.name)).join(', ')}</p>`:''}${!o.falla&&!gs.length&&!m.note&&!p.notes&&!otros.length?'<p class="dim">Sin notas.</p>':''}${bkMini(top.id)}</div></details>`;
 }
+function bkFoldHTML(g,n,top){ // una carpeta en "ofrecele": un renglón numerado con su logo y nombre; adentro, sus métodos en orden (el primero abierto)
+  const fo=foldOf(g.f),nm=g.ms.map(o=>o.m.name),many=g.ms.length;
+  return `<details class="bk-opt bk-fold${top?' top':''}" data-k="f:${esc(g.f)}"${top?' open':''}><summary><span class="bk-n">${n}</span>${foldIcon(g.f,top?'md':'sm')}<span class="bk-ot"><span><b>${esc(fo?fo.name:'carpeta')}</b></span><small>${ico('folder','bk-ki')}${many===1?'1 opción':many+' opciones'}: ${esc(nm.slice(0,4).join(', '))}${many>4?' y '+(many-4)+' más':''}</small></span><span class="grow"></span></summary>
+    <div class="bk-fl">${g.ms.map((o,j)=>bkOptHTML({...o,n:0,top:false,open:top&&!j})).join('')}</div></details>`;
+}
 const BK_KIC={efectivo:'cash',transferencia:'bank2',tarjeta:'banking'};
 const comboTxt=x=>{const m=methOf(x.m);return m?m.name+' con '+procName(procOf(m.processor_id)):''};
-function bankChips(b){ // los primeros del orden recomendado
-  const U=(b.use_pm||[]).filter(x=>methOf(x.m)),u=U.slice(0,4).map((x,i)=>{const m=methOf(x.m),f=mFails(m,b.country||'');return `<span class="bk-chip use${f?' warn':''}" title="${f?'Ahora está fallando':''}">${bkIcon(m.processor_id,{sz:'xs'})}${i+1}. ${esc(comboTxt(x))}${f?' · ⚠ falla':''}</span>`});
+function bankChips(b){ // los primeros del orden recomendado (una carpeta, con su logo y cuántos tiene)
+  const U=ordEntries(b.use_pm),u=U.slice(0,4).map((x,i)=>{if(x.f)return `<span class="bk-chip use">${foldIcon(x.f,'xs')}${i+1}. ${esc(x.fo.name)} <span class="dim">(${x.ms.length})</span></span>`;const m=x.m,f=mFails(m,b.country||'');return `<span class="bk-chip use${f?' warn':''}" title="${f?'Ahora está fallando':''}">${bkIcon(m.processor_id,{sz:'xs'})}${i+1}. ${esc(comboTxt({m:m.id}))}${f?' · ⚠ falla':''}</span>`});
   const more=U.length-4;
   return u.join('')+(more>0?`<span class="bk-chip">+${more}</span>`:'');
 }
@@ -269,7 +290,7 @@ V.banking={
     if(bkBank&&bkBank!=='otro'&&!/^n:/.test(bkBank)&&!list.some(x=>x.k===bkBank)&&bkHow==='banco'){const b=bk.banks.find(x=>x.id===bkBank);if(b)list.push({k:b.id,name:b.name,b})}
     const pick=list.find(x=>x.k===bkBank),bsel=pick&&pick.b||null;
     const ask=bkAsk||(!bkPais?'pais':!bkHow?'how':bkHow==='banco'&&!bkBank?'bank':'');
-    const all=bkPais&&bkWay?bkRecom(bkPais,bkWay):[],good=all.filter(o=>!o.falla).map((o,i)=>({...o,n:i+1,top:!i})),bad=all.filter(o=>o.falla).map(o=>({...o,n:0}));
+    const all=bkPais&&bkWay?bkRecom(bkPais,bkWay):[],goodL=all.filter(o=>!o.falla),good=bkGroup(goodL),bad=all.filter(o=>o.falla).map(o=>({...o,n:0}));
     const opened=openKeys(body),wasQ=document.activeElement&&document.activeElement.id==='bkBq';
     const chip=(k,ic,txt)=>`<button type="button" class="bk-tr${ask===k?' on':''}" data-bkask="${k}" aria-label="Cambiar: ${esc(txt)}">${ic}<b>${esc(txt)}</b><span class="bk-tre">${ico('pencil')}</span></button>`;
     const trail=[bkPais&&chip('pais',bandera(bkPais),bkPais),bkHow&&chip('how',ico(bkHow==='efectivo'?'cash':'bank2'),bkHow==='efectivo'?'en efectivo':'desde su banco'),bkHow==='banco'&&bkBank&&chip('bank',ico(pick&&BK_APP.has(bkN(pick.name))?'phone':'bank2'),pick?pick.name:'otro banco')].filter(Boolean);
@@ -281,7 +302,7 @@ V.banking={
     const res=()=>{
       if(!bkPais||!bkWay)return '';
       const g=pick?kbFor('banco',pick.name,bkPais):[];
-      return `<div class="bk-res">${all.length?`${good.length?`<h4 class="bk-qh">ofrecele${good.length>1?', en este orden':''}</h4><div class="bk-opts">${good.map(bkOptHTML).join('')}</div>`:''}
+      return `<div class="bk-res">${all.length?`${good.length?`<h4 class="bk-qh">ofrecele${goodL.length>1?', en este orden':''}</h4><div class="bk-opts">${good.map((g,i)=>g.f?bkFoldHTML(g,i+1,!i):bkOptHTML({...g.o,n:i+1,top:!i})).join('')}</div>`:''}
         ${bad.length?`<p class="bk-nope">${ico('alerta')}no lo ofrezcas ahora: está fallando</p><div class="bk-opts">${bad.map(bkOptHTML).join('')}</div>`:''}`
         :`<div class="p-empty" style="padding:8px 0">No hay ${bkWay==='efectivo'?'efectivo':'pago digital'} cargado para ${esc(bkPais)}.${bkEd()?' Cargalo en Procesadores.':''}</div>`}
         ${g.length?`<p class="bk-guides">${kbGuideHTML(g)}</p>`:''}
@@ -400,7 +421,9 @@ V.bkbancos={
     body.addEventListener('click',e=>{
       const pa=e.target.closest('[data-bkp]');if(pa){bkPais=pa.dataset.bkp;bkOrdB='';bkOrd=null;bkbDraw();return}
       const v=e.target.closest('[data-bkimg]');if(v)return bkLightbox(v.dataset.bkimg);
-      const mv=e.target.closest('[data-bkmv]');if(mv){bkOrdMove(mv.closest('.bk-ord').dataset.i|0,mv.dataset.bkmv,mv.closest('[data-lst]').dataset.lst);return}
+      const fn=e.target.closest('[data-bkfnew]');if(fn)return foldModal(null,null);
+      const fi=e.target.closest('[data-bkfic]');if(fi)return foldPicPick(fi.dataset.bkfic);
+      const mv=e.target.closest('[data-bkmv]');if(mv){const ol=mv.closest('[data-lst]');bkOrdMove({lst:ol.dataset.lst,fi:ol.dataset.fi|0,i:mv.closest('.bk-ord').dataset.i|0},mv.dataset.bkmv);return}
       const sv=e.target.closest('[data-bkordsave]');if(sv){bkOrdSave();return}
       const b=e.target.closest('[data-bka]');if(!b)return;const a=b.dataset.bka,id=b.dataset.id;
       if(a==='badd')return bankModal(null,b.dataset.name?{name:b.dataset.name,country:bkPais}:null);
@@ -415,8 +438,9 @@ V.bkbancos={
 function bkbDraw(){
   kbNeed();const body=$('#bkbBody');if(!bkStatus(body))return;
   const ed=bkEd(),banks=bk.banks.filter(b=>!bkPais||!b.country||b.country===bkPais).sort((a,b)=>(a.country||'').localeCompare(b.country||'')||a.name.localeCompare(b.name));
-  const bOrd=b=>{const U=(b.use_pm||[]).filter(x=>methOf(x.m));if(!U.length)return `<p class="dim bk-bnone">Sin orden armado: el agente ve ${b._ef?'todo el efectivo, en el orden de Procesadores':'todo lo digital'}.</p>`;
-    return `<ol class="bk-bord">${U.slice(0,4).map(x=>{const m=methOf(x.m),f=mFails(m,b.country||'');return `<li class="${f?'falla':''}">${bkIcon(m.processor_id,{sz:'xs'})}<span><b>${esc(m.name)}</b> <span class="dim">con ${esc(procName(procOf(m.processor_id)))}</span>${f?' <span class="bk-fst">falla</span>':''}</span></li>`}).join('')}</ol>${U.length>4?`<p class="dim bk-bmore">y ${U.length-4} más</p>`:''}`};
+  const bOrd=b=>{const U=ordEntries(b.use_pm);if(!U.length)return `<p class="dim bk-bnone">Sin orden armado: el agente ve ${b._ef?'todo el efectivo, en el orden de Procesadores':'todo lo digital'}.</p>`;
+    return `<ol class="bk-bord">${U.slice(0,4).map(x=>{if(x.f){const ff=x.ms.length&&x.ms.every(m=>mFails(m,b.country||''));return `<li class="bk-bfo${ff?' falla':''}">${foldIcon(x.f,'xs')}<span><b>${esc(x.fo.name)}</b> <span class="dim">${x.ms.length?esc(x.ms.map(m=>m.name).join(', ')):'vacía'}</span></span></li>`}
+      const m=x.m,f=mFails(m,b.country||'');return `<li class="${f?'falla':''}">${bkIcon(m.processor_id,{sz:'xs'})}<span><b>${esc(m.name)}</b> <span class="dim">con ${esc(procName(procOf(m.processor_id)))}</span>${f?' <span class="bk-fst">falla</span>':''}</span></li>`}).join('')}</ol>${U.length>4?`<p class="dim bk-bmore">y ${U.length-4} más</p>`:''}`};
   const bRow=b=>`<section class="card bk-bank2${b._ef?' ef':''}${bkOrdB===b.id?' open':''}" data-bank="${esc(b.id)}"><div class="bk-bh"><span class="bk-bav ${b._ef?'ef':bkTone(b.name)}" aria-hidden="true">${b._ef?ico('cash'):esc(bkIni(b.name))}</span><div class="bk-pt"><h4>${esc(b.name)}</h4>${b.country?`<span class="bk-bc">${bandera(b.country)}${esc(b.country)}</span>`:''}</div>${kbGuideHTML(kbFor('banco',b.name,b.country||''))}</div>
     ${bOrd(b)}
     <div class="bk-bact">${b._ef?'':`<button type="button" class="btn sm" data-bka="bank" data-id="${esc(b.id)}">ver pasos</button>`}${ed?`<button type="button" class="btn sm${bkOrdB===b.id?' on':''}" data-bka="orden" data-id="${esc(b.id)}">${bkOrdB===b.id?'cerrar el orden':'ordenar'}</button>${b._ef?'':`<button type="button" class="btn sm" data-bka="bankEd" data-id="${esc(b.id)}">editar</button>`}`:''}</div>
@@ -554,41 +578,128 @@ function bankView(b){
     actions:[...(bkEd()?[{l:'Editar',fn:()=>{setTimeout(()=>bankModal(b),0)}}]:[]),{l:'Cerrar',cls:'pri'}]});
 }
 
-// ── el orden por banco (admin y team leader): dos listas, Disponibles (de mejor a peor) y No disponibles; se arrastra o con + / ✕ / ▲▼
-let bkOrdB='',bkOrd=null; // bkOrd: {b, l, n, dirty}
-function bkOrdList(b){ // disponibles con el banco (use_pm, en orden) y no disponibles (todo lo demás digital de su país)
-  const L=bkOptions(b.country||bkPais,b._ef?'efectivo':'digital'),rank=o=>(b.use_pm||[]).findIndex(c=>optHit(c,o));
-  const R=L.map((o,i)=>({o,r:rank(o),i}));
-  return {l:R.filter(x=>x.r>=0).sort((a,c)=>a.r-c.r||a.i-c.i).map(x=>x.o),n:R.filter(x=>x.r<0).map(x=>x.o)};
+// ── el orden por banco o del efectivo (admin y team leader): dos listas, Disponibles (de mejor a peor) y No disponibles; se arrastra o con + / ✕ / ▲▼.
+// En Disponibles también van carpetas (el dueño, 3/12/2026): un renglón con su logo y su nombre y los métodos adentro, en su orden. Se arman con
+// "nueva carpeta" o con el botón de carpeta de un método; ✎ cambia el nombre y el logo (en todos los órdenes donde está), ✕ la desarma (sus métodos quedan sueltos).
+let bkOrdB='',bkOrd=null; // bkOrd: {b, l: [opción | {f, ms:[opción]}], n: [opción], dirty}
+function bkOrdList(b){ // lo disponible (use_pm, en orden, con sus carpetas) y lo no disponible (todo lo demás de su país)
+  const L=bkOptions(b.country||bkPais,b._ef?'efectivo':'digital'),by=new Map(L.map(o=>[o.m.id,o])),used=new Set(),l=[];
+  const take=id=>{const o=by.get(id);if(!o||used.has(id))return null;used.add(id);return o};
+  for(const c of b.use_pm||[]){
+    if(c&&c.f){const ms=(c.ms||[]).map(take).filter(Boolean);if(foldOf(c.f))l.push({f:c.f,ms});else l.push(...ms)} // una carpeta que ya no existe: sus métodos, sueltos
+    else{const o=c&&take(c.m);if(o)l.push(o)}}
+  return {l,n:L.filter(o=>!used.has(o.m.id))};
 }
+const ordFolds=()=>bkOrd?bkOrd.l.filter(x=>x.f):[];
+const foldUses=fid=>[...bk.banks.filter(b=>(b.use_pm||[]).some(x=>x&&x.f===fid)).map(b=>b.id),...(bk.cash||[]).filter(r=>(r.use_pm||[]).some(x=>x&&x.f===fid)).map(r=>'ef:'+r.country)];
 function bkOrdHTML(b){
   if(!bkOrd||bkOrd.b!==b.id)bkOrd={b:b.id,...bkOrdList(b),dirty:false};
-  const pais=b.country||bkPais,li=(o,i,l)=>`<li class="bk-ord${o.falla?' falla':''}" draggable="true" data-i="${i}"><span class="bk-grip" aria-hidden="true">⋮⋮</span>${l?`<span class="bk-on">${i+1}</span>`:''}${bkIcon(o.p.id,{sz:'sm'})}<span class="grow"><b>${esc(o.m.name)}</b> con ${esc(procName(o.p))}${o.m.kind?` <small class="dim">· ${esc(KINDS[o.m.kind])}</small>`:''}${mCsE(o.m).length?'':' <small class="dim">· todos los países</small>'}</span>
-    ${l?`<button type="button" class="ib" data-bkmv="up" title="Subir"${i?'':' disabled'}>▲</button><button type="button" class="ib" data-bkmv="down" title="Bajar"${i<bkOrd.l.length-1?'':' disabled'}>▼</button><button type="button" class="ib" data-bkmv="out" title="No disponible">✕</button>`:`<button type="button" class="ib" data-bkmv="in" title="Disponible">+</button>`}</li>`;
+  const pais=b.country||bkPais,fk=foldOk(),hasF=ordFolds().length>0,L=bkOrd.l;
+  const name=o=>`<span class="grow"><b>${esc(o.m.name)}</b> con ${esc(procName(o.p))}${o.m.kind?` <small class="dim">· ${esc(KINDS[o.m.kind])}</small>`:''}${mCsE(o.m).length?'':' <small class="dim">· todos los países</small>'}</span>`;
+  const ud=(i,n)=>`<button type="button" class="ib" data-bkmv="up" title="Subir"${i?'':' disabled'}>▲</button><button type="button" class="ib" data-bkmv="down" title="Bajar"${i<n-1?'':' disabled'}>▼</button>`;
+  const fb=`<button type="button" class="ib bk-fb" data-bkmv="fold" data-ic="0" title="Meter en una carpeta" aria-label="Meter en una carpeta">${ico('folder')}</button>`;
+  const li=(o,i,lst,n)=>`<li class="bk-ord${o.falla?' falla':''}" draggable="true" data-i="${i}"><span class="bk-grip" aria-hidden="true">⋮⋮</span>${lst==='l'?`<span class="bk-on">${i+1}</span>`:''}${bkIcon(o.p.id,{sz:'sm'})}${name(o)}
+    ${lst==='n'?`${fk&&hasF?fb:''}<button type="button" class="ib" data-bkmv="in" title="Disponible">+</button>`:`${ud(i,n)}${lst==='f'?`<button type="button" class="ib" data-bkmv="unfold" title="Sacar de la carpeta" aria-label="Sacar de la carpeta">↥</button>`:fk?fb:''}<button type="button" class="ib" data-bkmv="out" title="No disponible">✕</button>`}</li>`;
+  const fli=(x,i,n)=>{const fo=foldOf(x.f),nm=fo?fo.name:'carpeta';return `<li class="bk-ord bk-fo" draggable="true" data-i="${i}" data-kind="f"><div class="bk-foh"><span class="bk-grip" aria-hidden="true">⋮⋮</span><span class="bk-on">${i+1}</span>${foldIcon(x.f,'sm',true)}<span class="grow"><b>${esc(nm)}</b> <small class="dim">· carpeta · ${x.ms.length===1?'1 método':x.ms.length+' métodos'}</small></span>
+    ${ud(i,n)}<button type="button" class="ib" data-bkmv="fedit" title="Nombre y logo" aria-label="Cambiar el nombre o el logo de ${esc(nm)}">✎</button><button type="button" class="ib" data-bkmv="ungroup" title="Desarmar la carpeta (sus métodos quedan sueltos)" aria-label="Desarmar ${esc(nm)}">✕</button></div>
+    <ol class="bk-ordl bk-fol" data-lst="f" data-fi="${i}">${x.ms.length?x.ms.map((o,j)=>li(o,j,'f',x.ms.length)).join(''):`<li class="dim bk-ordv">Arrastrá acá los métodos, o tocá ${ico('folder')} en uno.</li>`}</ol></li>`};
   return `<div class="bk-ord2">
-    <div class="bk-ordb"><h4>${b._ef?'Disponibles en efectivo':'Disponibles con '+esc(b.name)} <small class="dim">· de mejor a peor</small></h4><ol class="bk-ordl" id="bkOrdL" data-lst="l">${bkOrd.l.length?bkOrd.l.map((o,i)=>li(o,i,true)).join(''):`<li class="dim bk-ordv">Arrastrá acá (o tocá +) lo que ${b._ef?'conviene ofrecer en efectivo':'anda con '+esc(b.name)}. Si no hay nada, el agente ve todo.</li>`}</ol></div>
-    <div class="bk-ordb"><h4>No disponibles <small class="dim">· el agente no los ve</small></h4><ol class="bk-ordl no" id="bkOrdN" data-lst="n">${bkOrd.n.length?bkOrd.n.map((o,i)=>li(o,i,false)).join(''):`<li class="dim bk-ordv">${bkOrd.l.length?(b._ef?'Todo el efectivo':'Todo lo digital')+(pais?' de '+esc(pais):'')+' está disponible.':'No hay '+(b._ef?'efectivo':'pago digital')+' cargado'+(pais?' para '+esc(pais):'')+'.'}</li>`}</ol></div></div>
+    <div class="bk-ordb"><h4>${b._ef?'Disponibles en efectivo':'Disponibles con '+esc(b.name)} <small class="dim">· de mejor a peor</small></h4><ol class="bk-ordl" id="bkOrdL" data-lst="l">${L.length?L.map((x,i)=>x.f?fli(x,i,L.length):li(x,i,'l',L.length)).join(''):`<li class="dim bk-ordv">Arrastrá acá (o tocá +) lo que ${b._ef?'conviene ofrecer en efectivo':'anda con '+esc(b.name)}. Si no hay nada, el agente ve todo.</li>`}</ol>
+      ${fk?`<button type="button" class="btn sm bk-fnew" data-bkfnew data-ic="0">${ico('folder')}nueva carpeta</button>`:''}</div>
+    <div class="bk-ordb"><h4>No disponibles <small class="dim">· el agente no los ve</small></h4><ol class="bk-ordl no" id="bkOrdN" data-lst="n">${bkOrd.n.length?bkOrd.n.map((o,i)=>li(o,i,'n',bkOrd.n.length)).join(''):`<li class="dim bk-ordv">${L.length?(b._ef?'Todo el efectivo':'Todo lo digital')+(pais?' de '+esc(pais):'')+' está disponible.':'No hay '+(b._ef?'efectivo':'pago digital')+' cargado'+(pais?' para '+esc(pais):'')+'.'}</li>`}</ol></div></div>
     <div class="bk-row"><button type="button" class="btn pri" data-bkordsave${bkOrd.dirty?'':' disabled'}>Guardar orden</button><span class="dim">${bkOrd.dirty?'Hay cambios sin guardar.':'Así lo ve la mesa.'}</span></div>`;
 }
-function bkOrdMove(i,dir,from){ // from: 'l' disponibles · 'n' no disponibles; dir: up · down · in · out · 'l:<j>' / 'n:<j>' (soltado en esa posición)
-  if(!bkOrd)return;const L=bkOrd.l,N=bkOrd.n;from=from||'l';
-  if(dir==='in'){const [o]=N.splice(i,1);if(!o)return;L.push(o)}
-  else if(dir==='out'){const [o]=L.splice(i,1);if(!o)return;N.push(o)}
-  else if(dir==='up'||dir==='down'){if(from!=='l')return;const j=dir==='up'?i-1:i+1;if(j<0||j>=L.length)return;const [o]=L.splice(i,1);L.splice(j,0,o)}
-  else{const m=/^([ln]):(\d+)$/.exec(dir);if(!m)return;const to=m[1],j=+m[2],src=from==='l'?L:N,dst=to==='l'?L:N;if(src===dst&&j===i)return;const [o]=src.splice(i,1);if(!o)return;dst.splice(Math.min(j,dst.length),0,o)}
+// pos: {lst: 'l' disponibles · 'n' no disponibles · 'f' adentro de la carpeta L[fi], fi, i}; dir: up · down · in · out · fold · fedit · ungroup · unfold
+// o, al soltar arrastrando, {lst, fi, j} (en esa posición) o {into: carpeta} (al final de esa carpeta)
+function bkOrdMove(pos,dir){
+  if(!bkOrd)return;const L=bkOrd.l,N=bkOrd.n,arr=p=>p.lst==='n'?N:p.lst==='f'?(L[p.fi]&&L[p.fi].f?L[p.fi].ms:null):L;
+  const src=arr(pos);if(!src)return;const it=src[pos.i];if(!it)return;
+  if(dir==='fold')return it.f?undefined:foldPick(it);
+  if(dir==='fedit')return it.f?foldModal(it.f):undefined;
+  if(dir==='in'){if(pos.lst!=='n')return;src.splice(pos.i,1);L.push(it)}
+  else if(dir==='out'){if(it.f)return;src.splice(pos.i,1);N.push(it)}
+  else if(dir==='ungroup'){if(!it.f||pos.lst!=='l')return;L.splice(pos.i,1,...it.ms)}
+  else if(dir==='unfold'){if(pos.lst!=='f')return;src.splice(pos.i,1);L.splice(pos.fi+1,0,it)}
+  else if(dir==='up'||dir==='down'){if(pos.lst==='n')return;const j=dir==='up'?pos.i-1:pos.i+1;if(j<0||j>=src.length)return;src.splice(pos.i,1);src.splice(j,0,it)}
+  else if(dir&&typeof dir==='object'){
+    const dst=dir.into?dir.into.ms:arr(dir);if(!dst)return;
+    if(it.f&&dst!==L)return; // una carpeta no va adentro de otra ni a No disponibles
+    if(it===dir.into)return;
+    if(dst===src&&!dir.into&&dir.j===pos.i)return;
+    src.splice(pos.i,1);dst.splice(dir.into?dst.length:Math.min(dir.j,dst.length),0,it)}
+  else return;
   bkOrd.dirty=true;bkbDraw();
 }
-function bkOrdDrag(root){ // arrastrar (HTML5 drag) entre las dos listas del orden y adentro de cada una
+function bkOrdDrag(root){ // arrastrar (HTML5 drag) entre las dos listas, adentro de cada una y hacia una carpeta (soltado sobre la carpeta: adentro, al final)
   let from=null;
-  root.addEventListener('dragstart',e=>{const li=e.target.closest('.bk-ord');if(!li)return;from={i:li.dataset.i|0,l:li.closest('[data-lst]').dataset.lst};li.classList.add('drag');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','x')}catch(_){}});
-  root.addEventListener('dragover',e=>{const ol=e.target.closest('[data-lst]');if(!ol||!from)return;e.preventDefault();root.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));(e.target.closest('.bk-ord')||ol).classList.add('over')});
+  const spot=e=>{
+    if(!from||!bkOrd)return null;let ol=e.target.closest('[data-lst]');if(!ol||!root.contains(ol))return null;let li=e.target.closest('.bk-ord');
+    if(from.fold){if(ol.dataset.lst==='n')return null;if(ol.dataset.lst==='f'){li=ol.closest('.bk-fo');ol=li&&li.closest('[data-lst]');if(!ol)return null}}
+    else if(li&&li.classList.contains('bk-fo')&&ol.dataset.lst==='l')return {into:bkOrd.l[li.dataset.i|0],el:li};
+    const mine=li&&li.closest('[data-lst]')===ol,len=ol.dataset.lst==='n'?bkOrd.n.length:ol.dataset.lst==='f'?((bkOrd.l[ol.dataset.fi|0]||{}).ms||[]).length:bkOrd.l.length;
+    return {lst:ol.dataset.lst,fi:ol.dataset.fi|0,j:mine?li.dataset.i|0:len,el:mine?li:ol}};
+  root.addEventListener('dragstart',e=>{const li=e.target.closest('.bk-ord');if(!li)return;const ol=li.closest('[data-lst]');
+    from={lst:ol.dataset.lst,fi:ol.dataset.fi|0,i:li.dataset.i|0,fold:li.dataset.kind==='f'};li.classList.add('drag');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','x')}catch(_){}e.stopPropagation()});
+  root.addEventListener('dragover',e=>{const t=spot(e);if(!t)return;e.preventDefault();root.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));t.el.classList.add('over')});
   root.addEventListener('dragleave',e=>{const t=e.target.closest('.bk-ord,[data-lst]');if(t)t.classList.remove('over')});
-  root.addEventListener('drop',e=>{const ol=e.target.closest('[data-lst]');if(!ol||!from)return;e.preventDefault();const li=e.target.closest('.bk-ord'),to=ol.dataset.lst,j=li?li.dataset.i|0:(to==='l'?bkOrd.l:bkOrd.n).length,f=from;from=null;bkOrdMove(f.i,to+':'+j,f.l)});
+  root.addEventListener('drop',e=>{const t=spot(e);if(!t)return;e.preventDefault();const f=from;from=null;bkOrdMove(f,t.into?{into:t.into}:{lst:t.lst,fi:t.fi,j:t.j})});
   root.addEventListener('dragend',()=>{from=null;root.querySelectorAll('.drag,.over').forEach(x=>x.classList.remove('drag','over'))});
+}
+function foldPut(o,fid){ // mete el método o en la carpeta fid del orden (lo saca de donde esté)
+  if(!bkOrd)return;const L=bkOrd.l,N=bkOrd.n;
+  const rm=a=>{const i=a.indexOf(o);if(i<0)return false;a.splice(i,1);return true};
+  rm(N)||rm(L)||L.some(y=>y.f&&rm(y.ms));
+  let x=L.find(y=>y.f===fid);if(!x){x={f:fid,ms:[]};L.push(x)}
+  x.ms.push(o);bkOrd.dirty=true;bkbDraw();
+}
+function foldAdd(fid,o){ // la carpeta va al final de Disponibles; si vino desde un método, lo mete adentro
+  if(!bkOrd)return;if(!bkOrd.l.some(x=>x.f===fid))bkOrd.l.push({f:fid,ms:[]});
+  if(o)return foldPut(o,fid);bkOrd.dirty=true;bkbDraw();
+}
+function foldPick(o){ // el botón de carpeta de un método: ¿a qué carpeta? (las de este orden, o una nueva)
+  const F=ordFolds();if(!F.length)return foldModal(null,o);
+  modal({title:'¿a qué carpeta?',body:`<p class="p-sub" style="margin:0 0 10px">${esc(o.m.name)} con ${esc(procName(o.p))}</p><div class="bk-tiles bk-fpick">${F.map(x=>{const fo=foldOf(x.f);return `<button type="button" class="bk-tile" data-fpk="${esc(x.f)}">${foldIcon(x.f,'md')}<span><b>${esc(fo?fo.name:'carpeta')}</b><small>${x.ms.length===1?'1 método':x.ms.length+' métodos'}</small></span></button>`}).join('')}<button type="button" class="bk-tile" data-fpk="">${'<span class="bk-pi md add">+</span>'}<span><b>nueva carpeta</b></span></button></div>`,
+    onOpen:api=>{bkHydrate(api.box);api.box.addEventListener('click',e=>{const b=e.target.closest('[data-fpk]');if(!b)return;api.close();if(b.dataset.fpk)foldPut(o,b.dataset.fpk);else setTimeout(()=>foldModal(null,o),0)})},
+    actions:[{l:'Cancelar'}]});
+}
+function foldPicPick(fid){ // tocar el logo de la carpeta en el orden: elegís la imagen y queda
+  if(!bkEd())return;const i=document.createElement('input');i.type='file';i.accept='image/*';
+  i.addEventListener('change',async()=>{const f=i.files[0];if(!f)return;if(await bkIconSet(fid,f,'folder')){toast('Logo listo.','ok');bkbDraw()}});i.click();
+}
+function foldModal(fid,o){ // una carpeta: nombre y logo. Nueva: también se puede usar una que ya armaste en otro banco. o: el método que va adentro
+  if(!bkEd()||!foldOk())return;
+  const fo=fid?foldOf(fid):null;if(fid&&!fo)return;
+  const inOrd=new Set(ordFolds().map(x=>x.f)),reuse=fo?[]:bk.folders.filter(f=>!inOrd.has(f.id));
+  const others=fo?foldUses(fo.id).filter(k=>!bkOrd||k!==bkOrd.b):[],hasPic=!!(fo&&foldPic(fo.id));
+  const none=`<span class="bk-pi lg bk-fi t-p">${ico('folder')}</span>`;let pic=null; // null: no cambia · {f}: el nuevo · 'del': quitarlo
+  modal({title:fo?'carpeta':'nueva carpeta',body:`<div class="fld bk-icf"><span>Logo <small class="dim">(opcional; uno cuadrado queda mejor)</small></span><div class="bk-icrow"><span id="bfIco">${fo?foldIcon(fo.id,'lg'):none}</span>
+      <label class="btn sm"><input type="file" accept="image/*" hidden id="bfF"><span id="bfL">${hasPic?'cambiar logo':'subir logo'}</span></label><button type="button" class="btn sm" id="bfX"${hasPic?'':' hidden'}>quitar logo</button></div></div>
+    <label class="fld"><span>Nombre</span><input id="bfN" maxlength="40" value="${esc(fo?fo.name:'')}" placeholder="Ej.: Billeteras, Tiendas, PSE" autofocus></label>
+    ${o?`<p class="p-sub">Adentro va ${esc(o.m.name)} con ${esc(procName(o.p))}.</p>`:''}
+    ${others.length?`<p class="note">También está en ${others.length===1?'otro orden':others.length+' órdenes más'}: el nombre y el logo cambian en todos.</p>`:''}
+    ${reuse.length?`<div class="fld"><span>O usá una que ya armaste</span><div class="bk-tiles bk-fpick">${reuse.map(f=>`<button type="button" class="bk-tile" data-freuse="${esc(f.id)}">${foldIcon(f.id,'md')}<span><b>${esc(f.name)}</b></span></button>`).join('')}</div></div>`:''}
+    <div class="ebox" id="bfE"></div>`,
+    onOpen:api=>{bkHydrate(api.box);
+      const f=api.q('#bfF');
+      f.addEventListener('change',()=>{const x=f.files[0];if(!x)return;pic={f:x};const u=URL.createObjectURL(x);api.q('#bfIco').innerHTML=`<span class="bk-pi lg img"><img alt="" src="${u}"></span>`;api.q('#bfX').hidden=false;api.q('#bfL').textContent='cambiar logo'});
+      api.q('#bfX').addEventListener('click',()=>{pic=hasPic?'del':null;f.value='';api.q('#bfIco').innerHTML=none;api.q('#bfX').hidden=true;api.q('#bfL').textContent='subir logo'});
+      api.box.addEventListener('click',e=>{const r=e.target.closest('[data-freuse]');if(!r)return;api.close();foldAdd(r.dataset.freuse,o)})},
+    actions:[...(fo&&!others.length?[{l:'Borrar',cls:'danger',fn:async()=>{if(!await confirmar('Borrar carpeta',`¿Borrar la carpeta <b>${esc(fo.name)}</b>? Sus métodos quedan sueltos en el orden.`,'borrar',true))return false;
+        if(!await bkSave(sb.from('pay_folders').delete().eq('id',fo.id)))return false;
+        if(bkOrd){const i=bkOrd.l.findIndex(x=>x.f===fo.id);if(i>=0){bkOrd.l.splice(i,1,...bkOrd.l[i].ms);bkOrd.dirty=true}}bkbDraw();toast('Carpeta borrada. Guardá el orden.')}}]:[]),
+      {l:'Cancelar'},{l:fo?'Guardar':'Crear',cls:'pri',fn:async api=>{
+        const name=api.q('#bfN').value.trim();if(!name){api.q('#bfE').textContent='Poné el nombre.';return false}
+        const r=await bkSave(fo?sb.from('pay_folders').update({name:name.slice(0,40),updated_at:new Date().toISOString()}).eq('id',fo.id).select('id'):sb.from('pay_folders').insert({name:name.slice(0,40)}).select('id'));if(!r)return false;
+        const id=fo?fo.id:r[0].id;
+        if(pic&&!await bkIconSet(id,pic==='del'?null:pic.f,'folder'))return false;
+        await bkLoad(true);
+        if(fo)bkbDraw();else foldAdd(id,o);
+        toast(fo?'Carpeta guardada.':`Carpeta <b>${esc(name)}</b> lista.${o?'':' Meté métodos adentro arrastrándolos o con el botón de carpeta.'} Después, Guardar orden.`);
+      }}]});
 }
 async function bkOrdSave(){
   if(!bkOrd||!bkEd())return;const b=ordOf(bkOrd.b);if(!b)return;
-  const use_pm=bkOrd.l.map(o=>({m:o.m.id})).slice(0,120),avoid_pm=bkOrd.n.map(o=>({m:o.m.id})).slice(0,120); // avoid_pm = no disponibles (solo registro)
+  const use_pm=bkOrd.l.map(x=>x.f?{f:x.f,ms:x.ms.map(o=>o.m.id).slice(0,60)}:{m:x.m.id}).slice(0,120),avoid_pm=bkOrd.n.map(o=>({m:o.m.id})).slice(0,120); // avoid_pm = no disponibles (solo registro)
   if(b._ef){if(await bkSave(sb.from('cash_orders').upsert({country:b.country,use_pm,avoid_pm,updated_at:new Date().toISOString(),updated_by:me},{onConflict:'country'}))){bkOrd.dirty=false;toast(`Orden del efectivo de <b>${esc(b.country)}</b> guardado.`)}return}
   if(await bkSave(sb.from('banks').update({use_pm,avoid_pm,updated_at:new Date().toISOString(),updated_by:me}).eq('id',b.id))){bkOrd.dirty=false;toast(`Orden de <b>${esc(b.name)}</b> guardado.`)}
 }

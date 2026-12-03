@@ -193,7 +193,7 @@ let pnIdx=null,pnSig='';
 const PN_NO=new Set(['Otro','Otra','Otros','Sin','Todos','Todas','Ninguno']);
 const PN_GEN=/^(tarjetas?|transferencias?|efectivo|dep[oó]sitos?|d[eé]bito|cr[eé]dito|banco|billetera|cuenta|pago|card|bank|wallet)\b/i; // un método que se llama "Tarjeta de crédito" no es un nombre propio
 function properNames(){ // primera palabra → nombres conocidos que empiezan así (de más largo a más corto); se rehace cuando cambia lo cargado
-  let sig='';try{sig=[members.length,team.length,floor.length,teamInfo&&teamInfo.name,typeof crm!=='undefined'&&crm.rows?crm.rows.size:0,typeof bk!=='undefined'?(bk.banks||[]).length+'/'+(bk.procs||[]).length+'/'+(bk.methods||[]).length+'/'+(bk.procs||[]).map(p=>p.name).join(',').length:0,typeof gerTeams!=='undefined'&&gerTeams?gerTeams.length:0,typeof roster!=='undefined'&&roster?JSON.stringify(roster).length:0,typeof lgDbAt!=='undefined'?lgDbAt:0].join('|')}catch(e){}
+  let sig='';try{sig=[members.length,team.length,floor.length,teamInfo&&teamInfo.name,typeof crm!=='undefined'&&crm.rows?crm.rows.size:0,typeof bk!=='undefined'?(bk.banks||[]).length+'/'+(bk.procs||[]).length+'/'+(bk.methods||[]).length+'/'+(bk.procs||[]).map(p=>p.name).join(',').length+'/'+(bk.folders||[]).map(f=>f.name).join(','):0,typeof gerTeams!=='undefined'&&gerTeams?gerTeams.length:0,typeof roster!=='undefined'&&roster?JSON.stringify(roster).length:0,typeof lgDbAt!=='undefined'?lgDbAt:0].join('|')}catch(e){}
   if(pnIdx&&sig===pnSig)return pnIdx;
   const S=new Set(),add=x=>{x=String(x||'').replace(/\s*\(.*\)\s*$/,'').trim();if(x&&x.length<=60&&/\p{Lu}\p{Ll}/u.test(x)&&!PN_NO.has(x))S.add(x)};
   try{
@@ -206,7 +206,7 @@ function properNames(){ // primera palabra → nombres conocidos que empiezan as
     if(typeof LG_PAISES!=='undefined')LG_PAISES.forEach(x=>add(x[0]));
     ['Brasil','Argentina','Uruguay','Ecuador','Venezuela','Bolivia','Paraguay','Honduras','Nicaragua','El Salvador','República Dominicana','España','Estados Unidos'].forEach(add);
     if(typeof BK_BANCOS!=='undefined')for(const k in BK_BANCOS)for(const x of BK_BANCOS[k]){if(Array.isArray(x)){add(x[0]);x[1].forEach(add)}else add(x)}
-    if(typeof bk!=='undefined'){for(const b of bk.banks||[])add(b.name);for(const p of bk.procs||[])add(p.name);for(const m of bk.methods||[])if(!PN_GEN.test(m.name))add(m.name)} // procesadores, sub-procesadores y métodos, tal cual se crearon
+    if(typeof bk!=='undefined'){for(const b of bk.banks||[])add(b.name);for(const p of bk.procs||[])add(p.name);for(const m of bk.methods||[])if(!PN_GEN.test(m.name))add(m.name);for(const f of bk.folders||[])add(f.name)} // procesadores, sub-procesadores, métodos y carpetas, tal cual se crearon
     if(typeof LG_EMP!=='undefined')for(const p in LG_EMP)for(const d in LG_EMP[p])for(const e of LG_EMP[p][d])add(e.n);
     if(typeof lgDb!=='undefined')for(const p in lgDb){const E=(lgDb[p]||{}).emp||{};for(const d in E)for(const e of E[d]||[])add(e&&e.n)}
     for(const f of team||[])add(f.aff),add(f.camp);

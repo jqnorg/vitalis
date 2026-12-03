@@ -13,7 +13,7 @@ const sql = fs.readFileSync(new URL('../supabase/vitalis.sql', import.meta.url),
 await db.exec(sql);
 await db.exec(sql); // se puede correr dos veces
 ok((await db.query("select count(*)::int c from public.teams where slug is distinct from 'pruebas'")).rows[0].c === 1, 'una sola mesa aunque se corra dos veces (más la de Pruebas, que no es una mesa)');
-ok((await db.query("select count(*)::int c from pg_publication_tables where pubname='supabase_realtime'")).rows[0].c === 28, 'tablas en tiempo real');
+ok((await db.query("select count(*)::int c from pg_publication_tables where pubname='supabase_realtime'")).rows[0].c === 29, 'tablas en tiempo real');
 
 async function as(uid, q, params = []) {
   await db.exec('reset role');
@@ -996,6 +996,28 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   q = await as(B, 'select count(*)::int c from public.cash_orders');
   ok(!q.error && q.rows[0].c === 1, 'y todos lo leen');
   await db.query('delete from public.cash_orders');
+  // carpetas en el orden de un banco o del efectivo, con nombre y logo (el dueño, 3/12/2026)
+  q = await as(C, "insert into public.pay_folders (name) values ('Billeteras') returning id");
+  ok(!q.error, 'el team leader arma una carpeta');
+  const fo = q.rows[0].id;
+  q = await as(B, "insert into public.pay_folders (name) values ('Otra') returning id");
+  ok(!!q.error, 'un agente no arma carpetas');
+  q = await as(B, 'select count(*)::int c from public.pay_folders');
+  ok(!q.error && q.rows[0].c === 1, 'todos las leen');
+  q = await as(C, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('folder', $1, 'image/webp', 'AAAA') returning id", [fo]);
+  ok(!q.error, 'el team leader le pone el logo');
+  q = await as(C, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('folder', $1, 'image/webp', 'BBBB') returning id", [fo]);
+  ok(!!q.error, 'un logo por carpeta');
+  q = await as(C, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('folder', gen_random_uuid(), 'image/webp', repeat('A', 130000)) returning id");
+  ok(!!q.error, 'el logo es chico');
+  q = await as(B, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('folder', gen_random_uuid(), 'image/webp', 'AAAA') returning id");
+  ok(!!q.error, 'un agente no sube logos');
+  q = await as(C, "update public.banks set use_pm = $1::jsonb where name = 'Falabella' returning 1", [JSON.stringify([{ f: fo, ms: [M['Tarjeta:Chile']] }, { m: M['Transferencia:Chile'] }])]);
+  ok(!q.error && q.rows.length === 1, 'el orden de un banco lleva carpetas');
+  q = await as(A, 'delete from public.pay_folders where id = $1 returning 1', [fo]);
+  ok(!q.error && q.rows.length === 1, 'el admin borra una carpeta');
+  q = await db.query("select count(*)::int c from public.pay_files where ref_kind = 'folder' and ref_id = $1", [fo]);
+  ok(q.rows[0].c === 0, 'y se va su logo');
   q = await as(A, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('bank', $1, 'image/webp', 'AAAA') returning 1", [pid]);
   ok(!q.error, 'fotos: el admin sube una');
   q = await as(B, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('bank', $1, 'image/webp', 'AAAA') returning 1", [pid]);
