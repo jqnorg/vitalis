@@ -180,15 +180,19 @@ Object.assign(B,{
   }
 });
 // sin la migración de los audios (chat_audios), el micrófono no se muestra; se vuelve a fijar cada 10 min
+// AUD_HIDE: el dueño, 3/12/2026, "no borres la opción, pero por ahora ocultá los audios": el micrófono no se muestra (los audios ya mandados se siguen escuchando).
+// Para volver a mostrarlo, AUD_HIDE=false.
+let AUD_HIDE=true;
 let audOk=null,audOkAt=0;
 function audCheck(){
-  if(audOk||!sb||!ready||Date.now()-audOkAt<10*6e4)return;audOkAt=Date.now();
-  Q(sb.from('chat_audios').select('id').limit(1)).then(()=>{audOk=true},()=>{audOk=false}).finally(()=>{const b=$('#chMic');if(b)b.hidden=!audOk});
+  const b=$('#chMic');if(b&&AUD_HIDE)b.hidden=true;
+  if(AUD_HIDE||audOk||!sb||!ready||Date.now()-audOkAt<10*6e4)return;audOkAt=Date.now();
+  Q(sb.from('chat_audios').select('id').limit(1)).then(()=>{audOk=true},()=>{audOk=false}).finally(()=>{const b=$('#chMic');if(b)b.hidden=!audOk||AUD_HIDE});
 }
 function chatMediaWire(){
   $('#chMic').hidden=true;
   $('#chGif').addEventListener('click',gifModal);
-  $('#chMic').addEventListener('click',recStart);
+  $('#chMic').addEventListener('click',()=>{if(!AUD_HIDE)recStart()});
   $('#chRec').addEventListener('click',e=>{const b=e.target.closest('[data-rec]');if(!b||!rec)return;const a=b.dataset.rec;
     if(a==='x')recStop(false);else if(a==='send')recStop(true);
     else if(a==='once'){rec.once=!rec.once;b.classList.toggle('on',rec.once);b.setAttribute('aria-pressed',String(rec.once));toast(rec.once?'Audio de una vez: cada uno lo escucha una sola vez.':'Audio normal: queda para escucharlo cuando quieran.','info',{ms:2500,key:'recOnce'})}});

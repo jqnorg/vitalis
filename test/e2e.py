@@ -447,7 +447,9 @@ async def main():
             await D.click('#chGif'); await D.wait_for_timeout(900)
             ok('pegá acá un link' in (await D.inner_text('.mbox')).lower(), 'sin la clave de Klipy, dice que se puede pegar un link')
             await D.keyboard.press('Escape'); srv_post('/__gifs', {'key': True})
-            # audios: normal y de una vez (como WhatsApp)
+            # audios: normal y de una vez (como WhatsApp); por ahora escondidos (el dueño, 3/12/2026), la prueba los vuelve a mostrar
+            ok(not await D.is_visible('#chMic'), 'por ahora el micrófono no se muestra')
+            await D.evaluate("AUD_HIDE=false;audOkAt=0;audCheck()"); await D.wait_for_timeout(600)
             await D.click('#chMic'); await D.wait_for_timeout(600)
             ok(await D.evaluate("document.getElementById('chForm').classList.contains('rec')") and await D.is_visible('#chRec'), 'el micrófono graba: la barra con el tiempo, una vez, borrar y enviar')
             await D.wait_for_timeout(1000); await D.screenshot(path=OUT / 'h1e_grabando.png')
