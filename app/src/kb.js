@@ -376,7 +376,7 @@ function kbNeed(){ // banking usa las guías: las trae si hace falta y redibuja 
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-kbguide]');if(!g)return;e.preventDefault();e.stopPropagation();kbGo('art',g.dataset.kbguide)},true); // antes que el <summary> o el arrastre
 function kbBkGo(l){ // de "sirve para …" a banking, con el país y el banco elegidos
-  if(l.c){bkPais=l.c;bkTipo='';bkHow='';bkBank='';bkWay='';
+  if(l.c){bkPais=l.c;bkTipo='';bkHow='';bkBank='';bkWay='';bkAsk='';
     if(l.t==='banco'){const x=bkBankList(l.c).find(y=>bkN(y.name)===bkN(l.n));bkHow='banco';if(x){bkBank=x.k;bkWay=x.b?x.k:'otro'}else{bkBank='otro';bkWay='otro'}}}
   if(cur==='banking')V.banking.render({});else go('banking');
 }

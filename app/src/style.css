@@ -1941,3 +1941,122 @@ tr.an-miss td{background:color-mix(in srgb,var(--err) 6%,transparent)}
 .cu-end .cu-endh>svg.ic{width:44px;height:44px;padding:10px;border-radius:999px;background:color-mix(in srgb,var(--v-ok) 14%,var(--panel));color:var(--v-ok);stroke-width:2.6;flex:none}
 .cu-end .cu-endh div{display:grid;gap:3px}.cu-end .cu-endh b{font-size:18px}.cu-end .cu-endh small{font-size:14px;color:var(--dim)}
 @media (max-width:760px){.cu-steps{grid-template-columns:repeat(4,minmax(0,1fr))}.cu-ops,.cu-date,.cu-fw,.cu-nota,.cu-k{margin-left:0}.cu-ops.many{grid-template-columns:1fr 1fr}}
+/* ---------- BANKING (3/12/2026, "criterio libre"): una pregunta a la vez con la respuesta arriba, Procesadores como página de estado, Bancos en tarjetas.
+   Se acomoda al ancho de la sección y no al de la pantalla (container queries: Vitalis suele estar a media pantalla, al lado del CRM).
+   Ningún nombre se corta: si no entra, pasa de renglón. ---------- */
+#bkBody,#bkpBody,#bkbBody{container-type:inline-size}
+/* el resumen de lo contestado (se toca para cambiar) */
+.bk-trail{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 16px}
+.bk-sep{color:var(--dim);font-weight:700;padding:0 1px}
+.bk-tr{display:inline-flex;align-items:center;gap:8px;min-height:40px;max-width:100%;padding:5px 6px 5px 12px;border:0;border-radius:999px;background:var(--soft);color:var(--fg);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.bk-tr b{font-weight:650;overflow-wrap:anywhere}
+.bk-tr svg.fl{width:22px;height:15px;border-radius:3px;flex:none}
+.bk-tr>svg.ic{width:17px;height:17px;color:var(--pri);flex:none}
+.bk-tre{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:999px;background:var(--panel);color:var(--dim);flex:none}
+.bk-tre svg.ic{width:13px;height:13px}
+.bk-tr:hover .bk-tre{color:var(--fg)}
+.bk-tr.on{background:var(--fg);color:var(--panel)}.bk-tr.on>svg.ic{color:inherit}.bk-tr.on .bk-tre{background:color-mix(in srgb,var(--panel) 22%,transparent);color:inherit}
+.bk-tr:focus-visible,.bk-tile:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+/* la pregunta: botones grandes */
+.bk-qh{margin:0 0 10px;font-size:17px;font-weight:700}
+.bk-tiles{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+.bk-tiles.how{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.bk-tile{display:flex;align-items:center;gap:12px;min-height:58px;padding:10px 14px;border:1.5px solid var(--line);border-radius:16px;background:var(--panel);color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.bk-tile>span{display:grid;gap:2px;min-width:0}
+.bk-tile b{font-size:15px;font-weight:650;line-height:1.25;overflow-wrap:anywhere}
+.bk-tile small{font-size:12.5px;color:var(--dim);line-height:1.3}
+.bk-tile svg.fl{width:30px;height:20px;border-radius:4px;flex:none}
+.bk-tile>svg.ic{width:20px;height:20px;color:var(--pri);flex:none}
+.bk-tiles.how .bk-tile{min-height:88px;padding:14px 18px;gap:14px}
+.bk-tiles.how .bk-tile>svg.ic{width:26px;height:26px;padding:12px;box-sizing:content-box;border-radius:16px;background:color-mix(in srgb,var(--pri) 10%,var(--panel))}
+.bk-tiles.how .bk-tile b{font-size:17px}
+.bk-tile:hover{border-color:var(--fg)}
+.bk-tile.on{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+.bk-tile[hidden]{display:none}
+.bk-bq{display:block;width:100%;max-width:380px;margin:0 0 10px}
+/* la respuesta: la primera, abierta y más grande; lo que falla, aparte */
+.bk-res{display:grid;gap:8px}
+.bk-res .bk-opts{margin:0;border:0;padding:0;display:grid;gap:8px}
+.bk-opt{border-radius:16px}
+.bk-opt summary{gap:10px;padding:10px 14px;min-height:54px}
+.bk-opt summary::before{display:none}
+.bk-opt summary::after{content:"";flex:none;width:7px;height:7px;margin:0 6px 3px 4px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(45deg);transition:transform .15s}
+.bk-opt[open] summary::after{transform:rotate(-135deg);margin-bottom:-3px}
+.bk-opt summary .bk-pi{margin-right:0}
+.bk-opt .bk-n{margin-right:0}
+.bk-ot{display:grid;gap:2px;min-width:0}
+.bk-ot>span{line-height:1.3;overflow-wrap:anywhere}
+.bk-ot b{font-weight:700}
+.bk-ot small{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--dim)}
+.bk-ot small svg.bk-ki,.bk-opt summary .bk-ot svg.bk-ki{width:14px;height:14px;margin:0;vertical-align:0;color:var(--dim)}
+.bk-opt.top{border:2px solid var(--fg)}
+.bk-opt.top summary{padding:14px 16px;min-height:68px}
+.bk-opt.top .bk-ot>span{font-size:17px}
+.bk-opt.top .bk-n{min-width:30px;height:30px;font-size:15px;background:var(--fg);color:var(--panel)}
+.bk-opt .bk-od{padding:0 16px 14px 16px}
+.bk-opt.falla{background:color-mix(in srgb,var(--err) 4%,var(--panel))}
+.bk-opt.falla .bk-ot b{text-decoration:line-through}
+.bk-nope{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-weight:700;font-size:13.5px;color:var(--err)}
+.bk-nope svg.ic{width:17px;height:17px}
+.bk-res .bk-bsteps{margin:6px 0 0}.bk-bsteps summary{display:flex;align-items:center;gap:8px}.bk-bsteps summary svg.ic{width:16px;height:16px;color:var(--pri)}
+@media (prefers-reduced-motion:reduce){.bk-opt summary::after{transition:none}}
+/* Procesadores: arriba lo que falla, como una página de estado */
+.bk-health{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;margin:0 0 14px;border-radius:18px;background:var(--panel);box-shadow:var(--sh)}
+.bk-health.ok b{font-size:14.5px}.bk-health.ok .dim{font-size:13.5px}
+.bk-dot{width:10px;height:10px;border-radius:50%;background:var(--v-ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--v-ok) 18%,transparent);flex:none}
+.bk-health.bad{display:block;background:color-mix(in srgb,var(--err) 6%,var(--panel));box-shadow:var(--sh),inset 0 0 0 1.5px color-mix(in srgb,var(--err) 40%,transparent)}
+.bk-hh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--err)}.bk-hh svg.ic{width:18px;height:18px}.bk-hh b{font-size:15px}.bk-hh span{color:var(--fg);font-size:13.5px}
+.bk-health ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.bk-health li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:var(--panel)}
+.bk-hn{flex:1 1 200px;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}.bk-hn small{font-size:12.5px;color:var(--dim)}
+/* las cajas en columnas que se acomodan al ancho (sin huecos entre cajas de distinto alto) */
+.bk-grid{display:block;columns:2 400px;column-gap:14px}
+.bk-grid>.bk-proc,.bk-grid>.bk-new{break-inside:avoid;margin:0 0 14px;width:100%;box-sizing:border-box}
+.bk-new{display:block;min-height:96px;border-radius:20px}
+.bk-proc{border:0;border-radius:20px;padding:14px 16px;gap:8px;box-shadow:var(--sh)}
+.bk-proc.falla{background:var(--panel);box-shadow:var(--sh),inset 0 0 0 1.5px color-mix(in srgb,var(--err) 50%,transparent)}
+.bk-bh{align-items:center}
+.bk-pt{display:grid;gap:4px;min-width:0;flex:0 1 auto}.bk-pt h4,.bk-pt h5{overflow-wrap:anywhere;line-height:1.2}
+.bk-pfl{display:inline-flex;gap:3px;align-items:center;flex-wrap:wrap}.bk-pfl svg.fl{width:18px;height:12px;border-radius:2px}.bk-pfl small{font-size:11px;color:var(--dim)}
+.bk-pact{display:inline-flex;gap:6px;flex-wrap:wrap}.bk-pact .btn.bad{color:var(--err)}
+.bk-ml{gap:2px}
+.bk-mr{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;padding:7px 8px;border-radius:12px;font-size:14px}
+.bk-mk{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--soft);color:var(--pri)}.bk-mk svg.ic{width:16px;height:16px}
+.bk-mn{flex:1 1 auto;min-width:0;display:grid;gap:2px}
+.bk-mm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.bk-mr b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-weight:650;line-height:1.25}
+.bk-mn small{font-size:12px;color:var(--dim)}
+.bk-flag{display:inline-flex;align-items:center;gap:4px;white-space:normal;background:transparent;border:0;padding:0;font-size:12.5px;font-weight:600;color:var(--dim)}
+.bk-flag svg.fl{width:17px;height:11px;border-radius:2px;flex:none}.bk-flag svg.ic{width:14px;height:14px}
+.bk-sub .bk-flag{background:transparent}
+.bk-fst{font-size:12px;font-weight:700;color:var(--err);background:color-mix(in srgb,var(--err) 10%,transparent);border-radius:999px;padding:2px 9px;white-space:nowrap}
+.bk-mtools{display:inline-flex;align-items:center;gap:2px;margin-left:auto;flex:none}
+.bk-mtools .ib{padding:4px 6px;line-height:1}.bk-mtools .ib svg.ic{width:15px;height:15px;vertical-align:-2px}.bk-mtools .ib.on{color:var(--err)}
+.bk-mr b .bk-gi{display:none}
+.bk-mr.falla b{text-decoration:line-through;color:var(--dim)}
+.bk-sub{border:0;background:var(--soft);border-radius:16px;padding:10px 12px}
+.bk-sub.falla{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--err) 50%,transparent)}
+.bk-sub .bk-mk{background:var(--panel)}.bk-sub .bk-mr:hover{background:color-mix(in srgb,var(--panel) 60%,transparent)}
+.bk-bar input[type=search]{width:min(220px,100%)}
+@container (max-width:860px){.bk-grid{columns:1}.bk-bar .bk-hint{display:none}}
+/* Bancos: una tarjeta por banco, con su orden numerado */
+.bk-bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;align-items:start}
+.bk-bank2{margin:0;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.bk-bank2.open{grid-column:1/-1}
+.bk-bank2 .bk-bh{flex-wrap:nowrap;align-items:flex-start}.bk-bank2 .bk-bh h4{font-size:16px}
+.bk-bav{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-weight:750;font-size:14px;--t:var(--pri);background:color-mix(in srgb,var(--t) 13%,var(--panel));color:var(--t)}
+.bk-bav.t-b{--t:#3b7bf6}.bk-bav.t-a{--t:#e08a0b}.bk-bav.t-k{--t:#0ea5a0}.bk-bav.t-r{--t:#e5488f}
+body.dark .bk-bav.t-b{--t:#7aa7ff}body.dark .bk-bav.t-a{--t:#f5b544}body.dark .bk-bav.t-k{--t:#3fd3c9}body.dark .bk-bav.t-r{--t:#f47fb3}
+.bk-bc{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim)}.bk-bc svg.fl{width:18px;height:12px;border-radius:2px}
+.bk-bord{list-style:none;counter-reset:o;margin:0;padding:0;display:grid;gap:7px}
+.bk-bord li{counter-increment:o;display:flex;align-items:flex-start;gap:8px;font-size:13.5px;line-height:1.35}
+.bk-bord li::before{content:counter(o);flex:none;width:22px;height:22px;border-radius:999px;background:var(--soft);display:grid;place-items:center;font-size:12px;font-weight:700}
+.bk-bord li>span{min-width:0;overflow-wrap:anywhere}.bk-bord li .bk-pi.xs{margin:2px 0 0}
+.bk-bord li.falla b{text-decoration:line-through;color:var(--dim)}
+.bk-bact{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.bk-bnone,.bk-bmore{margin:0;font-size:13px}
+.bk-sinarmar .card-h{flex-wrap:wrap}
+/* las partes de una sección no se esconden a la derecha en la ventana angosta: pasan de renglón (3/12/2026, "algunos nombres se veían cortados") */
+@media (max-width:640px){.subnav{flex-wrap:wrap;border-radius:22px;width:auto;overflow:visible}.subnav button{white-space:normal}}
+.cu-lang{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:14px;color:var(--dim)}
+.cu-ast{color:var(--err);font-weight:700}
