@@ -141,8 +141,16 @@ const S2F=r=>({_id:r.id,uid:r.user_id,n:r.n,date:r.date,time:r.time||'',id:r.cli
    Sirven para la campaña caliente del día aunque no vendamos nosotros y para la tarjeta "todo el piso" de Campañas. */
 let floor=[];
 const F2L=r=>({_id:r.id,date:r.date,time:r.time||'',id:r.client_id,country:r.country||'',aff:r.aff||'',camp:r.camp??'',amount:r.amount==null?null:+r.amount,reg:r.reg||r.date,brand:r.brand||'',rep:r.rep||'',desk:r.desk||'',piso:true});
-function floorFetch(){const d=new Date();d.setMonth(d.getMonth()-1);d.setDate(1);return Q(sb.from('floor_sales').select('*').gte('date',ymd(d)).order('date').order('id').limit(5000)).catch(()=>null)}
+function floorFetch(){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return Q(sb.from('floor_sales').select('*').gte('date',ymd(d)).order('date').order('id').limit(5000)).catch(()=>null)}
 function floorApply(rows){if(Array.isArray(rows))floor=rows.map(F2L)}
+// las ventas llegan en vivo; si una se perdió (la pestaña dormida, el canal caído justo cuando la estación la cargó), ponerse al día entero las
+// vuelve a pedir desde el 1º del mes anterior (3/12/2026: la venta de Sofía entró a las 9:13 y no todas las pestañas la vieron)
+function salesFetch(){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);const from=ymd(d);
+  return Q(sb.from('sales').select('*').gte('date',from).order('date').order('id').limit(5000)).then(rows=>{
+    if(!Array.isArray(rows))return false;
+    const F=rows.map(S2F),sig=L=>L.map(f=>[f._id,f.uid,f.date,f.time,f.id,f.amount,f.aff,f.camp,f.country].join('|')).sort().join('\n');
+    const before=team.filter(f=>f.date>=from);if(sig(before)===sig(F))return false;
+    team=team.filter(f=>f.date<from).concat(F);mine();return true}).catch(()=>false)}
 const F2S=f=>({n:f.n??null,date:f.date,time:f.time||null,client_id:String(f.id),country:f.country||null,name:null,aff:f.aff||null,camp:f.camp??null,
   amount:+f.amount,tx:f.tx||null,reg:f.reg||null,brand:f.brand||DEF_BRAND,...(f.uid?{user_id:f.uid}:{})}); // el team leader carga a nombre de otro
 const A2P=r=>({_id:r.id,n:r.n,id:r.client_id,kw:r.kw||'',due:r.due,notified:!!r.notified,done:!!r.done,doneAt:r.done_at||null});
@@ -390,6 +398,7 @@ async function catchUp(force){
   // piso) y los cambios de status de hoy desde el último. Forzado (al volver, al despertar, sin canal): todo.
   const full=!!force||!rtOk||Date.now()-slowAt>30*6e4||callsDay!==todayS();if(full)slowAt=Date.now();
   const jobs=[socialPoll(),chatPoll(full),crmLoad(),floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}})];
+  if(full)jobs.push(salesFetch().then(ch=>{if(ch)refresh()}));
   if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}}));
   else jobs.push(stLogDelta());
   catching=Promise.all(jobs).catch(()=>{}).finally(()=>{catching=null});

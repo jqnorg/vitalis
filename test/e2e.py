@@ -1844,6 +1844,23 @@ async def main():
             await D.screenshot(path=OUT / 'pv1_previa.png')
             await A.evaluate("previaLoad(true).then(()=>go('home'))"); await A.wait_for_timeout(1500)
             ok(await A.locator('#iPrevia .pv-hero').count() == 1, 'los demás la ven en home')
+            # una venta de ayer que la estación carga después de la previa (3/12/2026, la de Sofía): la tarjeta la suma y Vitalis la festeja
+            pvd = sql("select data->>'y' y, (data->>'ftd')::int f from public.previas")[0]
+            ag = sql("select p.id, p.team_id, p.name from public.profiles p join public.previas v on v.team_id=p.team_id where p.role='agent' and p.active and not p.bot order by p.name limit 1")[0]
+            # la previa con lo que hay en la base ese día (las ventas de prueba de antes ya se borraron)
+            pvd['f'] = sql(f"select count(*)::int c from public.sales where team_id='{ag['team_id']}' and date='{pvd['y']}'")[0]['c']
+            sql(f"update public.previas set data = jsonb_set(data, '{{ftd}}', '{pvd['f']}')")
+            await D.evaluate("previaLoad(true)")
+            sql(f"insert into public.sales (team_id,user_id,date,time,client_id,amount,tx,brand) values ('{ag['team_id']}','{ag['id']}','{pvd['y']}','18:35','99777',230,'99777','Novara Markets')")
+            await D.wait_for_timeout(1500); await D.evaluate("catchUp(true).then(()=>go('home'))"); await D.wait_for_timeout(2000)
+            pt = (await D.inner_text('#iPrevia .pv-h2')).lower()
+            ok(f"{pvd['f'] + 1} ftd" in pt and 'llegó después de la previa' in pt, f'una venta de ayer cargada después de la previa: la tarjeta la suma ({pt!r})')
+            lm = sql("select m.body from public.messages m join public.profiles p on p.id=m.user_id where p.bot order by m.created_at desc limit 1")
+            ok(lm and lm[0]['body'].startswith('¡Llegó una ') and ag['name'].split()[0] in lm[0]['body'] and 'la mesa hizo' in lm[0]['body'], f'y Vitalis la festeja en Toda la mesa ({lm and lm[0]["body"]!r})')
+            # si el canal la perdió, ponerse al día la trae igual
+            await A.evaluate("team=team.filter(f=>f.id!=='99777');mine();catchUp(true)"); await A.wait_for_timeout(2500)
+            ok(await A.evaluate("team.some(f=>f.id==='99777')"), 'ponerse al día vuelve a pedir las ventas (una que se perdió en vivo aparece)')
+            sql("delete from public.sales where client_id='99777'"); sql("delete from public.messages where body like '¡Llegó una %'")
             sql("delete from public.messages where body like 'la previa%'"); sql("delete from public.previas")
             await D.evaluate("local.set('previa','9999-12-31');pv={d:'',row:null,at:0,busy:null,ok:false}"); await A.evaluate("pv={d:'',row:null,at:0,busy:null,ok:false};go('home')")
             await D.evaluate("go('home');loadAll().then(()=>refresh())"); await A.evaluate("go('home')"); await D.wait_for_timeout(1000)

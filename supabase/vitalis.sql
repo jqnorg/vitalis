@@ -1912,7 +1912,7 @@ update public.profiles set name = 'Vitalis' where bot and name = 'Joaquín Vital
 create or replace function public.sale_cheer() returns trigger
   language plpgsql security definer set search_path = public, extensions as $$
 declare
-  b uuid; c uuid; nm text; k int; body text;
+  b uuid; c uuid; nm text; k int; m int; body text; cuando text;
   hoy date := ((now() at time zone 'UTC') - interval '3 hours')::date; -- el día en Uruguay
   msgs text[] := array[
     '¡Vamo arriba, {n}! 🧉 Otra venta pa la mesa.',
@@ -1931,7 +1931,9 @@ declare
     '¡Epa, {n}! Venta adentro. Se festeja con bizcochos 🥐'];
 begin
   begin
-    if new.date < hoy or new.date > hoy + 1 then return new; end if; -- solo las de hoy: cargar historia no llena el chat
+    -- las de hoy, y las de los 3 días anteriores que la estación carga tarde (3/12/2026: la de Sofía de las 18:35 entró a las 9:13 y nadie
+    -- la festejó); cargar historia más vieja no llena el chat
+    if new.date < hoy - 3 or new.date > hoy + 1 then return new; end if;
     select split_part(btrim(name), ' ', 1) into nm from public.profiles where id = new.user_id and active and not bot;
     if coalesce(nm, '') = '' then return new; end if;
     select id into c from public.chats where team_id = new.team_id and kind = 'team' limit 1;
@@ -1939,8 +1941,19 @@ begin
     b := public.vitalis_bot(new.team_id);
     if (select count(*) from public.messages where user_id = b and created_at > now() - interval '30 seconds') >= 10 then return new; end if;
     select count(*) into k from public.sales where user_id = new.user_id and to_char(date, 'YYYY-MM') = to_char(new.date, 'YYYY-MM');
-    body := replace(msgs[1 + floor(random() * array_length(msgs, 1))::int], '{n}', nm)
-      || case when k = 1 then ' Primera del mes.' when k > 1 then ' Va ' || k || ' este mes.' else '' end;
+    if new.date < hoy then
+      cuando := case when new.date = hoy - 1 then 'ayer'
+        else 'el ' || (array['domingo','lunes','martes','miércoles','jueves','viernes','sábado'])[extract(dow from new.date)::int + 1] end;
+      select count(*) into m from public.sales where team_id = new.team_id and date = new.date;
+      body := '¡Llegó una ' || case when cuando = 'ayer' then 'de ayer' else 'del ' || substr(cuando, 4) end || ', ' || nm || '! 🧉 Venta'
+        || case when coalesce(new.time, '') ~ '^\d{1,2}:\d{2}' then ' de las ' || left(new.time, 5) else '' end
+        || ', la estación la cargó recién ahora.'
+        || case when k = 1 then ' Primera del mes.' when k > 1 then ' Va ' || k || ' este mes.' else '' end
+        || ' Con esta, ' || cuando || ' la mesa hizo ' || m || '.';
+    else
+      body := replace(msgs[1 + floor(random() * array_length(msgs, 1))::int], '{n}', nm)
+        || case when k = 1 then ' Primera del mes.' when k > 1 then ' Va ' || k || ' este mes.' else '' end;
+    end if;
     insert into public.messages (chat_id, user_id, body) values (c, b, body);
   exception when others then null; -- felicitar nunca traba una venta
   end;

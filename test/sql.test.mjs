@@ -1174,7 +1174,12 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok((await db.query("select count(*)::int c from public.profiles where bot")).rows[0].c === 1, 'es uno solo aunque haya más ventas');
   r = await as(A, 'select body from public.messages where chat_id = $1 order by created_at desc limit 1', [TC]);
   ok(!r.error && /Va \d+ este mes|Primera del mes/.test(r.rows[0].body), `la mesa lo lee, con cuántas va en el mes (${r.rows[0] && r.rows[0].body})`);
-  await db.query("delete from public.sales where client_id in ('88001','88002','88003')");
+  // una de ayer que la estación carga a la mañana también se festeja, y dice cuántas hizo la mesa ese día
+  const ayer = new Date(Date.now() - 27 * 3600e3).toISOString().slice(0, 10);
+  r = await as(C, "insert into public.sales (date, time, client_id, amount, tx) values ($1,'18:35','88004',100,'88004') returning id", [ayer]);
+  const lm = (await db.query("select m.body from public.messages m join public.profiles p on p.id = m.user_id where p.bot order by m.created_at desc limit 1")).rows[0];
+  ok(!r.error && lm && /^¡Llegó una de ayer, Arlette! .*de las 18:35.*Con esta, ayer la mesa hizo \d+\.$/.test(lm.body), `una de ayer cargada tarde: Vitalis la festeja igual (${lm && lm.body})`);
+  await db.query("delete from public.sales where client_id in ('88001','88002','88003','88004')");
 }
 
 // ---------- /vitalis: admin o team leader mandan un mensaje por Vitalis ----------

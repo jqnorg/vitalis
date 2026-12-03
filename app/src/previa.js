@@ -93,10 +93,17 @@ function pvB(D){
     `${pvIc('phone','t-b')}<span>hoy: ${D.min} llamadas o 2 h 30${D.calls?` · más llamadas ${esc(D.yT)}: ${esc(D.calls.f)} ${D.calls.n}`:''}</span>`].filter(Boolean);
   return `<div class="pv-hero">
       <div class="pv-h1"><div class="lb">el mes</div><div class="big">${head}</div>${S.T?`<div class="pv-bar"><i style="width:${pc}%"></i></div><div class="s">${S.n} de ${S.T}${S.falta&&S.quedan?` · unos ${nf(S.porDia,1)} por día en ${plural(S.quedan,'día','días')} de trabajo`:''}</div>`:''}</div>
-      <div class="pv-h2"><div class="lb">${esc(D.yT)}</div><div class="big">${plural(D.ftd,'FTD')}</div><div class="pv-avs">${pvAvs(D)}</div></div>
+      <div class="pv-h2"><div class="lb">${esc(D.yT)}</div><div class="big">${plural(D.ftd,'FTD')}</div><div class="pv-avs">${pvAvs(D)}</div>${D.late?`<div class="s">${plural(D.late,'llegó','llegaron')} después de la previa</div>`:''}</div>
     </div>
     ${H?`<div class="pv-box">${pvIc('flame','t-r')}<div><div class="lb">la campaña caliente</div><div class="pv-x">${H.t}</div><div class="s">${H.s}</div></div></div>`:''}
     <div class="pv-chips">${chips.map(c=>`<span class="pv-chip">${c}</span>`).join('')}</div>`;
+}
+// lo de ayer y el mes, con las ventas de ahora (3/12/2026: la venta de Sofía de las 18:35 entró a las 9:13 y la previa siguió diciendo 4 FTDs y
+// "el mes va 9"): la tarjeta toma de las ventas cargadas quién vendió ayer, la campaña caliente y el mes; las llamadas y los news quedan como salieron
+function pvLive(D){
+  if(!ready||!team.length||!D.y)return D;
+  const L=previaData(D.d,D.y,null),late=Math.max(0,L.ftd-(D.ftd||0));
+  return {...D,ftd:L.ftd,by:L.by,best:L.best,hot:L.hot||D.hot,mes:L.mes,late};
 }
 function previaCard(){
   const el=$('#iPrevia'),h=$('#hmPreviaH');if(!el||!h)return;
@@ -104,7 +111,7 @@ function previaCard(){
   const sent=!!(row&&row.body),show=sent||(L&&pv.ok&&!noTrabajo(te)&&nowHM()<PREVIA_END);
   el.hidden=h.hidden=!show;if(!show)return;
   if(sent){
-    const D=row.data&&row.data.mes?row.data:null,ls=row.body.split('\n');
+    const D=row.data&&row.data.mes?pvLive(row.data):null,ls=row.body.split('\n');
     const top=`<div class="pv-top"><span class="p-sub">${esc(ls[0].replace(/^la previa · /,''))} · de Vitalis, en Toda la mesa${row.sent_at?` a las ${esc(hhmm(Date.parse(row.sent_at)))}`:''}</span></div>`;
     el.innerHTML=top+(D?pvB(D)
       :`<div class="pv-b">${ls.slice(1).filter(x=>x.trim()).map(x=>`<p>${esc(x)}</p>`).join('')}</div>`); // sin datos, como texto
