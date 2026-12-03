@@ -23,9 +23,10 @@ const db = new PGlite({ extensions: { pgcrypto } });
 await db.exec(fs.readFileSync(new URL('./auth-stub.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(new URL('../supabase/vitalis.sql', import.meta.url), 'utf8'));
 await db.exec(`update public.teams set invite_code = 'MATIAS-TEST' where name = 'Team Matías'`);
-const PK = { settings: ['user_id'], adjustments: ['user_id', 'ym'], shifts: ['user_id', 'date'], sales: ['id'], floor_sales: ['id'], agenda: ['id'], profiles: ['id'], teams: ['id'], snippets: ['id'], leads: ['id'], pings: ['id'], chats: ['id'], chat_members: ['chat_id', 'user_id'], messages: ['id'], chat_reads: ['user_id', 'chat_id'], tasks: ['id'], task_people: ['task_id', 'user_id'], targets: ['team_id', 'ym'], chat_files: ['id'], chat_cards: ['id'], avatars: ['user_id'], message_reactions: ['message_id', 'user_id', 'emoji'], user_targets: ['user_id', 'ym'], crm_clients: ['team_id', 'brand', 'client_id'], crm_status_log: ['id'], crm_agent_log: ['id'], crm_status_map: ['team_id', 'status_key'], audit_log: ['id'], methods: ['id'], processors: ['id'], banks: ['id'], pay_incidents: ['id'], pay_files: ['id'], campaign_info: ['team_id', 'aff', 'camp', 'country'], campaign_requests: ['id'], client_comments: ['id'], calls: ['id'], client_keywords: ['team_id', 'brand', 'client_id'], station_state: ['team_id', 'vista'], rmo_days: ['user_id', 'date'], day_closes: ['team_id', 'date'], polls: ['id'], poll_votes: ['poll_id', 'user_id', 'opt'], kb_categories: ['id'], kb_articles: ['id'], kb_files: ['id'], kb_reads: ['user_id', 'article_id'], kb_votes: ['user_id', 'article_id'], legal_info: ['pais'], cash_orders: ['country'], previas: ['team_id', 'date'], coaching: ['team_id', 'week', 'user_id'] };
+const PK = { settings: ['user_id'], adjustments: ['user_id', 'ym'], shifts: ['user_id', 'date'], sales: ['id'], floor_sales: ['id'], agenda: ['id'], profiles: ['id'], teams: ['id'], snippets: ['id'], leads: ['id'], pings: ['id'], chats: ['id'], chat_members: ['chat_id', 'user_id'], messages: ['id'], chat_reads: ['user_id', 'chat_id'], tasks: ['id'], task_people: ['task_id', 'user_id'], targets: ['team_id', 'ym'], chat_files: ['id'], chat_cards: ['id'], avatars: ['user_id'], message_reactions: ['message_id', 'user_id', 'emoji'], user_targets: ['user_id', 'ym'], crm_clients: ['team_id', 'brand', 'client_id'], crm_status_log: ['id'], crm_agent_log: ['id'], crm_status_map: ['team_id', 'status_key'], audit_log: ['id'], methods: ['id'], processors: ['id'], banks: ['id'], pay_incidents: ['id'], pay_files: ['id'], campaign_info: ['team_id', 'aff', 'camp', 'country'], campaign_requests: ['id'], client_comments: ['id'], calls: ['id'], client_keywords: ['team_id', 'brand', 'client_id'], station_state: ['team_id', 'vista'], rmo_days: ['user_id', 'date'], day_closes: ['team_id', 'date'], polls: ['id'], poll_votes: ['poll_id', 'user_id', 'opt'], kb_categories: ['id'], kb_articles: ['id'], kb_files: ['id'], kb_reads: ['user_id', 'article_id'], kb_votes: ['user_id', 'article_id'], legal_info: ['pais'], cash_orders: ['country'], chat_audios: ['id'], chat_audio_plays: ['audio_id', 'user_id'], previas: ['team_id', 'date'], coaching: ['team_id', 'week', 'user_id'] };
 const TABLES = new Set(Object.keys(PK));
 let DOLAR = { compra: 39.4, venta: 41.8, ebrou: { compra: 39.9, venta: 41.3 } };
+let GIFKEY = true; // la función gifs: con clave de Klipy (POST /__gifs {key:false} la saca)
 
 // ---------- auth ----------
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -146,6 +147,20 @@ const srv = http.createServer(async (req, res) => {
     // la función dolar-brou de Supabase (el dólar BROU de pizarra): acá, un valor fijo. POST /__dolar con {compra} lo cambia; con {} responde 502
     if (u.pathname === '/__dolar') { DOLAR = body && body.compra ? body : null; return send(res, 200, { ok: true }); }
     if (u.pathname === '/functions/v1/dolar-brou') return DOLAR ? send(res, 200, { ...DOLAR, fuente: 'BROU · pizarra', at: new Date().toISOString() }) : send(res, 502, { error: 'sin cotización' });
+    // la función gifs de Supabase (Klipy y los links de Tenor/GIPHY): acá, GIFs fijos en static.klipy.com y media.tenor.com (Playwright los sirve)
+    if (u.pathname === '/__gifs') { GIFKEY = !!(body && body.key); return send(res, 200, { ok: true }); }
+    if (u.pathname === '/functions/v1/gifs') {
+      if (body && typeof body.url === 'string') {
+        if (/^https:\/\/(media\d?|c)\.tenor\.com\//.test(body.url)) return send(res, 200, { g: { u: body.url.split('?')[0], w: 0, h: 0 } });
+        if (/^https:\/\/(www\.)?tenor\.com\/view\//.test(body.url)) return send(res, 200, { g: { u: 'https://media.tenor.com/AbCdEfGhIjKAAAAM/festejo.gif', w: 220, h: 165 } });
+        return send(res, 404, { error: 'no encontré el GIF en ese link' });
+      }
+      if (!GIFKEY) return send(res, 200, { nokey: true });
+      const q = String(body && body.q || ''), page = +(body && body.page) || 1;
+      const items = Array.from({ length: 8 }, (_, i) => { const id = `g${page}${i}`, w = 200, h = i % 3 ? 150 : 200;
+        return { id, t: (q || 'trending') + ' ' + i, p: { u: `https://static.klipy.com/ii/prueba/${id}.webp`, w, h }, g: { u: `https://static.klipy.com/ii/prueba/${id}.gif`, w, h } }; });
+      return send(res, 200, { items, next: page < 2 ? page + 1 : 0 });
+    }
     if (u.pathname.startsWith('/rest/v1/rpc/')) return rpc(req, res, u.pathname.slice(13), body);
     if (u.pathname.startsWith('/rest/v1/')) return rest(req, res, u.pathname.slice(9), body);
     if (u.pathname === '/auth/v1/signup') {

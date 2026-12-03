@@ -52,7 +52,7 @@ const CARD_RE=/^\[card:([0-9a-f-]{36})\][ \t]*([^\n]*)\n?/i;
 const msgCard=b=>{const m=String(b||'').match(CARD_RE);return m?{id:m[1],title:m[2].trim(),rest:String(b).slice(m[0].length).trim()}:null};
 const POLL_RE=/^\[poll:([0-9a-f-]{36})\]\s?/;
 const msgPoll=b=>{const m=String(b||'').match(POLL_RE);return m?{id:m[1],q:String(b).slice(m[0].length).trim()}:null};
-const msgTxt=b=>{const i=msgImg(b);if(i)return '📷 Foto'+(i.rest?' · '+i.rest:'');const k=msgCard(b);if(k)return '📊 '+(k.title||'Datos')+(k.rest?' · '+k.rest:'');const pl=msgPoll(b);return pl?'🗳️ Encuesta: '+pl.q:String(b||'')};
+const msgTxt=b=>{const i=msgImg(b);if(i)return '📷 Foto'+(i.rest?' · '+i.rest:'');const au=msgAud(b);if(au)return '🎤 '+(au.once?'Audio de una vez':'Audio '+secTxt(au.dur));const gf=msgGif(b);if(gf)return 'GIF'+(gf.rest?' · '+gf.rest:'');const k=msgCard(b);if(k)return '📊 '+(k.title||'Datos')+(k.rest?' · '+k.rest:'');const pl=msgPoll(b);return pl?'🗳️ Encuesta: '+pl.q:String(b||'')};
 const cards={}; // id → {html, at} | {err} | {p: promesa}
 let cardQ=new Set(),cardT=null;
 function cardLoad(ids){ // se piden juntas las que faltan
@@ -186,6 +186,7 @@ function pollModal(cid,pre){ // armar una encuesta
 const pollPick={}; // encuesta → opciones marcadas (de varias opciones, antes de Votar)
 async function readsLoad(cid,force){
   if(!cid||!sb||!ready)return;if(!force&&(Date.now()-(chatReadsAt[cid]||0)<45e3||document.hidden))return;chatReadsAt[cid]=Date.now();
+  audPlaysLoad(cid);audCheck();
   try{const rows=await Q(sb.rpc('chat_reads_of',{cid}));const m={};for(const r of rows||[])m[r.user_id]=+new Date(r.read_at);
     if(JSON.stringify(m)!==JSON.stringify(chatReads[cid]||{})){chatReads[cid]=m;chatSig='';if(cur==='chat'&&chatCur===cid)V.chat.render({})}}catch(e){}
 }
@@ -391,6 +392,7 @@ V.chat={
       this.attFile(f)});
     $('#chPic').addEventListener('click',()=>$('#chFile').click());
     $('#chPoll').addEventListener('click',()=>{if(chatCur)pollModal(chatCur)});
+    chatMediaWire(); // GIFs y audios
     $('#chFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)this.attFile(f)});
     $('#chAtt').addEventListener('click',e=>{if(e.target.closest('[data-attx]'))this.att(null)});
     const mn=$('#chMain');
@@ -428,6 +430,7 @@ V.chat={
   open(cid){
     if(chatReply&&chatReply.chat!==cid)this.reply(null);
     if(chatEdit)this.editOff();
+    if(rec&&rec.cid!==cid)recStop(false);if(cid!==chatCur)audStop();
     chatCur=cid;local.set('chatCur',cid);chatSig='';this.render({});readsLoad(cid,true);pollsLoad(cid,true);
     if(chatMore[cid]===undefined&&(msgs[cid]||[]).length<40)B.olderMsgs(cid).then(()=>{chatSig='';if(cur==='chat'&&chatCur===cid)this.render({})});
     setTimeout(()=>{const i=$('#chIn');if(i&&!matchMedia('(pointer:coarse)').matches)i.focus()},0);
@@ -452,10 +455,11 @@ V.chat={
       return;
     }
     if(chatEdit){ // editar en vez de mandar
-      const m=chatEdit,pre=(m.body.match(/^\[(?:img|card):[^\]]*\]\s?/)||[''])[0];
+      const m=chatEdit,pre=(m.body.match(/^\[(?:img|card|gif):[^\]]*\]\s?/)||[''])[0];
       if(!v&&!pre)return;this.editOff();const ok=await B.editMsg(m._id,pre?pre.replace(/\s?$/,'')+(v?' '+v:''):v);if(!ok)this.edit(m);return;
     }
     i.value='';chatDrafts[cid]='';growIn(i);this.men(true);const back=chatReply;this.reply(null);
+    if(!att&&GIF_LINK.test(v)){const g=await gifFromLink(v);if(g&&await gifSend(cid,g,rep))return} // un link de Tenor, GIPHY o Klipy solo: va como GIF
     if(att){this.att(null,true);const sb_=$('#chForm .pri');sb_.disabled=true;
       const ok=await B.sendImg(cid,att,v,rep);sb_.disabled=false;
       if(!ok){this.att(att);this.reply(back);if(!i.value){i.value=v;chatDrafts[cid]=v;growIn(i)}}return}
@@ -571,7 +575,7 @@ V.chat={
     const el=$('#chMsgs'),l=msgs[c.id]||[];
     readsLoad(c.id);
     const lastM=l.length?l[l.length-1]:null,seenSig=lastM?readersOf(lastM).yes.join(','):'',editable=l.filter(m=>m.uid===me&&Date.now()-m.t<6e4).length;
-    const sig=c.id+'|'+l.length+'|'+(l.length?l[l.length-1]._id:'')+'|'+chatMore[c.id]+'|'+todayS()+'|'+reactVer+'|'+seenSig+'|'+editable+'|'+l.filter(m=>m.edited).length;
+    const sig=c.id+'|'+l.length+'|'+(l.length?l[l.length-1]._id:'')+'|'+chatMore[c.id]+'|'+todayS()+'|'+reactVer+'|'+seenSig+'|'+editable+'|'+l.filter(m=>m.edited).length+'|'+audVer+'|'+(audCur?audCur.id:'');
     if(sig!==chatSig){
       const same=chatSig.split('|')[0]===c.id,atBottom=!same||el.scrollHeight-el.scrollTop-el.clientHeight<90;
       chatSig=sig;
@@ -581,20 +585,20 @@ V.chat={
       for(const m of l){
         const d=ymd(new Date(m.t));
         if(d!==pd){h+=`<div class="ch-day"><span>${esc(chDay(d))}</span></div>`;pd=d;pu=null}
-        const mine=m.uid===me||isOldMe(m.uid),head=m.uid!==pu||m.t-pt>5*6e4,nm=memberName(m.uid),im=msgImg(m.body),cd=im?null:msgCard(m.body),pl=im||cd?null:msgPoll(m.body);
+        const mine=m.uid===me||isOldMe(m.uid),head=m.uid!==pu||m.t-pt>5*6e4,nm=memberName(m.uid),im=msgImg(m.body),cd=im?null:msgCard(m.body),pl=im||cd?null:msgPoll(m.body),gf=im||cd||pl?null:msgGif(m.body),au=im||cd||pl||gf?null:msgAud(m.body);
         const rq=m.reply?msgById(m.reply):null,quote=m.reply?`<button type="button" class="ch-q" data-goto="${esc(m.reply)}" title="Ir al mensaje"><b>${rq?esc(rq.uid===me?'Vos':first(rq.uid)):'Mensaje'}</b><span>${rq?esc(clip(msgTxt(rq.body),90)):'más viejo'}</span></button>`:'';
         const RX=reacts[m._id]||[],grp=EMOJIS.map(e=>({e,u:RX.filter(x=>x.e===e).map(x=>x.uid)})).filter(g=>g.u.length);
         const rxs=grp.length?`<div class="ch-rx">${grp.map(g=>`<button type="button" class="rx${g.u.includes(me)?' on':''}"${c._old?' disabled':''} data-rx="${g.e}" data-mid="${esc(m._id)}" title="${esc(g.u.map(u=>u===me?'vos':first(u)).join(', '))}">${g.e}<b>${g.u.length}</b></button>`).join('')}</div>`:'';
-        const canEdit=mine&&Date.now()-m.t<6e4&&!/^\[(?:img|card|poll):/.test(m.body); // solo texto: una imagen, datos compartidos o una encuesta no se editan
+        const canEdit=mine&&Date.now()-m.t<6e4&&!/^\[(?:img|card|poll|gif|aud1?):/.test(m.body); // solo texto: una imagen, datos compartidos o una encuesta no se editan
         const tools=c._old?'':`<div class="ch-act"><button type="button" data-reply="${esc(m._id)}" title="Responder" aria-label="Responder">↩</button><button type="button" data-rpick="${esc(m._id)}" title="Reaccionar" aria-label="Reaccionar">☺</button><button type="button" data-seen="${esc(m._id)}" title="Quién lo leyó" aria-label="Quién lo leyó">👁</button>${canEdit?`<button type="button" data-edit="${esc(m._id)}" title="Editar (hasta 1 minuto)" aria-label="Editar">✎</button>`:''}${mine?`<button type="button" class="del" data-del="${esc(m._id)}" title="Borrar mensaje" aria-label="Borrar mensaje">✕</button>`:''}</div>`;
         const seenLine=m===lastM&&!isBot(m.uid)&&!c._old?(()=>{const {yes,no}=readersOf(m);if(!yes.length&&!no.length)return '';const nm_=u=>first(u);
           return `<button type="button" class="ch-seen" data-seen="${esc(m._id)}" title="Quién lo leyó">${yes.length?`Leído por ${esc(yes.slice(0,4).map(nm_).join(', '))}${yes.length>4?` y ${yes.length-4} más`:''}`:'Nadie lo leyó todavía'}${yes.length&&no.length?` <span class="d">· faltan ${no.length}</span>`:''}</button>`})():'';
         h+=`<div class="ch-m${mine?' mine':''}${head?' head':''}${m.aviso?' aviso':''}" data-mid="${esc(m._id)}">`+
           (mine?'':head?(isBot(m.uid)||c._old?`<span class="avb">${avatar(nm)}</span>`:`<button type="button" class="avb" data-prof="${esc(m.uid)}" title="Ver el perfil de ${esc(nm)}">${avatar(nm)}</button>`):'<span class="ch-sp"></span>')+
-          `<div class="ch-b">${!mine&&head&&c.kind!=='dm'?(isBot(m.uid)||c._old?`<span class="ch-who" style="--h:${avHue(nm)}">${esc(nm)}</span>`:`<button type="button" class="ch-who" data-prof="${esc(m.uid)}" style="--h:${avHue(nm)}">${esc(nm)}</button>`):''}<div class="ch-tx${im?' pic':''}${cd||pl?' crd':''}">${m.aviso?'<span class="ch-aviso"><svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg>Aviso</span>':''}${quote}${pl?pollHTML(c.id,pollOf(c.id,pl.id),pl):cd?`<div class="ch-card${cards[cd.id]&&cards[cd.id].html?'':' wait'}" data-card="${esc(cd.id)}"><div class="chc-b">${cards[cd.id]&&cards[cd.id].html?cards[cd.id].html:'<span class="d">Trayendo los datos…</span>'}</div><div class="chc-f"><b>${esc(cd.title||'Datos')}</b><span class="chc-w">${cards[cd.id]&&cards[cd.id].at?' · datos '+cardWhen(cards[cd.id].at):''}</span></div></div>${cd.rest?`<span class="ch-cap">${fmtBody(cd.rest)}</span>`:''}`:im?`<button type="button" class="ch-img${imgs[im.id]&&imgs[im.id].url?'':' wait'}" data-img="${esc(im.id)}" title="Ver la imagen" style="${im.w?`width:min(100%,${Math.min(300,im.w)}px);aspect-ratio:${im.w}/${im.h}`:''}"><img alt="Imagen"${imgs[im.id]&&imgs[im.id].url?` src="${imgs[im.id].url}"`:''}></button>${im.rest?`<span class="ch-cap">${fmtBody(im.rest)}</span>`:''}`:fmtBody(m.body)}<span class="ch-tm">${m.edited?'<i class="ch-ed" title="Editado">editado · </i>':''}${hhmm(m.t)}</span></div>${rxs}${seenLine}</div>${tools}</div>`;
+          `<div class="ch-b">${!mine&&head&&c.kind!=='dm'?(isBot(m.uid)||c._old?`<span class="ch-who" style="--h:${avHue(nm)}">${esc(nm)}</span>`:`<button type="button" class="ch-who" data-prof="${esc(m.uid)}" style="--h:${avHue(nm)}">${esc(nm)}</button>`):''}<div class="ch-tx${im||gf?' pic':''}${cd||pl?' crd':''}${au?' aud':''}">${m.aviso?'<span class="ch-aviso"><svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg>Aviso</span>':''}${quote}${au?audHTML(m,au):gf?gifHTML(gf):pl?pollHTML(c.id,pollOf(c.id,pl.id),pl):cd?`<div class="ch-card${cards[cd.id]&&cards[cd.id].html?'':' wait'}" data-card="${esc(cd.id)}"><div class="chc-b">${cards[cd.id]&&cards[cd.id].html?cards[cd.id].html:'<span class="d">Trayendo los datos…</span>'}</div><div class="chc-f"><b>${esc(cd.title||'Datos')}</b><span class="chc-w">${cards[cd.id]&&cards[cd.id].at?' · datos '+cardWhen(cards[cd.id].at):''}</span></div></div>${cd.rest?`<span class="ch-cap">${fmtBody(cd.rest)}</span>`:''}`:im?`<button type="button" class="ch-img${imgs[im.id]&&imgs[im.id].url?'':' wait'}" data-img="${esc(im.id)}" title="Ver la imagen" style="${im.w?`width:min(100%,${Math.min(300,im.w)}px);aspect-ratio:${im.w}/${im.h}`:''}"><img alt="Imagen"${imgs[im.id]&&imgs[im.id].url?` src="${imgs[im.id].url}"`:''}></button>${im.rest?`<span class="ch-cap">${fmtBody(im.rest)}</span>`:''}`:fmtBody(m.body)}<span class="ch-tm">${m.edited?'<i class="ch-ed" title="Editado">editado · </i>':''}${hhmm(m.t)}</span></div>${rxs}${seenLine}</div>${tools}</div>`;
         pu=m.uid;pt=m.t;
       }
-      el.innerHTML=h;imgPaint(el);for(const k of el.querySelectorAll('[data-card]'))cardPaint(k);shAvatars(el);
+      el.innerHTML=h;imgPaint(el);audPaint();for(const k of el.querySelectorAll('[data-card]'))cardPaint(k);shAvatars(el);
       if(atBottom){el.scrollTop=el.scrollHeight;for(const im of el.querySelectorAll('.ch-img img'))im.addEventListener('load',()=>{if(el.scrollHeight-el.scrollTop-el.clientHeight<400)el.scrollTop=el.scrollHeight},{once:true})}
     }
     if(chatViewing(c.id)&&el.scrollHeight-el.scrollTop-el.clientHeight<90)markRead(c.id);

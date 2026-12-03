@@ -390,7 +390,7 @@ async function loadAll(first){
 let rtOk=false,rtGen=0,rtWd=null,rtEver=false,lastCatch=0,catching=null;
 async function catchUp(force){
   if(!ready||!sb)return;
-  if(catching)return catching;
+  if(catching){if(force)catchAgain=true;return catching} // uno forzado mientras otro corre: se repite al terminar (si no, lo nuevo se perdía)
   if(!force&&(Date.now()-lastCatch<4e3||apiCooling()))return; // la API está mal: espero a que afloje el freno
   lastCatch=Date.now();tcAuto();
   // liviano (1/12/2026): con el tiempo real andando, lo que ya llega en vivo (tareas, snippets, la mesa, fotos, banking, reacciones, todas las
@@ -401,10 +401,10 @@ async function catchUp(force){
   if(full)jobs.push(salesFetch().then(ch=>{if(ch)refresh()}));
   if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}}));
   else jobs.push(stLogDelta());
-  catching=Promise.all(jobs).catch(()=>{}).finally(()=>{catching=null});
+  catching=Promise.all(jobs).catch(()=>{}).finally(()=>{catching=null;if(catchAgain){catchAgain=false;setTimeout(()=>catchUp(true),0)}});
   return catching;
 }
-let slowAt=0;
+let slowAt=0,catchAgain=false;
 // con el tiempo real andando todo llega solo: ponerse al día es solo una red de seguridad (cada 5 min, o al volver después de un rato).
 // Sin tiempo real: cada 5 s con la pestaña a la vista, cada minuto escondida. Los clientes del CRM no van en tiempo real: cada 45 s a la vista.
 let hidAt=0;

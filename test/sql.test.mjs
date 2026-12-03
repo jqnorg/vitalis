@@ -516,6 +516,61 @@ r = await as(M, 'delete from public.chat_files where id = $1 returning id', [F1]
 ok(!r.error && r.rows.length === 0, 'Matias no borra la imagen de A');
 r = await as(A, 'delete from public.messages where id = $1', [r.error ? null : (await db.query("select id from public.messages where body like '[img:%'")).rows[0].id]);
 ok((await db.query('select count(*)::int c from public.chat_files where id = $1', [F1])).rows[0].c === 0, 'al borrar el mensaje se borra la imagen');
+// GIFs (solo de Tenor, GIPHY o Klipy) y audios (para siempre o de una vez), 3/12/2026
+r = await say(A, G, '[gif:220x165:https://media.tenor.com/8QP4JDPp85UAAAAM/kido.gif] jaja');
+ok(!r.error, 'A manda un GIF de Tenor' + (r.error ? ' ' + r.error : ''));
+r = await say(A, G, '[gif:200x200:https://static.klipy.com/ii/c3a19a0b747a76e98651f2b9a3cca5ff/15/a3/E10wQjEC.gif]');
+ok(!r.error, 'y uno de Klipy');
+r = await say(A, G, '[gif:220x165:https://evil.example.com/x.gif]');
+ok(!!r.error, 'un GIF de otro lado no se manda');
+r = await say(A, G, '[gif:220x165:https://media.tenor.com/x" onerror="alert(1)]');
+ok(!!r.error, 'ni un link con comillas');
+const AUD = 'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwH/////////FUmpZpkq17GDD0JATYCGQ2hyb21lV0GGQ2hyb21lFlSua7+uvdeBAXPFh1sl8b/Ox4E=';
+r = await as(A, "select public.audio_put($1, 'audio/webm;codecs=opus', 4, false, $2)::text id", [G, AUD]);
+ok(!r.error, 'A sube un audio al grupo');
+const AU1 = r.rows && r.rows[0].id;
+r = await as(B, "select public.audio_put($1, 'audio/webm', 4, false, $2)::text id", [G, AUD]);
+ok(!!r.error, 'B (que salió del grupo) no sube audios');
+r = await as(A, "select public.audio_put($1, 'audio/webm', 4, false, '<script>')::text id", [G]);
+ok(!!r.error, 'solo base64');
+r = await as(A, 'select data from public.chat_audio_data');
+ok(!!r.error || r.rows.length === 0, 'el sonido no se lee directo de la tabla');
+r = await say(A, G, `[aud1:${AU1}:4]`);
+ok(!!r.error, 'un audio normal no se manda como de una vez');
+r = await say(M, G, `[aud:${AU1}:4]`);
+ok(!!r.error, 'ni se manda el audio de otro');
+r = await say(A, G, `[aud:${AU1}:4]`);
+ok(!r.error, 'A manda el audio');
+r = await as(M, 'select public.audio_get($1) j', [AU1]);
+ok(!r.error && J(r.rows[0].j).data === AUD, 'Matias lo escucha');
+r = await as(M, 'select public.audio_get($1) j', [AU1]);
+ok(!r.error, 'y lo vuelve a escuchar (es para siempre)');
+r = await as(B, 'select public.audio_get($1) j', [AU1]);
+ok(!!r.error, 'B (que salió del grupo) no');
+r = await as(A, 'select user_id::text u from public.chat_audio_plays where audio_id = $1', [AU1]);
+ok(!r.error && r.rows.length === 1 && r.rows[0].u === M, 'A ve que lo escuchó Matias');
+r = await as(A, "select public.audio_put($1, 'audio/webm;codecs=opus', 3, true, $2)::text id", [G, AUD]);
+const AU2 = r.rows && r.rows[0].id;
+r = await say(A, G, `[aud:${AU2}:3]`);
+ok(!!r.error, 'uno de una vez no se manda como normal');
+r = await say(A, G, `[aud1:${AU2}:3]`);
+ok(!r.error, 'A manda un audio de una vez');
+r = await as(A, 'select public.audio_get($1) j', [AU2]);
+ok(!!r.error && /ONCE_MINE/.test(r.error), 'el que lo manda no lo escucha');
+r = await as(M, 'select public.audio_get($1) j', [AU2]);
+ok(!r.error && J(r.rows[0].j).data === AUD, 'Matias lo escucha una vez');
+r = await as(M, 'select public.audio_get($1) j', [AU2]);
+ok(!!r.error && /ONCE_USED/.test(r.error), 'y no dos');
+{
+  const left = (await db.query(`select count(*)::int c from public.profiles p where p.active and not p.bot and p.role <> 'director' and p.id <> $1
+    and exists (select 1 from public.chat_members m where m.chat_id = $2 and m.user_id = p.id)
+    and not exists (select 1 from public.chat_audio_plays y where y.audio_id = $3 and y.user_id = p.id)`, [A, G, AU2])).rows[0].c;
+  const n = (await db.query('select count(*)::int c from public.chat_audio_data where id = $1', [AU2])).rows[0].c;
+  ok(left > 0 ? n === 1 : n === 0, `cuando lo escucharon todos, el sonido se borra (faltan ${left}, sonido ${n})`);
+}
+r = await as(A, "delete from public.messages where body like '[aud:%'");
+ok(!r.error && (await db.query('select count(*)::int c from public.chat_audios where id = $1', [AU1])).rows[0].c === 0, 'al borrar el mensaje se borra el audio');
+await db.query("delete from public.messages where body like '[gif:%' or body like '[aud1:%'");
 // datos compartidos (una foto de una tarjeta) y avisos del team leader o un administrador
 r = await as(A, 'insert into public.chat_cards (chat_id, title, html) values ($1, $2, $3) returning id::text', [G, 'Campaña caliente', '<section class="card"><h3>Campaña caliente</h3></section>']);
 ok(!r.error, 'A comparte una tarjeta en el grupo');

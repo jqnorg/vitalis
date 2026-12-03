@@ -37,6 +37,18 @@ OUT = pathlib.Path(__file__).parent / 'shots'; OUT.mkdir(exist_ok=True)
 def sql(q, params=None):
     r = urllib.request.Request(f'http://localhost:{PORT}/__sql', data=json.dumps({'sql': q, 'params': params or []}).encode(), headers={'content-type': 'application/json'})
     return json.loads(urllib.request.urlopen(r).read())
+def srv_post(path, body):
+    r = urllib.request.Request(f'http://localhost:{PORT}{path}', data=json.dumps(body).encode(), headers={'content-type': 'application/json'})
+    return json.loads(urllib.request.urlopen(r).read())
+def _gif_bytes(): # un GIF animado chico para los GIFs de prueba (Playwright lo sirve en lugar de Klipy y Tenor)
+    import io
+    from PIL import Image, ImageDraw
+    fr = []
+    for i in range(6):
+        im = Image.new('RGB', (200, 150), (124, 92, 245)); d = ImageDraw.Draw(im)
+        d.ellipse((30 + i * 20, 45, 90 + i * 20, 105), fill=(255, 214, 102)); fr.append(im)
+    b = io.BytesIO(); fr[0].save(b, format='GIF', save_all=True, append_images=fr[1:], duration=120, loop=0); return b.getvalue()
+GIF_BYTES = _gif_bytes()
 fails = []
 def ok(c, m):
     print(('  ✔ ' if c else '  ✖ ') + m)
@@ -72,7 +84,7 @@ async def main():
     errs = []
     try:
         async with async_playwright() as p:
-            b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--headless=new'])
+            b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--headless=new', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'])
             async def newpage(tag, w=1440, h=920, dark=False):
                 ctx = await b.new_context(viewport={'width': w, 'height': h}, color_scheme='dark' if dark else 'light')
                 await ctx.clock.set_system_time(FAKE_AT) # el mismo reloj que el servidor: los datos de ejemplo son de noviembre de 2026
@@ -416,6 +428,54 @@ async def main():
             served = await A.evaluate(f"(async()=>{{delete imgs['{fid}'];const r=await imgLoad('{fid}');return !!(r&&r.url&&String(r.url).startsWith('blob:'))}})()")
             await A.unroute('**/chat_files*')
             ok(served, 'y se muestra desde la caché aunque la base no la sirva (no se vuelve a pedir)')
+            # GIFs (3/12/2026): Tenor apagó su API; el buscador va por Klipy y un link de tenor.com pegado también va como GIF
+            async def gif_route(route):
+                await route.fulfill(status=200, content_type='image/gif', body=GIF_BYTES)
+            for pg_ in (A, D):
+                await pg_.route('https://static.klipy.com/**', gif_route); await pg_.route('https://media.tenor.com/**', gif_route)
+            await D.click('#chGif'); await D.wait_for_timeout(900)
+            ok(await D.locator('.mbox .gf-t').count() == 8, 'el botón GIF abre el buscador con los del momento')
+            await D.fill('#gfQ', 'festejo'); await D.wait_for_timeout(1100)
+            ok('festejo' in (await D.locator('.mbox .gf-t').first.get_attribute('title') or ''), 'busca mientras escribís')
+            await D.screenshot(path=OUT / 'h1c_gif_buscador.png')
+            await D.locator('.mbox .gf-t').first.click(); await D.wait_for_timeout(1200)
+            ok(sql("select count(*)::int c from public.messages where body like '[gif:200x%:https://static.klipy.com/ii/prueba/g1%.gif]'")[0]['c'] == 1 and not await D.is_visible('.mbox'), 'tocás uno y se manda')
+            await D.fill('#chIn', 'https://tenor.com/view/festejo-gif-123456'); await D.keyboard.press('Enter'); await D.wait_for_timeout(1400)
+            ok(sql("select count(*)::int c from public.messages where body = '[gif:220x165:https://media.tenor.com/AbCdEfGhIjKAAAAM/festejo.gif]'")[0]['c'] == 1, 'un link de tenor.com pegado se manda como GIF')
+            ok(await D.locator('#chMsgs .ch-gif img').count() == 2, 'y se ven en el chat')
+            srv_post('/__gifs', {'key': False})
+            await D.click('#chGif'); await D.wait_for_timeout(900)
+            ok('pegá acá un link' in (await D.inner_text('.mbox')).lower(), 'sin la clave de Klipy, dice que se puede pegar un link')
+            await D.keyboard.press('Escape'); srv_post('/__gifs', {'key': True})
+            # audios: normal y de una vez (como WhatsApp)
+            await D.click('#chMic'); await D.wait_for_timeout(600)
+            ok(await D.evaluate("document.getElementById('chForm').classList.contains('rec')") and await D.is_visible('#chRec'), 'el micrófono graba: la barra con el tiempo, una vez, borrar y enviar')
+            await D.wait_for_timeout(1000); await D.screenshot(path=OUT / 'h1e_grabando.png')
+            await D.click('#chRec [data-rec=x]'); await D.wait_for_timeout(600)
+            ok(not await D.evaluate("document.getElementById('chForm').classList.contains('rec')") and sql("select count(*)::int c from public.chat_audios")[0]['c'] == 0, 'borrar no manda nada')
+            await D.click('#chMic'); await D.wait_for_timeout(2300); await D.click('#chRec [data-rec=send]'); await D.wait_for_timeout(1800)
+            au = sql("select a.id::text id, a.dur, a.once, a.mime, length(d.data) n from public.chat_audios a join public.chat_audio_data d on d.id=a.id")
+            ok(len(au) == 1 and au[0]['dur'] >= 2 and not au[0]['once'] and au[0]['mime'].startswith('audio/') and au[0]['n'] > 100, f'enviar manda el audio ({au[0] if au else None})')
+            ok(sql(f"select count(*)::int c from public.messages where body = '[aud:{au[0]['id'] if au else ''}:{au[0]['dur'] if au else 0}]'")[0]['c'] == 1 and await D.locator('#chMsgs .ch-aud .au-p').count() == 1, 'y se ve en el chat con su reproductor')
+            await D.click('#chMic'); await D.wait_for_timeout(1500); await D.click('#chRec [data-rec=once]'); await D.wait_for_timeout(900); await D.click('#chRec [data-rec=send]'); await D.wait_for_timeout(1800)
+            a1 = sql("select id::text id from public.chat_audios where once")
+            ok(len(a1) == 1 and await D.locator('#chMsgs .ch-aud.once.sent').count() == 1 and 'sin abrir' in (await D.inner_text('#chMsgs .ch-aud.once.sent')).lower(), 'el de una vez: el que lo manda ve "sin abrir todavía" (no lo puede escuchar)')
+            await A.evaluate('catchUp(true)'); await A.wait_for_timeout(1500)
+            ok(await A.locator('#chMsgs .ch-aud .au-p').count() == 2 and 'audio de una vez' in (await A.inner_text('#chList')).lower(), 'Joaquín ve los dos audios (en la lista: 🎤 Audio de una vez)')
+            await A.locator('#chMsgs .ch-aud:not(.once) .au-p').click(); await A.wait_for_timeout(900)
+            ok(await A.evaluate("!!audCur&&!audCur.once") and sql(f"select count(*)::int c from public.chat_audio_plays where audio_id='{au[0]['id'] if au else ''}'")[0]['c'] == 1, 'Joaquín lo escucha (queda anotado)')
+            await A.screenshot(path=OUT / 'h1d_chat_gif_audio.png')
+            await A.locator('#chMsgs .ch-aud.once .au-p').click(); await A.wait_for_timeout(900)
+            ok(await A.evaluate("!!audCur&&audCur.once"), 'escucha el de una vez')
+            await A.evaluate('audStop()'); await A.wait_for_timeout(500)
+            ok(await A.locator('#chMsgs .ch-aud.once.used').count() == 1 and await A.locator('#chMsgs .ch-aud.once .au-p').count() == 0, 'después dice "abierto" y no se puede volver a escuchar')
+            r = await A.evaluate(f"Q(sb.rpc('audio_get',{{a:'{a1[0]['id'] if a1 else ''}'}})).then(()=>'ok',e=>String(e.message))")
+            ok('ONCE_USED' in r, f'la base tampoco lo deja ({r[:60]})')
+            await D.evaluate('readsLoad(chatCur,true)'); await D.wait_for_timeout(1200)
+            ok('abierto por joaquín' in (await D.inner_text('#chMsgs .ch-aud.once.sent')).lower() and 'escuchado por joaquín' in (await D.inner_text('#chMsgs')).lower(), 'el que los mandó ve quién los escuchó')
+            await D.screenshot(path=OUT / 'h1f_audios_mandados.png')
+            sql("delete from public.messages where body like '[gif:%' or body like '[aud%'")
+            await A.evaluate("catchUp(true)"); await D.evaluate("catchUp(true)")
             # grupo
             await D.click('#chNew'); await D.wait_for_timeout(400)
             await D.fill('.mbox [name=nm]', 'Los del fondo')
