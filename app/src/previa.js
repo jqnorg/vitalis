@@ -9,6 +9,16 @@
    Es lo único que consulta la base aunque la mesa esté quieta (una vez por día, a la mañana).
    ============================================================ */
 const PREVIA_HM='09:00',PREVIA_END='13:00';
+// la previa espera a que la estación lea los depósitos de la mañana (3/12/2026: la venta de Sofía de las 18:35 entró a las 9:13, cuando la estación
+// volvió a leer el CRM, y la previa ya había salido a las 9:00 sin ella). Si la estación no lee hasta las 9:45 (PREVIA_WAIT), sale igual.
+const PREVIA_WAIT='09:45';let pvTrxAt=0;
+function previaTrxReady(te){
+  const r=(stRows||[]).find(x=>x.vista==='trx');if(!r)return true; // sin estación de depósitos: no hay a quién esperar
+  const ok=r.last_ok&&new Date(r.last_ok)>=new Date(te+'T'+PREVIA_HM+':00');
+  if(!ok){pvTrxAt=0;return nowHM()>=PREVIA_WAIT}
+  if(!pvTrxAt)pvTrxAt=Date.now();
+  return Date.now()-pvTrxAt>=2*6e4||nowHM()>=PREVIA_WAIT; // dos minutos más, para que terminen de entrar las ventas que leyó
+}
 let pv={d:'',row:null,at:0,busy:null,ok:false},previaBusy=false,previaErrAt=0;
 async function previaLoad(force){
   if(!sb||isDirector())return;
@@ -55,6 +65,7 @@ async function previaCheck(force){
   if(!force&&(Date.now()-previaErrAt<10*6e4||performance.now()<9e4))return; // recién abierto: que llegue lo nuevo antes de armarla
   const te=todayS();if(noTrabajo(te)||nowHM()<PREVIA_HM||nowHM()>=PREVIA_END)return;
   if(!force&&(local.get('previa','')||'')>=te)return;
+  if(!force&&!previaTrxReady(te))return;
   previaBusy=true;
   try{
     await previaLoad(true);

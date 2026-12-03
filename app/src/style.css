@@ -2060,3 +2060,4 @@ body.dark .bk-bav.t-b{--t:#7aa7ff}body.dark .bk-bav.t-a{--t:#f5b544}body.dark .b
 @media (max-width:640px){.subnav{flex-wrap:wrap;border-radius:22px;width:auto;overflow:visible}.subnav button{white-space:normal}}
 .cu-lang{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:14px;color:var(--dim)}
 .cu-ast{color:var(--err);font-weight:700}
+.bk-bav.ef{--t:var(--v-ok)}.bk-bav svg.ic{width:20px;height:20px}

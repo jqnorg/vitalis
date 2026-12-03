@@ -3322,3 +3322,27 @@ begin
 end $$;
 revoke all on function public.pay_fail_set(uuid, uuid[], text[], text) from public, anon;
 grant execute on function public.pay_fail_set(uuid, uuid[], text[], text) to authenticated;
+
+-- Banking: el orden de lo que se ofrece en efectivo, por país (el dueño, 3/12/2026: "dame la posibilidad de modificar el orden de métodos
+-- de pago para cuando el agente selecciona Efectivo"). Como el de un banco: use_pm = disponibles en orden; avoid_pm = no disponibles (registro).
+-- Compartido entre mesas como todo Banking: lo leen todos, lo editan admin y team leader (pay_editor).
+create table if not exists public.cash_orders (
+  country    text primary key check (length(btrim(country)) between 1 and 40),
+  use_pm     jsonb not null default '[]' check (jsonb_typeof(use_pm) = 'array' and jsonb_array_length(use_pm) <= 120),
+  avoid_pm   jsonb not null default '[]' check (jsonb_typeof(avoid_pm) = 'array' and jsonb_array_length(avoid_pm) <= 120),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles(id) on delete set null
+);
+alter table public.cash_orders enable row level security;
+drop policy if exists cash_orders_read on public.cash_orders;
+create policy cash_orders_read on public.cash_orders for select to authenticated using (true);
+drop policy if exists cash_orders_write on public.cash_orders;
+create policy cash_orders_write on public.cash_orders for all to authenticated using ((select public.pay_editor())) with check ((select public.pay_editor()));
+grant select, insert, update, delete on public.cash_orders to authenticated;
+revoke all on public.cash_orders from anon;
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'cash_orders') then
+    alter publication supabase_realtime add table public.cash_orders;
+  end if;
+end $$;

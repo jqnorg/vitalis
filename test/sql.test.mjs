@@ -13,7 +13,7 @@ const sql = fs.readFileSync(new URL('../supabase/vitalis.sql', import.meta.url),
 await db.exec(sql);
 await db.exec(sql); // se puede correr dos veces
 ok((await db.query("select count(*)::int c from public.teams where slug is distinct from 'pruebas'")).rows[0].c === 1, 'una sola mesa aunque se corra dos veces (más la de Pruebas, que no es una mesa)');
-ok((await db.query("select count(*)::int c from pg_publication_tables where pubname='supabase_realtime'")).rows[0].c === 27, 'tablas en tiempo real');
+ok((await db.query("select count(*)::int c from pg_publication_tables where pubname='supabase_realtime'")).rows[0].c === 28, 'tablas en tiempo real');
 
 async function as(uid, q, params = []) {
   await db.exec('reset role');
@@ -933,6 +933,14 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(!q.error, 'el team leader arma el flujo recomendado de un banco');
   q = await as(B, "update public.banks set notes = 'x' returning 1");
   ok(!!q.error || q.rows.length === 0, 'un agente no lo cambia');
+  // el orden del efectivo de cada país (el dueño, 3/12/2026)
+  q = await as(C, "insert into public.cash_orders (country, use_pm) values ('Chile', $1::jsonb) returning 1", [JSON.stringify([{ m: M['Tarjeta:Chile'] }])]);
+  ok(!q.error, 'el team leader arma el orden del efectivo de un país');
+  q = await as(B, "update public.cash_orders set use_pm = '[]' returning 1");
+  ok(!!q.error || q.rows.length === 0, 'un agente no cambia el orden del efectivo');
+  q = await as(B, 'select count(*)::int c from public.cash_orders');
+  ok(!q.error && q.rows[0].c === 1, 'y todos lo leen');
+  await db.query('delete from public.cash_orders');
   q = await as(A, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('bank', $1, 'image/webp', 'AAAA') returning 1", [pid]);
   ok(!q.error, 'fotos: el admin sube una');
   q = await as(B, "insert into public.pay_files (ref_kind, ref_id, mime, data) values ('bank', $1, 'image/webp', 'AAAA') returning 1", [pid]);

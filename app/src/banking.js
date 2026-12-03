@@ -77,12 +77,13 @@ async function bkFetch(){
   const [pr,ms,bn,inc,fl]=await Promise.all([Q(sb.from('processors').select('*').order('sort').order('name')),Q(sb.from('methods').select('*').order('sort').order('name')),
     Q(sb.from('banks').select('*').order('country').order('name')),
     Q(sb.from('pay_incidents').select('*').order('created_at',{ascending:false}).limit(60)),Q(sb.from('pay_files').select('id,ref_kind,ref_id,w,h,caption,created_at').order('created_at'))]);
-  return {pr,ms,bn,inc,fl};
+  const co=await Q(sb.from('cash_orders').select('*')).catch(()=>null); // el orden del efectivo por país (sin la tabla todavía: null, no se ofrece)
+  return {pr,ms,bn,inc,fl,co};
 }
 const BK_VIEWS=['banking','bkprocs','bkbancos'];
 function bkApply(x,quiet){
   if(!x){bk.ok=false;return}
-  const {pr,ms,bn,inc,fl}=x,was=bk.ok;Object.assign(bk,{ok:true,procs:pr,methods:ms,banks:bn,inc,files:fl,at:Date.now()});
+  const {pr,ms,bn,inc,fl,co}=x,was=bk.ok;Object.assign(bk,{ok:true,procs:pr,methods:ms,banks:bn,inc,files:fl,cash:co===undefined?bk.cash:co,at:Date.now()});
   if(was!==true||quiet){bkSeenAt=Math.max(bkSeenAt,0,...inc.map(i=>+new Date(i.created_at)));local.set('bkSeen',bkSeenAt)}else bkNotify(inc); // al entrar no avisa lo viejo
   if(ready&&[...BK_VIEWS,'home'].includes(cur))refresh();else if(ready)status();
 }
@@ -210,13 +211,16 @@ const optHit=(c,o)=>c.m===o.m.id;
 // lo que conviene ofrecerle según cómo paga: efectivo → los de efectivo; un banco → solo lo que el admin puso como disponible, en su orden; otro banco → todo lo digital. Lo que falla, siempre último.
 function bkRecom(pais,way){
   if(!pais||!way)return [];
-  if(way==='efectivo')return bkOptions(pais,'efectivo');
-  const L=bkOptions(pais,'digital'),b=way==='otro'?null:bk.banks.find(x=>x.id===way);
+  const ef=way==='efectivo',L=bkOptions(pais,ef?'efectivo':'digital'),b=ef?cashOf(pais):way==='otro'?null:bk.banks.find(x=>x.id===way);
   if(!b)return L;
   const U=b.use_pm||[];if(!U.length)return L; // sin orden armado: se ve todo
   const rank=o=>U.findIndex(c=>optHit(c,o));
   return L.map((o,i)=>({o,r:rank(o),i})).filter(x=>x.r>=0).sort((a,c)=>(a.o.falla?1:0)-(c.o.falla?1:0)||a.r-c.r||a.i-c.i).map(x=>x.o);
 }
+// el orden del efectivo de un país (el dueño, 3/12/2026): se arma como el de un banco; id 'ef:<país>'
+const cashRow=pais=>(bk.cash||[]).find(r=>r.country===pais)||null;
+const cashOf=pais=>{const r=cashRow(pais)||{};return {id:'ef:'+pais,name:'efectivo',country:pais,use_pm:r.use_pm||[],avoid_pm:r.avoid_pm||[],_ef:true}};
+const ordOf=id=>/^ef:/.test(id||'')?cashOf(id.slice(3)):bk.banks.find(x=>x.id===id);
 const banksIn=pais=>bk.banks.filter(b=>!b.country||b.country===pais).sort((a,b)=>a.name.localeCompare(b.name));
 function bkOptHTML(o){
   const {p,m}=o,pf=procFails(p,o.pais),note=pf?(failsIn(p,o.pais)?p.status_note:(procParent(p)||{}).status_note):m.status_note,top=procParent(p)||p;
@@ -251,6 +255,7 @@ V.banking={
       const h=e.target.closest('[data-bkw]');if(h){if(h.dataset.bkw!==bkHow){bkBank='';bkWay='';bkTipo=''}bkHow=h.dataset.bkw;if(bkHow==='efectivo'){bkWay='efectivo';bkTipo='efectivo'}bkAsk='';this.render({});return} // 2: en efectivo o desde su banco
       const bb=e.target.closest('[data-bkb]');if(bb){bkBank=bb.dataset.bkb;bkWay=/^n:|^otro$/.test(bkBank)?'otro':bkBank;bkTipo='digital';bkAsk='';bkBq='';this.render({});return} // 3: qué banco tiene
       const arm=e.target.closest('[data-bkarm]');if(arm)return bankModal(null,{name:arm.dataset.bkarm,country:bkPais});
+      const ce=e.target.closest('[data-bkcash]');if(ce){bkOrdB='ef:'+ce.dataset.bkcash;bkOrd=null;go('bkbancos');return}
       const v=e.target.closest('[data-bkimg]');if(v)return bkLightbox(v.dataset.bkimg);
     });
     body.addEventListener('input',e=>{if(e.target.id!=='bkBq')return;bkBq=e.target.value;const q=norm(bkBq).trim();
@@ -280,6 +285,7 @@ V.banking={
         ${bad.length?`<p class="bk-nope">${ico('alerta')}no lo ofrezcas ahora: está fallando</p><div class="bk-opts">${bad.map(bkOptHTML).join('')}</div>`:''}`
         :`<div class="p-empty" style="padding:8px 0">No hay ${bkWay==='efectivo'?'efectivo':'pago digital'} cargado para ${esc(bkPais)}.${bkEd()?' Cargalo en Procesadores.':''}</div>`}
         ${g.length?`<p class="bk-guides">${kbGuideHTML(g)}</p>`:''}
+        ${bkWay==='efectivo'&&bkEd()&&bk.cash?`<p class="p-sub bk-hint">${(cashOf(bkPais).use_pm||[]).length?'Este es el orden que armaste para el efectivo de '+esc(bkPais)+'.':'Todavía no armaste el orden del efectivo de '+esc(bkPais)+': sale en el orden de Procesadores.'} <button type="button" class="btn sm" data-bkcash="${esc(bkPais)}">ordenar el efectivo</button></p>`:''}
         ${pick&&!pick.b&&bkEd()?`<p class="p-sub bk-hint">Para ${esc(pick.name)} todavía no armaste qué ofrecer: se ve todo lo digital. <button type="button" class="btn sm" data-bkarm="${esc(pick.name)}">Armar ${esc(pick.name)}</button></p>`:''}
         ${bsel?`<details class="bk-bsteps" data-k="bsteps"><summary>${ico('list')}Cómo pagar con ${esc(bsel.name)}</summary>${(bsel.steps||[]).length?`<ol class="bk-steps">${bsel.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="dim">Sin pasos cargados.</p>'}${bsel.notes?`<p class="bk-notes">${esc(bsel.notes)}</p>`:''}</details>`:''}</div>`;
     };
@@ -409,16 +415,17 @@ V.bkbancos={
 function bkbDraw(){
   kbNeed();const body=$('#bkbBody');if(!bkStatus(body))return;
   const ed=bkEd(),banks=bk.banks.filter(b=>!bkPais||!b.country||b.country===bkPais).sort((a,b)=>(a.country||'').localeCompare(b.country||'')||a.name.localeCompare(b.name));
-  const bOrd=b=>{const U=(b.use_pm||[]).filter(x=>methOf(x.m));if(!U.length)return '<p class="dim bk-bnone">Sin orden armado: el agente ve todo lo digital.</p>';
+  const bOrd=b=>{const U=(b.use_pm||[]).filter(x=>methOf(x.m));if(!U.length)return `<p class="dim bk-bnone">Sin orden armado: el agente ve ${b._ef?'todo el efectivo, en el orden de Procesadores':'todo lo digital'}.</p>`;
     return `<ol class="bk-bord">${U.slice(0,4).map(x=>{const m=methOf(x.m),f=mFails(m,b.country||'');return `<li class="${f?'falla':''}">${bkIcon(m.processor_id,{sz:'xs'})}<span><b>${esc(m.name)}</b> <span class="dim">con ${esc(procName(procOf(m.processor_id)))}</span>${f?' <span class="bk-fst">falla</span>':''}</span></li>`}).join('')}</ol>${U.length>4?`<p class="dim bk-bmore">y ${U.length-4} más</p>`:''}`};
-  const bRow=b=>`<section class="card bk-bank2${bkOrdB===b.id?' open':''}"><div class="bk-bh"><span class="bk-bav ${bkTone(b.name)}" aria-hidden="true">${esc(bkIni(b.name))}</span><div class="bk-pt"><h4>${esc(b.name)}</h4>${b.country?`<span class="bk-bc">${bandera(b.country)}${esc(b.country)}</span>`:''}</div>${kbGuideHTML(kbFor('banco',b.name,b.country||''))}</div>
+  const bRow=b=>`<section class="card bk-bank2${b._ef?' ef':''}${bkOrdB===b.id?' open':''}" data-bank="${esc(b.id)}"><div class="bk-bh"><span class="bk-bav ${b._ef?'ef':bkTone(b.name)}" aria-hidden="true">${b._ef?ico('cash'):esc(bkIni(b.name))}</span><div class="bk-pt"><h4>${esc(b.name)}</h4>${b.country?`<span class="bk-bc">${bandera(b.country)}${esc(b.country)}</span>`:''}</div>${kbGuideHTML(kbFor('banco',b.name,b.country||''))}</div>
     ${bOrd(b)}
-    <div class="bk-bact"><button type="button" class="btn sm" data-bka="bank" data-id="${esc(b.id)}">ver pasos</button>${ed?`<button type="button" class="btn sm${bkOrdB===b.id?' on':''}" data-bka="orden" data-id="${esc(b.id)}">${bkOrdB===b.id?'cerrar el orden':'ordenar'}</button><button type="button" class="btn sm" data-bka="bankEd" data-id="${esc(b.id)}">editar</button>`:''}</div>
+    <div class="bk-bact">${b._ef?'':`<button type="button" class="btn sm" data-bka="bank" data-id="${esc(b.id)}">ver pasos</button>`}${ed?`<button type="button" class="btn sm${bkOrdB===b.id?' on':''}" data-bka="orden" data-id="${esc(b.id)}">${bkOrdB===b.id?'cerrar el orden':'ordenar'}</button>${b._ef?'':`<button type="button" class="btn sm" data-bka="bankEd" data-id="${esc(b.id)}">editar</button>`}`:''}</div>
     ${ed&&bkOrdB===b.id?bkOrdHTML(b):''}</section>`;
+  const efs=bk.cash?(bkPais?[bkPais]:PAISES).filter(p=>bkOptions(p,'efectivo').length||cashRow(p)).map(cashOf):[]; // el efectivo de cada país, con su orden (también se ordena)
   body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${bandera(p)}${esc(p)}</button>`).join('')}</div><span class="grow"></span>
-      ${ed?`<span class="p-sub bk-hint">Con "Ordenar" elegís qué ofrecer a un cliente de ese banco, de mejor a peor</span><button type="button" class="btn pri" data-bka="badd">+ Banco</button>`:''}</div>
+      ${ed?`<span class="p-sub bk-hint">Con "ordenar" elegís qué ofrecer, de mejor a peor, a un cliente de ese banco o que paga en efectivo</span><button type="button" class="btn pri" data-bka="badd">+ Banco</button>`:''}</div>
     ${ed&&bkPais?(()=>{const sa=bkBankList(bkPais).filter(x=>!x.b);return sa.length?`<section class="card bk-sinarmar"><div class="card-h"><h3>Sin armar en ${esc(bkPais)}</h3><span class="p-sub">el agente los ve en "¿qué banco tiene?" con todo lo digital; tocá uno para armarlo</span></div><div class="bk-chips">${sa.map(x=>`<button type="button" class="btn sm" data-bka="badd" data-name="${esc(x.name)}">+ ${esc(x.name)}</button>`).join('')}</div></section>`:''})():''}
-    ${banks.length?`<div class="bk-bgrid">${banks.map(bRow).join('')}</div>`:bkEmpty(bk.banks.length?'Ningún banco en ese país.':ed?'Cargá un banco con sus pasos con "+ Banco".':'Todavía no hay bancos cargados.')}`;
+    ${efs.length||banks.length?`<div class="bk-bgrid">${[...efs,...banks].map(bRow).join('')}</div>`:bkEmpty(bk.banks.length?'Ningún banco en ese país.':ed?'Cargá un banco con sus pasos con "+ Banco".':'Todavía no hay bancos cargados.')}`;
   bkHydrate(body);
 }
 // en el inicio: si algo está fallando, arriba de todo (hoy escondido: #iBank)
@@ -550,7 +557,7 @@ function bankView(b){
 // ── el orden por banco (admin y team leader): dos listas, Disponibles (de mejor a peor) y No disponibles; se arrastra o con + / ✕ / ▲▼
 let bkOrdB='',bkOrd=null; // bkOrd: {b, l, n, dirty}
 function bkOrdList(b){ // disponibles con el banco (use_pm, en orden) y no disponibles (todo lo demás digital de su país)
-  const L=bkOptions(b.country||bkPais,'digital'),rank=o=>(b.use_pm||[]).findIndex(c=>optHit(c,o));
+  const L=bkOptions(b.country||bkPais,b._ef?'efectivo':'digital'),rank=o=>(b.use_pm||[]).findIndex(c=>optHit(c,o));
   const R=L.map((o,i)=>({o,r:rank(o),i}));
   return {l:R.filter(x=>x.r>=0).sort((a,c)=>a.r-c.r||a.i-c.i).map(x=>x.o),n:R.filter(x=>x.r<0).map(x=>x.o)};
 }
@@ -559,8 +566,8 @@ function bkOrdHTML(b){
   const pais=b.country||bkPais,li=(o,i,l)=>`<li class="bk-ord${o.falla?' falla':''}" draggable="true" data-i="${i}"><span class="bk-grip" aria-hidden="true">⋮⋮</span>${l?`<span class="bk-on">${i+1}</span>`:''}${bkIcon(o.p.id,{sz:'sm'})}<span class="grow"><b>${esc(o.m.name)}</b> con ${esc(procName(o.p))}${o.m.kind?` <small class="dim">· ${esc(KINDS[o.m.kind])}</small>`:''}${mCsE(o.m).length?'':' <small class="dim">· todos los países</small>'}</span>
     ${l?`<button type="button" class="ib" data-bkmv="up" title="Subir"${i?'':' disabled'}>▲</button><button type="button" class="ib" data-bkmv="down" title="Bajar"${i<bkOrd.l.length-1?'':' disabled'}>▼</button><button type="button" class="ib" data-bkmv="out" title="No disponible">✕</button>`:`<button type="button" class="ib" data-bkmv="in" title="Disponible">+</button>`}</li>`;
   return `<div class="bk-ord2">
-    <div class="bk-ordb"><h4>Disponibles con ${esc(b.name)} <small class="dim">· de mejor a peor</small></h4><ol class="bk-ordl" id="bkOrdL" data-lst="l">${bkOrd.l.length?bkOrd.l.map((o,i)=>li(o,i,true)).join(''):`<li class="dim bk-ordv">Arrastrá acá (o tocá +) lo que anda con ${esc(b.name)}. Si no hay nada, el agente ve todo.</li>`}</ol></div>
-    <div class="bk-ordb"><h4>No disponibles <small class="dim">· el agente no los ve</small></h4><ol class="bk-ordl no" id="bkOrdN" data-lst="n">${bkOrd.n.length?bkOrd.n.map((o,i)=>li(o,i,false)).join(''):`<li class="dim bk-ordv">${bkOrd.l.length?'Todo lo digital'+(pais?' de '+esc(pais):'')+' está disponible.':'No hay pago digital cargado'+(pais?' para '+esc(pais):'')+'.'}</li>`}</ol></div></div>
+    <div class="bk-ordb"><h4>${b._ef?'Disponibles en efectivo':'Disponibles con '+esc(b.name)} <small class="dim">· de mejor a peor</small></h4><ol class="bk-ordl" id="bkOrdL" data-lst="l">${bkOrd.l.length?bkOrd.l.map((o,i)=>li(o,i,true)).join(''):`<li class="dim bk-ordv">Arrastrá acá (o tocá +) lo que ${b._ef?'conviene ofrecer en efectivo':'anda con '+esc(b.name)}. Si no hay nada, el agente ve todo.</li>`}</ol></div>
+    <div class="bk-ordb"><h4>No disponibles <small class="dim">· el agente no los ve</small></h4><ol class="bk-ordl no" id="bkOrdN" data-lst="n">${bkOrd.n.length?bkOrd.n.map((o,i)=>li(o,i,false)).join(''):`<li class="dim bk-ordv">${bkOrd.l.length?(b._ef?'Todo el efectivo':'Todo lo digital')+(pais?' de '+esc(pais):'')+' está disponible.':'No hay '+(b._ef?'efectivo':'pago digital')+' cargado'+(pais?' para '+esc(pais):'')+'.'}</li>`}</ol></div></div>
     <div class="bk-row"><button type="button" class="btn pri" data-bkordsave${bkOrd.dirty?'':' disabled'}>Guardar orden</button><span class="dim">${bkOrd.dirty?'Hay cambios sin guardar.':'Así lo ve la mesa.'}</span></div>`;
 }
 function bkOrdMove(i,dir,from){ // from: 'l' disponibles · 'n' no disponibles; dir: up · down · in · out · 'l:<j>' / 'n:<j>' (soltado en esa posición)
@@ -580,7 +587,8 @@ function bkOrdDrag(root){ // arrastrar (HTML5 drag) entre las dos listas del ord
   root.addEventListener('dragend',()=>{from=null;root.querySelectorAll('.drag,.over').forEach(x=>x.classList.remove('drag','over'))});
 }
 async function bkOrdSave(){
-  if(!bkOrd||!bkEd())return;const b=bk.banks.find(x=>x.id===bkOrd.b);if(!b)return;
+  if(!bkOrd||!bkEd())return;const b=ordOf(bkOrd.b);if(!b)return;
   const use_pm=bkOrd.l.map(o=>({m:o.m.id})).slice(0,120),avoid_pm=bkOrd.n.map(o=>({m:o.m.id})).slice(0,120); // avoid_pm = no disponibles (solo registro)
+  if(b._ef){if(await bkSave(sb.from('cash_orders').upsert({country:b.country,use_pm,avoid_pm,updated_at:new Date().toISOString(),updated_by:me},{onConflict:'country'}))){bkOrd.dirty=false;toast(`Orden del efectivo de <b>${esc(b.country)}</b> guardado.`)}return}
   if(await bkSave(sb.from('banks').update({use_pm,avoid_pm,updated_at:new Date().toISOString(),updated_by:me}).eq('id',b.id))){bkOrd.dirty=false;toast(`Orden de <b>${esc(b.name)}</b> guardado.`)}
 }
