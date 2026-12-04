@@ -81,15 +81,16 @@
 
 <aside id="side">
   <div class="brand"><svg class="mark" aria-hidden="true"><use href="#logo"/></svg><span class="word">vitalis</span></div>
-  <div class="sd-me" id="sdMe" hidden></div>
   <nav id="nav" aria-label="Secciones">
-    <button type="button" data-g="home" data-v="home" id="navHome" title="Home (1)"><svg><use href="#i-inicio"/></svg><span class="nm">home</span><span class="nb hot red" id="nbHome"></span><kbd>1</kbd></button>
+    <div class="sd-tabs" id="sdTabs"><!-- accesos como la fila de Hack The Box (inicio · perfil · equipo): home · yo (mis números) · la mesa (el dueño, 4/12/2026) -->
+      <button type="button" data-g="home" data-v="home" id="navHome" title="Home (1)"><svg><use href="#i-inicio"/></svg><span class="nm">home</span><span class="nb hot red" id="nbHome"></span><kbd>1</kbd></button>
+      <button type="button" data-g="rend" data-v="inicio" id="navRend" title="Yo: mis números, tu mes, tu historial y tu análisis (9)"><svg><use href="#i-user"/></svg><span class="nm">yo</span><kbd>9</kbd></button>
+      <button type="button" data-g="mesa" data-v="lamesa" id="navMesa" title="La mesa en números (7)"><svg><use href="#i-equipo"/></svg><span class="nm">la mesa</span><kbd>7</kbd></button>
+    </div>
+    <div class="sd-me" id="sdMe" hidden></div>
     <button type="button" data-g="agenda" data-v="agenda" id="navAgenda" title="Agenda (2)"><svg><use href="#i-agenda"/></svg><span class="nm">agenda</span><span class="nb hot" id="nbPanel"></span><kbd>2</kbd></button>
     <button type="button" data-g="tareas" data-v="tareas" title="Tareas (3)"><svg><use href="#i-tareas"/></svg><span class="nm">tareas</span><span class="nb hot" id="nbTa"></span><kbd>3</kbd></button>
     <button type="button" data-g="chat" data-v="chat" title="Chat (4)"><svg><use href="#i-chat"/></svg><span class="nm">chat</span><span class="nb hot" id="nbChat"></span><kbd>4</kbd></button>
-    <div class="grp" aria-hidden="true" data-grp="rendimiento"></div>
-    <button type="button" class="s2" data-g="rend" data-v="inicio" id="navRend" title="Mis números: tu mes, tu historial y tu análisis (9)"><svg><use href="#i-ventas"/></svg><span class="nm">mis números</span><kbd>9</kbd></button>
-    <button type="button" class="s2" data-g="mesa" data-v="lamesa" id="navMesa" title="La mesa en números (7)"><svg><use href="#i-equipo"/></svg><span class="nm">la mesa</span><kbd>7</kbd></button>
     <div class="grp" aria-hidden="true" data-grp="utilidades"></div>
     <button type="button" class="s2" data-g="banking" data-v="banking" title="Banking: cómo paga el cliente (5)"><svg><use href="#i-banking"/></svg><span class="nm">banking</span><span class="nb hot" id="nbBk"></span><kbd>5</kbd></button>
     <button type="button" class="s2" data-g="legal" data-v="legal" title="Docs: legalizar la cuenta, qué POI y POR sirven (8)"><svg><use href="#i-legal"/></svg><span class="nm">docs</span><kbd>8</kbd></button>

@@ -137,10 +137,11 @@ async def main():
             await A.evaluate("go('inicio')"); await A.wait_for_function("document.querySelector('#iHero .n')&&document.querySelector('#iHero .n').textContent.trim()==='13'", timeout=5000)
             await A.screenshot(path=OUT / 'b1_inicio.png', full_page=False)
             ok((await A.inner_text('#iHero .n')).strip() == '13', 'la pista muestra 13 FTDs')
-            order = ['home', 'agenda', 'tareas', 'chat', 'rend', 'mesa', 'banking', 'legal', 'kb', 'cuest', 'turnos', 'sueldo', 'ajustes', 'gerencia']
-            ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].map(b=>b.dataset.g)") == order, 'el menú (2/12/2026): home · agenda · tareas · chat · rendimiento (mis números, la mesa) · utilidades (banking, docs, knowledgebase, cuestionario) · lo mío (turnos, sueldo)')
+            order = ['home', 'rend', 'mesa', 'agenda', 'tareas', 'chat', 'banking', 'legal', 'kb', 'cuest', 'turnos', 'sueldo', 'ajustes', 'gerencia']
+            ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].map(b=>b.dataset.g)") == order, 'el menú (4/12/2026): arriba home · yo · la mesa, como la fila de Hack The Box; abajo agenda · tareas · chat · banking, docs, knowledgebase, cuestionario · turnos, sueldo')
+            ok(await A.evaluate("[...document.querySelectorAll('#sdTabs [data-g]')].map(b=>b.dataset.g).join()") == 'home,rend,mesa' and await A.evaluate("(()=>{const r=[...document.querySelectorAll('#sdTabs [data-g]')].map(b=>b.getBoundingClientRect());return r.length===3&&Math.abs(r[0].top-r[2].top)<2&&r[0].height>=50})()"), 'home · yo · la mesa van en una fila de tres botones grandes arriba del menú')
             ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].filter(b=>b.offsetParent).length") == 12, 'el admin ve 12 botones en la compu (sin campañas: se reubicó en la mesa; gerencia es solo del director; ajustes va abajo)')
-            ok(await A.evaluate("[...document.querySelectorAll('#nav .grp')].map(x=>x.dataset.grp+':'+x.textContent)") == ['rendimiento:', 'utilidades:', 'lo mío:'], 'los grupos del menú se separan con una línea, sin titulitos (como Hack The Box, 3/12/2026)')
+            ok(await A.evaluate("[...document.querySelectorAll('#nav .grp')].map(x=>x.dataset.grp+':'+x.textContent)") == ['utilidades:', 'lo mío:'], 'los grupos del menú se separan con una línea, sin titulitos (como Hack The Box, 3/12/2026)')
             sd = await A.evaluate("(()=>{const e=document.querySelector('#sdMe');return {vis:!!e&&!e.hidden&&!!e.offsetParent,t:e?e.innerText:'',dia:e?e.querySelectorAll('.sd-dia i').length:0,on:e?e.querySelectorAll('.sd-dia i.on').length:0}})()")
             ok(sd['vis'] and '13 FTDs' in sd['t'] and sd['dia'] == 5 and sd['on'] == 1 and 'faltan 3' in sd['t'] and '13/16' in sd['t'], f'arriba del menú, como el nivel de Hack The Box: los FTDs del mes, un rombo por bono (1 de 5) y la pista al próximo ({sd})')
             ok(all(w in sd['t'] for w in ('ventas', 'conversión', 'llamadas')), 'y debajo, ventas, conversión y llamadas de hoy')
@@ -148,7 +149,7 @@ async def main():
             ok('q3' in sq['c'] and 'RMO' not in sq['t'] and '120' in sq['t'] and sq['ven'] != sq['col'] and sq['col'] == await A.evaluate("(()=>{const d=document.createElement('b');d.style.color='var(--v-err)';document.body.append(d);const c=getComputedStyle(d).color;d.remove();return c})()"), f'solo el número de llamadas va del color de la franja del RMO, sin decir "RMO" ({sq})')
             await A.evaluate("go('home')"); await A.wait_for_timeout(300); await A.click('#sdMe .sd-c.lv'); await A.wait_for_timeout(400)
             ok(await A.evaluate('cur') == 'inicio', 'tocar el mes lleva a tu mes')
-            ok((await A.inner_text('#navRend .nm')).strip() == 'mis números' and (await A.inner_text('#navMesa .nm')).strip() == 'la mesa', 'rendimiento: mis números y la mesa')
+            ok((await A.inner_text('#navRend .nm')).strip() == 'yo' and (await A.inner_text('#navMesa .nm')).strip() == 'la mesa', 'la fila de arriba: yo (mis números) y la mesa')
             ok(await A.locator('#navPanel').count() == 0 and await A.locator('#v-cliente').count() == 0 and (await A.inner_text('#navAgenda .nm')).strip() == 'agenda', 'sin "Manager (agente)" ni sección Cliente: la agenda tiene su botón (el dueño, 26/11/2026)')
             tabs = {'home': ['home'], 'agenda': ['agenda'], 'tareas': ['tareas'], 'chat': ['chat', 'social'], 'rend': ['inicio', 'historial'], 'turnos': ['turnos'], 'sueldo': ['sueldo'], 'banking': ['banking', 'bkprocs', 'bkbancos'], 'mesa': ['lamesa', 'equipo', 'gerencia', 'ventas', 'clientes', 'filtros', 'radar'], 'legal': ['legal'], 'cuest': ['cuest']}
             i = 0
@@ -1061,7 +1062,7 @@ async def main():
             sql('update public.teams set min_calls = 250')
             # el Manager del team leader: su botón brillante; la Agenda es un botón más para todos
             await D.evaluate("navRoles()"); await A.evaluate("navRoles()")
-            ok(await D.is_hidden('#navSueldo') and await A.is_visible('#navSueldo') and await A.evaluate("GROUPS.find(g=>g.g==='mesa').views.filter(v=>v!=='equipo'&&v!=='gerencia'&&v!=='clientes')[0]") == 'lamesa' and (await D.inner_text('#navRend .nm')).strip() == 'por agente', 'el team leader no tiene sueldo y su "mis números" es "por agente"; todos entran a la mesa por la página de la mesa')
+            ok(await D.is_hidden('#navSueldo') and await A.is_visible('#navSueldo') and await A.evaluate("GROUPS.find(g=>g.g==='mesa').views.filter(v=>v!=='equipo'&&v!=='gerencia'&&v!=='clientes')[0]") == 'lamesa' and (await D.inner_text('#navRend .nm')).strip() == 'por agente', 'el team leader no tiene sueldo y su "yo" es "por agente"; todos entran a la mesa por la página de la mesa')
             await D.evaluate("go('cliente')"); await D.wait_for_timeout(300)
             ok(await D.evaluate('cur') == 'home', 'ir a Cliente ya no existe: cae en home')
             import datetime as _dt

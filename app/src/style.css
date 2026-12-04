@@ -465,6 +465,7 @@ body.ro .wr{display:none!important}
   body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"bar" "side" "main"}
   #side{flex-direction:row;align-items:center;padding:6px 10px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;gap:8px}
   #side .brand,.side-foot,#side .sd-me{display:none!important}
+  #nav .sd-tabs{display:contents}
   #nav{flex-direction:row;gap:2px}
   #nav button{padding:7px 10px;font-size:13.5px;white-space:nowrap}
   #nav kbd{display:none}
@@ -2186,3 +2187,27 @@ body.dark .bk-n{background:var(--raised);color:var(--fg);border-radius:6px}body.
 body.dark .act i{border-radius:12px;background:var(--panel)}
 body.dark .act.pri i{background:var(--vio);color:#fff}
 body.dark .lg-op.on,body.dark .bk-tile.on{background:var(--vio);border-color:var(--vio);color:#fff}
+
+/* la fila de arriba del menú, como la de Hack The Box (inicio · perfil · equipo): home · yo · la mesa (el dueño eligió la A, 4/12/2026).
+   Tres botones grandes con ícono y nombre chico, a todo el ancho; el de la sección en la que estás, resaltado. En el celular son botones comunes. */
+@media (min-width:821px){
+  #nav .sd-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:0 -16px 6px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  #side #nav .sd-tabs button{flex-direction:column;align-items:center;justify-content:center;gap:5px;height:60px;min-height:0;padding:0;margin:0;border-radius:0;background:transparent;box-shadow:none;position:relative;color:var(--dim)}
+  #side #nav .sd-tabs button+button{border-left:1px solid var(--line)}
+  #side #nav .sd-tabs button svg{width:21px;height:21px;margin:0;color:inherit}
+  #side #nav .sd-tabs .nm{font-family:var(--mono);font-size:10.5px;font-weight:500;line-height:1;flex:none}
+  #side #nav .sd-tabs kbd{display:none}
+  #side #nav .sd-tabs .nb{position:absolute;top:7px;right:calc(50% - 26px)}
+  #side #nav .sd-tabs button:hover{color:var(--fg);background:var(--soft)}
+  #side #nav .sd-tabs button.on{background:var(--soft);color:var(--fg)}
+  #side #nav .sd-tabs button.on svg{color:var(--pri)}
+  body.dark #side #nav .sd-tabs{border-color:#1e2939}
+  body.dark #side #nav .sd-tabs button+button{border-left-color:#1e2939}
+  body.dark #side #nav .sd-tabs button:hover{background:var(--panel)}
+  body.dark #side #nav .sd-tabs button.on{background:#1e2939}
+}
+/* tu estado va adentro de #nav (debajo de la fila de arriba): que no le lleguen los estilos de los botones del menú */
+#nav .sd-me{margin:6px 0 10px}
+#side #nav .sd-me .sd-c{display:block;width:100%;gap:0;padding:12px;min-height:0;margin:0;border-radius:10px;font-weight:400;font-size:14px;line-height:1.3;text-align:left;white-space:normal;color:var(--fg);background-color:var(--panel)}
+#side #nav .sd-me .sd-c.lv{background-color:var(--hero);color:var(--hero-ink)}
+#side #nav .sd-me .sd-c.lv{background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:18px 18px}

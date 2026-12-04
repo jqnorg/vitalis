@@ -136,7 +136,7 @@ let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
 function cliBadge(){const c=$('#nbCli');if(c){c.textContent=curCl?curCl.id:'';c.title=curCl?'Cliente actual: '+(curCl.name||curCl.id):''}} // el cliente actual, en el botón del menú
-// el menú (2/12/2026, lo eligió el dueño entre capturas): home · agenda · tareas · chat · rendimiento (mis números · la mesa) · utilidades (banking · docs · knowledgebase · cuestionario) · lo mío (turnos · sueldo)
+// el menú (4/12/2026): arriba, la fila de tres botones como la de Hack The Box: home · yo (mis números; al team leader "por agente") · la mesa; debajo tu estado (sideMe) y la lista: agenda · tareas · chat | banking · docs · knowledgebase · cuestionario | turnos · sueldo (grupos separados por una línea)
 const GROUPS=[
   {g:'home',views:['home']}, // lo de hoy, tuyo y de la mesa: el turno, ayer, la mesa hoy (y las campañas calientes) y, para team leader/admin, el Manager
   {g:'agenda',views:['agenda']},
@@ -154,7 +154,7 @@ const GROUPS=[
   {g:'ajustes',views:['config','snippets'],tabs:['ajustes','snippets']},
 ];
 // lo del menú que depende del rol: Equipo y el Manager (team leader y admin); el team leader no tiene Cliente (no tiene clientes)
-function navRoles(){$('#navGer').hidden=!isDirector();document.body.classList.toggle('dir',isDirector());$('#navMesa').dataset.v='lamesa';$('#navSueldo').hidden=tlView();const r=$('#navRend');if(r){r.querySelector('.nm').textContent=tlView()?'por agente':'mis números';r.dataset.v=tlView()?'analisis':'inicio'}}
+function navRoles(){$('#navGer').hidden=!isDirector();document.body.classList.toggle('dir',isDirector());$('#navMesa').dataset.v='lamesa';$('#navSueldo').hidden=tlView();const r=$('#navRend');if(r){r.querySelector('.nm').textContent=tlView()?'por agente':'yo';r.dataset.v=tlView()?'analisis':'inicio'}}
 const groupOf=v=>GROUPS.find(G=>G.views.includes(v))||GROUPS[0];
 let lastTab=local.get('tabs',{});
 function goGroup(g){const G=GROUPS.find(x=>x.g===g);if(!G)return;let v=lastTab[g];if(g==='rend'&&tlView()&&(!v||v==='inicio'))v='analisis';go(G.views.includes(v)?v:G.def||G.views[0])} // el team leader: "por agente" (su "tu mes" es el de la mesa, que ya está en home)
