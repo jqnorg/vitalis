@@ -58,7 +58,7 @@ function anCalc(uid,w){
   // el ritmo (rmo_days): llamadas, hablado y muerto por día, y cuántos días cumplió el mínimo
   const rr=AC.rmo,avg=(L,k)=>L.length?L.reduce((a,r)=>a+(+r[k]||0),0)/L.length:null;
   const myD=rr.filter(r=>r.user_id===uid),allD=rr.filter(r=>agIds.has(r.user_id));
-  const okD=myD.filter(r=>(r.req&&r.n>=r.req)||(+r.talk_ms||0)>=TALK_MIN).length;
+  const okD=myD.filter(r=>(r.req&&r.n>=r.req)||(+r.talk_ms||0)>=talkReqOf(r.ded_ms)).length;
   // las horas: cuándo vende la mesa y cuánto vendió él ahí
   const hr=f=>{const h=parseInt(String(f.time||'').slice(0,2),10);return h>=0&&h<24?h:null};
   const hM={};for(const f of F){const h=hr(f);if(h!=null)hM[h]=(hM[h]||0)+1}

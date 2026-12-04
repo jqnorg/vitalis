@@ -335,7 +335,7 @@ const B={ // todas las escrituras pasan por acá
 // el arranque: todo en paralelo (las reglas de la base ya filtran por mesa), y se guarda para la próxima vez
 async function bootFetch(hint={}){
   const lead=!!hint.lead,ago=ms=>new Date(Date.now()-ms).toISOString();
-  const [prof,tm,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl,fl]=await Promise.all([
+  const [prof,tm,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl,fl,ded]=await Promise.all([
     Q(sb.from('profiles').select('*').eq('id',me)),
     Q(sb.from('teams').select('*').limit(20)), // los globales ven todas: se queda con la suya en bootApply
     Q(sb.from('profiles').select('*').order('name')),
@@ -360,8 +360,9 @@ async function bootFetch(hint={}){
     ficFetch(),
     callsFetch(),
     floorFetch(),
+    dedFetch(), // los descuentos de la jornada (jornada.js)
   ]);
-  const raw={prof:prof[0]||null,tm:(prof[0]&&tm.find(t=>t.id===prof[0].team_id))||tm[0]||null,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl,fl};
+  const raw={prof:prof[0]||null,tm:(prof[0]&&tm.find(t=>t.id===prof[0].team_id))||tm[0]||null,mem,sales,ag,adj,sh,st,sn,ld,pg,ch,cm,rd,ms,tk,tp,mesa,av,rx,bkx,fic,cl,fl,ded};
   if(raw.prof&&['admin','leader'].includes(raw.prof.role)!==lead)raw.mesa=await mesaFetch(!lead).catch(()=>null); // adiviné mal el rol
   return raw;
 }
@@ -378,7 +379,7 @@ function bootApply(R,quiet){
   turnos=Object.fromEntries(R.sh.map(r=>{const t={...r.data};t.date=t.date||r.date;t.breaks=t.breaks||[];return [r.date,t]}));
   cfg={...DEF,...((R.st[0]&&R.st[0].cfg)||{})};
   if(R.mesa)mesaApply(R.mesa);else mesaOk=false;
-  avApply(R.av);reactApply(R.rx);bkApply(R.bkx,quiet);ficOk=R.fic;callsApply(R.cl);floorApply(R.fl);
+  avApply(R.av);reactApply(R.rx);bkApply(R.bkx,quiet);ficOk=R.fic;callsApply(R.cl);floorApply(R.fl);dedApply(R.ded);
 }
 async function loadAll(first){
   const snap=me?await snapGet('boot:'+me):null,h=snap&&snap.raw?{lead:snap.raw.prof&&['admin','leader'].includes(snap.raw.prof.role),nSales:snap.raw.sales.length,nLeads:snap.raw.ld.length}:{lead:!!(authPerson&&['admin','leader'].includes(authPerson.role))};
@@ -399,7 +400,7 @@ async function catchUp(force){
   const full=!!force||!rtOk||Date.now()-slowAt>30*6e4||callsDay!==todayS();if(full)slowAt=Date.now();
   const jobs=[socialPoll(),chatPoll(full),crmLoad(),floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}})];
   if(full)jobs.push(salesFetch().then(ch=>{if(ch)refresh()}));
-  if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}}));
+  if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}}),dedFetch().then(x=>{if(x){dedApply(x);refresh()}}));
   else jobs.push(stLogDelta());
   catching=Promise.all(jobs).catch(()=>{}).finally(()=>{catching=null;if(catchAgain){catchAgain=false;setTimeout(()=>catchUp(true),0)}});
   return catching;
@@ -504,6 +505,7 @@ function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde o
   if(mesaOk)chan.on('postgres_changes',{event:'*',schema:'public',table:'targets'},p=>mesaLive('targets',p));
   if(utOk)chan.on('postgres_changes',{event:'*',schema:'public',table:'user_targets'},p=>mesaLive('user_targets',p));
   if(avOk)chan.on('postgres_changes',{event:'*',schema:'public',table:'avatars'},avLive);
+  if(dedOk!==false)chan.on('postgres_changes',{event:'*',schema:'public',table:'jornada_ded'},dedLive); // los descuentos de la jornada: el team leader descuenta una reunión y al agente le llega ya
   if(callsOk)chan.on('postgres_changes',{event:'*',schema:'public',table:'calls'},callLive); // las llamadas de la mesa, en vivo (INSERT y, con la duración del CRM, UPDATE)
   chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'teams'},p=>{if(p.new&&teamInfo&&p.new.id===teamInfo.id){teamInfo={...teamInfo,...p.new};refresh()}}); // tope de la cola, mínimo de llamadas
   if(ficOk){for(const t of ['client_comments','campaign_info'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},fichaLive);if(bkEd())chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'campaign_requests'},()=>campReqPoll())} // la ficha: comentarios y campañas en vivo

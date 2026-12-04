@@ -251,7 +251,7 @@ function lowerize(root){
 // El dueño eligió B (títulos y botones) entre las dos capturas, 1/12/2026. '' apaga, 'A' solo títulos.
 let IC_MODE='B';
 const ICONS=[ // [palabras, ícono, tono]: el primero que coincide
-  [/cuestionario|^pagina \d+ de \d+/,'quest','p'],[/registro de accesos|accesos/,'shield','r'],[/coaching|acordaste|mejoro lo que/,'chat','p'],[/lo que hay que mirar/,'ojo','b'],[/en que quedaron/,'filtros','k'],[/calidad|falla/,'alerta','r'],[/aguinaldo/,'gift','a'],[/simulador/,'calc','a'],[/dolar/,'cash','k'],
+  [/cuestionario|^pagina \d+ de \d+/,'quest','p'],[/registro de accesos|accesos/,'shield','r'],[/coaching|acordaste|mejoro lo que/,'chat','p'],[/descuento|descontad/,'clock','k'],[/lo que hay que mirar/,'ojo','b'],[/en que quedaron/,'filtros','k'],[/calidad|falla/,'alerta','r'],[/aguinaldo/,'gift','a'],[/simulador/,'calc','a'],[/dolar/,'cash','k'],
   [/dias de cobro|sueldo|nominal|liquido|bono|premio|falta|cobr/,'sueldo','a'],
   [/paga|banco|banking|procesador|metodo/,'bank2','k'],[/extension/,'bolt','p'],[/target/,'diana','p'],
   [/agenda|agendar|contacto/,'agenda','b'],[/turno|jornada|horas por dia|horario|dias de trabajo/,'turnos','p'],

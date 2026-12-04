@@ -14,6 +14,7 @@ function cmTurno(uid){ // el turno de hoy de alguien, con el descanso que tiene 
   if(t.out)return {k:'out',txt:`Salió ${hhmm(t.out)}`,cls:'d'};
   const b=(t.breaks||[]).find(x=>!x.e);
   if(b){const d=now-b.s,ex=!isBano(b)&&d>b.k*6e4;return {k:'br',b,d,ex,txt:`${isBano(b)?'Baño':`Descanso ${b.k}'`} · ${cmAgo(d)}`,cls:ex?'hot b':'warn'}}
+  const dn=dedNow(uid,now);if(dn)return {k:'in',ded:dn,txt:`${DED_K[dn.k]||'Descontado'} hasta ${hhmm(dn.e)}`,cls:'warn',at:t.in}; // en una reunión (descontado): no es "sin llamar"
   return {k:'in',txt:`En turno desde ${hhmm(t.in)}`,cls:'ok',at:t.in};
 }
 // a quién le llegó cada new de hoy: si lo rotaron, el primero que lo tuvo
@@ -53,7 +54,7 @@ function cmData(){
     else if(vz.length)al.push({w:2,k:'agenda',uid:p.m.id,key:'agenda:'+p.m.id+':'+vz.map(x=>x._id).join(','),msg:`Tenés ${vz.length} agendas vencidas sin cerrar (${vz.map(x=>x.id).join(', ')}). ¿Las llamaste?`,t:`${p.m.name}: ${vz.length} vencidas, la más vieja hace ${cmAgo(now-parseDue(vz[0].due))}`,html:`<details class="cm-g"><summary>${nm} tiene <b>${vz.length}</b> agendas vencidas sin cerrar, la más vieja <b>${cmHace(now-parseDue(vz[0].due))}</b></summary><ul>${vz.map(x=>`<li><button type="button" class="lnkp" data-hy="ficha" data-id="${esc(x.id)}"><b>${esc(x.id)}</b></button> agenda de las ${esc(x.due.slice(11,16))} · ${cmHace(now-parseDue(x.due))}${x.kw?` · ${esc(x.kw)}`:''}</li>`).join('')}</ul></details>`});
     if(p.R&&!p.R.young&&p.R.q===3&&p.tu.k!=='out')al.push({w:3,k:'q3',uid:p.m.id,key:'q3:'+p.m.id+':'+te,msg:`Vas RMO Q3 hoy: ${minsTxt(p.R.dead)} de tiempo muerto. Mantené el ritmo.`,t:`${p.m.name}: RMO Q3, ${minsTxt(p.R.dead)} muertos`,html:`${nm} va <b>RMO Q3</b>: ${esc(minsTxt(p.R.dead))} de tiempo muerto hoy <button type="button" class="lnk" data-hy="ritmo" data-uid="${esc(p.m.id)}">Ver qué pasó</button>`});
     if(p.R&&p.R.tries>=20&&!p.R.known)al.push({w:3,k:'nocrm',uid:p.m.id,key:'nocrm:'+p.m.id+':'+te,t:`${p.m.name}: ${p.R.tries} intentos y ninguno con la duración del CRM`,html:`${nm}: ningún intento de hoy trae la duración del CRM`}); // medición: extensión vieja o la ficha sin abrir (1/12/2026)
-    if(p.tu.k==='in'&&!cmInCall(p.R,now)&&now-Math.max(p.last,p.tu.at||0)>=CM_QUIET)al.push({w:3,k:'quiet',uid:p.m.id,key:'quiet:'+p.m.id+':'+Math.floor(now/36e5),msg:p.last?`Hace ${cmAgo(now-p.last)} que no llamás. ¿Todo bien?`:'No llamaste todavía. ¿Todo bien?',t:`${p.m.name}: ${p.last?`no llama hace ${cmAgo(now-p.last)}`:'no llamó todavía'}`,html:`${nm} está en turno y ${p.last?`no llama hace ${cmAgo(now-p.last)}`:'no llamó todavía'}`}); // en llamada no se avisa: el tiempo está justificado
+    if(p.tu.k==='in'&&!p.tu.ded&&!cmInCall(p.R,now)&&now-Math.max(p.last,p.tu.at||0,dedEnded(p.m.id,now))>=CM_QUIET)al.push({w:3,k:'quiet',uid:p.m.id,key:'quiet:'+p.m.id+':'+Math.floor(now/36e5),msg:p.last?`Hace ${cmAgo(now-p.last)} que no llamás. ¿Todo bien?`:'No llamaste todavía. ¿Todo bien?',t:`${p.m.name}: ${p.last?`no llama hace ${cmAgo(now-p.last)}`:'no llamó todavía'}`,html:`${nm} está en turno y ${p.last?`no llama hace ${cmAgo(now-p.last)}`:'no llamó todavía'}`}); // en llamada no se avisa: el tiempo está justificado
   }
   al.sort((a,b)=>a.w-b.w);
   return {now,cur,rows,al,hoyMesa,newN:cur.filter(x=>!x.talk).length,talk:cur.filter(x=>x.talk).length,wait:cur.filter(x=>x.wait).length,callsN:calls.length};

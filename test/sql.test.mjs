@@ -13,7 +13,7 @@ const sql = fs.readFileSync(new URL('../supabase/vitalis.sql', import.meta.url),
 await db.exec(sql);
 await db.exec(sql); // se puede correr dos veces
 ok((await db.query("select count(*)::int c from public.teams where slug is distinct from 'pruebas'")).rows[0].c === 1, 'una sola mesa aunque se corra dos veces (más la de Pruebas, que no es una mesa)');
-ok((await db.query("select count(*)::int c from pg_publication_tables where pubname='supabase_realtime'")).rows[0].c === 29, 'tablas en tiempo real');
+ok((await db.query("select count(*)::int c from pg_publication_tables where pubname='supabase_realtime'")).rows[0].c === 30, 'tablas en tiempo real');
 
 async function as(uid, q, params = []) {
   await db.exec('reset role');
@@ -1274,7 +1274,7 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   r = await as(A, 'select body from public.messages where chat_id = $1 order by created_at desc limit 1', [TC]);
   ok(!r.error && /Va \d+ este mes|Primera del mes/.test(r.rows[0].body), `la mesa lo lee, con cuántas va en el mes (${r.rows[0] && r.rows[0].body})`);
   // los festejos nuevos (el dueño, 4/12/2026: "más variados, menos formales y que incluyan gifs"): un GIF de Tenor y el texto abajo
-  ok(/^\[gif:\d{2,3}x\d{2,3}:https:\/\/media\.tenor\.com\/[A-Za-z0-9_-]{11}AAAAM\/[a-z0-9-]+\.gif\] \S.*Arlette/.test(bm[0].body), `el festejo va con un GIF y el texto (${bm[0] && bm[0].body})`);
+  ok(/^\[gif:\d{2,3}x\d{2,3}:https:\/\/media\.tenor\.com\/[A-Za-z0-9_-]{11}AAAAM\/[a-z0-9-]+\.gif\] (?=\S).*Arlette/.test(bm[0].body), `el festejo va con un GIF y el texto (${bm[0] && bm[0].body})`);
   ok(/Doblete|segunda de hoy|Dos de dos/.test(r.rows[0].body) && r.rows[0].body.startsWith('[gif:'), `la segunda venta del día de la misma persona es un doblete (${r.rows[0] && r.rows[0].body})`);
   ok(r.rows[0].body.split(' ')[0] !== bm[0].body.split(' ')[0], 'y no repite el GIF del festejo anterior');
   // una de ayer que la estación carga a la mañana también se festeja, y dice cuántas hizo la mesa ese día
@@ -1611,6 +1611,51 @@ ok(!!r.error, 'nadie llama directo a sales_mesa_guard (es de un trigger)');
   r = await as(M, `select public.coaching_set(${W}, $1, 'speed', null, '', null) j`, [B]);
   ok(!r.error && r.rows[0].j.deleted === true && (await db.query('select count(*)::int c from public.coaching')).rows[0].c === 0, 'sin punto se borra');
   await db.query("delete from public.messages where body like 'la previa%' or body like 'lo que charlaste%'"); await db.query('delete from public.previas');
+}
+
+// ---------- descuentos de la jornada (el dueño, 4/12/2026) ----------
+{
+  const T0 = Date.parse((await db.query('select now() t')).rows[0].t), ts = (m) => `'${new Date(T0 - m * 6e4).toISOString()}'::timestamptz`;
+  const IV = (a, b) => `${ts(a)}, ${ts(b)}`;
+  const Y = (await db.query("select id from public.profiles where role = 'agent' and active and not bot and id <> $1 and team_id = (select team_id from public.profiles where id = $1) order by name limit 1", [B])).rows[0].id;
+  r = await as(B, `select public.ded_add(array[$1]::uuid[], ${IV(40, 12)}, 'reunion', 'lo contestó al volver') j`, [B]);
+  ok(!r.error && r.rows[0].j.n === 1, `el agente se anota una reunión al volver ${r.error || ''}`);
+  r = await as(B, `select public.ded_add(array[$1]::uuid[], ${IV(40, 12)}, 'reunion') j`, [C]);
+  ok(!!r.error && /FORBIDDEN/.test(r.error), 'pero no a otro');
+  r = await as(B, `select public.ded_add(array[$1]::uuid[], ${IV(90, 60)}, 'permiso') j`, [B]);
+  ok(!!r.error, 'ni un permiso (lo da el team leader)');
+  r = await as(M, `select public.ded_add(array[$1, $2, $3]::uuid[], ${IV(150, 120)}, 'capacitacion', 'producto nuevo') j`, [B, Y, X]);
+  ok(!r.error && r.rows[0].j.n === 2, `el team leader descuenta a varios de la mesa (el de otra mesa no) ${r.error || JSON.stringify(r.rows && r.rows[0].j)}`);
+  r = await as(M, `select public.ded_add(array[$1]::uuid[], ${IV(150, 120)}, 'capacitacion') j`, [B]);
+  ok(!r.error && r.rows[0].j.n === 0, 'el mismo tramo dos veces no se repite');
+  r = await as(M, `select public.ded_add(array[$1]::uuid[], now() - interval '5 days', now() - interval '5 days' + interval '30 minutes', 'reunion') j`, [B]);
+  ok(!!r.error, 'solo de hoy (y los días de antes que todavía se guardan)');
+  r = await as(M, `select public.ded_add(array[$1]::uuid[], now(), now() + interval '11 hours', 'otro') j`, [B]);
+  ok(!!r.error, 'no más de 10 horas');
+  r = await as(M, `select public.ded_add(array[$1]::uuid[], now(), now() - interval '1 minute', 'otro') j`, [B]);
+  ok(!!r.error, 'el horario tiene que cerrar');
+  r = await as(B, 'select kind, added_by from public.jornada_ded order by s');
+  ok(!r.error && r.rows.length === 2 && r.rows[0].kind === 'capacitacion' && r.rows[1].added_by === B, 'el agente ve lo suyo');
+  r = await as(Y, 'select kind from public.jornada_ded');
+  ok(!r.error && r.rows.length === 1, 'otro agente, solo lo suyo ' + (r.error || JSON.stringify(r.rows)));
+  r = await as(M, 'select user_id from public.jornada_ded');
+  ok(!r.error && r.rows.length === 3, 'el team leader, toda la mesa');
+  r = await as(X, 'select * from public.jornada_ded');
+  ok(!r.error && r.rows.length === 0, 'otra mesa, nada');
+  r = await as(B, 'insert into public.jornada_ded (team_id, user_id, s, e, kind) select team_id, id, now() - interval \'1 hour\', now(), \'reunion\' from public.profiles where id = $1', [B]);
+  ok(!!r.error, 'nadie escribe directo');
+  const cap = (await db.query("select id from public.jornada_ded where user_id = $1 and kind = 'capacitacion'", [B])).rows[0].id;
+  const reu = (await db.query("select id from public.jornada_ded where user_id = $1 and kind = 'reunion'", [B])).rows[0].id;
+  r = await as(B, 'select public.ded_del($1) j', [cap]);
+  ok(!!r.error && /FORBIDDEN/.test(r.error), 'el agente no quita lo que le puso el team leader ' + r.error);
+  r = await as(B, 'select public.ded_del($1) j', [reu]);
+  ok(!r.error, 'sí lo que marcó él');
+  r = await as(M, 'select public.ded_del($1) j', [cap]);
+  ok(!r.error && (await db.query('select count(*)::int c from public.jornada_ded where user_id = $1', [B])).rows[0].c === 0, 'el team leader quita cualquiera');
+  R = await rpc(B, 'select public.rmo_save($1::jsonb) j', [JSON.stringify([{ n: 90, talk: 600000, dead: 600000, req: 233, q: 1, open: true, ded: 1800000 }])]);
+  r = await as(B, 'select ded_ms, req from public.rmo_days where user_id = $1 and date = current_date', [B]);
+  ok(R && R.n === 1 && r.rows[0].ded_ms === 1800000 && r.rows[0].req === 233, 'el RMO del día guarda lo descontado');
+  await db.query('delete from public.jornada_ded');
 }
 
 // ---------- baja ----------

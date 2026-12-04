@@ -2388,3 +2388,13 @@ body.dark .bk-fk{border-left-color:#3a4760}
 body.dark .bk-hint2 svg.ic{color:#a78bfa}
 @container (max-width:640px){body.dark .bk-chs.col .bk-ch{background:var(--raised)}}
 .bk-paso .bk-list{max-width:900px}
+/* ===================== DESCUENTOS DE LA JORNADA (4/12/2026) ===================== */
+.rt-tl .rs.ded{background:#14b8a6}.rt-lg .sw.ded{background:#14b8a6}
+.ded-min{align-items:center}
+.ded-otro{display:inline-flex;align-items:center;gap:6px;margin-left:6px;color:var(--dim);font-size:13px}
+.ded-otro input{width:64px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 4px;color:var(--fg);font:inherit}
+.ded-t{max-width:220px}
+.ded-sum{margin:12px 2px 0;font-size:13.5px;color:var(--dim);line-height:1.5}
+.ded-sum b{color:var(--fg)}
+#toasts .toast[data-key="afk"] .ta .btn:first-child{background:var(--pri);color:var(--pri-ink);border-color:transparent}
+body.dark #toasts .toast[data-key="afk"] .ta .btn:first-child{background:#7c5cf5;color:#fff}

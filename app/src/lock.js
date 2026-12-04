@@ -7,7 +7,7 @@
    ============================================================ */
 const LK='lock',CLK='chatLock'; // en esta compu, mientras está tapado: {uid, name} (así recargar no lo destapa); el chat cerrado: uid
 let locked=false,lkName='',chatShutOn=false,chatPadOn=false,chatWant=null;
-function extIdle(){} // la extensión manda hace cuánto no se usa la compu: ya no se tapa solo (candado a mano)
+function extIdle(ms){afkTick(ms)} // la extensión manda hace cuánto no se usa la compu: ya no se tapa solo (candado a mano); con 10 min, "¿estabas en los 10?" (jornada.js)
 function lockCheck(){}
 
 /* ---------- tapar y destapar ---------- */

@@ -1,0 +1,181 @@
+/* ---------- descuentos de la jornada (el dueño, 4/12/2026: "agreguemos un sistema de deducciones de jornada. por ejemplo: si hace 10 minutos
+   estás afk que te pregunte si estabas en los 10. agreguemos que el teamleader pueda agregar minutos de reunión a todas o a seleccionadas
+   personas y demás") ----------
+   Un descuento (`jornada_ded`) es un tramo del día que no cuenta como tiempo muerto y achica el mínimo del día (llamadas y hablados) en
+   proporción a la jornada: una reunión, una capacitación, el sistema caído, un permiso u otra cosa. Lo carga el team leader o el admin a toda
+   la mesa o a algunos (`dedModal`: home → descontar, Equipo → descuentos de hoy, o el RMO de un agente) y el agente para sí cuando contesta
+   "en una reunión". El RMO (`ritmo`) los saca del tiempo muerto como a los descansos.
+   10 min sin usar la compu (la extensión lo dice en cada tick: `idle`), en turno, sin descanso abierto ni llamada ni conversación que lo cubra →
+   "¿estabas en los 10?" (aviso fijo en Vitalis y tarjeta de la extensión, `afk*`): sí, en los 10 → un descanso de 10' hacia atrás ·
+   en el baño → baño hacia atrás · en una reunión → un descuento propio (el team leader lo ve y lo puede quitar) · no → queda como está. */
+const DED_K={reunion:'reunión',capacitacion:'capacitación',sistema:'sistema caído',permiso:'permiso',otro:'otro'};
+const DED_IC={reunion:'chat',capacitacion:'kb',sistema:'bolt',permiso:'clock',otro:'info'};
+let deds=[],dedOk=null; // dedOk: la base tiene la tabla (null = todavía no sé)
+const D2X=r=>({_id:+r.id,uid:r.user_id,s:+new Date(r.s),e:+new Date(r.e),k:r.kind,note:r.note||'',by:r.added_by||null});
+async function dedFetch(){return sb?QN(sb.from('jornada_ded').select('*').gte('e',new Date(Date.now()-3*864e5).toISOString()).order('s').limit(3000)):null}
+function dedApply(rows){if(rows===undefined)return;dedOk=!!rows;if(rows)deds=rows.map(D2X)}
+async function dedReload(){const x=await dedFetch();if(x){dedApply(x);pass++;refresh()}}
+function dedLive(p){
+  if(p.eventType==='DELETE'){const id=p.old&&+p.old.id;if(!id)return;deds=deds.filter(x=>x._id!==id);refresh();return}
+  const r=p.new;if(!r||!profile||r.team_id!==profile.team_id)return;
+  const x=D2X(r),i=deds.findIndex(y=>y._id===x._id);
+  if(i>=0)deds[i]=x;else{deds.push(x);if(x.uid===me&&x.by&&x.by!==me)toast(`<b>${esc(first(x.by))}</b> te descontó ${esc(minsTxt(x.e-x.s))} de ${esc(DED_K[x.k]||x.k)} (de ${hhmm(x.s)} a ${hhmm(x.e)}): no cuentan como tiempo muerto.`,'imp',{key:'ded'+x._id,ms:15000})}
+  refresh();
+}
+// los de alguien en un día, el que tiene ahora, la unión de tramos
+const dedOf=(uid,d=todayS())=>{const a=+parseYMD(d),b=a+864e5;return deds.filter(x=>x.uid===uid&&x.e>a&&x.s<b).sort((x,y)=>x.s-y.s)};
+const dedNow=(uid,now=Date.now())=>deds.find(x=>x.uid===uid&&x.s<=now&&x.e>now)||null;
+const dedEnded=(uid,now=Date.now())=>deds.reduce((m,x)=>x.uid===uid&&x.e<=now&&x.e>m?x.e:m,0); // el último que terminó (para "no llama hace…")
+function unionIv(L){const o=[];for(const [a,b] of L.filter(x=>x[1]>x[0]).sort((x,y)=>x[0]-y[0])){const l=o[o.length-1];if(l&&a<=l[1])l[1]=Math.max(l[1],b);else o.push([a,b])}return o}
+const ivLen=L=>L.reduce((t,[a,b])=>t+b-a,0);
+const talkReqOf=ms=>Math.round(TALK_MIN*Math.max(0,1-(+ms||0)/jorMs())); // lo hablado que se pide, con lo descontado
+const dedBy=x=>x.by&&x.by===x.uid?(x.uid===me?'lo contestaste al volver':`lo contestó ${first(x.uid)} al volver`):x.by?(x.by===me?'lo marcaste vos':`lo marcó ${first(x.by)}`):'';
+const canDel=x=>isLeader()||(x.uid===me&&x.by===me);
+
+/* ---------- ¿estabas en los 10? ---------- */
+const AFK_MS=10*6e4,AFK_R=[['d10','sí, en los 10'],['bano','en el baño'],['reu','en una reunión'],['no','no']];
+let afk=null,afkShownK='',afkPrev=0; // afk: {s, e} el rato sin usar la compu que espera respuesta (compartido entre pestañas por localStorage)
+const afkGet=()=>{const a=local.get('afk',null);return a&&a.s&&ymd(new Date(a.s))===todayS()?a:null};
+const afkKey=()=>afk?afk.s+'|'+(afk.e||''):'';
+const afkWho=()=>!!profile&&!tlView()&&!isDirector()&&!readOnly;
+// lo que queda sin cubrir de un rato (sin descansos, descuentos, llamadas ni conversación): el pedazo más largo, si llega a 10 min
+function afkSpan(s,e){
+  const t=openTurno();if(!t||!t.in||t.out||breakAbierto(t))return null;
+  const now=Date.now(),end=Math.min(e||now,now);s=Math.max(s,t.in);if(end-s<AFK_MS)return null;
+  const R=ritmo(me);
+  const cov=unionIv([...(t.breaks||[]).map(b=>[b.s,b.e||now]),...dedOf(me).map(x=>[x.s,x.e]),...(R?R.segs.filter(x=>x.k==='talk'||x.k==='call').map(x=>[x.a,x.b]):[])]);
+  let best=null,cur=s;const take=(a,b)=>{if(b-a>(best?best[1]-best[0]:0))best=[a,b]};
+  for(const [a,b] of cov){if(b<=cur)continue;if(a>=end)break;if(a>cur)take(cur,a);cur=Math.max(cur,b)}
+  if(cur<end)take(cur,end);
+  return best&&best[1]-best[0]>=AFK_MS?best:null;
+}
+// cada tick de la extensión (cada 30 s): hace cuánto no se usa la compu
+function afkTick(idle){
+  if(typeof idle!=='number'||!isFinite(idle)||!ready||!afkWho())return;
+  const now=Date.now(),act=now-idle,prev=afkPrev;afkPrev=act;
+  afk=afkGet();
+  if(afk){
+    if(!afk.e&&idle<9e4){afk.e=Math.max(afk.s,act);local.set('afk',afk);afkShow();return} // volvió: ahora sé hasta cuándo
+    if(afkShownK!==afkKey())afkShow(); // otra pestaña lo abrió, o recargué
+    if(!afk.e||idle<AFK_MS)return; // espera la respuesta
+  }
+  let span=null;
+  if(idle>=AFK_MS){span=afkSpan(act,null);if(span)span[1]=null} // sigue sin usarla: pregunto ya (lo ve al volver)
+  else if(prev&&act-prev>=AFK_MS&&idle<9e4)span=afkSpan(prev,act); // la compu durmió o la pestaña estuvo frenada: me entero recién ahora
+  if(!span||(afk&&afk.s>=span[0]))return;
+  afk={s:span[0],e:span[1]};local.set('afk',afk);afkShow();
+}
+function afkShow(){
+  if(!afk)return;afkShownK=afkKey();
+  const e=afk.e,m=Math.max(10,Math.round(((e||Date.now())-afk.s)/6e4));
+  const lead=e?`Estuviste <b>${m} min</b> sin usar la compu (de ${hhmm(afk.s)} a ${hhmm(e)}).`:`Hace <b>${m} min</b> que no usás la compu (desde las ${hhmm(afk.s)}).`;
+  toast(`${lead} <b>¿Estabas en los 10?</b>`,'imp',{key:'afk',sticky:true,actions:AFK_R.map(([r,l])=>({l,fn:()=>afkAnswer(r)}))});
+  extSocial({k:'so:afk:'+afk.s,lvl:'imp',title:'¿Estabas en los 10?',id:e?`${m} min sin usar la compu`:`Hace ${m} min que no usás la compu`,kw:e?`De ${hhmm(afk.s)} a ${hhmm(e)}.`:`Desde las ${hhmm(afk.s)}.`,meta:'',btns:AFK_R.map(([r,l],i)=>['r:'+r,l,i===0?1:0])});
+}
+function afkClear(){const a=afk||afkGet();afk=null;afkShownK='';local.set('afk',null);closeToast('afk');if(a)extSocialClose('afk:'+a.s)}
+async function afkAnswer(r){
+  const a=afk||afkGet();if(!a)return;
+  afkClear();
+  if(r==='no'||!noRO())return;
+  const span=afkSpan(a.s,a.e||Date.now());if(!span)return toast('Ese rato ya quedó cubierto.','ok');
+  const [s,e]=span;
+  if(r==='d10'||r==='bano'){
+    const t=openTurno();if(!t)return;
+    const k=r==='d10'?10:0,ya=t.breaks.filter(x=>(x.k||0)===k).length,ex=k?e-s-k*6e4:0;
+    if(!await B.saveTurno({...t,breaks:[...t.breaks,{k,s,e,v:1}].sort((x,y)=>x.s-y.s)}))return;
+    toast(k?`☕ Anotado: descanso de 10' de <b>${hhmm(s)}</b> a <b>${hhmm(e)}</b>${ex>=6e4?' · '+sp('warn','+'+mins(ex)+' min'):''}${ya?' · '+sp('warn',(ya+1)+"º de 10' hoy"):''}.`:`Anotado: baño de <b>${hhmm(s)}</b> a <b>${hhmm(e)}</b>.`);
+    turnoBar(true);
+  }else if(r==='reu'){
+    if(!await B.rpc('ded_add',{uids:[me],s:new Date(s).toISOString(),e:new Date(e).toISOString(),kind:'reunion',note:null}))return;
+    await dedReload();
+    toast(`Anotado: reunión de <b>${hhmm(s)}</b> a <b>${hhmm(e)}</b>. No cuenta como tiempo muerto; tu team leader lo ve.`);
+  }
+  pass++;refresh();
+}
+function afkCmd(d){ // desde la tarjeta de la extensión
+  const s=+String(d.k||'').slice(4),r=String(d.r||'');if(d.cmd!=='reply'||!AFK_R.some(x=>x[0]===r))return;
+  afk=afkGet();if(afk&&afk.s===s)afkAnswer(r);
+}
+addEventListener('storage',e=>{ // otra pestaña de Vitalis contestó (o abrió) el aviso
+  if(e.key!=='vitalis.afk')return;afk=afkGet();
+  if(!afk){afkShownK='';closeToast('afk')}else if(ready&&afkShownK!==afkKey())afkShow();
+});
+
+/* ---------- el team leader descuenta tiempo ---------- */
+function dedModal(pre={}){
+  if(!isLeader()||!noRO())return;
+  if(dedOk===false)return toast('Falta actualizar la base para descontar tiempo.','warn');
+  const ppl=sellers(team).filter(m=>!isLeadUid(m.id)&&m.active!==false),pick=pre.uids&&pre.uids.length?new Set(pre.uids):null;
+  const M0=pre.min||30,f5=ms=>Math.floor(ms/3e5)*3e5;
+  const body=`<p class="mp">no cuenta como tiempo muerto y el mínimo del día baja en proporción.</p>
+    <div class="fld"><span>¿qué fue?</span>${segPick('dk',Object.entries(DED_K),pre.k||'reunion')}</div>
+    <div class="fld"><span>¿cuánto?</span><div class="seg wrap ded-min" role="group">${[10,15,30,45,60,90].map(m=>`<button type="button" data-dm="${m}" class="${m===M0?'on':''}">${m<60?m+' min':m%60?Math.floor(m/60)+' h '+m%60:m/60+' h'}</button>`).join('')}<label class="ded-otro"><input id="dmM" inputmode="numeric" maxlength="3" placeholder="otro" aria-label="Otros minutos"> min</label></div></div>
+    <label class="fld ded-t"><span>¿desde qué hora?</span><input type="time" id="dmS" value="${hhmm(pre.s||f5(Date.now()-M0*6e4))}"></label>
+    <div class="fld"><span>¿a quiénes?</span><span class="seg" id="dmTo"><button type="button" data-to="all" class="${pick?'':'on'}">toda la mesa</button><button type="button" data-to="pick" class="${pick?'on':''}">elegir</button></span></div>
+    <div class="ch-pick" id="dmPick"${pick?'':' hidden'}>${ppl.map(m=>`<label class="ch-pk"><input type="checkbox" value="${esc(m.id)}"${pick&&pick.has(m.id)?' checked':''}>${avatar(m.name)}<span>${esc(m.name)}</span></label>`).join('')}</div>
+    <label class="fld"><span>nota <small class="dim">(opcional)</small></span><input id="dmN" maxlength="200" autocomplete="off"></label>
+    <p class="ded-sum" id="dmSum"></p><div class="ebox" id="dmE"></div>`;
+  let timeTouched=!!pre.s;
+  const read=api=>{
+    const mo=api.q('#dmM').value.trim(),mb=api.q('[data-dm].on'),min=mo?parseInt(mo,10):mb?+mb.dataset.dm:0;
+    const hm=api.q('#dmS').value,s=hm?msAt(todayS(),hm):NaN,all=api.q('#dmTo [data-to="all"]').classList.contains('on');
+    const uids=all?ppl.map(m=>m.id):[...api.box.querySelectorAll('#dmPick input:checked')].map(x=>x.value);
+    return {k:pickVal(api,'dk')||'reunion',min,s,e:s+min*6e4,uids,all,note:api.q('#dmN').value.trim()};
+  };
+  const sum=api=>{const f=read(api),el=api.q('#dmSum');
+    if(!(f.min>0)||!isFinite(f.s)){el.textContent='';return}
+    const who=f.all?`a toda la mesa (${f.uids.length})`:f.uids.length===1?`a ${memberName(f.uids[0])}`:`a ${plural(f.uids.length,'persona')}`;
+    el.innerHTML=`se ${f.min===1?'descuenta':'descuentan'} <b>${esc(minsTxt(f.min*6e4))}</b> de ${esc(DED_K[f.k])}, de ${hhmm(f.s)} a ${hhmm(f.e)}, ${esc(who)}. el mínimo del día les baja de ${minCalls()} a <b>${Math.round(minCalls()*Math.max(0,1-f.min*6e4/jorMs()))}</b> llamadas.`};
+  modal({title:'descontar tiempo de la jornada',wide:true,body,actions:[{l:'cancelar'},{l:'descontar',cls:'pri',fn:async api=>{
+      const f=read(api),err=t=>{api.q('#dmE').textContent=t;return false};
+      if(!(f.min>=1&&f.min<=600))return err('¿Cuántos minutos? Entre 1 y 600.');
+      if(!isFinite(f.s))return err('¿Desde qué hora?');
+      if(f.s>Date.now()+12*36e5)return err('Solo de hoy.');
+      if(!f.uids.length)return err('Elegí al menos a una persona.');
+      const x=await B.rpc('ded_add',{uids:f.uids,s:new Date(f.s).toISOString(),e:new Date(f.e).toISOString(),kind:f.k,note:f.note||null});if(!x)return false;
+      await dedReload();
+      toast(x.n?`Descontado: ${esc(minsTxt(f.e-f.s))} de ${esc(DED_K[f.k])} ${f.all?'a toda la mesa':'a '+plural(x.n,'persona')}.`:'Ya estaba descontado.',x.n?'ok':'warn');
+    }}],
+    onOpen:api=>{
+      pickWire(api);sum(api);
+      api.box.addEventListener('input',e=>{if(e.target.id==='dmS')timeTouched=true;if(e.target.id==='dmM'){api.box.querySelectorAll('[data-dm]').forEach(b=>b.classList.remove('on'))}sum(api)});
+      api.box.addEventListener('click',e=>{
+        const m=e.target.closest('[data-dm]');
+        if(m){api.box.querySelectorAll('[data-dm]').forEach(b=>b.classList.toggle('on',b===m));api.q('#dmM').value='';if(!timeTouched)api.q('#dmS').value=hhmm(f5(Date.now()-m.dataset.dm*6e4))}
+        const s=e.target.closest('#dmTo [data-to]');
+        if(s){api.box.querySelectorAll('#dmTo button').forEach(b=>b.classList.toggle('on',b===s));api.q('#dmPick').hidden=s.dataset.to!=='pick'}
+        if(e.target.closest('[data-pick],[data-dm],#dmTo,#dmPick'))setTimeout(()=>sum(api),0);
+      });
+    }});
+}
+// Equipo → descuentos de hoy: lo de toda la mesa, juntando el mismo tramo
+function dedCard(){
+  if(!isLeader()||dedOk===false)return '';
+  const te=todayS(),L=deds.filter(x=>ymd(new Date(x.s))===te),ppl=sellers(team).filter(m=>!isLeadUid(m.id));
+  const G=new Map();for(const x of L){const k=[x.s,x.e,x.k,x.note,x.by===x.uid?x.uid:x.by].join('|');(G.get(k)||G.set(k,[]).get(k)).push(x)}
+  const rows=[...G.values()].sort((a,b)=>a[0].s-b[0].s).map(g=>{
+    const x=g[0],all=ppl.length>1&&ppl.every(m=>g.some(y=>y.uid===m.id));
+    const who=all?`toda la mesa (${g.length})`:g.map(y=>first(y.uid)).join(', ');
+    return hmRow('',DED_IC[x.k]||'info',`${esc(DED_K[x.k]||x.k)} · ${hhmm(x.s)} a ${hhmm(x.e)} <span class="d">(${esc(minsTxt(x.e-x.s))})</span>`,[esc(who),esc(dedBy(x)),x.note?`<span class="keep">${esc(x.note)}</span>`:''].filter(Boolean).join(' · '),
+      `<button type="button" class="btn sm" data-ded="del" data-ids="${g.map(y=>y._id).join(',')}" data-ic="0">quitar</button>`);
+  }).join('');
+  return `<div class="card-h"><h3>descuentos de hoy</h3><span class="p-sub">reuniones, capacitaciones, el sistema caído: no cuentan como tiempo muerto y bajan el mínimo del día</span><span class="grow"></span><button type="button" class="btn sm pri" data-ded="new" data-ic="0">+ descontar tiempo</button></div>
+    ${rows?`<div class="mv">${rows}</div>`:'<div class="p-empty">nada hoy. si hubo una reunión, una capacitación o se cayó el sistema, descontalo acá.</div>'}`;
+}
+// en "ver qué pasó" (el RMO de alguien): lo descontado ese día
+function dedListHTML(uid){
+  const L=dedOf(uid);if(!L.length)return '';
+  return `<h4 class="rt-h">Descontado</h4><ul class="rt-list">${L.map(x=>`<li><b>${esc(minsTxt(x.e-x.s))}</b> de ${esc(DED_K[x.k]||x.k)}, de ${hhmm(x.s)} a ${hhmm(x.e)}${dedBy(x)?` <span class="d">(${esc(dedBy(x))})</span>`:''}${x.note?` · <span class="keep">${esc(x.note)}</span>`:''}${canDel(x)?` <button type="button" class="lnk" data-ded="del" data-ids="${x._id}" data-uid="${esc(uid)}">quitar</button>`:''}</li>`).join('')}</ul>`;
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-ded]');if(!b||!ready)return;
+  if(b.dataset.ded==='new'){dedModal(b.dataset.uid?{uids:[b.dataset.uid]}:{});return}
+  if(b.dataset.ded!=='del'||!noRO())return;
+  const ids=String(b.dataset.ids||'').split(',').map(Number).filter(Boolean),x=deds.find(y=>y._id===ids[0]);if(!x)return;
+  const inM=!!b.closest('.mbox'),uid=b.dataset.uid;
+  if(!await confirmar('quitar descuento',`¿Quitar <b>${esc(DED_K[x.k]||x.k)}</b> de ${hhmm(x.s)} a ${hhmm(x.e)}${ids.length>1?` a ${ids.length} personas`:''}? Ese rato vuelve a contar como tiempo muerto.`,'quitar',true))return;
+  let n=0;for(const id of ids){if(!await B.rpc('ded_del',{i:id}))break;n++}
+  deds=deds.filter(y=>!ids.includes(y._id));pass++;await dedReload();refresh();
+  if(n)toast('Descuento quitado.');
+  if(inM&&uid){modals.slice().forEach(m=>m.close());ritmoModal(uid)}
+});

@@ -40,6 +40,7 @@ function hmActs(){
   return `<button type="button" class="act pri" data-go="agenda" title="Agendar un contacto"><i><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></i>agendar</button>
     ${nx?`<button type="button" class="act" data-hm="copiar" data-id="${esc(nx.id)}" title="Copiar el ID del próximo new en New"><i>ID</i>copiar new</button>`:''}
     ${turnoState().t?`<button type="button" class="act" data-act="bano"><i><svg class="ic" aria-hidden="true"><use href="#i-turnos"/></svg></i>baño</button><button type="button" class="act" data-act="d10"><i>10</i>10 min</button><button type="button" class="act" data-act="d30"><i>30</i>30 min</button>`:`<button type="button" class="act" data-act="entrada"><i><svg class="ic" aria-hidden="true"><use href="#i-turnos"/></svg></i>entrada</button>`}
+    ${isLeader()&&dedOk!==false?`<button type="button" class="act" data-ded="new" title="Descontar tiempo de la jornada: una reunión, una capacitación, el sistema caído"><i><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></i>descontar</button>`:''}
     <button type="button" class="act" data-go="chat"><i><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg></i>chat</button>`;
 }
 V.home={
@@ -123,14 +124,14 @@ async function ayerCard(){
     const y=ayerDate(),TL=tlView(),rows=await rmoLoad(y,y);
     if(isLeader()&&!quieto())await trLoad(y); // los news de ayer (el tráfico)
     const dt=`${DIAL[parseYMD(y).getDay()]} ${dm(y)}`,F=team.filter(f=>f.date===y&&!isArch(f.brand)),li=(k,v,c)=>`<li><span>${k}</span><b class="${c||''}">${v}</b></li>`;
-    const Rof=r=>r?{n:r.n,req:r.req||(teamInfo&&teamInfo.min_calls)||250,talk:r.talk_ms,dead:r.dead_ms,q:r.q||3,ok:r.n>=(r.req||250)||r.talk_ms>=TALK_MIN,talkOk:r.talk_ms>=TALK_MIN,young:false}:null;
+    const Rof=r=>r?{n:r.n,req:r.req||(teamInfo&&teamInfo.min_calls)||250,talk:r.talk_ms,dead:r.dead_ms,q:r.q||3,ok:r.n>=(r.req||250)||r.talk_ms>=talkReqOf(r.ded_ms),talkOk:r.talk_ms>=talkReqOf(r.ded_ms),talkReq:talkReqOf(r.ded_ms),young:false}:null;
     let body;
     if(!TL){
       const r=rows.find(x=>x.user_id===me),R=Rof(r),mine=F.filter(f=>f.uid===me),hechas=agOf(me).filter(p=>p.done&&p.doneAt&&ymd(new Date(p.doneAt))===y).length;
       body=!R&&!mine.length?`<p class="p-sub" style="margin:4px 2px 0">${esc(dt)}: sin datos de tu jornada (no hubo entrada ni llamadas).</p>`
       :`<ul class="dia-l">
         ${li('llamadas',R?`${R.n} de ${R.req}`:'—',R?(R.n>=R.req?'ok':R.ok?'':'hot'):'')}
-        ${li('hablado',R?`${esc(minsTxt(R.talk))} de 2 h 30`:'—',R?(R.talkOk?'ok':R.ok?'':'hot'):'')}
+        ${li('hablado',R?`${esc(minsTxt(R.talk))} de ${esc(minsTxt(R.talkReq))}`:'—',R?(R.talkOk?'ok':R.ok?'':'hot'):'')}
         ${li('tiempo muerto',R?`${esc(minsTxt(R.dead))} ${qBadge(R)}`:'—',R?(R.q===3?'hot':R.q===2?'warn':'ok'):'')}
         ${li('FTDs',`${mine.length}${F.length?` <span class="d">· la mesa ${F.length}</span>`:''}`,mine.length?'ok':'')}
         ${li('agendas hechas',String(hechas))}

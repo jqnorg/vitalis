@@ -63,7 +63,7 @@ V.inicio={
 function timeline(t,now){
   const end=t.out||now,tgt=t.in+jorMs(),span=Math.max(end,tgt)-t.in||1,P=ms=>Math.max(0,Math.min(100,(ms-t.in)/span*100));
   let s=`<div class="seg wk" style="left:0;width:${P(end)}%"></div>`;
-  for(const b of t.breaks){const e=b.e||end,ex=!isBano(b)&&e-b.s>b.k*6e4+6e4;s+=`<div class="seg br${ex?' x':''}" style="left:${P(b.s)}%;width:${Math.max(.8,P(e)-P(b.s))}%" title="${brTxt(b)} ${hhmm(b.s)}–${b.e?hhmm(b.e):'…'}"></div>`}
+  for(const b of t.breaks){const e=b.e||end,ex=!isBano(b)&&e-b.s>b.k*6e4+6e4;s+=`<div class="seg br${ex?' x':''}" style="left:${P(b.s)}%;width:${Math.max(.8,P(e)-P(b.s))}%" title="${brTxt(b)} ${hhmm(b.s)}–${b.e?hhmm(b.e):'…'}${b.v?' (lo contestó al volver)':''}"></div>`}
   s+=`<div class="seg" style="left:calc(${P(tgt)}% - 2px);width:0;border-left:2px dashed var(--fg);opacity:.7" title="fin de jornada ${hhmm(tgt)}"></div>`;
   if(!t.out)s+=`<div class="now" style="left:calc(${P(now)}% - 1px)"></div>`;
   return `<div class="tl" role="img" aria-label="Jornada desde ${hhmm(t.in)}">${s}</div><div class="tll"><span>${hhmm(t.in)}</span><span>${t.out?'salida '+hhmm(t.out):'fin '+hhmm(tgt)}</span></div>`;
@@ -585,6 +585,7 @@ V.equipo={
     const T=targets[eqYm]||0;
     $('#eqTarget').innerHTML=eqTargetCard(eqYm);
     {const pr=eqYm===now?pronCard():'';$('#eqPron').hidden=!pr;$('#eqPron').innerHTML=pr;const cv=eqYm===now?curvaCard():'';$('#eqCurva').hidden=!cv;$('#eqCurva').innerHTML=cv} // pronóstico y curva del agente nuevo: solo team leader y admin
+    {const dc=eqYm===now?dedCard():'';$('#eqDed').hidden=!dc;$('#eqDed').innerHTML=dc} // los descuentos de la jornada de hoy (reunión, capacitación…)
     {const pm=eqYm===now?callsMesaCard():'';$('#eqPool').hidden=!pm;$('#eqPool').innerHTML=pm} // las llamadas de hoy de cada uno
     rmoLoad(eqYm+'-01',eqYm===now?todayS():(([y,m])=>eqYm+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0'))(eqYm.split('-').map(Number))).then(rows=>{if(cur!=='equipo')return;const h=rmoHistCard(rows,act.filter(m=>!isLeadUid(m.id)),'RMO por día');const el=$('#eqRmo');el.hidden=!h;el.innerHTML=h}); // la historia del ritmo
     stDraw();stLoad().then(()=>{if(cur==='equipo')stDraw()}); // la estación: hace cuánto se leyó cada vista del CRM
