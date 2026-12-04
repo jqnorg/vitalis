@@ -1658,6 +1658,37 @@ ok(!!r.error, 'nadie llama directo a sales_mesa_guard (es de un trigger)');
   await db.query('delete from public.jornada_ded');
 }
 
+// ---------- borrar grupos (el admin, para todos) y privados (cada uno para sí) (el dueño, 4/12/2026) ----------
+{
+  const Y = (await db.query("select id from public.profiles where role = 'agent' and active and not bot and id <> $1 and team_id = (select team_id from public.profiles where id = $1) order by name limit 1", [B])).rows[0].id;
+  const g = await rid(B, 'select public.chat_create($1, $2::uuid[])::text j', ['Para borrar', [Y, A]]);
+  ok(typeof g === 'string', 'B arma un grupo con Y y el admin');
+  await say(B, g, 'mensaje del grupo que se va a borrar');
+  r = await as(B, 'select public.chat_delete($1) j', [g]);
+  ok(!!r.error && /FORBIDDEN/.test(r.error), 'un agente no borra un grupo (ni el que armó)');
+  r = await as(M, 'select public.chat_delete($1) j', [g]);
+  ok(!!r.error && /FORBIDDEN/.test(r.error), 'el team leader tampoco: los borra el admin');
+  const tc = (await db.query("select id from public.chats where kind = 'team' and team_id = (select team_id from public.profiles where id = $1)", [A])).rows[0].id;
+  r = await as(A, 'select public.chat_delete($1) j', [tc]);
+  ok(!!r.error, '"Toda la mesa" no se borra');
+  const d = await rid(B, 'select public.chat_dm($1)::text j', [Y]);
+  r = await as(A, 'select public.chat_delete($1) j', [d]);
+  ok(!!r.error, 'un privado no se borra para todos');
+  r = await as(A, 'select public.chat_delete($1) j', [g]);
+  ok(!r.error && (await db.query('select count(*)::int c from public.chats where id = $1', [g])).rows[0].c === 0
+    && (await db.query('select count(*)::int c from public.messages where chat_id = $1', [g])).rows[0].c === 0, 'el admin borra el grupo para todos, con sus mensajes');
+  await say(B, d, 'hola Y');
+  r = await as(B, 'select public.chat_clear($1) j', [d]);
+  ok(!r.error, 'B borra el privado con Y');
+  r = await as(B, 'select user_id, cleared_at from public.chat_members where chat_id = $1', [d]);
+  ok(!r.error && r.rows.find(x => x.user_id === B).cleared_at && !r.rows.find(x => x.user_id === Y).cleared_at && (await db.query('select count(*)::int c from public.messages where chat_id = $1', [d])).rows[0].c >= 1,
+    'solo para B: a Y le queda igual y los mensajes siguen');
+  r = await as(B, 'select public.chat_clear($1) j', [tc]);
+  ok(!!r.error, '"Toda la mesa" no se borra para uno');
+  r = await as(M, 'select public.chat_clear($1) j', [d]);
+  ok(!!r.error, 'quien no está en el privado no lo borra');
+}
+
 // ---------- baja ----------
 r = await as(A, 'update public.profiles set active = false where id = $1 returning active', [B]);
 ok(!r.error && r.rows[0].active === false, 'A da de baja a B');

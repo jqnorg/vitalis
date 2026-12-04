@@ -7,7 +7,8 @@
    "en una reunión". El RMO (`ritmo`) los saca del tiempo muerto como a los descansos.
    10 min sin usar la compu (la extensión lo dice en cada tick: `idle`), en turno, sin descanso abierto ni llamada ni conversación que lo cubra →
    "¿estabas en los 10?" (aviso fijo en Vitalis y tarjeta de la extensión, `afk*`): sí, en los 10 → un descanso de 10' hacia atrás ·
-   en el baño → baño hacia atrás · en una reunión → un descuento propio (el team leader lo ve y lo puede quitar) · no → queda como está. */
+   en el baño → baño hacia atrás · en una reunión → un descuento propio (el team leader lo ve y lo puede quitar) · no → queda como está.
+   Con más de 15 min, "¿estabas en la media?": sí, en la media → un descanso de 30' hacia atrás · en una reunión · en el baño · no. */
 const DED_K={reunion:'reunión',capacitacion:'capacitación',sistema:'sistema caído',permiso:'permiso',otro:'otro'};
 const DED_IC={reunion:'chat',capacitacion:'kb',sistema:'bolt',permiso:'clock',otro:'info'};
 let deds=[],dedOk=null; // dedOk: la base tiene la tabla (null = todavía no sé)
@@ -33,11 +34,14 @@ const dedBy=x=>x.by&&x.by===x.uid?(x.uid===me?'lo contestaste al volver':`lo con
 const canDel=x=>isLeader()||(x.uid===me&&x.by===me);
 
 /* ---------- ¿estabas en los 10? ---------- */
-const AFK_MS=10*6e4,AFK_ALL=[['d10','sí, en los 10'],['bano','en el baño'],['reu','en una reunión'],['no','no']];
-const afkR=()=>AFK_ALL.filter(x=>x[0]!=='reu'||dedOk!==false); // sin la tabla de descuentos en la base, "en una reunión" no se ofrece
+// hasta 15 min, "¿estabas en los 10?"; más, "¿estabas en la media?" (el dueño, 4/12/2026: "si son más de 10 minutos estaría en la media o en reunión";
+// los 5 de margen son el rato antes de irse, que la compu ya cuenta, y lo que se pasa de los 10, que se ve como exceso)
+const AFK_MS=10*6e4,AFK_LONG=15*6e4,AFK_ALL={d10:'sí, en los 10',d30:'sí, en la media',bano:'en el baño',reu:'en una reunión',no:'no'};
+const afkLong=a=>((a.e||Date.now())-a.s)>AFK_LONG;
+const afkR=a=>(afkLong(a)?['d30','reu','bano','no']:['d10','bano','reu','no']).filter(r=>r!=='reu'||dedOk!==false).map(r=>[r,AFK_ALL[r]]); // sin la tabla de descuentos en la base, "en una reunión" no se ofrece
 let afk=null,afkShownK='',afkPrev=0; // afk: {s, e} el rato sin usar la compu que espera respuesta (compartido entre pestañas por localStorage)
 const afkGet=()=>{const a=local.get('afk',null);return a&&a.s&&ymd(new Date(a.s))===todayS()?a:null};
-const afkKey=()=>afk?afk.s+'|'+(afk.e||''):'';
+const afkKey=()=>afk?afk.s+'|'+(afk.e||'')+'|'+(afkLong(afk)?'m':'d'):''; // cambia al volver y al pasar de 15 min (de los 10 a la media)
 const afkWho=()=>!!profile&&!tlView()&&!isDirector()&&!readOnly;
 // lo que queda sin cubrir de un rato (sin descansos, descuentos, llamadas ni conversación): el pedazo más largo, si llega a 10 min
 function afkSpan(s,e){
@@ -57,11 +61,11 @@ function afkTick(idle){
   afk=afkGet();
   if(afk){
     if(!afk.e&&idle<9e4){afk.e=Math.max(afk.s,act);local.set('afk',afk);afkShow();return} // volvió: ahora sé hasta cuándo
-    if(afkShownK!==afkKey())afkShow(); // otra pestaña lo abrió, o recargué
+    if(afkShownK!==afkKey())afkShow(); // otra pestaña lo abrió, recargué, o ya pasó de 15 min sin volver ("¿estabas en la media?")
     if(!afk.e||idle<AFK_MS)return; // espera la respuesta
   }
   let span=null;
-  if(idle>=AFK_MS){span=afkSpan(act,null);if(span)span[1]=null} // sigue sin usarla: pregunto ya (lo ve al volver)
+  if(idle>=AFK_MS){span=afkSpan(act,null);if(span&&span[1]>=now-6e4)span[1]=null} // sigue sin usarla: pregunto ya (lo ve al volver); si el rato sin cubrir terminó antes, va con su fin
   else if(prev&&act-prev>=AFK_MS&&idle<9e4)span=afkSpan(prev,act); // la compu durmió o la pestaña estuvo frenada: me entero recién ahora
   if(!span||(afk&&afk.s>=span[0]))return;
   afk={s:span[0],e:span[1]};local.set('afk',afk);afkShow();
@@ -70,8 +74,9 @@ function afkShow(){
   if(!afk)return;afkShownK=afkKey();
   const e=afk.e,m=Math.max(10,Math.round(((e||Date.now())-afk.s)/6e4));
   const lead=e?`Estuviste <b>${m} min</b> sin usar la compu (de ${hhmm(afk.s)} a ${hhmm(e)}).`:`Hace <b>${m} min</b> que no usás la compu (desde las ${hhmm(afk.s)}).`;
-  toast(`${lead} <b>¿Estabas en los 10?</b>`,'imp',{key:'afk',sticky:true,actions:afkR().map(([r,l])=>({l,fn:()=>afkAnswer(r)}))});
-  extSocial({k:'so:afk:'+afk.s,lvl:'imp',title:'¿Estabas en los 10?',id:e?`${m} min sin usar la compu`:`Hace ${m} min que no usás la compu`,kw:e?`De ${hhmm(afk.s)} a ${hhmm(e)}.`:`Desde las ${hhmm(afk.s)}.`,meta:'',btns:afkR().map(([r,l],i)=>['r:'+r,l,i===0?1:0])});
+  const q=`¿Estabas en ${afkLong(afk)?'la media':'los 10'}?`,R=afkR(afk);
+  toast(`${lead} <b>${q}</b>`,'imp',{key:'afk',sticky:true,actions:R.map(([r,l])=>({l,fn:()=>afkAnswer(r)}))});
+  extSocial({k:'so:afk:'+afk.s,lvl:'imp',title:q,id:e?`${m} min sin usar la compu`:`Hace ${m} min que no usás la compu`,kw:e?`De ${hhmm(afk.s)} a ${hhmm(e)}.`:`Desde las ${hhmm(afk.s)}.`,meta:'',btns:R.map(([r,l],i)=>['r:'+r,l,i===0?1:0])});
 }
 function afkClear(){const a=afk||afkGet();afk=null;afkShownK='';local.set('afk',null);closeToast('afk');if(a)extSocialClose('afk:'+a.s)}
 async function afkAnswer(r){
@@ -80,11 +85,11 @@ async function afkAnswer(r){
   if(r==='no'||!noRO())return;
   const span=afkSpan(a.s,a.e||Date.now());if(!span)return toast('Ese rato ya quedó cubierto.','ok');
   const [s,e]=span;
-  if(r==='d10'||r==='bano'){
+  if(r==='d10'||r==='d30'||r==='bano'){
     const t=openTurno();if(!t)return;
-    const k=r==='d10'?10:0,ya=t.breaks.filter(x=>(x.k||0)===k).length,ex=k?e-s-k*6e4:0;
+    const k=r==='d10'?10:r==='d30'?30:0,ya=t.breaks.filter(x=>(x.k||0)===k).length,ex=k?e-s-k*6e4:0;
     if(!await B.saveTurno({...t,breaks:[...t.breaks,{k,s,e,v:1}].sort((x,y)=>x.s-y.s)}))return;
-    toast(k?`☕ Anotado: descanso de 10' de <b>${hhmm(s)}</b> a <b>${hhmm(e)}</b>${ex>=6e4?' · '+sp('warn','+'+mins(ex)+' min'):''}${ya?' · '+sp('warn',(ya+1)+"º de 10' hoy"):''}.`:`Anotado: baño de <b>${hhmm(s)}</b> a <b>${hhmm(e)}</b>.`);
+    toast(k?`☕ Anotado: descanso de ${k}' de <b>${hhmm(s)}</b> a <b>${hhmm(e)}</b>${ex>=6e4?' · '+sp('warn','+'+mins(ex)+' min'):''}${ya?' · '+sp('warn',(ya+1)+`º de ${k}' hoy`):''}.`:`Anotado: baño de <b>${hhmm(s)}</b> a <b>${hhmm(e)}</b>.`);
     turnoBar(true);
   }else if(r==='reu'){
     if(!await B.rpc('ded_add',{uids:[me],s:new Date(s).toISOString(),e:new Date(e).toISOString(),kind:'reunion',note:null}))return;
@@ -94,7 +99,7 @@ async function afkAnswer(r){
   pass++;refresh();
 }
 function afkCmd(d){ // desde la tarjeta de la extensión
-  const s=+String(d.k||'').slice(4),r=String(d.r||'');if(d.cmd!=='reply'||!AFK_ALL.some(x=>x[0]===r))return;
+  const s=+String(d.k||'').slice(4),r=String(d.r||'');if(d.cmd!=='reply'||!AFK_ALL[r])return;
   afk=afkGet();if(afk&&afk.s===s)afkAnswer(r);
 }
 addEventListener('storage',e=>{ // otra pestaña de Vitalis contestó (o abrió) el aviso

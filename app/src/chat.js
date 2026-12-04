@@ -37,6 +37,11 @@ function dmOther(c){return chatPeople(c).find(u=>u!==me&&!isOldMe(u))||me}
 const isOldMe=uid=>uid!==me&&oldTeams.some(t=>t.as_user===uid); // mi cuenta de la mesa anterior: sus mensajes son míos
 function chatName(c){return !c?'':c.kind==='team'?(c._old?'Toda la mesa · '+oldTeam(c).name:'Toda la mesa'):c.kind==='dm'?memberName(dmOther(c)):(c.name||'Grupo')}
 function myJoin(c){const r=chatMem.find(x=>x.chat_id===c.id&&x.user_id===me);return r?+new Date(r.added_at):0}
+// un privado que borré (solo para mí, chat_clear): lo de antes de cleared_at no se ve y, sin nada nuevo, no sale en la lista (el dueño, 4/12/2026)
+function clearT(cid){const r=chatMem.find(x=>x.chat_id===cid&&x.user_id===me);return r&&r.cleared_at?+new Date(r.cleared_at):0}
+function clearPurge(){for(const k in msgs){const t=clearT(k);if(t)msgs[k]=msgs[k].filter(m=>m.t>t)}}
+const chatDelOk=()=>chatMem.some(r=>'cleared_at' in r); // la base ya tiene borrar chats (chats_borrar_20261204.sql): si no, no se ofrece
+const chatShown=c=>!(c.kind==='dm'&&clearT(c.id)&&!lastMsg(c.id)&&c.id!==chatCur);
 function readT(cid){const r=reads[cid];if(r&&r.read_at)return +new Date(r.read_at);const c=chatOf(cid);return c&&c.kind!=='team'?myJoin(c):chatInitT}
 function muted(cid){return !!(reads[cid]&&reads[cid].muted)}
 function lastMsg(cid){const l=msgs[cid];return l&&l.length?l[l.length-1]:null}
@@ -116,7 +121,7 @@ const chatViewing=cid=>ready&&cur==='chat'&&chatCur===cid&&!document.hidden&&doc
 function chatsLoaded(ch,cm,rd,ms){
   chats=chatsMine(ch);chatMem=cm;
   reads=Object.fromEntries(rd.map(r=>[r.chat_id,r]));
-  msgs={};for(const r of ms){const m=M2X(r);(msgs[m.chat]||(msgs[m.chat]=[])).push(m)}
+  msgs={};for(const r of ms){const m=M2X(r);if(m.t<=clearT(m.chat))continue;(msgs[m.chat]||(msgs[m.chat]=[])).push(m)}
   for(const k in msgs)msgs[k].sort((a,b)=>a.t-b.t);
   chatInitT=0;if(ready)setTimeout(avisoCheck,300);
   if(!rd.length&&chats.length){ // la primera vez, lo anterior cuenta como leído
@@ -129,6 +134,7 @@ function chatsLoaded(ch,cm,rd,ms){
 // llega un mensaje (en vivo o al ponerme al día)
 function msgIn(m){
   if(!chatOf(m.chat)){catchUp(true);return false} // de un chat que todavía no tengo (me sumaron)
+  if(m.t<=clearT(m.chat))return false; // de un privado que borré: lo de antes no vuelve
   const l=msgs[m.chat]||(msgs[m.chat]=[]);
   if(l.some(x=>x._id===m._id))return false;
   l.push(m);if(l.length>1&&l[l.length-2].t>m.t)l.sort((a,b)=>a.t-b.t);
@@ -258,7 +264,7 @@ async function chatPoll(full=true){
     ]);
     const keep=new Set(ch.map(c=>c.id));
     for(const c of chats.filter(c=>!keep.has(c.id)))chatGone(c.id);
-    chats=chatsMine(ch);chatMem=cm;
+    chats=chatsMine(ch);chatMem=cm;clearPurge();
     for(const r of rows)msgIn(M2X(r));
     try{const ed=await Q(sb.from('messages').select('*').gte('edited_at',new Date(Date.now()-15*6e4).toISOString()).limit(100));for(const r of ed||[])msgEdit(M2X(r))}catch(e){} // lo editado hace poco
     if(chatCur&&cur==='chat'&&!document.hidden){readsLoad(chatCur);pollsLoad(chatCur)} // quién leyó y encuestas: solo con el chat a la vista
@@ -309,6 +315,14 @@ Object.assign(B,{
       if(!uid||uid===me)chatGone(cid);else{chatMem=chatMem.filter(x=>!(x.chat_id===cid&&x.user_id===uid));refresh()}return true}
     catch(e){toast(esc(errMsg(e)),'err');return false}
   },
+  async chatClear(cid){ // borrar un privado solo para mí
+    try{const r=await Q(sb.rpc('chat_clear',{cid}));const row=chatMem.find(x=>x.chat_id===cid&&x.user_id===me);if(row)row.cleared_at=r&&r.at||new Date().toISOString();
+      msgs[cid]=[];chatMore[cid]=false;if(chatCur===cid){chatCur=null;local.set('chatCur',null)}closeToast('ch'+cid);extSocialClose('c:'+cid);chatSig='';refresh();return true}
+    catch(e){toast(esc(errMsg(e)),'err');return false}
+  },
+  async chatDelete(cid){ // borrar un grupo para todos (el admin)
+    try{await Q(sb.rpc('chat_delete',{cid}));chatGone(cid);local.set('chatCur',null);return true}catch(e){toast(esc(errMsg(e)),'err');return false}
+  },
   async chatRename(cid,nm){try{await Q(sb.rpc('chat_rename',{cid,nm}));const c=chatOf(cid);if(c)c.name=nm.trim().replace(/\s+/g,' ');refresh();return true}catch(e){toast(esc(errMsg(e)),'err');return false}},
   async chatDm(uid){try{const id=await Q(sb.rpc('chat_dm',{uid}));if(!chatOf(id))await chatPoll();return id}catch(e){toast(esc(errMsg(e)),'err');return null}},
   async chatMute(cid,v){
@@ -317,7 +331,7 @@ Object.assign(B,{
   },
   async olderMsgs(cid){
     const l=msgs[cid]||(msgs[cid]=[]),o=l[0];
-    try{let q=sb.from('messages').select('*').eq('chat_id',cid);if(o)q=q.lt('created_at',o.at);
+    try{let q=sb.from('messages').select('*').eq('chat_id',cid);if(o)q=q.lt('created_at',o.at);const ct=clearT(cid);if(ct)q=q.gt('created_at',new Date(ct).toISOString());
       const rows=await Q(q.order('created_at',{ascending:false}).limit(100));
       for(const r of rows){const m=M2X(r);if(!l.some(x=>x._id===m._id))l.push(m)}
       l.sort((a,b)=>a.t-b.t);chatMore[cid]=rows.length===100;
@@ -424,6 +438,8 @@ V.chat={
       if(!c)return;
       if(a==='mute'){const v=!muted(c.id);if(await B.chatMute(c.id,v))toast(v?`Silenciaste <b>${esc(chatName(c))}</b>: no te llegan avisos (salvo que te nombren con @).`:`Avisos de <b>${esc(chatName(c))}</b> activados.`,v?'warn':'ok')}
       else if(a==='people')chatPeopleModal(c);
+      else if(a==='clear'){if(await confirmar('Borrar chat',`¿Borrás el chat con <b>${esc(chatName(c))}</b>? Se borra <b>solo para vos</b>: deja de aparecer en tu lista y no vas a ver los mensajes de antes. Si te escribe, vuelve a aparecer.`,'borrar',true)&&await B.chatClear(c.id))toast(`Borraste el chat con <b>${esc(chatName(c))}</b>.`)}
+      else if(a==='del'){if(await confirmar('Borrar grupo',`¿Borrás <b>${esc(chatName(c))}</b> para todos? Se van sus mensajes, fotos y encuestas, y nadie lo va a ver más.`,'borrar para todos',true)&&await B.chatDelete(c.id))toast(`Borraste el grupo <b>${esc(chatName(c))}</b>.`)}
     });
     $('#chMsgs').addEventListener('scroll',()=>{const el=$('#chMsgs');if(chatCur&&el.scrollHeight-el.scrollTop-el.clientHeight<40&&chatViewing(chatCur))markRead(chatCur)},{passive:true});
   },
@@ -553,7 +569,7 @@ V.chat={
     if(!chatCur&&wide&&teamChat())chatCur=teamChat().id;
     $('#vChat').classList.toggle('open',!!chatCur);
     // lista
-    const list=[...chats].sort((a,b)=>(a._old?1:0)-(b._old?1:0)||(a.kind==='team'?-1:0)-(b.kind==='team'?-1:0)||((lastMsg(b.id)||{t:+new Date(b.created_at)}).t-(lastMsg(a.id)||{t:+new Date(a.created_at)}).t));
+    const list=chats.filter(chatShown).sort((a,b)=>(a._old?1:0)-(b._old?1:0)||(a.kind==='team'?-1:0)-(b.kind==='team'?-1:0)||((lastMsg(b.id)||{t:+new Date(b.created_at)}).t-(lastMsg(a.id)||{t:+new Date(a.created_at)}).t));
     $('#chList').innerHTML=list.map(c=>{const l=lastMsg(c.id),n=unread(c.id),mu=muted(c.id);
       return `<button type="button" class="ch-it${c.id===chatCur?' on':''}${n&&!mu?' un':''}" data-chat="${esc(c.id)}">${chatIcon(c)}<span class="ch-li"><span class="ch-nm">${esc(chatName(c))}${mu?' <span class="q" title="Silenciado"><svg class="ic" aria-hidden="true"><use href="#i-mudo"/></svg></span>':''}</span><span class="ch-pv">${l?`${l.uid===me||isOldMe(l.uid)?'Vos':esc(first(l.uid))}: ${esc(clip(msgTxt(l.body),60))}`:c.kind==='team'?'Toda la mesa junta':'Sin mensajes todavía'}</span></span><span class="ch-mt">${l?`<span class="ch-tm">${l.t>+parseYMD(todayS())?hhmm(l.t):esc(dm(ymd(new Date(l.t))))}</span>`:''}${n?`<span class="nb${mu?'':' hot'}">${n>99?'99+':n}</span>`:''}</span></button>`}).join('')||'<div class="p-empty">Cargando…</div>';
     const c=chatOf(chatCur),i=$('#chIn');
@@ -567,7 +583,9 @@ V.chat={
       (c._old?'':c.kind==='dm'&&!isBot(dmOther(c))?`<button type="button" class="btn sm" data-prof="${esc(dmOther(c))}">Ver perfil</button>`:'')+ // el privado con Vitalis (el cierre del día) no tiene perfil
       (c.kind==='group'?`<button type="button" class="btn sm" data-ch="people">Gente</button>`:'')+
       (c._old?'':`<button type="button" class="btn sm" data-ch="mute" title="${muted(c.id)?'Volver a recibir avisos de este chat':'No recibir avisos de este chat'}">${muted(c.id)?'<svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg> Activar avisos':'<svg class="ic" aria-hidden="true"><use href="#i-mudo"/></svg> Silenciar'}</button>`)+
-      `<button type="button" class="btn sm" data-ch="lock" title="Bloquear el chat: pide tu PIN para verlo"><svg class="ic" aria-hidden="true"><use href="#i-candado"/></svg> Bloquear</button>`;
+      `<button type="button" class="btn sm" data-ch="lock" title="Bloquear el chat: pide tu PIN para verlo"><svg class="ic" aria-hidden="true"><use href="#i-candado"/></svg> Bloquear</button>`+
+      (c._old||!chatDelOk()?'':c.kind==='dm'?`<button type="button" class="btn sm" data-ch="clear" data-ic="0" title="Borrar este chat solo para vos"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Borrar</button>`:
+        c.kind==='group'&&isAdmin()?`<button type="button" class="btn sm" data-ch="del" data-ic="0" title="Borrar el grupo para todos"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Borrar grupo</button>`:'');
     if($('#chHead').dataset.h!==hd){$('#chHead').innerHTML=hd;$('#chHead').dataset.h=hd}
     $('#chForm').hidden=!!c._old;const ro=$('#chRO');if(ro){ro.hidden=!c._old;if(c._old){const u=oldTeam(c).until;ro.textContent=`Es tu chat de ${oldTeam(c).name}${u?' hasta el '+dm(ymd(new Date(u))):''}: lo podés leer, no escribir.`}}
     if(i.dataset.c!==c.id){i.dataset.c=c.id;i.value=chatDrafts[c.id]||'';growIn(i);i.placeholder=c.kind==='dm'?`Escribile a ${first(dmOther(c))}`:`Escribí en ${chatName(c)}`}

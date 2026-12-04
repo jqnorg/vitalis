@@ -43,6 +43,10 @@ const procCs=p=>{for(let x=p,i=0;x&&i<4;x=x.parent_id?procOf(x.parent_id):null,i
 const mCsE=m=>{const c=mCs(m);return c.length?c:procCs(m&&procOf(m.processor_id))};
 const inPais=(m,pais)=>{const c=mCsE(m);return !pais||!c.length||c.includes(pais)}; // sin país en el método ni en la caja: en todos
 // con un país elegido, una caja sale si tiene algún método ahí o si el procesador dice que está ahí; una caja sin métodos ni países, también
+// un sub-procesador con un país elegido (el dueño, 4/12/2026: en México, adentro de SafetyPay salían los de Colombia): sale si tiene algún método ahí
+// o si él mismo dice que está ahí; los países que hereda de su caja no alcanzan, salvo que esté vacío (así se ve para cargarle métodos)
+const subIn=(r,pais)=>{if(!pais)return true;const ms=methodsOf(r.id),own=r.countries&&r.countries.length?r.countries:null;
+  return ms.some(m=>inPais(m,pais))||(own?own.includes(pais):!ms.length&&(!procCs(r).length||procCs(r).includes(pais)))};
 const procIn=(p,pais)=>!pais||famOf(p).some(r=>methodsOf(r.id).some(m=>inPais(m,pais))||procCs(r).includes(pais))||famOf(p).every(r=>!methodsOf(r.id).length&&!procCs(r).length);
 const bkName=(pid,mid)=>{const p=procOf(pid),m=mid?methOf(mid):null;return procName(p)+(m?' · '+m.name:'')};
 const incName=i=>{const ids=i.method_ids&&i.method_ids.length>1?i.method_ids:null;return ids?procName(procOf(i.processor_id))+' · '+ids.map(id=>(methOf(id)||{}).name||'?').join(', '):bkName(i.processor_id,i.method_id)};
@@ -329,7 +333,7 @@ function procBadge(p,ms){const pf=failCs(p)||(procParent(p)?failCs(procParent(p)
   return {here,html:here?'<span class="badge bad">falla</span>':pf&&pf.length&&!bkPais?`<span class="badge bad">falla en ${esc(isoTxt(pf))}</span>`:nf?`<span class="badge bad">${nf===1?'falla un método':nf+' métodos fallan'}</span>`:''}}
 function procBox(p,ed,sub){ // la caja de un procesador (o la cajita de un sub-procesador)
   const q=norm(bkQ).trim(),hit=t=>!q||norm(t).includes(q);
-  const ms=methodsOf(p.id).filter(m=>inPais(m,bkPais)&&(hit(m.name)||hit(procName(p)))),b=procBadge(p,ms),subs=sub?[]:subsOf(p);
+  const ms=methodsOf(p.id).filter(m=>inPais(m,bkPais)&&(hit(m.name)||hit(procName(p)))),b=procBadge(p,ms),subs=sub?[]:subsOf(p).filter(r=>subIn(r,bkPais));
   const head=`<div class="bk-bh">${ed?'<span class="bk-grip" aria-hidden="true">⋮⋮</span>':''}${bkIcon(p.id,{sub,ed,sz:sub?'sm':'md'})}<div class="bk-pt"><${sub?'h5':'h4'}>${esc(p.name)}</${sub?'h5':'h4'}>${pflags(p.countries)}</div>${b.html}<span class="grow"></span>
     ${ed?`<span class="bk-pact"><button type="button" class="btn sm${failCs(p)!=null?' bad':''}" data-bka="${failCs(p)!=null?'vuelve':'falla'}" data-id="${esc(p.id)}">${failCs(p)!=null?'volvió':'falla'}</button><button type="button" class="btn sm" data-bka="edit" data-id="${esc(p.id)}">editar</button></span>`:''}</div>`;
   const list=`<div class="bk-ml" data-list="meth" data-pid="${esc(p.id)}">${ms.map(m=>mRow(m,ed)).join('')||(subs.length&&!ed?'':`<div class="bk-mv dim">${bkPais?'Nada en '+esc(bkPais):'Sin métodos'}${ed?' · tocá + método':''}</div>`)}</div>`;

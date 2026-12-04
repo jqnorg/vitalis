@@ -493,7 +493,8 @@ function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde o
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'chat_members'},p=>{
       if(p.eventType==='DELETE'){const o=p.old||{};chatMem=chatMem.filter(x=>!(x.chat_id===o.chat_id&&x.user_id===o.user_id));if(o.user_id===me)chatGone(o.chat_id);else refresh();return}
-      const r=p.new;if(!chatMem.some(x=>x.chat_id===r.chat_id&&x.user_id===r.user_id))chatMem.push(r);
+      const r=p.new,ex=chatMem.find(x=>x.chat_id===r.chat_id&&x.user_id===r.user_id);if(ex)Object.assign(ex,r);else chatMem.push(r);
+      if(p.eventType==='UPDATE'){if(r.user_id===me&&r.cleared_at){clearPurge();if(chatCur===r.chat_id&&!lastMsg(r.chat_id))chatCur=null;chatSig=''}refresh();return} // borré el privado en otra pestaña
       if(r.user_id===me||!chats.some(c=>c.id===r.chat_id))catchUp(true);else refresh(); // me sumaron a un grupo: lo traigo
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'tasks'},p=>{
