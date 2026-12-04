@@ -2211,3 +2211,75 @@ body.dark .lg-op.on,body.dark .bk-tile.on{background:var(--vio);border-color:var
 #side #nav .sd-me .sd-c{display:block;width:100%;gap:0;padding:12px;min-height:0;margin:0;border-radius:10px;font-weight:400;font-size:14px;line-height:1.3;text-align:left;white-space:normal;color:var(--fg);background-color:var(--panel)}
 #side #nav .sd-me .sd-c.lv{background-color:var(--hero);color:var(--hero-ink)}
 #side #nav .sd-me .sd-c.lv{background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:18px 18px}
+
+/* =========== HACK THE BOX EN TODA LA PÁGINA (4/12/2026, el dueño: "adaptar el estilo a la página entera y a la extensión") ===========
+   Lo que quedaba de Revolut en noche pasa a HTB: esquinas chicas (6 px lo chico y los botones, 8 px las casillas, 10 px las tarjetas),
+   lo elegido en morado (no en el color del texto, que en noche es blanco), casillas llenas #242f40 en vez de borde, avisos azul noche
+   con un punto de color, y el selector de partes con fondo cuando queda pegado arriba. La letra no cambia.
+   Claro no cambia. */
+body.dark{--r:10px;--r-sm:8px;--sx:#2e3a4f}
+/* esquinas: lo chico (pastillas, chips, botones, selectores) */
+body.dark :is(.pill,.tb,.btn,.chip,.seg,.seg button,.badge,.hero .hb,.tk-p,.tk-pb,.ms-p,.rx,.rx-pick,.ut-c,.bk-m,.bk-chip,.bk-flag,.rl,.ch-aviso,.sg-tag,.qb,.kb-tp,.kb-on,.ib,.hero .cr .cr-t,.hm-sel,.hm-sel button,.lg-vb,.tz-pill,.kb-gl,#toasts .t-all,.an-wk,.pv-chip,.hot-me,.cu-cnt,.bk-tr,.bk-fst,.ch-once,.au-r,.subnav,.subnav button,.ch-day span,.lg-eb,.cu-n,.bk-tre,.an-wk .ib){border-radius:6px}
+body.dark .step button:first-child{border-radius:6px 0 0 6px}body.dark .step button:last-child{border-radius:0 6px 6px 0}
+body.dark .bk-bord li::before{border-radius:5px}
+/* las casillas de adentro */
+body.dark :is(.ai,.so-act,.so-act .ic,.so-p,.so-it.new,#tip,.person,.pad button,.ch-it,.ch-ic,.ch-form textarea,.ch-pk,.tk-n,.tk-prev,.ch-img,.ch-men,.cb-d,.fi-c,.pf-prev,.hoy-band,.cmp-k>div,.dia-mini,.ag-s,.dia-l li,.bk-mnote,.ch-card,.sh-prev,.sh-av,.lk-set,.sg-c,.cm-list li,.bk-bsteps,.bk-ord,.bk-sub,.bk-ordl,.bk-ordv,.kb-search,.kb-row,.kb-body img,.kb-av,.kb-car-img,.kb-car-img img,.kb-vid-f,.kb-w,.kb-stl figure,.turno-mini .tm-k .k,.lg-op,.lg-v,.lg-way,.lg-er,.co-op,.pv-box,.cu-st,.cu-op,.cu-f,.cu-nota,.cu-chk,.bk-tile,.bk-health li,.bk-mr,.gf-t,#gfQ,.act i,.ms-k,.cv,.bk-tiles.how .bk-tile>svg.ic,.bk-bav,.kb-ci){border-radius:8px}
+/* tarjetas y ventanas */
+body.dark :is(.card,.kpi,.mbox,.wbox,.toast,.ch-side,.ch-main,.sn,.bk-proc,.bk-new,.bk-health,.bk-opt,.kb-cat,.kb-car,.kb-quiz,.pv-hero,.mv,.hero,.ch-lock .abox){border-radius:10px}
+body.dark .lm-me td:first-child{border-radius:6px 0 0 6px}body.dark .lm-me td:last-child{border-radius:0 6px 6px 0}
+body.dark .ch-m .ch-tx{border-radius:10px 10px 10px 3px}body.dark .ch-m.mine .ch-tx{border-radius:10px 10px 3px 10px}body.dark .ch-m:not(.head) .ch-tx{border-radius:10px}
+body.dark .ch-lock .pad button{border-radius:8px}
+/* lo elegido, en morado (Revolut lo marcaba con el color del texto: en noche quedaba blanco) */
+body.dark :is(.cu-st.on,.cu-op.on,.tk-pb.on,.rl.on,.bk-tr.on,.kb-bksug .btn.on){background:var(--vio);border-color:var(--vio);color:#fff}
+body.dark :is(.cu-st.on,.cu-op.on) small{color:rgba(255,255,255,.8);opacity:1}
+body.dark .lg-way[open] .lg-n,body.dark .bk-opt.top>summary .bk-n{background:var(--vio);color:#fff}
+body.dark #nav .nb.hot{background:var(--vio);color:#fff}
+body.dark .au-p{background:var(--vio);color:#fff}
+body.dark .tl .now,body.dark .track .ut-tick,body.dark .track.lite .ut-tick,body.dark .tg-ideal{background:#cbd5e1}
+/* casillas llenas en vez de borde (como las de HTB); al pasar, el borde morado */
+body.dark :is(.lg-op,.cu-op,.cu-st,.cu-chk,.bk-tile,.ag-s,.person,.so-act,.cb-d,.lg-way,.lg-er,.lk-set,.cv,.ms-p,.ut-c){border-color:transparent;background:var(--raised)}
+body.dark .card :is(.lg-op,.cu-op,.cu-st,.cu-chk,.bk-tile,.ag-s,.so-act,.lg-way,.lg-er,.cv){background:var(--raised)}
+body.dark #auth .person,body.dark #clKpis .cv{background:var(--panel)}
+body.dark :is(.lg-op,.cu-op,.cu-st,.cu-chk,.bk-tile,.ag-s,.person,.so-act,.ms-p,.ut-c,.cb-d):hover{border-color:color-mix(in srgb,var(--vio) 70%,transparent);background:#2a3649}
+body.dark #auth .person:hover{background:#1e2939}
+body.dark .ag-s.on{border-color:var(--vio);background:color-mix(in srgb,var(--vio) 22%,var(--panel));color:#fff;box-shadow:none}
+body.dark .bk-tile.on{box-shadow:none}
+body.dark .ut-c.none{border:1px dashed var(--line);background:transparent}
+body.dark .cb-d.pay{border-color:var(--cuero)}
+/* el número grande de las tarjetas se achica si no entra (antes quedaba "5.237 …" o "Joaqu…") */
+.kpis>.kpi{container-type:inline-size}
+.kpis>.kpi .v{font-size:clamp(20px,19cqi,36px)}.kpis>.kpi.hero .v{font-size:clamp(24px,25cqi,40px)}
+/* tablas: el renglón al pasar como el de HTB (el encabezado sigue en la letra de siempre: el dueño, 4/12/2026) */
+body.dark .pt th{color:var(--dim);background:var(--panel)}
+body.dark .pt tbody tr:hover td{background:#1e2939}
+/* el selector de partes (y el de home) queda pegado arriba con el fondo de la página: lo que pasa por detrás no se ve */
+#subnav.stuck,.hm-sel.stuck{box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(-60px -100vmax -10px)}
+/* avisos: azul noche, sin barra de color; un punto del color de la importancia */
+body.dark .toast{background:#1e2939;color:var(--fg);border:1px solid var(--line);padding:11px 34px 11px 32px;box-shadow:0 16px 40px -8px rgba(0,0,0,.55);font-weight:500}
+body.dark .toast::before{content:"";position:absolute;left:13px;top:17px;width:8px;height:8px;border-radius:50%;background:var(--k,var(--dim))}
+body.dark .toast.alert{--k:var(--v-err);border-color:color-mix(in srgb,var(--v-err) 60%,var(--line));font-weight:650}
+body.dark .toast.imp{--k:var(--v-warn);font-weight:600}
+body.dark .toast.info{--k:var(--v-info)}
+body.dark .toast.win{--k:#fff;background:var(--vio);border-color:var(--vio);color:#fff}
+body.dark .toast.ok{--k:var(--v-ok)}
+body.dark .toast.warn{--k:var(--v-warn);background:#1e2939;color:var(--fg);border-color:var(--line)}
+body.dark .toast.err{--k:#fff;background:#7f1d1d;border-color:#b91c1c;color:#fff}
+body.dark .toast:not(.alert):not(.imp):not(.info):not(.win):not(.warn):not(.err){--k:var(--v-ok)}
+body.dark .toast.alert .btn:first-child{background:var(--v-err);border-color:var(--v-err);color:#fff}
+body.dark .toast.imp .btn:first-child,body.dark .toast.info .btn:first-child{background:var(--vio);border-color:var(--vio);color:#fff}
+body.dark #toasts .t-all{background:#1e2939;color:var(--fg);border:1px solid var(--line);box-shadow:0 8px 24px -6px rgba(0,0,0,.5)}
+/* ventanas: borde finito y sombra honda, el fondo de atrás azul noche */
+body.dark .ov{background:rgba(6,10,18,.66)}
+body.dark .mbox,body.dark .wbox{border:1px solid var(--line);box-shadow:0 30px 80px -20px rgba(0,0,0,.7)}
+body.dark .kb-search{box-shadow:none;border-color:var(--line);background:var(--panel)}
+/* entrada y bloqueo: la cuadrícula de HTB, apenas, y una luz morada arriba */
+body.dark #auth,body.dark #lock{background-color:var(--bg);background-image:radial-gradient(ellipse 60% 40% at 50% 0,rgba(124,92,245,.16),transparent 70%),linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);background-size:auto,32px 32px,32px 32px}
+body.dark .pad button{background:var(--panel);border-color:var(--line)}
+body.dark .pad button:hover{border-color:var(--vio)}
+/* el foco con el teclado, morado */
+body.dark :focus-visible{outline-color:var(--pri)}
+/* arreglos de los dos temas: el número junto al título de una tarjeta, los nombres que no son ID, el botón de agendar con su ícono */
+.card-h h3>.d{margin-left:.4em;font-weight:600;color:var(--dim)}
+.eq-who.lnkp b{font-family:inherit}
+.ag-go{display:inline-flex}
+#v-lamesa .an-grid{margin-bottom:16px}

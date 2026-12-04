@@ -176,9 +176,13 @@ function go(v,opts){
   const sn=$('#subnav'),tabs=G.views.filter(x=>((x!=='equipo'&&x!=='clientes')||isLeader())&&(x!=='gerencia'||isMgmt())&&(x!=='inicio'||!tlView()));sn.hidden=tabs.length<2;
   sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===v}"${x===v?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>`).join('');
   try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
-  $('#main').scrollTop=0;
+  $('#main').scrollTop=0;stuckSync();
   if(ready){V[v].render(opts||{});hoyBand();lowerize($('#main'));iconize($('#main'))}
 }
+// el selector de partes (y el de home) queda pegado arriba al bajar: con .stuck lleva el fondo de la página de lado a lado (lo que pasa por detrás no se ve)
+function stuckSync(){const m=$('#main');if(!m)return;const top=m.getBoundingClientRect().top+parseFloat(getComputedStyle(m).paddingTop||0)+2;
+  for(const el of document.querySelectorAll('#subnav,.hm-sel')){if(!el.offsetParent){el.classList.remove('stuck');continue}el.classList.toggle('stuck',m.scrollTop>4&&el.getBoundingClientRect().top<=top)}}
+{let raf=0;const m=document.getElementById('main');if(m)m.addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;stuckSync()})},{passive:true})}
 // todo en minúscula salvo las siglas (el dueño, 27/11/2026): baja las palabras que empiezan con mayúscula seguida de minúscula ("Marcar entrada" → "marcar entrada");
 // lo que es todo mayúsculas (FTD, CR, RMO, ID, USD, FB-01, PIN) queda. No toca lo que escribe la gente: chat, snippets, guías, comentarios, campos.
 // **Los nombres propios quedan con su mayúscula** (el dueño, 1/12/2026: "los nombres de personas y entidades y otras cosas importantes deberían tener sus

@@ -187,10 +187,10 @@ function ftdOverlay(items) {
     (document.body || document.documentElement).appendChild(host);
     host.attachShadow({ mode: 'open' }).innerHTML = `<style>
       .stack{display:flex;flex-direction:column;gap:10px;width:min(372px,calc(100vw - 32px));font:13.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-      .card{--c:#e11d48;--cb:#f43f5e;background:#fff;color:#0f1720;border:0;border-radius:20px;padding:13px 16px 14px;box-shadow:0 2px 6px rgba(16,24,40,.06),0 16px 40px rgba(16,24,40,.14);animation:in .22s ease-out}
-      .card.urg{--c:#e11d48;--cb:#f43f5e}
-      .card.imp{--c:#c2410c;--cb:#f59e0b}
-      .card.info{--c:#2563eb;--cb:#3b82f6}
+      .card{--c:#ff6b6b;--cb:#ff6b6b;background:#1a2332;color:#f4f4f4;border:1px solid #2a3547;border-radius:10px;padding:13px 16px 14px;box-shadow:0 2px 6px rgba(0,0,0,.25),0 16px 40px rgba(0,0,0,.45);animation:in .22s ease-out}
+      .card.urg{--c:#ff6b6b;--cb:#ff6b6b;border-color:rgba(255,107,107,.45)}
+      .card.imp{--c:#f7c54b;--cb:#f7c54b}
+      .card.info{--c:#8da6ff;--cb:#8da6ff}
       .card.urg,.card.imp{animation:in .22s ease-out,nudge .5s ease-in-out .3s 2}
       @keyframes in{from{opacity:0;transform:translateY(-8px)}}
       @keyframes nudge{50%{transform:rotate(-1.2deg) scale(1.02)}}
@@ -200,17 +200,17 @@ function ftdOverlay(items) {
       .tag{font-weight:700;font-size:14.5px;letter-spacing:-.035em}
       .t{flex:1;display:flex;align-items:center;gap:5px;min-width:0;color:var(--c);font-weight:600;font-size:12.5px}
       .t svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
-      .x{all:unset;cursor:pointer;color:#6b7684;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;font-size:13px}.x:hover{background:#eef0f3;color:#0f1720}
+      .x{all:unset;cursor:pointer;color:#8799b5;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;font-size:13px}.x:hover{background:#242f40;color:#f4f4f4}
       .id{font-size:22px;font-weight:650;letter-spacing:-.03em;line-height:1.2;word-break:break-word}
       .kw{margin:3px 0 1px;word-break:break-word}
       .kw:empty{display:none}
-      .m{color:#6b7684;font-size:12.5px}
+      .m{color:#8799b5;font-size:12.5px}
       .b{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
-      .b button{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;color:#0f1720;background:#f4f4f6;border-radius:999px;padding:7px 14px}
-      .b button:hover{background:#e9e9ee}
-      .b button.p{background:#111114;color:#fff}
-      .b button.p:hover{background:#2a2a30}
-      .b button:focus-visible,.x:focus-visible{outline:2px solid #6d4ff0;outline-offset:2px}
+      .b button{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;color:#f4f4f4;background:#242f40;border-radius:6px;padding:7px 14px}
+      .b button:hover{background:#2f3b50}
+      .b button.p{background:#7c5cf5;color:#fff}
+      .b button.p:hover{background:#6a4be0}
+      .b button:focus-visible,.x:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
     </style><div class="stack"></div>`;
   }
   const stack = host.shadowRoot.querySelector('.stack');
