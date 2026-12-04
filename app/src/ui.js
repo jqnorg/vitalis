@@ -179,6 +179,10 @@ function go(v,opts){
   $('#main').scrollTop=0;stuckSync();
   if(ready){V[v].render(opts||{});hoyBand();lowerize($('#main'));iconize($('#main'))}
 }
+// tu cuenta, abajo del menú: tocar tu nombre abre ajustes · ayuda · salir (el dueño eligió "menú al tocar", 4/12/2026); se cierra al elegir, al tocar afuera o con Esc
+function mePop(open){const p=$('#mePop'),b=$('#sMe');if(!p||!b)return;const o=open==null?p.hidden:open;if(!o&&p.hidden)return;p.hidden=!o;b.setAttribute('aria-expanded',String(o));b.classList.toggle('open',o)}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;if(t.closest('#sMe')){mePop();return}if(!t.closest('#mePop')||t.closest('#mePop button'))setTimeout(()=>mePop(false),0)},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')mePop(false)});
 // el selector de partes (y el de home) queda pegado arriba al bajar: con .stuck lleva el fondo de la página de lado a lado (lo que pasa por detrás no se ve)
 function stuckSync(){const m=$('#main');if(!m)return;const top=m.getBoundingClientRect().top+parseFloat(getComputedStyle(m).paddingTop||0)+2;
   for(const el of document.querySelectorAll('#subnav,.hm-sel')){if(!el.offsetParent){el.classList.remove('stuck');continue}el.classList.toggle('stuck',m.scrollTop>4&&el.getBoundingClientRect().top<=top)}}
@@ -325,7 +329,7 @@ function status(){
   $('#sTask').hidden=!tk.length;$('#sTask').innerHTML=`Tareas <b>${tk.length}</b>`+(tkv?` <span class="hot b">${plural(tkv,'vencida')}</span>`:'');
   document.title=(so+ch+tk.length?`(${so+ch+tk.length}) `:'')+'Vitalis';
   $('#sDb').hidden=navigator.onLine;
-  $('#sMe').innerHTML=profile?`${avatar(profile.name)}<span style="min-width:0"><span class="nm">${esc(profile.name)}</span><span class="rl">${esc(roleTxt(profile.role))}</span></span>`:'';
+  $('#sMe').innerHTML=profile?`${avatar(profile.name)}<span style="min-width:0"><span class="nm">${esc(profile.name)}</span><span class="rl">${esc(roleTxt(profile.role))}</span></span><svg class="ch" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14.5 5-5 5 5"/></svg>`:'';
   turnoBar();hoyBand();sideMe();
 }
 /* ---------- tu estado arriba del menú (como el nivel de Hack The Box; el dueño, 3/12/2026) ----------
@@ -340,15 +344,16 @@ function sideMe(){
   let top,ven,cr,ll,q=0;
   if(tl){
     const S=mesaMes(ym),pct=S.T?Math.min(100,S.n/S.T*100):0;
-    top=`<button type="button" class="sd-c lv" data-go="lamesa" title="La mesa en ${esc(mes)}"><span class="sd-row"><span class="sd-em">${S.n}</span><span class="sd-t"><b>${plural(S.n,'FTD')}</b><small>la mesa · ${esc(mes)}</small></span></span>`+
-      (S.T?`<span class="sd-bar"><i style="width:${pct.toFixed(1)}%"></i></span><span class="sd-cap"><span>${S.falta?`faltan ${S.falta} · target`:'target cumplido'}</span><span>${S.n}/${S.T}</span></span>`:'')+`</button>`;
+    top=`<button type="button" class="sd-c sd-m" data-go="lamesa" title="La mesa en ${esc(mes)}"><span class="sd-h"><span>la mesa · ${esc(mes)}</span>${S.T?`<span>${S.n} de ${S.T}</span>`:''}</span><span class="sd-n"><b>${S.n}</b> ${S.n===1?'FTD':'FTDs'}</span>`+
+      (S.T?`<span class="sd-bar"><i style="width:${pct.toFixed(1)}%"></i></span><span class="sd-cap">${S.falta?`faltan <b>${S.falta}</b> para el target`:'target cumplido'}</span>`:'')+`</button>`;
     const cv=convPeriod(te,te,null);ven=S.hoy;cr=cv.leads?cv.ftd/cv.leads:null;
     ll=members.filter(m=>m.active&&m.role!=='director').reduce((a,m)=>{const R=ritmo(m.id);return a+(R?R.n:0)},0);
   }else{
-    const c=calc(ym),T=tiers(),nx=c.next,got=T.filter(([t])=>c.n>=t).length,pct=nx?Math.min(100,c.n/nx[0]*100):100;
-    top=`<button type="button" class="sd-c lv" data-go="inicio" title="Tu mes"><span class="sd-row"><span class="sd-em">${c.n}</span><span class="sd-t"><b>${plural(c.n,'FTD')}</b><small>${esc(mes)}</small></span>`+
-      (T.length?`<span class="sd-dia" title="${plural(got,'bono alcanzado','bonos alcanzados')} de ${T.length}">${T.map(([t])=>`<i class="${c.n>=t?'on':''}">◆</i>`).join('')}</span>`:'')+`</span>`+
-      `<span class="sd-bar"><i style="width:${pct.toFixed(1)}%"></i></span><span class="sd-cap"><span>${nx?`faltan ${nx[0]-c.n} · bono ${nx[1]}`:c.n?'bono máximo':'arranca el mes'}</span><span>${nx?`${c.n}/${nx[0]}`:''}</span></span></button>`;
+    // sobria, con los bonos (el dueño eligió la B, 4/12/2026: "muy tecnológica para vitalis, haz algo más sobrio"): el mes, el número, la barra hasta el último bono con una marquita por bono y lo que falta
+    const c=calc(ym),T=tiers(),nx=c.next,got=T.filter(([t])=>c.n>=t),mx=T.length?T[T.length-1][0]:(nx?nx[0]:Math.max(c.n,1)),pct=Math.min(100,c.n/mx*100);
+    top=`<button type="button" class="sd-c sd-m" data-go="inicio" title="Tu mes"><span class="sd-h"><span>${esc(mes)}</span>${got.length?`<span class="sd-got" title="${plural(got.length,'bono alcanzado','bonos alcanzados')} de ${T.length}">bono ${got[got.length-1][1]} ✓</span>`:''}</span>`+
+      `<span class="sd-n"><b>${c.n}</b> ${c.n===1?'FTD':'FTDs'}</span><span class="sd-bar"><i style="width:${pct.toFixed(1)}%"></i>${T.map(([t])=>`<u class="${c.n>=t?'on':''}" style="left:${Math.min(100,t/mx*100).toFixed(1)}%"></u>`).join('')}</span>`+
+      `<span class="sd-cap">${nx?`faltan <b>${nx[0]-c.n}</b> para el bono de ${nx[1]} USD`:c.n?'llegaste al bono máximo':'arranca el mes'}</span></button>`;
     const D=diaDe(me),R=D.R;ven=D.ftd;cr=D.cr;ll=R?R.n:0;q=R&&!R.young?R.q:0;
   }
   const crT=cr==null?'—':Math.round(cr*100)+'%';

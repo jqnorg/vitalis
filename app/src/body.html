@@ -104,14 +104,14 @@
   </nav>
   <span hidden aria-hidden="true"><span id="nbCm"></span><span id="navEquipo"></span><span id="navCm"></span></span>
   <span hidden aria-hidden="true"><span id="nbCli"></span><span id="nbAh"></span><span id="nbCl"></span><span id="nbAg"></span><span id="nbCh"></span><span id="nbSo"></span></span>
-  <div class="side-foot">
-    <button type="button" class="me" id="sMe" data-go="config" title="Mi cuenta"></button>
-    <div class="side-acts">
-      <button type="button" class="ghost" data-go="config" id="navAjustes" title="Ajustes y snippets (0)"><svg><use href="#i-config"/></svg>Ajustes</button>
-      <button type="button" class="ghost" data-act="ayuda" title="Ayuda (?)"><svg><use href="#i-ayuda"/></svg>Ayuda</button>
-      <button type="button" class="ghost" data-act="salir" title="Salir"><svg><use href="#i-salir"/></svg>Salir</button>
+  <div class="side-foot"><!-- tu cuenta: tocar tu nombre abre ajustes · ayuda · salir (el dueño eligió "menú al tocar", 4/12/2026; mePop en ui.js) -->
+    <div class="me-pop" id="mePop" role="menu" hidden>
+      <button type="button" data-go="config" id="navAjustes" role="menuitem" title="Ajustes y snippets (0)"><svg><use href="#i-config"/></svg>Ajustes</button>
+      <button type="button" data-act="ayuda" role="menuitem" title="Ayuda (?)"><svg><use href="#i-ayuda"/></svg>Ayuda</button>
+      <button type="button" class="out" data-act="salir" role="menuitem" title="Salir"><svg><use href="#i-salir"/></svg>Salir</button>
+      <div class="ver" id="ver"></div>
     </div>
-    <div class="ver" id="ver"></div>
+    <button type="button" class="me" id="sMe" aria-haspopup="menu" aria-expanded="false" title="Tu cuenta: ajustes, ayuda y salir"></button>
   </div>
 </aside>
 
