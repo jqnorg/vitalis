@@ -33,7 +33,8 @@ const dedBy=x=>x.by&&x.by===x.uid?(x.uid===me?'lo contestaste al volver':`lo con
 const canDel=x=>isLeader()||(x.uid===me&&x.by===me);
 
 /* ---------- ¿estabas en los 10? ---------- */
-const AFK_MS=10*6e4,AFK_R=[['d10','sí, en los 10'],['bano','en el baño'],['reu','en una reunión'],['no','no']];
+const AFK_MS=10*6e4,AFK_ALL=[['d10','sí, en los 10'],['bano','en el baño'],['reu','en una reunión'],['no','no']];
+const afkR=()=>AFK_ALL.filter(x=>x[0]!=='reu'||dedOk!==false); // sin la tabla de descuentos en la base, "en una reunión" no se ofrece
 let afk=null,afkShownK='',afkPrev=0; // afk: {s, e} el rato sin usar la compu que espera respuesta (compartido entre pestañas por localStorage)
 const afkGet=()=>{const a=local.get('afk',null);return a&&a.s&&ymd(new Date(a.s))===todayS()?a:null};
 const afkKey=()=>afk?afk.s+'|'+(afk.e||''):'';
@@ -69,8 +70,8 @@ function afkShow(){
   if(!afk)return;afkShownK=afkKey();
   const e=afk.e,m=Math.max(10,Math.round(((e||Date.now())-afk.s)/6e4));
   const lead=e?`Estuviste <b>${m} min</b> sin usar la compu (de ${hhmm(afk.s)} a ${hhmm(e)}).`:`Hace <b>${m} min</b> que no usás la compu (desde las ${hhmm(afk.s)}).`;
-  toast(`${lead} <b>¿Estabas en los 10?</b>`,'imp',{key:'afk',sticky:true,actions:AFK_R.map(([r,l])=>({l,fn:()=>afkAnswer(r)}))});
-  extSocial({k:'so:afk:'+afk.s,lvl:'imp',title:'¿Estabas en los 10?',id:e?`${m} min sin usar la compu`:`Hace ${m} min que no usás la compu`,kw:e?`De ${hhmm(afk.s)} a ${hhmm(e)}.`:`Desde las ${hhmm(afk.s)}.`,meta:'',btns:AFK_R.map(([r,l],i)=>['r:'+r,l,i===0?1:0])});
+  toast(`${lead} <b>¿Estabas en los 10?</b>`,'imp',{key:'afk',sticky:true,actions:afkR().map(([r,l])=>({l,fn:()=>afkAnswer(r)}))});
+  extSocial({k:'so:afk:'+afk.s,lvl:'imp',title:'¿Estabas en los 10?',id:e?`${m} min sin usar la compu`:`Hace ${m} min que no usás la compu`,kw:e?`De ${hhmm(afk.s)} a ${hhmm(e)}.`:`Desde las ${hhmm(afk.s)}.`,meta:'',btns:afkR().map(([r,l],i)=>['r:'+r,l,i===0?1:0])});
 }
 function afkClear(){const a=afk||afkGet();afk=null;afkShownK='';local.set('afk',null);closeToast('afk');if(a)extSocialClose('afk:'+a.s)}
 async function afkAnswer(r){
@@ -93,7 +94,7 @@ async function afkAnswer(r){
   pass++;refresh();
 }
 function afkCmd(d){ // desde la tarjeta de la extensión
-  const s=+String(d.k||'').slice(4),r=String(d.r||'');if(d.cmd!=='reply'||!AFK_R.some(x=>x[0]===r))return;
+  const s=+String(d.k||'').slice(4),r=String(d.r||'');if(d.cmd!=='reply'||!AFK_ALL.some(x=>x[0]===r))return;
   afk=afkGet();if(afk&&afk.s===s)afkAnswer(r);
 }
 addEventListener('storage',e=>{ // otra pestaña de Vitalis contestó (o abrió) el aviso

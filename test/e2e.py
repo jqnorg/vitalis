@@ -566,6 +566,7 @@ async def main():
             await A.fill('#chIn', '')
             # el team leader con @todos llega aunque esté silenciado; un agente con @todos no
             await A.click('#chHead [data-ch=mute]'); await A.wait_for_timeout(600)
+            await A.evaluate("go('social')") # que no esté mirando el chat cuando llega (si no, lo marca leído sin avisar: la prueba dependía de cuándo se ponía al día)
             await D.evaluate("chatOkAt=Date.now();go('chat')"); await D.wait_for_timeout(300); await D.click('#chList .ch-it:has-text("Toda la mesa")'); await D.wait_for_timeout(300)
             await D.click('#chIn'); await D.keyboard.type('@to', delay=30); await D.wait_for_timeout(300)
             ok('@todos' in await D.inner_text('#chMen'), 'el team leader tiene @todos')

@@ -199,7 +199,9 @@ function rmoSave(){
 setInterval(()=>{if(!document.hidden&&!quieto())rmoSave()},5*6e4);
 async function rmoLoad(from,to){ // los días guardados de la mesa en un rango (cache de 2 min por rango)
   const k=from+'|'+to;if(Date.now()-(rmoAt[k]||0)<12e4)return rmoRows[k]||[];rmoAt[k]=Date.now();
-  try{rmoRows[k]=await Q(sb.from('rmo_days').select('user_id,date,n,talk_ms,dead_ms,req,q,open,ded_ms').gte('date',from).lte('date',to).limit(2000))||[]}catch(e){rmoRows[k]=rmoRows[k]||[]}
+  const q=c=>Q(sb.from('rmo_days').select(c).gte('date',from).lte('date',to).limit(2000));
+  try{rmoRows[k]=await q('user_id,date,n,talk_ms,dead_ms,req,q,open,ded_ms')||[]}
+  catch(e){try{rmoRows[k]=await q('user_id,date,n,talk_ms,dead_ms,req,q,open')||[]}catch(x){rmoRows[k]=rmoRows[k]||[]}} // sin la columna ded_ms (la base todavía sin los descuentos), lo de siempre
   return rmoRows[k];
 }
 const rmoCell=r=>r?`<span class="qb q${r.q}" title="${esc(`${r.n} llamadas de ${r.req??'—'} · ${minsTxt(r.talk_ms)} hablando · ${minsTxt(r.dead_ms)} muertos${r.ded_ms?` · ${minsTxt(r.ded_ms)} descontados`:''}${r.open?' · en curso':''}`)}">Q${r.q}</span>`:'<span class="d">—</span>';
