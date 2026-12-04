@@ -200,7 +200,7 @@ const SHUT_TXT='Abrí el chat para verlo.';
 let botAsk=0;
 function cheerEvent(m,c){
   if(Date.now()-m.t>10*6e4)return;
-  const txt=clip(msgTxt(m.body),160); // lo de Vitalis (felicitar una venta, anunciar algo a la mesa) no es privado: se ve aunque el chat pida el PIN
+  const gf=msgGif(m.body),txt=clip(gf&&gf.rest?gf.rest:msgTxt(m.body),160); // el festejo va con un GIF (4/12/2026): en el aviso, solo el texto. Lo de Vitalis (felicitar una venta, anunciar algo a la mesa) no es privado: se ve aunque el chat pida el PIN
   const pv=/^la previa/.test(m.body); // la previa del día (previa.js): aviso importante y la tarjeta de home se pone al día
   if(pv&&typeof previaLoad==='function')previaLoad(true).then(()=>{if(cur==='home')previaCard()});
   toast(pv?`<b>${esc(memberName(m.uid))}</b>: la previa de hoy ya está en Toda la mesa.`:`<b>${esc(memberName(m.uid))}</b>: ${esc(txt)}`,pv?'imp':'win',{ms:pv?15000:9000,key:'venta'+m._id,actions:chatViewing(c.id)?[]:[{l:'Abrir',fn:()=>go('chat',{chat:c.id})}]});
