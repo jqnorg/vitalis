@@ -234,19 +234,21 @@ const ordOf=id=>/^ef:/.test(id||'')?cashOf(id.slice(3)):bk.banks.find(x=>x.id===
 const banksIn=pais=>bk.banks.filter(b=>!b.country||b.country===pais).sort((a,b)=>a.name.localeCompare(b.name));
 // ── ofrecele (el dueño, 4/12/2026: "solo desplegue información de más si el usuario toca en una de las opciones… mostrando las carpetas con su
 // foto y que al desplegar las opciones dentro de las carpetas tengan como una sangría"): cada opción es un renglón con su logo y su nombre; lo de más
-// (la nota, las guías, las fotos, la falla) se ve solo al tocarla, y un renglón sin nada más no se despliega. Una carpeta es un renglón con su foto;
-// adentro, sus opciones con sangría y una línea a la izquierda. Adentro de una carpeta no se repite su nombre: en "Efecty", cada una dice su procesador.
-const bkSame=(m,f)=>{const x=bkN(m),y=bkN(f);return !!x&&!!y&&(x===y||(' '+y+' ').includes(' '+x+' '))}; // el método se llama como su carpeta (o está en su nombre: Bre-B en "Transferencia Bre-B")
-function bkRowMore(o){ // lo que se ve al tocarla
+// (la descripción, las guías, las fotos, la falla) se ve solo al tocarla. Una carpeta es un renglón con su foto; adentro, sus opciones con sangría y una
+// línea a la izquierda. Cada opción, adentro o afuera de una carpeta, dice el método y abajo "con <procesador>" (el dueño, 4/12/2026: "dentro de las
+// carpetas vamos a mostrar siempre el nombre del metodo y abajo como subtitulo el procesador… al clickearlo que muestre la descripción de cada método").
+function bkRowMore(o){ // lo que se ve al tocarla: la descripción del método primero
   const {p,m}=o,pf=procFails(p,o.pais),note=pf?(failsIn(p,o.pais)?p.status_note:(procParent(p)||{}).status_note):m.status_note,top=procParent(p)||p,gs=kbFor('metodo',m.name,o.pais);
-  return [o.falla?`<p class="hot">⚠ ${esc(note||'Está fallando: no lo ofrezcas por ahora.')}</p>`:'',gs.length?`<p class="bk-guides">${kbGuideHTML(gs)}</p>`:'',
-    ...[m.note,p.notes,top!==p?top.notes:''].filter(Boolean).map(t=>`<p class="bk-rn keep">${esc(t)}</p>`),bkMini(top.id)].join('');
+  const desc=m.note?`<p class="bk-rn bk-desc keep">${esc(m.note)}</p>`:'<p class="bk-rn bk-desc none">sin descripción todavía.</p>';
+  return [o.falla?`<p class="hot">⚠ ${esc(note||'Está fallando: no lo ofrezcas por ahora.')}</p>`:'',desc,
+    bkEd()?`<p><button type="button" class="lnk" data-bkmd="${esc(m.id)}">${m.note?'editar la descripción':'escribir la descripción'}</button></p>`:'',
+    gs.length?`<p class="bk-guides">${kbGuideHTML(gs)}</p>`:'',
+    ...[p.notes,top!==p?top.notes:''].filter(Boolean).map(t=>`<p class="bk-rn keep">${esc(t)}</p>`),bkMini(top.id)].join('');
 }
 function bkOptRow(o,n,fo){ // fo: la carpeta en la que está
-  const {p,m}=o,inF=!!fo,same=inF&&bkSame(m.name,fo.name),more=bkRowMore(o),g=kbFor('metodo',m.name,o.pais).length;
-  const head=`${n?`<span class="bk-n">${n}</span>`:''}${bkIcon(p.id,{sz:inF?'sm':'md'})}<span class="bk-rt"><b>${esc(same?procName(p):m.name)}</b>${same?'':`<small>con ${esc(procName(p))}</small>`}</span>${g?`<span class="bk-hasg" title="Tiene guía en el knowledgebase">${ico('kb')}guía</span>`:''}${o.falla?'<span class="badge bad">falla</span>':''}`;
-  const cls=`bk-r${inF?' in':''}${o.falla?' falla':''}`;
-  return more?`<details class="${cls}" data-k="${esc(m.id)}"><summary>${head}</summary><div class="bk-rd">${more}</div></details>`:`<div class="${cls} plain">${head}</div>`;
+  const {p,m}=o,inF=!!fo,g=kbFor('metodo',m.name,o.pais).length;
+  const head=`${n?`<span class="bk-n">${n}</span>`:''}${bkIcon(p.id,{sz:inF?'sm':'md'})}<span class="bk-rt"><b>${esc(m.name)}</b><small>con ${esc(procName(p))}</small></span>${g?`<span class="bk-hasg" title="Tiene guía en el knowledgebase">${ico('kb')}guía</span>`:''}${o.falla?'<span class="badge bad">falla</span>':''}`;
+  return `<details class="bk-r${inF?' in':''}${o.falla?' falla':''}" data-k="${esc(m.id)}"><summary>${head}</summary><div class="bk-rd">${bkRowMore(o)}</div></details>`;
 }
 function bkFoldRow(g,n){
   const fo=foldOf(g.f),k=g.ms.length;
@@ -293,6 +295,7 @@ V.banking={
       const ce=e.target.closest('[data-bkcash]');if(ce){bkOrdB='ef:'+ce.dataset.bkcash;bkOrd=null;go('bkbancos');return}
       const od=e.target.closest('[data-bkord]');if(od){bkOrdB=od.dataset.bkord;bkOrd=null;go('bkbancos');return}
       const v=e.target.closest('[data-bkimg]');if(v)return bkLightbox(v.dataset.bkimg);
+      const md=e.target.closest('[data-bkmd]');if(md){const m=methOf(md.dataset.bkmd);if(m&&bkEd())methModal(m.processor_id,m);return} // escribir la descripción del método
     });
   },
   render(){
@@ -320,7 +323,7 @@ function mRow(m,ed){ // un renglón en dos líneas: el nombre y, abajo, tipo · 
   const f=mFails(m,''),fc=failCs(m),cs=mCsE(m),g=kbFor('metodo',m.name,cs.length===1?cs[0]:'');
   return `<div class="bk-mr${f?' falla':''}" data-drag="meth" data-id="${esc(m.id)}"${ed?' draggable="true"':''}>${ed?'<span class="bk-grip" aria-hidden="true">⋮⋮</span>':''}<span class="bk-mk" title="${esc(KINDS[m.kind]||'Sin tipo')}">${ico(BK_KIC[m.kind]||'quest')}</span>
     <span class="bk-mn"><b>${esc(m.name)}</b><span class="bk-mm"><small>${esc((KINDS[m.kind]||'sin tipo').toLowerCase())}</small>${flags(cs)}${f?`<span class="bk-fst">${esc(fc!=null?(fc.length?'falla en '+isoTxt(fc):'falla'):'falla (el procesador)')}</span>`:''}</span></span>
-    <span class="bk-mtools">${g.length?`<button type="button" class="ib bk-gi" data-kbguide="${esc(g[0].id)}" title="Guía: ${esc(g[0].title)}" aria-label="Guía de ${esc(m.name)}">${ico('kb')}</button>`:''}${m.note?`<button type="button" class="ib" data-bka="mnote" data-id="${esc(m.id)}" title="Ver la nota" aria-label="Ver la nota de ${esc(m.name)}">${ico('info')}</button>`:''}${ed?`<button type="button" class="ib" data-bka="medit" data-id="${esc(m.id)}" title="Editar" aria-label="Editar ${esc(m.name)}">✎</button><button type="button" class="ib${fc!=null?' on':''}" data-bka="${fc!=null?'mvuelve':'mfalla'}" data-id="${esc(m.id)}" title="¿Dónde falla?" aria-label="¿Dónde falla ${esc(m.name)}?">⚠</button>`:''}</span></div>`;
+    <span class="bk-mtools">${g.length?`<button type="button" class="ib bk-gi" data-kbguide="${esc(g[0].id)}" title="Guía: ${esc(g[0].title)}" aria-label="Guía de ${esc(m.name)}">${ico('kb')}</button>`:''}${m.note?`<button type="button" class="ib" data-bka="mnote" data-id="${esc(m.id)}" title="Ver la descripción" aria-label="Ver la descripción de ${esc(m.name)}">${ico('info')}</button>`:''}${ed?`<button type="button" class="ib" data-bka="medit" data-id="${esc(m.id)}" title="Editar" aria-label="Editar ${esc(m.name)}">✎</button><button type="button" class="ib${fc!=null?' on':''}" data-bka="${fc!=null?'mvuelve':'mfalla'}" data-id="${esc(m.id)}" title="¿Dónde falla?" aria-label="¿Dónde falla ${esc(m.name)}?">⚠</button>`:''}</span></div>`;
 }
 function procBadge(p,ms){const pf=failCs(p)||(procParent(p)?failCs(procParent(p)):null),here=pf!=null&&(!pf.length||(bkPais?pf.includes(bkPais):false)),nf=ms.filter(m=>m.status==='falla').length;
   return {here,html:here?'<span class="badge bad">falla</span>':pf&&pf.length&&!bkPais?`<span class="badge bad">falla en ${esc(isoTxt(pf))}</span>`:nf?`<span class="badge bad">${nf===1?'falla un método':nf+' métodos fallan'}</span>`:''}}
@@ -486,7 +489,7 @@ function methModal(pid,m){ // un método de una caja: nombre, tipo, país, nota 
     <div class="fld"><span>¿Cómo paga el cliente?</span>${segPick('kind',Object.entries(KINDS),m&&m.kind||'')}</div>
     <div class="fld"><span>Países <small class="dim">(uno o varios; sin elegir, ${procCs(p).length?'los del procesador: '+esc(procCs(p).join(', ')):'todos'})</small></span><div class="seg wrap" id="bmC">${PAISES.map(c=>`<button type="button" data-mc="${esc(c)}" class="${(m?mCs(m):bkPais?[bkPais]:[]).includes(c)?'on':''}">${bandera(c)}${esc(c)}</button>`).join('')}<button type="button" data-mc="" class="${(m?mCs(m):bkPais?[bkPais]:[]).length?'':'on'}">Todos</button></div></div>
     ${boxes.length>1?`<div class="fld"><span>Dónde va</span><select id="bmP">${boxes.map(x=>`<option value="${esc(x.id)}"${x.id===pid?' selected':''}>${esc(procName(x))}</option>`).join('')}</select></div>`:''}
-    <label class="fld"><span>Nota <small class="dim">(opcional: cómo se usa, qué le pide al cliente)</small></span><textarea id="bmNo" rows="2" maxlength="1000">${esc(m&&m.note||'')}</textarea></label><div class="ebox" id="bmE"></div>`,
+    <label class="fld"><span>Descripción <small class="dim">(la ve el agente al tocarlo en "ofrecele": cómo se usa, qué le pide al cliente)</small></span><textarea id="bmNo" rows="3" maxlength="1000">${esc(m&&m.note||'')}</textarea></label><div class="ebox" id="bmE"></div>`,
     onOpen:api=>{pickWire(api);
       api.q('#bmC').addEventListener('click',e=>{const b=e.target.closest('[data-mc]');if(!b)return;const all=api.q('#bmC [data-mc=""]');
         if(!b.dataset.mc)api.box.querySelectorAll('#bmC [data-mc]').forEach(x=>x.classList.toggle('on',x===b));

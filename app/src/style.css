@@ -2343,7 +2343,7 @@ body.dark .me-pop{box-shadow:0 16px 40px -8px rgba(0,0,0,.6)}
 .bk-r .bk-n{margin:0;flex:none}
 .bk-r .bk-hasg{flex:none}
 .bk-rd{display:grid;gap:6px;padding:0 14px 12px 96px}
-.bk-rd>p{margin:0}.bk-rn{font-size:13.5px;line-height:1.45}
+.bk-rd>p{margin:0}.bk-rn{font-size:13.5px;line-height:1.45}.bk-desc{white-space:pre-wrap}.bk-desc.none{color:var(--dim)}
 .bk-r.falla .bk-rt b{text-decoration:line-through}
 /* la carpeta, con su foto; adentro, sus opciones con sangría y una línea a la izquierda */
 .bk-fk{display:grid;gap:2px;margin:0 12px 10px 63px;padding-left:12px;border-left:2px solid var(--line)}
