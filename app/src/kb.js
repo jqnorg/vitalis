@@ -376,12 +376,12 @@ function kbNeed(){ // banking usa las guías: las trae si hace falta y redibuja 
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-kbguide]');if(!g)return;e.preventDefault();e.stopPropagation();kbGo('art',g.dataset.kbguide)},true); // antes que el <summary> o el arrastre
 function kbBkGo(l){ // de "sirve para …" a banking, con el país y el banco elegidos
-  if(l.c){bkPais=l.c;bkTipo='';bkHow='';bkBank='';bkWay='';bkAsk='';
-    if(l.t==='banco'){const x=bkBankList(l.c).find(y=>bkN(y.name)===bkN(l.n));bkHow='banco';if(x){bkBank=x.k;bkWay=x.b?x.k:'otro'}else{bkBank='otro';bkWay='otro'}}}
+  if(l.c){bkPais=l.c;bkWay=''; // banking deduce lo demás de bkWay
+    if(l.t==='banco'){const L=bkBankList(l.c),x=L.find(y=>bkN(y.name)===bkN(l.n)),o=L.find(y=>!bkOtro(l.c)&&/^otros? bancos?$|^otros?$/.test(bkN(y.name)));bkWay=x?x.k:o?o.k:'otro'}}
   if(cur==='banking')V.banking.render({});else go('banking');
 }
 const kbBkChipsEd=()=>{const L=kbE&&kbE.a.bk||[];return L.length?L.map((l,i)=>`<span class="chip">${kbBkIc(l)}${esc(l.n)}${l.c?' · '+esc(l.c):' · todos los países'}<button type="button" class="ib" data-kbed="bkdel" data-i="${i}" title="Sacar" aria-label="Sacar ${esc(l.n)}">✕</button></span>`).join(''):'<span class="dim">Ninguno.</span>'};
-function kbBkNames(t,c){ // lo que hay en banking para elegir: los bancos de la lista del país (y los armados) o los métodos cargados
+function kbBkNames(t,c){ // lo que hay en banking para elegir: los bancos cargados en Bancos o los métodos cargados
   const S=new Map(),add=n=>{n=String(n||'').trim();if(n&&!S.has(kbBkKey(t,n)))S.set(kbBkKey(t,n),n)};
   if(t==='banco')for(const p of (c?[c]:PAISES))for(const x of bkBankList(p))add(x.name);
   else for(const m of bk.methods)if(inPais(m,c))add(m.name);

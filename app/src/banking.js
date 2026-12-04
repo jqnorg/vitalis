@@ -5,28 +5,22 @@
    "Nequi · Panamá" conviven. Editan admin y team leader; la mesa mira. Una falla avisa a todos (urgente) y la vuelta, normal. */
 const PAISES=['Colombia','México','Chile','Panamá','Guatemala','Costa Rica','Perú']; // los países donde trabaja la mesa
 let bk={ok:null,procs:[],methods:[],banks:[],inc:[],files:[],at:0,busy:null},bkPais='',bkQ='',bkTipo='',bkWay=''; // bkWay: '' · 'efectivo' · 'otro' (otro banco) · id de un banco
-let bkHow='',bkBank=''; // el paso a paso del agente: cómo paga ('' · 'efectivo' · 'banco') y qué banco tiene (id de banks · 'n:<nombre>' de la lista · 'otro')
-let bkAsk='',bkBq=''; // qué pregunta está abierta ('' = la primera sin contestar; las contestadas quedan arriba como un resumen que se toca para cambiar) y la búsqueda de bancos
-// los bancos de cada país (el dueño, 1/12/2026: "falta la pregunta de ¿qué banco tiene? y un listado de bancos por país"): de mayor a menor, con las billeteras
-// donde la gente tiene la plata. [nombre, otros nombres con los que puede estar cargado en Bancos]. Uno que el admin armó en Bancos usa su orden y sus pasos;
-// uno sin armar muestra todo lo digital (como "otro banco"). Scotiabank pasó a Davivienda en Colombia y Panamá y a Davibank en Costa Rica (diciembre 2025).
-const BK_BANCOS={
-  Colombia:['Bancolombia',['Davivienda (ex Scotiabank)',['Davivienda','Davibank','Scotiabank Colpatria','Colpatria','Scotiabank']],'Banco de Bogotá',['BBVA',['BBVA Colombia']],'Banco de Occidente','Banco Popular','AV Villas','Banco Caja Social','Banco Agrario','Itaú','Banco Falabella',['GNB Sudameris',['Sudameris']],'Banco Pichincha','Nequi','Daviplata',['Nu',['Nubank']],['Lulo Bank',['Lulo']]],
-  México:[['BBVA',['BBVA México','Bancomer']],'Banorte','Santander',['Banamex',['Citibanamex']],'HSBC','Scotiabank','Inbursa','Banco Azteca','BanCoppel','Banregio','Afirme','Hey Banco',['Nu',['Nubank']],'Mercado Pago',['Spin by OXXO',['Spin']]],
-  Chile:[['BancoEstado',['Banco Estado']],['Banco de Chile',['Banco Edwards','Edwards']],'Santander','Bci','Scotiabank','Itaú','Banco Falabella','Banco Ripley','BICE','Security','Consorcio','Banco Internacional','Coopeuch','MACH','Tenpo','Mercado Pago'],
-  Panamá:['Banco General',['Banco Nacional',['Banco Nacional de Panamá','BNP']],'Banistmo','BAC',['Caja de Ahorros',['La Caja de Ahorros']],'Global Bank',['Davivienda (ex Scotiabank)',['Davivienda','Scotiabank']],'Banesco','Multibank','Credicorp Bank','St. Georges Bank','Banco Azteca'],
-  Guatemala:['Banco Industrial','Banrural',['G&T Continental',['G&T','GyT Continental']],['BAM',['Banco Agromercantil']],'BAC','Banco Promerica','Bantrab','Interbanco','Ficohsa','Banco Azteca','Banco Inmobiliario','Vivibanco'],
-  'Costa Rica':[['Banco Nacional',['Banco Nacional de Costa Rica','BN']],['Banco de Costa Rica (BCR)',['Banco de Costa Rica','BCR']],'BAC','Banco Popular',['Davibank (ex Scotiabank)',['Davibank','Scotiabank']],'Davivienda','Promerica','Lafise','Banco Cathay','Banco BCT'],
-  Perú:[['BCP',['Banco de Crédito','Banco de Crédito del Perú']],'Interbank',['BBVA',['BBVA Perú']],'Scotiabank','BanBif','Banco Pichincha','Banco de la Nación','Mibanco','Banco Falabella','Banco Ripley','Caja Arequipa','Caja Huancayo','Yape'],
-};
-const BK_APP=new Set(['nequi','daviplata','nu','lulo bank','mercado pago','spin by oxxo','hey banco','mach','tenpo','yape']); // los que son solo app: llevan el celular
+let bkHow='',bkBank=''; // el paso a paso del agente: cómo paga ('' · 'efectivo' · 'banco') (lo deduce bkWay, para las demás secciones)
+// los bancos (el dueño, 4/12/2026: "elimina todos los bancos creados por defecto que aparezcan de cada país, deja solo los bancos que tienen una ruta
+// específica"): solo los de Bancos (banks), con su logo, su ruta (el orden) y sus pasos; se acabó la lista fija de cada país (BK_BANCOS) y "armar".
 const bkN=s=>norm(s).replace(/\s*\(.*\)\s*$/,'').replace(/^banco (de (la )?)?/,'').replace(/\s+/g,' ').trim();
-function bkBankList(pais){ // la lista del país, con el banco de Bancos que corresponde a cada uno; los de Bancos que no están en la lista, al final
-  const db=banksIn(pais),used=new Set(),out=[];
-  for(const x of BK_BANCOS[pais]||[]){const [n,al]=Array.isArray(x)?x:[x,[]],keys=[n,...al].map(bkN);
-    const b=db.find(y=>!used.has(y.id)&&keys.includes(bkN(y.name)));if(b)used.add(b.id);out.push({k:b?b.id:'n:'+n,name:n,b})}
-  for(const b of db)if(!used.has(b.id))out.push({k:b.id,name:b.name,b});
-  return out;
+const bkBankList=pais=>banksIn(pais).map(b=>({k:b.id,name:b.name,b}));
+// el logo de cada banco (el dueño, 4/12/2026: "igual que como procesadores y las carpetas"): pay_files 'banklogo', uno por banco; lo sube admin o team leader
+const bankPic=id=>id?bk.files.find(f=>f.ref_kind==='banklogo'&&f.ref_id===id):null;
+function bankIcon(b,sz,ed){ // sin logo, sus iniciales en un tono suave. ed: se toca para cambiarlo
+  const f=bankPic(b.id),cls=`bk-pi bk-bi${sz?' '+sz:''}${f?' img':' '+bkTone(b.name)}`,inner=f?`<img alt="" data-bkic="${esc(f.id)}">`:`<b>${esc(bkIni(b.name))}</b>`;
+  return ed&&bkEd()?`<button type="button" class="${cls}" data-bkbic="${esc(b.id)}" data-ic="0" title="${f?'Cambiar el logo':'Poner un logo'}" aria-label="${f?'Cambiar el logo':'Poner un logo'} de ${esc(b.name)}">${inner}</button>`:`<span class="${cls}" aria-hidden="true">${inner}</span>`;
+}
+function bankPicPick(id){ // admin o team leader tocan el logo en Bancos: eligen la imagen y queda
+  if(!bkEd())return;
+  const i=document.createElement('input');i.type='file';i.accept='image/*';
+  i.addEventListener('change',async()=>{const f=i.files[0];if(!f)return;if(await bkIconSet(id,f,'banklogo')){toast('Logo listo.','ok');bkbDraw()}});
+  i.click();
 }
 const KINDS={efectivo:'Efectivo',transferencia:'Transferencia',tarjeta:'Tarjeta'};
 const kindGuess=n=>/transf|spei|pse|khipu|wire|nequi|daviplata|yape|plin|yappy/i.test(n)?'transferencia':/tarjeta|card|cr[eé]dito|d[eé]bito|visa|master/i.test(n)?'tarjeta':/efectivo|boleto|cash|oxxo|efecty|baloto|pagoefectivo|servipag/i.test(n)?'efectivo':null;
@@ -238,17 +232,26 @@ const cashRow=pais=>(bk.cash||[]).find(r=>r.country===pais)||null;
 const cashOf=pais=>{const r=cashRow(pais)||{};return {id:'ef:'+pais,name:'efectivo',country:pais,use_pm:r.use_pm||[],avoid_pm:r.avoid_pm||[],_ef:true}};
 const ordOf=id=>/^ef:/.test(id||'')?cashOf(id.slice(3)):bk.banks.find(x=>x.id===id);
 const banksIn=pais=>bk.banks.filter(b=>!b.country||b.country===pais).sort((a,b)=>a.name.localeCompare(b.name));
-function bkOptHTML(o){
-  const {p,m}=o,pf=procFails(p,o.pais),note=pf?(failsIn(p,o.pais)?p.status_note:(procParent(p)||{}).status_note):m.status_note,top=procParent(p)||p;
-  const otros=methodsOf(p.id).filter(y=>y.id!==m.id&&inPais(y,o.pais)),gs=kbFor('metodo',m.name,o.pais),k=m.kind&&KINDS[m.kind];
-  return `<details class="bk-opt${o.falla?' falla':''}${o.top?' top':''}" data-k="${esc(m.id)}"${o.top||o.open?' open':''}><summary>${o.n?`<span class="bk-n">${o.n}</span>`:''}${bkIcon(p.id,{sz:o.top?'md':'sm'})}<span class="bk-ot"><span><b>${esc(m.name)}</b> con ${esc(procName(p))}</span>${k?`<small>${ico(BK_KIC[m.kind],'bk-ki')}${esc(k)}</small>`:''}</span>${gs.length?`<span class="bk-hasg" title="Tiene guía en el knowledgebase">${ico('kb')}guía</span>`:''}<span class="grow"></span>${o.falla?`<span class="badge bad">falla</span>`:''}</summary>
-    <div class="bk-od">${gs.length?`<p class="bk-guides">${kbGuideHTML(gs)}</p>`:''}${o.falla?`<p class="hot">⚠ ${esc(note||'Está fallando: no lo ofrezcas por ahora.')}</p>`:''}${m.note?`<div class="bk-mnote"><div class="bk-mnh"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><b>${esc(m.name)}</b></div><p>${esc(m.note)}</p></div>`:''}${p.notes?`<p class="bk-notes">${esc(p.notes)}</p>`:''}
-      ${otros.length?`<p class="dim">${esc(procName(p))} también tiene: ${otros.map(y=>esc(y.name)).join(', ')}</p>`:''}${!o.falla&&!gs.length&&!m.note&&!p.notes&&!otros.length?'<p class="dim">Sin notas.</p>':''}${bkMini(top.id)}</div></details>`;
+// ── ofrecele (el dueño, 4/12/2026: "solo desplegue información de más si el usuario toca en una de las opciones… mostrando las carpetas con su
+// foto y que al desplegar las opciones dentro de las carpetas tengan como una sangría"): cada opción es un renglón con su logo y su nombre; lo de más
+// (la nota, las guías, las fotos, la falla) se ve solo al tocarla, y un renglón sin nada más no se despliega. Una carpeta es un renglón con su foto;
+// adentro, sus opciones con sangría y una línea a la izquierda. Adentro de una carpeta no se repite su nombre: en "Efecty", cada una dice su procesador.
+const bkSame=(m,f)=>{const x=bkN(m),y=bkN(f);return !!x&&!!y&&(x===y||(' '+y+' ').includes(' '+x+' '))}; // el método se llama como su carpeta (o está en su nombre: Bre-B en "Transferencia Bre-B")
+function bkRowMore(o){ // lo que se ve al tocarla
+  const {p,m}=o,pf=procFails(p,o.pais),note=pf?(failsIn(p,o.pais)?p.status_note:(procParent(p)||{}).status_note):m.status_note,top=procParent(p)||p,gs=kbFor('metodo',m.name,o.pais);
+  return [o.falla?`<p class="hot">⚠ ${esc(note||'Está fallando: no lo ofrezcas por ahora.')}</p>`:'',gs.length?`<p class="bk-guides">${kbGuideHTML(gs)}</p>`:'',
+    ...[m.note,p.notes,top!==p?top.notes:''].filter(Boolean).map(t=>`<p class="bk-rn keep">${esc(t)}</p>`),bkMini(top.id)].join('');
 }
-function bkFoldHTML(g,n,top){ // una carpeta en "ofrecele": un renglón numerado con su logo y nombre; adentro, sus métodos en orden (el primero abierto)
-  const fo=foldOf(g.f),nm=g.ms.map(o=>o.m.name),many=g.ms.length;
-  return `<details class="bk-opt bk-fold${top?' top':''}" data-k="f:${esc(g.f)}"${top?' open':''}><summary><span class="bk-n">${n}</span>${foldIcon(g.f,top?'md':'sm')}<span class="bk-ot"><span><b>${esc(fo?fo.name:'carpeta')}</b></span><small>${ico('folder','bk-ki')}${many===1?'1 opción':many+' opciones'}: ${esc(nm.slice(0,4).join(', '))}${many>4?' y '+(many-4)+' más':''}</small></span><span class="grow"></span></summary>
-    <div class="bk-fl">${g.ms.map((o,j)=>bkOptHTML({...o,n:0,top:false,open:top&&!j})).join('')}</div></details>`;
+function bkOptRow(o,n,fo){ // fo: la carpeta en la que está
+  const {p,m}=o,inF=!!fo,same=inF&&bkSame(m.name,fo.name),more=bkRowMore(o),g=kbFor('metodo',m.name,o.pais).length;
+  const head=`${n?`<span class="bk-n">${n}</span>`:''}${bkIcon(p.id,{sz:inF?'sm':'md'})}<span class="bk-rt"><b>${esc(same?procName(p):m.name)}</b>${same?'':`<small>con ${esc(procName(p))}</small>`}</span>${g?`<span class="bk-hasg" title="Tiene guía en el knowledgebase">${ico('kb')}guía</span>`:''}${o.falla?'<span class="badge bad">falla</span>':''}`;
+  const cls=`bk-r${inF?' in':''}${o.falla?' falla':''}`;
+  return more?`<details class="${cls}" data-k="${esc(m.id)}"><summary>${head}</summary><div class="bk-rd">${more}</div></details>`:`<div class="${cls} plain">${head}</div>`;
+}
+function bkFoldRow(g,n){
+  const fo=foldOf(g.f),k=g.ms.length;
+  return `<details class="bk-r bk-rf" data-k="f:${esc(g.f)}"><summary>${n?`<span class="bk-n">${n}</span>`:''}${foldIcon(g.f,'md')}<span class="bk-rt"><b>${esc(fo?fo.name:'carpeta')}</b><small>${k===1?'1 opción':k+' opciones'}</small></span></summary>
+    <div class="bk-fk">${g.ms.map(o=>bkOptRow(o,0,fo)).join('')}</div></details>`;
 }
 const BK_KIC={efectivo:'cash',transferencia:'bank2',tarjeta:'banking'};
 const comboTxt=x=>{const m=methOf(x.m);return m?m.name+' con '+procName(procOf(m.processor_id)):''};
@@ -262,60 +265,48 @@ const bkEmpty=t=>`<section class="card"><div class="p-empty">${t}</div></section
 const bkStatus=body=>{if(bk.ok===false){body.innerHTML=bkEmpty('Banking se activa en un rato (falta actualizar la base).');return false}if(bk.ok==null){body.innerHTML=bkEmpty('Cargando…');return false}return true};
 
 /* ---------- solapa 1: ¿Cómo paga el cliente? (la del agente) ----------
-   (3/12/2026, el dueño: "criterio libre para mejorar lo visual de Banking"; "no todos usan Vitalis fullscreen")
-   Una pregunta a la vez con botones grandes; lo contestado queda arriba como un resumen (se toca para cambiarlo) y la respuesta sale enseguida debajo,
-   así con la ventana a media pantalla, al lado del CRM, se ve sin bajar. La primera opción va abierta y más grande; lo que falla, aparte. */
+   (4/12/2026, el dueño: "hace que sea lo mas simple posible, que los pasos seleccionando pais y banco o efectivo se vean de otra manera")
+   Dos preguntas en una columna a la izquierda (el dueño eligió la C entre tres capturas: dos filas de botones, una frase, una columna): de qué país es
+   y cómo paga (en efectivo, o uno de los bancos que tienen su ruta armada en Bancos; "otro banco" = todo lo digital, solo si no armaron uno así).
+   A la derecha, lo que conviene ofrecerle, en orden; lo que falla, plegado aparte. Con Vitalis angosto, la columna pasa arriba como botones. */
 const bkTile=(attr,k,on,ic,name,sub)=>`<button type="button" class="bk-tile${on?' on':''}" ${attr}="${esc(k)}">${ic||''}<span><b>${esc(name)}</b>${sub?`<small>${sub}</small>`:''}</span></button>`;
-const bkCnt=(pais,tipo)=>{const L=bkOptions(pais,tipo),n=L.filter(o=>!o.falla).length,f=L.length-n;return n?`${n} ${n===1?'opción':'opciones'}${f?` · ${f} falla${f>1?'n':''}`:''}`:L.length?'todo falla ahora':'nada cargado'};
+const bkOtro=pais=>!banksIn(pais).some(b=>/^otros? bancos?$|^otros?$/.test(bkN(b.name)));
+function bkWays(pais){ // cómo puede pagar: en efectivo, los bancos con su ruta y "otro banco"
+  return [{k:'efectivo',name:'en efectivo'},...banksIn(pais).map(b=>({k:b.id,name:b.name,b})),...(bkOtro(pais)?[{k:'otro',name:'otro banco'}]:[])];
+}
+const bkWayIc=(w,sz)=>w.b?bankIcon(w.b,sz):`<span class="bk-pi ${sz||''} ${w.k==='efectivo'?'t-k':'t-b'} bk-wi" aria-hidden="true">${ico(w.k==='efectivo'?'cash':'bank2')}</span>`;
+function bkResHTML(){
+  const all=bkRecom(bkPais,bkWay),good=bkGroup(all.filter(o=>!o.falla)),bad=all.filter(o=>o.falla),b=bk.banks.find(x=>x.id===bkWay)||null,g=b?kbFor('banco',b.name,bkPais):[],ed=bkEd();
+  const ord=ed?(bkWay==='efectivo'&&bk.cash?`<button type="button" class="btn sm" data-bkcash="${esc(bkPais)}">ordenar el efectivo</button>`:b?`<button type="button" class="btn sm" data-bkord="${esc(b.id)}">ordenar ${esc(b.name)}</button>`:''):'';
+  return `<div class="bk-res2">${all.length?`${good.length?`<div class="bk-rh"><h4 class="bk-qh">ofrecele, en este orden</h4><span class="grow"></span>${ord}</div><div class="bk-list">${good.map((x,i)=>x.f?bkFoldRow(x,i+1):bkOptRow(x.o,i+1)).join('')}</div>`:''}
+      ${bad.length?`<details class="bk-bad" data-k="bad"><summary>${ico('alerta')}no lo ofrezcas ahora: ${bad.length===1?'1 está fallando':bad.length+' están fallando'}</summary><div class="bk-list">${bad.map(o=>bkOptRow(o,0)).join('')}</div></details>`:''}`
+    :`<div class="p-empty" style="padding:8px 0">No hay ${bkWay==='efectivo'?'efectivo':'pago digital'} cargado para ${esc(bkPais)}.${ed?' Cargalo en Procesadores.':''}</div>`}
+    ${b&&((b.steps||[]).length||b.notes)?`<details class="bk-bsteps" data-k="bsteps"><summary>${ico('list')}cómo pagar con ${esc(b.name)}</summary>${(b.steps||[]).length?`<ol class="bk-steps">${b.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${b.notes?`<p class="bk-notes">${esc(b.notes)}</p>`:''}</details>`:''}
+    ${g.length?`<p class="bk-guides">${kbGuideHTML(g)}</p>`:''}</div>`;
+}
 V.banking={
   build(){
     const body=$('#bkBody');
     body.addEventListener('click',e=>{
-      const ak=e.target.closest('[data-bkask]');if(ak){bkAsk=bkAsk===ak.dataset.bkask?'':ak.dataset.bkask;bkBq='';this.render({});return} // tocar lo contestado lo vuelve a preguntar
-      const pa=e.target.closest('[data-bkp]');if(pa){if(pa.dataset.bkp!==bkPais){bkWay='';bkTipo='';bkHow='';bkBank=''}bkPais=pa.dataset.bkp;bkAsk='';this.render({});return} // 1: el país
-      const h=e.target.closest('[data-bkw]');if(h){if(h.dataset.bkw!==bkHow){bkBank='';bkWay='';bkTipo=''}bkHow=h.dataset.bkw;if(bkHow==='efectivo'){bkWay='efectivo';bkTipo='efectivo'}bkAsk='';this.render({});return} // 2: en efectivo o desde su banco
-      const bb=e.target.closest('[data-bkb]');if(bb){bkBank=bb.dataset.bkb;bkWay=/^n:|^otro$/.test(bkBank)?'otro':bkBank;bkTipo='digital';bkAsk='';bkBq='';this.render({});return} // 3: qué banco tiene
-      const arm=e.target.closest('[data-bkarm]');if(arm)return bankModal(null,{name:arm.dataset.bkarm,country:bkPais});
+      const pa=e.target.closest('[data-bkp]');if(pa){if(pa.dataset.bkp!==bkPais)bkWay='';bkPais=pa.dataset.bkp;this.render({});return}
+      const w=e.target.closest('[data-bkw]');if(w){bkWay=w.dataset.bkw;this.render({});return}
       const ce=e.target.closest('[data-bkcash]');if(ce){bkOrdB='ef:'+ce.dataset.bkcash;bkOrd=null;go('bkbancos');return}
+      const od=e.target.closest('[data-bkord]');if(od){bkOrdB=od.dataset.bkord;bkOrd=null;go('bkbancos');return}
       const v=e.target.closest('[data-bkimg]');if(v)return bkLightbox(v.dataset.bkimg);
     });
-    body.addEventListener('input',e=>{if(e.target.id!=='bkBq')return;bkBq=e.target.value;const q=norm(bkBq).trim();
-      body.querySelectorAll('.bk-tiles.banks [data-bkb]').forEach(b=>{b.hidden=!!q&&b.dataset.bkb!=='otro'&&!norm(b.textContent).includes(q)})});
   },
   render(){
     bkLoad();kbNeed();const body=$('#bkBody');if(!bkStatus(body))return;
-    if(bkWay==='efectivo')bkHow='efectivo';else if(bkWay){bkHow='banco';if(bkWay!=='otro')bkBank=bkWay;else if(!bkBank||!/^n:|^otro$/.test(bkBank))bkBank='otro'} // bkWay manda (lo ponen también otras secciones y las pruebas)
-    const list=bkPais&&bkHow==='banco'?bkBankList(bkPais):[];
-    if(/^n:/.test(bkBank)){const hit=list.find(x=>x.b&&x.name===bkBank.slice(2));if(hit){bkBank=hit.k;bkWay=hit.k}} // lo acaban de armar en Bancos
-    if(bkBank&&bkBank!=='otro'&&!/^n:/.test(bkBank)&&!list.some(x=>x.k===bkBank)&&bkHow==='banco'){const b=bk.banks.find(x=>x.id===bkBank);if(b)list.push({k:b.id,name:b.name,b})}
-    const pick=list.find(x=>x.k===bkBank),bsel=pick&&pick.b||null;
-    const ask=bkAsk||(!bkPais?'pais':!bkHow?'how':bkHow==='banco'&&!bkBank?'bank':'');
-    const all=bkPais&&bkWay?bkRecom(bkPais,bkWay):[],goodL=all.filter(o=>!o.falla),good=bkGroup(goodL),bad=all.filter(o=>o.falla).map(o=>({...o,n:0}));
-    const opened=openKeys(body),wasQ=document.activeElement&&document.activeElement.id==='bkBq';
-    const chip=(k,ic,txt)=>`<button type="button" class="bk-tr${ask===k?' on':''}" data-bkask="${k}" aria-label="Cambiar: ${esc(txt)}">${ic}<b>${esc(txt)}</b><span class="bk-tre">${ico('pencil')}</span></button>`;
-    const trail=[bkPais&&chip('pais',bandera(bkPais),bkPais),bkHow&&chip('how',ico(bkHow==='efectivo'?'cash':'bank2'),bkHow==='efectivo'?'en efectivo':'desde su banco'),bkHow==='banco'&&bkBank&&chip('bank',ico(pick&&BK_APP.has(bkN(pick.name))?'phone':'bank2'),pick?pick.name:'otro banco')].filter(Boolean);
-    const Q={
-      pais:()=>`<h4 class="bk-qh">¿de qué país es?</h4><div class="bk-tiles paises">${PAISES.map(p=>bkTile('data-bkp',p,p===bkPais,bandera(p),p,(t=>t?`allá son las <span class="num">${t}</span>`:'')(cliTime(p)))).join('')}</div>`,
-      how:()=>`<h4 class="bk-qh">¿cómo va a pagar?</h4><div class="bk-tiles how">${bkTile('data-bkw','efectivo',bkHow==='efectivo',ico('cash'),'en efectivo','en un local, con un código · '+bkCnt(bkPais,'efectivo'))}${bkTile('data-bkw','banco',bkHow==='banco',ico('bank2'),'desde su banco','transferencia o tarjeta · '+bkCnt(bkPais,'digital'))}</div>`,
-      bank:()=>`<h4 class="bk-qh">¿qué banco tiene?</h4>${list.length>8?`<input id="bkBq" type="search" class="bk-bq" placeholder="Buscar el banco" autocomplete="off" aria-label="Buscar el banco" value="${esc(bkBq)}">`:''}<div class="bk-tiles banks">${list.map(x=>bkTile('data-bkb',x.k,x.k===bkBank,ico(BK_APP.has(bkN(x.name))?'phone':'bank2'),x.name,'')).join('')}${bkTile('data-bkb','otro',bkBank==='otro',ico('quest'),'otro banco','')}</div>`,
-    };
-    const res=()=>{
-      if(!bkPais||!bkWay)return '';
-      const g=pick?kbFor('banco',pick.name,bkPais):[];
-      return `<div class="bk-res">${all.length?`${good.length?`<h4 class="bk-qh">ofrecele${goodL.length>1?', en este orden':''}</h4><div class="bk-opts">${good.map((g,i)=>g.f?bkFoldHTML(g,i+1,!i):bkOptHTML({...g.o,n:i+1,top:!i})).join('')}</div>`:''}
-        ${bad.length?`<p class="bk-nope">${ico('alerta')}no lo ofrezcas ahora: está fallando</p><div class="bk-opts">${bad.map(bkOptHTML).join('')}</div>`:''}`
-        :`<div class="p-empty" style="padding:8px 0">No hay ${bkWay==='efectivo'?'efectivo':'pago digital'} cargado para ${esc(bkPais)}.${bkEd()?' Cargalo en Procesadores.':''}</div>`}
-        ${g.length?`<p class="bk-guides">${kbGuideHTML(g)}</p>`:''}
-        ${bkWay==='efectivo'&&bkEd()&&bk.cash?`<p class="p-sub bk-hint">${(cashOf(bkPais).use_pm||[]).length?'Este es el orden que armaste para el efectivo de '+esc(bkPais)+'.':'Todavía no armaste el orden del efectivo de '+esc(bkPais)+': sale en el orden de Procesadores.'} <button type="button" class="btn sm" data-bkcash="${esc(bkPais)}">ordenar el efectivo</button></p>`:''}
-        ${pick&&!pick.b&&bkEd()?`<p class="p-sub bk-hint">Para ${esc(pick.name)} todavía no armaste qué ofrecer: se ve todo lo digital. <button type="button" class="btn sm" data-bkarm="${esc(pick.name)}">Armar ${esc(pick.name)}</button></p>`:''}
-        ${bsel?`<details class="bk-bsteps" data-k="bsteps"><summary>${ico('list')}Cómo pagar con ${esc(bsel.name)}</summary>${(bsel.steps||[]).length?`<ol class="bk-steps">${bsel.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="dim">Sin pasos cargados.</p>'}${bsel.notes?`<p class="bk-notes">${esc(bsel.notes)}</p>`:''}</details>`:''}</div>`;
-    };
-    body.innerHTML=`<section class="card bk-paso"><div class="card-h"><h3>¿cómo paga el cliente?</h3><span class="grow"></span>${bkPais?allaHora(bkPais):''}</div>
-      ${trail.length?`<div class="bk-trail">${trail.join('<span class="bk-sep" aria-hidden="true">›</span>')}</div>`:''}
-      ${ask?`<div class="bk-q">${Q[ask]()}</div>`:res()}</section>`;
+    if(/^n:/.test(bkWay))bkWay='otro';
+    if(bkWay&&bkWay!=='efectivo'&&bkWay!=='otro'&&!bk.banks.some(b=>b.id===bkWay))bkWay=''; // lo borraron
+    bkHow=bkWay?(bkWay==='efectivo'?'efectivo':'banco'):'';bkBank=bkHow==='banco'?bkWay:'';bkTipo=bkWay?(bkWay==='efectivo'?'efectivo':'digital'):''; // para las demás secciones
+    const W=bkPais?bkWays(bkPais):[],opened=openKeys(body),res=bkPais&&bkWay?bkResHTML():'';
+    const ch=(attr,k,on,ic,t)=>`<button type="button" class="bk-ch${on?' on':''}" ${attr}="${esc(k)}">${ic}<span>${esc(t)}</span></button>`;
+    const html=`<div class="bk-sc"><nav class="bk-side" aria-label="El cliente"><p class="bk-ql">país</p><div class="bk-chs col">${PAISES.map(p=>ch('data-bkp',p,p===bkPais,bandera(p),p)).join('')}</div>
+        ${bkPais?`<p class="bk-ql">paga</p><div class="bk-chs col pay">${W.map(w=>ch('data-bkw',w.k,w.k===bkWay,bkWayIc(w,'sm'),w.name)).join('')}</div>`:''}</nav>
+      <div class="bk-main">${res||`<div class="bk-hint2">${ico(bkPais?'cash':'globe')}<p>${bkPais?'¿cómo paga? elegí a la izquierda':'¿de qué país es el cliente? elegí a la izquierda'}</p></div>`}</div></div>`;
+    body.innerHTML=`<section class="card bk-paso"><div class="card-h"><h3>¿cómo paga el cliente?</h3><span class="grow"></span>${bkPais?allaHora(bkPais):''}</div>${html}</section>`;
     reopen(body,opened);bkHydrate(body);
-    if(wasQ){const n=body.querySelector('#bkBq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}}
-    if(bkBq)body.querySelector('#bkBq')&&body.querySelector('#bkBq').dispatchEvent(new Event('input',{bubbles:true}));
   },
 };
 
@@ -423,10 +414,12 @@ V.bkbancos={
       const v=e.target.closest('[data-bkimg]');if(v)return bkLightbox(v.dataset.bkimg);
       const fn=e.target.closest('[data-bkfnew]');if(fn)return foldModal(null,null);
       const fi=e.target.closest('[data-bkfic]');if(fi)return foldPicPick(fi.dataset.bkfic);
+      const bi=e.target.closest('[data-bkbic]');if(bi)return bankPicPick(bi.dataset.bkbic);
       const mv=e.target.closest('[data-bkmv]');if(mv){const ol=mv.closest('[data-lst]');bkOrdMove({lst:ol.dataset.lst,fi:ol.dataset.fi|0,i:mv.closest('.bk-ord').dataset.i|0},mv.dataset.bkmv);return}
       const sv=e.target.closest('[data-bkordsave]');if(sv){bkOrdSave();return}
       const b=e.target.closest('[data-bka]');if(!b)return;const a=b.dataset.bka,id=b.dataset.id;
-      if(a==='badd')return bankModal(null,b.dataset.name?{name:b.dataset.name,country:bkPais}:null);
+      if(a==='badd')return bankModal(null);
+      if(a==='bankDel')return bankDel(bk.banks.find(x=>x.id===id));
       if(a==='bank')return bankView(bk.banks.find(x=>x.id===id));
       if(a==='bankEd')return bankModal(bk.banks.find(x=>x.id===id));
       if(a==='orden'){bkOrdB=bkOrdB===id?'':id;bkOrd=null;bkbDraw();return}
@@ -441,14 +434,13 @@ function bkbDraw(){
   const bOrd=b=>{const U=ordEntries(b.use_pm);if(!U.length)return `<p class="dim bk-bnone">Sin orden armado: el agente ve ${b._ef?'todo el efectivo, en el orden de Procesadores':'todo lo digital'}.</p>`;
     return `<ol class="bk-bord">${U.slice(0,4).map(x=>{if(x.f){const ff=x.ms.length&&x.ms.every(m=>mFails(m,b.country||''));return `<li class="bk-bfo${ff?' falla':''}">${foldIcon(x.f,'xs')}<span><b>${esc(x.fo.name)}</b> <span class="dim">${x.ms.length?esc(x.ms.map(m=>m.name).join(', ')):'vacía'}</span></span></li>`}
       const m=x.m,f=mFails(m,b.country||'');return `<li class="${f?'falla':''}">${bkIcon(m.processor_id,{sz:'xs'})}<span><b>${esc(m.name)}</b> <span class="dim">con ${esc(procName(procOf(m.processor_id)))}</span>${f?' <span class="bk-fst">falla</span>':''}</span></li>`}).join('')}</ol>${U.length>4?`<p class="dim bk-bmore">y ${U.length-4} más</p>`:''}`};
-  const bRow=b=>`<section class="card bk-bank2${b._ef?' ef':''}${bkOrdB===b.id?' open':''}" data-bank="${esc(b.id)}"><div class="bk-bh"><span class="bk-bav ${b._ef?'ef':bkTone(b.name)}" aria-hidden="true">${b._ef?ico('cash'):esc(bkIni(b.name))}</span><div class="bk-pt"><h4>${esc(b.name)}</h4>${b.country?`<span class="bk-bc">${bandera(b.country)}${esc(b.country)}</span>`:''}</div>${kbGuideHTML(kbFor('banco',b.name,b.country||''))}</div>
+  const bRow=b=>`<section class="card bk-bank2${b._ef?' ef':''}${bkOrdB===b.id?' open':''}" data-bank="${esc(b.id)}"><div class="bk-bh">${b._ef?`<span class="bk-bav ef" aria-hidden="true">${ico('cash')}</span>`:bankIcon(b,'md',ed)}<div class="bk-pt"><h4>${esc(b.name)}</h4>${b.country?`<span class="bk-bc">${bandera(b.country)}${esc(b.country)}</span>`:''}</div>${kbGuideHTML(kbFor('banco',b.name,b.country||''))}</div>
     ${bOrd(b)}
-    <div class="bk-bact">${b._ef?'':`<button type="button" class="btn sm" data-bka="bank" data-id="${esc(b.id)}">ver pasos</button>`}${ed?`<button type="button" class="btn sm${bkOrdB===b.id?' on':''}" data-bka="orden" data-id="${esc(b.id)}">${bkOrdB===b.id?'cerrar el orden':'ordenar'}</button>${b._ef?'':`<button type="button" class="btn sm" data-bka="bankEd" data-id="${esc(b.id)}">editar</button>`}`:''}</div>
+    <div class="bk-bact">${b._ef?'':`<button type="button" class="btn sm" data-bka="bank" data-id="${esc(b.id)}">ver pasos</button>`}${ed?`<button type="button" class="btn sm${bkOrdB===b.id?' on':''}" data-bka="orden" data-id="${esc(b.id)}">${bkOrdB===b.id?'cerrar el orden':'ordenar'}</button>${b._ef?'':`<button type="button" class="btn sm" data-bka="bankEd" data-id="${esc(b.id)}">editar</button><button type="button" class="btn sm danger" data-bka="bankDel" data-id="${esc(b.id)}">borrar</button>`}`:''}</div>
     ${ed&&bkOrdB===b.id?bkOrdHTML(b):''}</section>`;
   const efs=bk.cash?(bkPais?[bkPais]:PAISES).filter(p=>bkOptions(p,'efectivo').length||cashRow(p)).map(cashOf):[]; // el efectivo de cada país, con su orden (también se ordena)
   body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${bandera(p)}${esc(p)}</button>`).join('')}</div><span class="grow"></span>
       ${ed?`<span class="p-sub bk-hint">Con "ordenar" elegís qué ofrecer, de mejor a peor, a un cliente de ese banco o que paga en efectivo</span><button type="button" class="btn pri" data-bka="badd">+ Banco</button>`:''}</div>
-    ${ed&&bkPais?(()=>{const sa=bkBankList(bkPais).filter(x=>!x.b);return sa.length?`<section class="card bk-sinarmar"><div class="card-h"><h3>Sin armar en ${esc(bkPais)}</h3><span class="p-sub">el agente los ve en "¿qué banco tiene?" con todo lo digital; tocá uno para armarlo</span></div><div class="bk-chips">${sa.map(x=>`<button type="button" class="btn sm" data-bka="badd" data-name="${esc(x.name)}">+ ${esc(x.name)}</button>`).join('')}</div></section>`:''})():''}
     ${efs.length||banks.length?`<div class="bk-bgrid">${[...efs,...banks].map(bRow).join('')}</div>`:bkEmpty(bk.banks.length?'Ningún banco en ese país.':ed?'Cargá un banco con sus pasos con "+ Banco".':'Todavía no hay bancos cargados.')}`;
   bkHydrate(body);
 }
@@ -547,26 +539,38 @@ function reportModal(pid,falla,mid0){ // ¿dónde falla?: todo el procesador o u
       const t=`<b>${esc(sel.length?procName(p)+' · '+sel.map(id=>(methOf(id)||{}).name||'?').join(', '):procName(p))}</b>`,ls=a=>a&&a.length?esc(a.join(', ')):'todos';
       toast([r.falla?`Avisé a la mesa que ${t} falla en ${ls(r.added)}.`:'',r.vuelve?`${r.falla?'Y':'Avisé'} que volvió a andar en ${ls(r.removed)}.`:''].filter(Boolean).join(' '))}}]});
 }
-function bankModal(b,pre){ // pre: {name, country} para armar uno de la lista del país (BK_BANCOS)
+async function bankDel(b){ // borrar un banco: su ruta, sus pasos, sus fotos y su logo
+  if(!b||!bkEd())return false;
+  if(!await confirmar('Borrar banco',`¿Borrar <b>${esc(b.name)}</b>${b.country?' de '+esc(b.country):''} con su ruta, sus pasos y su logo? El agente ya no lo va a ver en "¿cómo paga?".`,'borrar',true))return false;
+  await bkSave(sb.from('pay_files').delete().in('ref_kind',['bank','banklogo']).eq('ref_id',b.id));
+  if(!await bkSave(sb.from('banks').delete().eq('id',b.id)))return false;
+  if(bkOrdB===b.id){bkOrdB='';bkOrd=null}if(bkWay===b.id)bkWay='';toast(`<b>${esc(b.name)}</b> borrado.`);if(cur==='bkbancos')bkbDraw();return true;
+}
+function bankModal(b){ // un banco: logo, nombre, país, pasos, notas y fotos (qué ofrecer, en "ordenar")
   if(!bkEd())return;
-  let savedId=b&&b.id;const v=b||pre||null;
-  modal({title:b?'Editar banco':'Nuevo banco',wide:true,body:`<label class="fld"><span>Banco</span><input id="bbN" maxlength="80" value="${esc(v&&v.name||'')}" placeholder="Ej.: Falabella" autofocus></label>
-    <div class="fld"><span>País</span>${segPick('pais',[...PAISES.map(c=>[c,c]),['','Todos']],v?v.country||'':(bkPais||''))}</div>
+  let savedId=b&&b.id,lgAct=null; // lgAct: null no cambia · {f}: el nuevo · 'del': quitarlo
+  const hasLg=!!(b&&bankPic(b.id)),lgNone='<span class="bk-pi lg add">+</span>';
+  modal({title:b?'Editar banco':'Nuevo banco',wide:true,body:`<div class="fld bk-icf"><span>Logo <small class="dim">(un logo cuadrado queda mejor)</small></span><div class="bk-icrow"><span id="bbIco">${b?bankIcon(b,'lg'):lgNone}</span>
+      <label class="btn sm"><input type="file" accept="image/*" hidden id="bbIcF"><span id="bbIcL">${hasLg?'cambiar logo':'subir logo'}</span></label><button type="button" class="btn sm" id="bbIcX"${hasLg?'':' hidden'}>quitar logo</button></div></div>
+    <label class="fld"><span>Nombre</span><input id="bbN" maxlength="80" value="${esc(b&&b.name||'')}" placeholder="Ej.: Nequi, Otros bancos" autofocus></label>
+    <div class="fld"><span>País</span>${segPick('pais',[...PAISES.map(c=>[c,c]),['','Todos']],b?b.country||'':(bkPais||''))}</div>
     <label class="fld"><span>Pasos para pagar con este banco <small class="dim">(uno por línea)</small></span><textarea id="bbS" rows="5" maxlength="4000" placeholder="1. Pedile que pague con tarjeta de crédito&#10;2. …">${esc((b&&b.steps||[]).join('\n'))}</textarea></label>
-    ${b?`<p class="note">Qué conviene ofrecer con este banco se elige con <b>Ordenar</b>, en su tarjeta.</p>`:''}
+    <p class="note">Qué conviene ofrecer con este banco (su ruta) se elige con <b>ordenar</b>, en su tarjeta.</p>
     <label class="fld"><span>Notas</span><textarea id="bbNo" rows="3" maxlength="4000">${esc(b&&b.notes||'')}</textarea></label>
     ${bkPhotoField('bank',b&&b.id)}<div class="ebox" id="bbE"></div>`,
-    onOpen:api=>{pickWire(api);api._up=bkPhotoWire(api,'bank',()=>savedId)},
-    actions:[...(b?[{l:'Borrar',cls:'danger',fn:async()=>{if(!await confirmar('Borrar banco',`¿Borrar <b>${esc(b.name)}</b> y sus pasos?`,'borrar',true))return false;
-        await bkSave(sb.from('pay_files').delete().eq('ref_kind','bank').eq('ref_id',b.id));if(await bkSave(sb.from('banks').delete().eq('id',b.id)))toast('Banco borrado.')}}]:[]),
+    onOpen:api=>{pickWire(api);api._up=bkPhotoWire(api,'bank',()=>savedId);bkHydrate(api.box);
+      const f=api.q('#bbIcF');
+      f.addEventListener('change',()=>{const x=f.files[0];if(!x)return;lgAct={f:x};const u=URL.createObjectURL(x);api.q('#bbIco').innerHTML=`<span class="bk-pi lg img"><img alt="" src="${u}"></span>`;api.q('#bbIcX').hidden=false;api.q('#bbIcL').textContent='cambiar logo'});
+      api.q('#bbIcX').addEventListener('click',()=>{lgAct=hasLg?'del':null;f.value='';api.q('#bbIco').innerHTML=lgNone;api.q('#bbIcX').hidden=true;api.q('#bbIcL').textContent='subir logo'})},
+    actions:[...(b?[{l:'Borrar',cls:'danger',fn:async()=>{if(!await bankDel(b))return false}}]:[]),
       {l:'Cancelar'},{l:'Guardar',cls:'pri',fn:async api=>{
         const name=api.q('#bbN').value.trim();if(!name){api.q('#bbE').textContent='Poné el nombre del banco.';return false}
         const row={name:name.slice(0,80),country:pickVal(api,'pais'),steps:api.q('#bbS').value.split('\n').map(s=>s.replace(/^\s*\d+[.)-]?\s*/,'').trim()).filter(Boolean).slice(0,30),
           notes:api.q('#bbNo').value.trim()||null,updated_at:new Date().toISOString(),updated_by:me};
         if(!b)Object.assign(row,{use_pm:[],avoid_pm:[]});
         const r=await bkSave(b?sb.from('banks').update(row).eq('id',b.id).select('id'):sb.from('banks').insert(row).select('id'));if(!r)return false;
-        savedId=b?b.id:r[0].id;await api._up();await bkLoad(true);toast(b?'Banco guardado.':`Banco <b>${esc(name)}</b> cargado.${bkEd()?' Ahora elegí qué ofrecer con "Ordenar".':''}`);
-        if(!b&&cur==='bkbancos'){bkOrdB=savedId;bkOrd=null;bkbDraw()}
+        savedId=b?b.id:r[0].id;await api._up();if(lgAct)await bkIconSet(savedId,lgAct==='del'?null:lgAct.f,'banklogo');await bkLoad(true);toast(b?'Banco guardado.':`Banco <b>${esc(name)}</b> cargado. Ahora elegí qué ofrecer con "ordenar".`);
+        if(!b&&cur==='bkbancos'){bkOrdB=savedId;bkOrd=null}if(cur==='bkbancos')bkbDraw();
       }}]});
 }
 function bankView(b){

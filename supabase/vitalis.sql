@@ -3216,9 +3216,9 @@ grant execute on function public.coaching_set(date, uuid, text, text, text, text
 -- ---------- Íconos de los procesadores (el dueño, 2/12/2026: "iconos personalizados a los procesadores de banking… que los podamos cargar solo los administradores") ----------
 -- un ícono por procesador (o sub-procesador) en pay_files con ref_kind 'icon'; lo sube, cambia o quita solo un administrador (de cualquier mesa: Banking es compartido)
 alter table public.pay_files drop constraint if exists pay_files_ref_kind_check;
-alter table public.pay_files add constraint pay_files_ref_kind_check check (ref_kind in ('processor', 'bank', 'incident', 'icon', 'folder')); -- folder: el logo de una carpeta (abajo, pay_folders)
+alter table public.pay_files add constraint pay_files_ref_kind_check check (ref_kind in ('processor', 'bank', 'incident', 'icon', 'folder', 'banklogo')); -- folder: el logo de una carpeta (abajo, pay_folders); banklogo: el de un banco (abajo)
 alter table public.pay_files drop constraint if exists pay_files_icon_size;
-alter table public.pay_files add constraint pay_files_icon_size check (ref_kind not in ('icon', 'folder') or length(data) <= 120000);
+alter table public.pay_files add constraint pay_files_icon_size check (ref_kind not in ('icon', 'folder', 'banklogo') or length(data) <= 120000);
 create unique index if not exists pay_files_icon on public.pay_files (ref_id) where ref_kind = 'icon';
 drop policy if exists pay_files_write on public.pay_files;
 create policy pay_files_write on public.pay_files for all to authenticated
@@ -3495,3 +3495,18 @@ begin
 end $$;
 revoke all on function public.audio_put(uuid, text, integer, boolean, text), public.audio_get(uuid) from public, anon;
 grant execute on function public.audio_put(uuid, text, integer, boolean, text), public.audio_get(uuid) to authenticated;
+
+-- ---------- Banking: el logo de cada banco (el dueño, 4/12/2026: "dame la posibilidad de editar los bancos, borrarlos, cambiarle el nombre, rutas y
+-- el logo igual que como procesadores y las carpetas") ----------
+-- pay_files con ref_kind 'banklogo', uno por banco (chico, como el de una carpeta); lo suben admin y team leader (pay_files_write: pay_editor).
+-- La constraint y el tamaño ya lo incluyen arriba (Íconos de los procesadores). Al borrar un banco se van sus fotos y su logo.
+create unique index if not exists pay_files_banklogo on public.pay_files (ref_id) where ref_kind = 'banklogo';
+create or replace function public.banks_files_gc() returns trigger
+  language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.pay_files where ref_id = old.id and ref_kind in ('bank', 'banklogo');
+  return old;
+end $$;
+revoke all on function public.banks_files_gc() from public, anon, authenticated;
+drop trigger if exists banks_files_gc on public.banks;
+create trigger banks_files_gc after delete on public.banks for each row execute function public.banks_files_gc();

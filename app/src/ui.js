@@ -213,7 +213,6 @@ function properNames(){ // primera palabra → nombres conocidos que empiezan as
     if(typeof PAISES!=='undefined')PAISES.forEach(add);
     if(typeof LG_PAISES!=='undefined')LG_PAISES.forEach(x=>add(x[0]));
     ['Brasil','Argentina','Uruguay','Ecuador','Venezuela','Bolivia','Paraguay','Honduras','Nicaragua','El Salvador','República Dominicana','España','Estados Unidos'].forEach(add);
-    if(typeof BK_BANCOS!=='undefined')for(const k in BK_BANCOS)for(const x of BK_BANCOS[k]){if(Array.isArray(x)){add(x[0]);x[1].forEach(add)}else add(x)}
     if(typeof bk!=='undefined'){for(const b of bk.banks||[])add(b.name);for(const p of bk.procs||[])add(p.name);for(const m of bk.methods||[])if(!PN_GEN.test(m.name))add(m.name);for(const f of bk.folders||[])add(f.name)} // procesadores, sub-procesadores, métodos y carpetas, tal cual se crearon
     if(typeof LG_EMP!=='undefined')for(const p in LG_EMP)for(const d in LG_EMP[p])for(const e of LG_EMP[p][d])add(e.n);
     if(typeof lgDb!=='undefined')for(const p in lgDb){const E=(lgDb[p]||{}).emp||{};for(const d in E)for(const e of E[d]||[])add(e&&e.n)}
@@ -254,7 +253,7 @@ let IC_MODE='B';
 const ICONS=[ // [palabras, ícono, tono]: el primero que coincide
   [/cuestionario|^pagina \d+ de \d+/,'quest','p'],[/registro de accesos|accesos/,'shield','r'],[/coaching|acordaste|mejoro lo que/,'chat','p'],[/lo que hay que mirar/,'ojo','b'],[/en que quedaron/,'filtros','k'],[/calidad|falla/,'alerta','r'],[/aguinaldo/,'gift','a'],[/simulador/,'calc','a'],[/dolar/,'cash','k'],
   [/dias de cobro|sueldo|nominal|liquido|bono|premio|falta|cobr/,'sueldo','a'],
-  [/paga|banco|banking|procesador|metodo|sin armar/,'bank2','k'],[/extension/,'bolt','p'],[/target/,'diana','p'],
+  [/paga|banco|banking|procesador|metodo/,'bank2','k'],[/extension/,'bolt','p'],[/target/,'diana','p'],
   [/agenda|agendar|contacto/,'agenda','b'],[/turno|jornada|horas por dia|horario|dias de trabajo/,'turnos','p'],
   [/llamada|rmo|ritmo/,'tel','p'],[/estacion/,'wifi','p'],[/embudo/,'filtros','p'],[/lead quality|afiliador/,'star','a'],
   [/radar|mapa del dia|hora de los/,'grid','k'],[/campana|piso/,'diana','k'],[/donde vend/,'pin','k'],[/racha/,'flame','a'],[/lates/,'clock','a'],

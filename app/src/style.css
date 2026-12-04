@@ -2315,3 +2315,76 @@ body.dark .me-pop{box-shadow:0 16px 40px -8px rgba(0,0,0,.6)}
 .me-pop button:hover,.me-pop button.on{background:var(--soft)}
 .me-pop button.out{color:var(--err)}.me-pop button.out svg{stroke:var(--err)}
 .me-pop .ver{font-size:11px;color:var(--dim);opacity:.7;padding:7px 10px 3px;margin-top:4px;border-top:1px solid var(--line)}
+
+/* ───── BANKING · ¿CÓMO PAGA EL CLIENTE? SIMPLE (4/12/2026, el dueño: "lo mas simple posible… solo desplegue información de más si el usuario toca en
+   una de las opciones… las carpetas con su foto y al desplegar las opciones dentro de las carpetas como una sangría") ───── */
+.bk-ql{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--dim)}
+.bk-chs{display:flex;flex-wrap:wrap;gap:8px}
+.bk-ch{display:inline-flex;align-items:center;gap:8px;min-height:40px;max-width:100%;padding:6px 14px 6px 10px;border:0;border-radius:999px;background:var(--soft);color:var(--fg);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-align:left}
+.bk-ch>span{overflow-wrap:anywhere}
+.bk-ch svg.fl{width:22px;height:15px;border-radius:3px;flex:none}
+.bk-ch:hover{box-shadow:inset 0 0 0 1.5px var(--line)}
+.bk-ch.on{background:var(--fg);color:var(--panel)}
+.bk-ch:focus-visible,.bk-r>summary:focus-visible,.bk-bad>summary:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.bk-pi.bk-wi svg.ic{width:56%;height:56%}
+.bk-pi.bk-bi b{font:inherit}
+/* lo que conviene ofrecerle: renglones; lo de más, al tocar */
+.bk-res2{display:grid;gap:10px;margin-top:6px;padding-top:16px;border-top:1px solid var(--line)}
+.bk-rh{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.bk-rh .bk-qh{margin:0}
+.bk-list{display:grid;gap:6px}
+.bk-r{border-radius:12px;background:var(--soft)}
+.bk-r>summary,.bk-r.plain{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px 8px 10px;list-style:none}
+.bk-r>summary{cursor:pointer;border-radius:inherit}.bk-r>summary::-webkit-details-marker{display:none}
+.bk-r>summary::after{content:"";flex:none;width:7px;height:7px;margin:0 4px 3px 0;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(45deg);transition:transform .15s}
+.bk-r[open]>summary::after{transform:rotate(-135deg);margin-bottom:-3px}
+.bk-rt{display:grid;gap:1px;min-width:0;flex:1}
+.bk-rt b{font-size:15px;font-weight:650;line-height:1.25;overflow-wrap:anywhere}
+.bk-rt small{font-size:12.5px;color:var(--dim);line-height:1.3;overflow-wrap:anywhere}
+.bk-r .bk-n{margin:0;flex:none}
+.bk-r .bk-hasg{flex:none}
+.bk-rd{display:grid;gap:6px;padding:0 14px 12px 96px}
+.bk-rd>p{margin:0}.bk-rn{font-size:13.5px;line-height:1.45}
+.bk-r.falla .bk-rt b{text-decoration:line-through}
+/* la carpeta, con su foto; adentro, sus opciones con sangría y una línea a la izquierda */
+.bk-fk{display:grid;gap:2px;margin:0 12px 10px 63px;padding-left:12px;border-left:2px solid var(--line)}
+.bk-r.in{background:transparent;border-radius:8px}
+.bk-r.in>summary,.bk-r.in.plain{min-height:44px;padding:6px 10px 6px 8px;gap:10px}
+.bk-r.in .bk-rt b{font-size:14px;font-weight:600}
+.bk-r.in:not([open])>summary:hover,.bk-r.in.plain:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.bk-r.in .bk-rd{padding:0 10px 10px 44px}
+.bk-bad .bk-rd{padding-left:62px}
+.bk-bad>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-weight:700;font-size:13.5px;color:var(--err);padding:6px 2px;width:max-content;max-width:100%}
+.bk-bad>summary::-webkit-details-marker{display:none}
+.bk-bad>summary svg.ic{width:17px;height:17px;flex:none}
+.bk-bad>summary::after{content:"";flex:none;width:6px;height:6px;margin:0 0 3px 4px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.bk-bad[open]>summary::after{transform:rotate(-135deg);margin-bottom:-2px}
+.bk-bad>.bk-list{margin-top:6px}
+.bk-res2 .bk-bsteps,.bk-res2 .bk-guides{margin:0}
+@container (max-width:460px){.bk-rd,.bk-bad .bk-rd{padding-left:14px}.bk-fk{margin-left:22px}.bk-r.in .bk-rd{padding-left:10px}}
+@media (prefers-reduced-motion:reduce){.bk-r>summary::after{transition:none}}
+/* el país y cómo paga, en una columna a la izquierda (el dueño eligió la C) */
+.bk-sc{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;align-items:start}
+.bk-side{display:grid;gap:2px;align-content:start;padding-right:18px;border-right:1px solid var(--line)}
+.bk-side .bk-ql{margin:8px 0 4px}.bk-side .bk-ql:first-child{margin-top:0}
+.bk-chs.col{flex-direction:column;flex-wrap:nowrap;gap:2px}
+.bk-chs.col .bk-ch{width:100%;background:transparent;border-radius:10px;min-height:42px}
+.bk-chs.col .bk-ch:hover{background:var(--soft);box-shadow:none}
+.bk-chs.col .bk-ch.on{background:var(--fg);color:var(--panel)}
+.bk-main .bk-res2{margin:0;padding:0;border:0}
+.bk-hint2{display:grid;place-items:center;align-content:center;gap:10px;min-height:240px;color:var(--dim);text-align:center}.bk-hint2 p{margin:0;font-weight:600}
+.bk-hint2 svg.ic{width:34px;height:34px;color:var(--pri)}
+@container (max-width:640px){.bk-sc{grid-template-columns:1fr}.bk-side{border-right:0;padding-right:0}.bk-chs.col{flex-direction:row;flex-wrap:wrap;gap:8px}.bk-chs.col .bk-ch{width:auto;background:var(--soft)}}
+/* noche (Hack The Box) */
+body.dark .bk-ch{background:var(--raised);border-radius:6px}
+body.dark .bk-ch:hover{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--vio) 70%,transparent)}
+body.dark .bk-ch.on,body.dark .bk-chs.col .bk-ch.on{background:var(--vio);color:#fff;box-shadow:none}
+body.dark .bk-chs.col .bk-ch{background:transparent;border-radius:6px}body.dark .bk-chs.col .bk-ch:hover{background:#1e2939;box-shadow:none}
+body.dark .bk-r{background:var(--raised);border-radius:8px}
+body.dark .bk-r:not(.in):not([open])>summary:hover,body.dark .bk-r:not(.in).plain:hover{background:#2a3649}
+body.dark .bk-r.in{background:transparent;border-radius:6px}
+body.dark .bk-r.in:not([open])>summary:hover,body.dark .bk-r.in.plain:hover{background:#2c384c}
+body.dark .bk-r .bk-n{background:#323f54;color:var(--fg)}
+body.dark .bk-fk{border-left-color:#3a4760}
+body.dark .bk-hint2 svg.ic{color:#a78bfa}
+@container (max-width:640px){body.dark .bk-chs.col .bk-ch{background:var(--raised)}}
+.bk-paso .bk-list{max-width:900px}
