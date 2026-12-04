@@ -462,15 +462,15 @@ V.sueldo={
 };
 
 /* ---------- config ---------- */
-const TEMAS=[['claro','claro'],['oscuro','noche'],['auto','como la compu']]; // claro es el predeterminado (estética Revolut, 27/11/2026)
+const TEMAS=[['claro','claro'],['oscuro','noche'],['auto','como la compu']]; // noche es el predeterminado (Hack The Box + Revolut, 3/12/2026; antes claro, estética Revolut, 27/11/2026)
 const darkMq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
 function applyTheme(t){
-  t=t||cfg.tema;if(!['claro','oscuro','auto'].includes(t))t='claro';local.set('tema',t);
+  t=t||cfg.tema;if(!['claro','oscuro','auto'].includes(t))t='oscuro';local.set('tema',t);
   const dark=t==='oscuro'||(t==='auto'&&!!(darkMq&&darkMq.matches));
   document.body.classList.toggle('dark',dark);
-  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#000000':'#f4f4f6';
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#101927':'#f4f4f6';
 }
-if(darkMq&&darkMq.addEventListener)darkMq.addEventListener('change',()=>{applyTheme(ready?cfg.tema:local.get('tema','claro'));if(ready)refresh()});
+if(darkMq&&darkMq.addEventListener)darkMq.addEventListener('change',()=>{applyTheme(ready?cfg.tema:local.get('tema','oscuro'));if(ready)refresh()});
 let bonosDraft=null;
 V.config={
   build(){
@@ -541,7 +541,7 @@ V.config={
       el.disabled=readOnly;
     });
     if(!bonosDraft||!$('#cfBonos').contains(document.activeElement)){bonosDraft=tiers().map(([t,u])=>[String(t),String(u)]);this.drawBonos()}
-    const tm=['claro','oscuro','auto'].includes(cfg.tema)?cfg.tema:'claro';$$('[data-tema]',$('#cfTemas')).forEach(b=>b.classList.toggle('on',b.dataset.tema===tm));
+    const tm=['claro','oscuro','auto'].includes(cfg.tema)?cfg.tema:'oscuro';$$('[data-tema]',$('#cfTemas')).forEach(b=>b.classList.toggle('on',b.dataset.tema===tm));
     const LB=cfg.laborables||DEF.laborables;$$('[data-dow]',$('#cfDow')).forEach(c=>c.classList.toggle('on',LB.includes(+c.dataset.dow)));
     if($('#cfInicio')!==document.activeElement)$('#cfInicio').value=cfg.inicio||'';
     const sf=cfg.sinFer||DEF.sinFer,y=+todayS().slice(0,4),fl=t=>feriadosUY(y).filter(x=>x.t===t).map(x=>`${dm(x.d)} ${x.n}`).join('\n');
@@ -832,6 +832,7 @@ function importarRespaldo(){
 function onReady(){
   ready=true;
   if(!local.get('rev',0)){local.set('rev',1);if(cfg.tema!=='claro'){cfg={...cfg,tema:'claro'};if(!readOnly)setTimeout(()=>{if(cfg.tema==='claro')B.saveCfg()},4000)}} // estética Revolut (27/11/2026): una vez, todos pasan a claro (se guarda después, sin pisarse con el alta de la cuenta); después cada uno elige en ajustes
+  if(!local.get('htb',0)){local.set('htb',1);if(cfg.tema!=='oscuro'){cfg={...cfg,tema:'oscuro'};if(!readOnly)setTimeout(()=>{if(cfg.tema==='oscuro')B.saveCfg()},4000)}} // Hack The Box + Revolut (3/12/2026, el dueño eligió la B): una vez, todos pasan a noche (azul noche de HTB); después cada uno elige en ajustes
   applyTheme();
   document.body.classList.remove('auth');const A=$('#auth');if(A)A.remove();
   navRoles();
@@ -842,7 +843,7 @@ function onReady(){
   if(!ftds.length&&!team.length)toast(`Bienvenido a Vitalis, ${esc(profile.name.split(/\s+/)[0])}. Las ventas entran solas desde el CRM con la extensión (se baja en Ajustes).`,'ok',{ms:12000});
 }
 function boot(){
-  applyTheme(local.get('tema','claro'));
+  applyTheme(local.get('tema','oscuro'));
   $('#ver').textContent='Vitalis '+VERSION;
   for(const v of VIEWS)V[v].build();
   V.cuenta.build();

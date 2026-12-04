@@ -129,7 +129,7 @@ async def main():
             t0 = time.time(); await A.reload(); await A.wait_for_function("ready&&cur==='home'&&document.querySelector('#v-home')", timeout=15000)
             ok(time.time() - t0 < 1.5, f'al volver a abrir, Vitalis se dibuja al instante con lo guardado ({time.time()-t0:.2f}s)')
             ok(await A.evaluate("cur") == 'home', 'después, entra directo a home')
-            ok(await A.evaluate("!document.body.classList.contains('dark')&&cfg.tema==='claro'"), 'claro (estética Revolut) es el tema de todos desde el 27/11/2026')
+            ok(await A.evaluate("document.body.classList.contains('dark')&&cfg.tema==='oscuro'&&getComputedStyle(document.body).getPropertyValue('--bg').trim()==='#101927'"), 'noche, el azul noche de Hack The Box, es el tema de todos desde el 3/12/2026 (Hack The Box + Revolut)')
             ok(await A.evaluate("lowText('Marcar entrada')==='marcar entrada'&&lowText('Hablando con Sofía Ar')==='hablando con Sofía Ar'&&lowText('Joaquín Or vendió')==='Joaquín Or vendió'&&lowText('+ Banco Caja Social')==='+ Banco Caja Social'&&lowText('En New: llamalo ya')==='en new: llamalo ya'&&lowText('Toda la mesa · Team Matías')==='toda la mesa · Team Matías'"), 'minúscula salvo los nombres propios: la gente, la mesa, los bancos, los países (el dueño, 1/12/2026)')
             ok(await A.evaluate("(()=>{const o=bk.procs;bk.procs=[...o,{id:'x1',name:'PayPros'},{id:'x3',name:'Cash',parent_id:'x1'},{id:'x2',name:'SafetyPay Cash'}];try{return lowText('PayPros')==='PayPros'&&lowText('Nequi con PayPros · Cash')==='Nequi con PayPros · Cash'&&lowText('SafetyPay Cash: falla')==='SafetyPay Cash: falla'&&lowText('Probá con PayPros')==='probá con PayPros'}finally{bk.procs=o}})()"), 'los procesadores se ven tal cual se crearon, también "PayPros" (el dueño, 2/12/2026)')
             await A.evaluate("go('sueldo')"); await A.wait_for_timeout(500)
@@ -140,7 +140,14 @@ async def main():
             order = ['home', 'agenda', 'tareas', 'chat', 'rend', 'mesa', 'banking', 'legal', 'kb', 'cuest', 'turnos', 'sueldo', 'ajustes', 'gerencia']
             ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].map(b=>b.dataset.g)") == order, 'el menú (2/12/2026): home · agenda · tareas · chat · rendimiento (mis números, la mesa) · utilidades (banking, docs, knowledgebase, cuestionario) · lo mío (turnos, sueldo)')
             ok(await A.evaluate("[...document.querySelectorAll('#nav [data-g]')].filter(b=>b.offsetParent).length") == 12, 'el admin ve 12 botones en la compu (sin campañas: se reubicó en la mesa; gerencia es solo del director; ajustes va abajo)')
-            ok(await A.evaluate("[...document.querySelectorAll('#nav .grp')].map(x=>x.textContent)") == ['rendimiento', 'utilidades', 'lo mío'], 'los titulitos del menú: rendimiento, utilidades y lo mío (los nombres los eligió el dueño)')
+            ok(await A.evaluate("[...document.querySelectorAll('#nav .grp')].map(x=>x.dataset.grp+':'+x.textContent)") == ['rendimiento:', 'utilidades:', 'lo mío:'], 'los grupos del menú se separan con una línea, sin titulitos (como Hack The Box, 3/12/2026)')
+            sd = await A.evaluate("(()=>{const e=document.querySelector('#sdMe');return {vis:!!e&&!e.hidden&&!!e.offsetParent,t:e?e.innerText:'',dia:e?e.querySelectorAll('.sd-dia i').length:0,on:e?e.querySelectorAll('.sd-dia i.on').length:0}})()")
+            ok(sd['vis'] and '13 FTDs' in sd['t'] and sd['dia'] == 5 and sd['on'] == 1 and 'faltan 3' in sd['t'] and '13/16' in sd['t'], f'arriba del menú, como el nivel de Hack The Box: los FTDs del mes, un rombo por bono (1 de 5) y la pista al próximo ({sd})')
+            ok(all(w in sd['t'] for w in ('ventas', 'conversión', 'llamadas')), 'y debajo, ventas, conversión y llamadas de hoy')
+            sq = await A.evaluate("(()=>{const r=ritmo;ritmo=uid=>uid===me?{n:120,q:3,young:false,segs:[]}:r(uid);sdKey='';sideMe();const e=document.querySelector('#sdMe .sd-k'),o={c:e.className,t:e.innerText,col:getComputedStyle(e.querySelector('.sd-ll')).color,ven:getComputedStyle(e.querySelector('b')).color};ritmo=r;sdKey='';sideMe();return o})()")
+            ok('q3' in sq['c'] and 'RMO' not in sq['t'] and '120' in sq['t'] and sq['ven'] != sq['col'] and sq['col'] == await A.evaluate("(()=>{const d=document.createElement('b');d.style.color='var(--v-err)';document.body.append(d);const c=getComputedStyle(d).color;d.remove();return c})()"), f'solo el número de llamadas va del color de la franja del RMO, sin decir "RMO" ({sq})')
+            await A.evaluate("go('home')"); await A.wait_for_timeout(300); await A.click('#sdMe .sd-c.lv'); await A.wait_for_timeout(400)
+            ok(await A.evaluate('cur') == 'inicio', 'tocar el mes lleva a tu mes')
             ok((await A.inner_text('#navRend .nm')).strip() == 'mis números' and (await A.inner_text('#navMesa .nm')).strip() == 'la mesa', 'rendimiento: mis números y la mesa')
             ok(await A.locator('#navPanel').count() == 0 and await A.locator('#v-cliente').count() == 0 and (await A.inner_text('#navAgenda .nm')).strip() == 'agenda', 'sin "Manager (agente)" ni sección Cliente: la agenda tiene su botón (el dueño, 26/11/2026)')
             tabs = {'home': ['home'], 'agenda': ['agenda'], 'tareas': ['tareas'], 'chat': ['chat', 'social'], 'rend': ['inicio', 'historial'], 'turnos': ['turnos'], 'sueldo': ['sueldo'], 'banking': ['banking', 'bkprocs', 'bkbancos'], 'mesa': ['lamesa', 'equipo', 'gerencia', 'ventas', 'clientes', 'filtros', 'radar'], 'legal': ['legal'], 'cuest': ['cuest']}
@@ -263,6 +270,8 @@ async def main():
             ok(await D.locator('#iMesa .mb-r').count() == await D.evaluate("sellers(team.filter(f=>f.date.slice(0,7)===ymNow())).length"), 'y abajo, cada agente')
             ok(not await D.evaluate("sellers([]).some(m=>m.role==='leader')"), 'el team leader no cuenta como agente (si no vende)')
             ok('FTDs de la mesa' in await D.text_content('#sMes') and not await D.is_visible('#sMes'), 'la barra de arriba va sin pastillas (el dato sigue para la extensión)')
+            sdt = await D.inner_text('#sdMe')
+            ok('la mesa' in sdt and 'RMO' not in sdt and f"{await D.evaluate('mesaMes(ymNow()).n')} FTDs" in sdt, f'al team leader, arriba del menú va la mesa (sin rombos ni franja) ({sdt!r})')
             await D.screenshot(path=OUT / 'e1_oscuro_inicio.png')
             # el team leader carga una venta a nombre de Sofía
             await D.keyboard.press('n'); await D.wait_for_timeout(400)

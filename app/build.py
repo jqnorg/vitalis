@@ -28,7 +28,7 @@ vend=(ROOT/'app'/'vendor'/'supabase.js').read_bytes()
 SUPA='supabase.'+hashlib.sha256(vend).hexdigest()[:10]+'.js'   # con el hash en el nombre: el navegador lo guarda para siempre y no vuelve a preguntar
 cfgjs='window.VITALIS_CONFIG = '+json.dumps(cfg)+';'
 # antes de que cargue nada: el tema guardado y la pantalla de entrada (nunca se ve la app sin sesión)
-pre='''<script>try{var t=JSON.parse(localStorage.getItem('vitalis.tema'))||'claro';if(t==='oscuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.body.classList.add('dark')}catch(e){}</script>
+pre='''<script>try{var t=JSON.parse(localStorage.getItem('vitalis.tema'))||'oscuro';if(t==='oscuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.body.classList.add('dark')}catch(e){}</script>
 <div id="auth"><div class="abox"><div class="brand"><svg class="mark" aria-hidden="true"><use href="#logo"/></svg><span class="word">vitalis</span></div><div id="abox"><div class="aload"><svg aria-hidden="true"><use href="#logo"/></svg>Cebando…</div></div></div></div>
 '''
 html=f'''<!DOCTYPE html>
@@ -37,7 +37,7 @@ html=f'''<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="vitalis" content="app">
-<meta name="theme-color" content="#f4f4f6">
+<meta name="theme-color" content="#101927">
 <title>Vitalis</title>
 <link rel="icon" href="{fav}">
 <link rel="preconnect" href="{cfg['url']}" crossorigin>

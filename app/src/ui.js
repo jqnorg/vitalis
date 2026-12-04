@@ -322,7 +322,35 @@ function status(){
   document.title=(so+ch+tk.length?`(${so+ch+tk.length}) `:'')+'Vitalis';
   $('#sDb').hidden=navigator.onLine;
   $('#sMe').innerHTML=profile?`${avatar(profile.name)}<span style="min-width:0"><span class="nm">${esc(profile.name)}</span><span class="rl">${esc(roleTxt(profile.role))}</span></span>`:'';
-  turnoBar();hoyBand();
+  turnoBar();hoyBand();sideMe();
+}
+/* ---------- tu estado arriba del menú (como el nivel de Hack The Box; el dueño, 3/12/2026) ----------
+   Arriba, los FTDs del mes con un rombo por bono (lleno = alcanzado) y la pista al próximo bono; abajo, ventas, conversión y
+   llamadas de hoy; el número de llamadas, del color de tu franja del RMO (Q1 verde · Q2 ámbar · Q3 rojo), sin decir "RMO" (el dueño). Al team leader, la mesa:
+   los FTDs del mes contra el target y lo de hoy de toda la mesa (sin franja). Tocar arriba lleva a tu mes (la mesa); abajo, a home. */
+let sdKey='';
+function sideMe(){
+  const el=$('#sdMe');if(!el)return;
+  if(!ready||!profile||isDirector()){el.hidden=true;return}
+  const te=todayS(),ym=ymNow(),mes=MES[+ym.slice(5,7)-1],tl=tlView();
+  let top,ven,cr,ll,q=0;
+  if(tl){
+    const S=mesaMes(ym),pct=S.T?Math.min(100,S.n/S.T*100):0;
+    top=`<button type="button" class="sd-c lv" data-go="lamesa" title="La mesa en ${esc(mes)}"><span class="sd-row"><span class="sd-em">${S.n}</span><span class="sd-t"><b>${plural(S.n,'FTD')}</b><small>la mesa · ${esc(mes)}</small></span></span>`+
+      (S.T?`<span class="sd-bar"><i style="width:${pct.toFixed(1)}%"></i></span><span class="sd-cap"><span>${S.falta?`faltan ${S.falta} · target`:'target cumplido'}</span><span>${S.n}/${S.T}</span></span>`:'')+`</button>`;
+    const cv=convPeriod(te,te,null);ven=S.hoy;cr=cv.leads?cv.ftd/cv.leads:null;
+    ll=members.filter(m=>m.active&&m.role!=='director').reduce((a,m)=>{const R=ritmo(m.id);return a+(R?R.n:0)},0);
+  }else{
+    const c=calc(ym),T=tiers(),nx=c.next,got=T.filter(([t])=>c.n>=t).length,pct=nx?Math.min(100,c.n/nx[0]*100):100;
+    top=`<button type="button" class="sd-c lv" data-go="inicio" title="Tu mes"><span class="sd-row"><span class="sd-em">${c.n}</span><span class="sd-t"><b>${plural(c.n,'FTD')}</b><small>${esc(mes)}</small></span>`+
+      (T.length?`<span class="sd-dia" title="${plural(got,'bono alcanzado','bonos alcanzados')} de ${T.length}">${T.map(([t])=>`<i class="${c.n>=t?'on':''}">◆</i>`).join('')}</span>`:'')+`</span>`+
+      `<span class="sd-bar"><i style="width:${pct.toFixed(1)}%"></i></span><span class="sd-cap"><span>${nx?`faltan ${nx[0]-c.n} · bono ${nx[1]}`:c.n?'bono máximo':'arranca el mes'}</span><span>${nx?`${c.n}/${nx[0]}`:''}</span></span></button>`;
+    const D=diaDe(me),R=D.R;ven=D.ftd;cr=D.cr;ll=R?R.n:0;q=R&&!R.young?R.q:0;
+  }
+  const crT=cr==null?'—':Math.round(cr*100)+'%';
+  const bot=`<button type="button" class="sd-c sd-k${q?' q'+q:''}" data-go="home" title="${tl?'La mesa hoy':'Tu día'}"><span class="sd-kh"><span>${tl?'la mesa hoy':'hoy'}</span></span>`+
+    `<span class="sd-kv"><span><b>${ven}</b><small>${ven===1?'venta':'ventas'}</small></span><span><b>${crT}</b><small>conversión</small></span><span><b class="sd-ll">${ll}</b><small>llamadas</small></span></span></button>`;
+  const k=top+bot;if(k!==sdKey){sdKey=k;el.innerHTML=k}el.hidden=false;
 }
 let turnoKey='';
 function turnoState(){const t=openTurno(),b=breakAbierto(t),h=turnos[todayS()];return {t,b,h,key:!t?('f'+(h?.out||'')):b?('b'+b.k+b.s):('w'+t.in)}}

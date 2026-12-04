@@ -17,14 +17,14 @@
   --r:24px;--r-sm:14px;--sh:0 1px 2px rgba(17,17,20,.04),0 10px 28px -14px rgba(17,17,20,.14);
   --display:"Plus Jakarta Sans",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
   --ui:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-body.dark{color-scheme:dark;
-  --bg:#000;--panel:#141416;--raised:#1e1e22;--fg:#f5f5f7;--dim:#8a8d97;--line:#232327;--soft:#1e1e22;
-  --pri:#a78bfa;--pri-h:#b9a3ff;--pri-ink:#14102a;--pri-soft:#241e3d;--brand:#a78bfa;--brand-2:#7c5cf5;
+body.dark{color-scheme:dark; /* noche = el azul noche de Hack The Box (3/12/2026; antes negro #000 con tarjetas #141416) */
+  --bg:#101927;--panel:#1a2332;--raised:#242f40;--fg:#f4f4f4;--dim:#8799b5;--line:#2a3547;--soft:#242f40;
+  --pri:#a78bfa;--pri-h:#c4b5fd;--pri-ink:#14102a;--pri-soft:#2a2550;--brand:#a78bfa;--brand-2:#7c5cf5;--vio:#7c5cf5;--dim2:#526177;
   --cuero:#e39a4d;--cuero-soft:#2b2014;
   --ok:#34d399;--acc:#f7c54b;--err:#ff6b6b;--info:#8da6ff;
   --s1:#a78bfa;--s2:#f7c54b;--sx:#2e3137;
   --v-ok:#34d399;--v-warn:#f7c54b;--v-err:#ff6b6b;--v-info:#8da6ff;
-  --hero:#1b1530;--hero-2:#2a1f4e;--hero-ink:#fff;--hero-dim:rgba(255,255,255,.65);--sh:none;
+  --hero:#1e2939;--hero-2:#1e2939;--hero-ink:#fff;--hero-dim:rgba(255,255,255,.65);--sh:none;
   --glow:rgba(124,92,245,.18)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -464,7 +464,7 @@ body.ro .wr{display:none!important}
 @media (max-width:820px){
   body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"bar" "side" "main"}
   #side{flex-direction:row;align-items:center;padding:6px 10px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;gap:8px}
-  #side .brand,.side-foot{display:none}
+  #side .brand,.side-foot,#side .sd-me{display:none!important}
   #nav{flex-direction:row;gap:2px}
   #nav button{padding:7px 10px;font-size:13.5px;white-space:nowrap}
   #nav kbd{display:none}
@@ -2128,3 +2128,61 @@ body.dark .bk-bav.t-b{--t:#7aa7ff}body.dark .bk-bav.t-a{--t:#f5b544}body.dark .b
 #gfQ{width:100%;font-size:15px;padding:11px 14px;border-radius:14px}
 .gf-more{text-align:center;margin-top:6px}
 .gf-foot{text-align:right;font-size:11.5px;margin-top:8px}
+
+/* =========== HACK THE BOX + REVOLUT (3/12/2026, el dueño eligió la B: "hackthebox + revolut sería la clave", "no verde sino morado como el logo") ===========
+   Noche pasa a ser el azul noche de app.hackthebox.com y es el tema de todos (una vez, `local` `htb`); claro queda en ajustes.
+   De HTB: fondo #101927, tarjetas #1a2332 y adentro casillas #242f40, gris azulado #8799b5, esquinas chicas (10 px las tarjetas, 6 px los botones),
+   etiquetas chicas en letra de terminal, cuadrícula en la tarjeta del mes y en la previa, y el menú: tu estado arriba, renglones grises, el activo
+   resaltado y los grupos separados por una línea, sin titulitos. De Revolut: los números grandes, las listas tipo movimientos y las acciones redondas.
+   En vez del verde lima de HTB, el morado del logo (#7c5cf5) en el botón principal, lo elegido y las pistas. */
+/* el menú: tu estado arriba (los dos temas) */
+.sd-me{display:flex;flex-direction:column;gap:8px}
+.sd-me[hidden]{display:none}
+.sd-c{display:block;width:100%;text-align:left;border:0;font:inherit;color:var(--fg);cursor:pointer;background:var(--panel);border-radius:10px;padding:12px;box-shadow:var(--sh)}
+.sd-c:hover{filter:brightness(1.06)}
+.sd-c.lv{background-color:var(--hero);color:var(--hero-ink);background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:18px 18px}
+.sd-row{display:flex;align-items:center;gap:10px}
+.sd-em{flex:none;width:32px;height:36px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;background:linear-gradient(160deg,#a78bfa,#7c5cf5);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.sd-t{min-width:0;display:flex;flex-direction:column}
+.sd-t b{font-size:14.5px;font-weight:700;line-height:1.2}
+.sd-t small,.sd-cap,.sd-kh,.sd-kv small{font-family:var(--mono);font-weight:500;letter-spacing:.01em}
+.sd-t small{font-size:11.5px;color:var(--hero-dim)}
+.sd-dia{margin-left:auto;align-self:flex-start;margin-top:3px;font-size:9px;letter-spacing:1px;white-space:nowrap}
+.sd-dia i{font-style:normal;color:rgba(255,255,255,.25)}.sd-dia i.on{color:#fff}
+.sd-bar{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:10px;overflow:hidden}
+.sd-bar i{display:block;height:100%;background:linear-gradient(90deg,#7c5cf5,#a78bfa);border-radius:3px}
+.sd-cap{display:flex;justify-content:space-between;gap:6px;font-size:10.5px;color:var(--hero-dim);margin-top:6px}
+.sd-kh{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);margin-bottom:4px}
+.sd-kv{display:grid;grid-template-columns:auto 1fr auto;gap:8px}
+.sd-kv>span{display:flex;flex-direction:column;min-width:0}.sd-kv>span:nth-child(2){align-items:center}.sd-kv>span:last-child{align-items:flex-end}
+.sd-kv b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25}
+.sd-kv small{font-size:10.5px;color:var(--dim)}
+.sd-k.q1 .sd-ll{color:var(--v-ok)}.sd-k.q2 .sd-ll{color:var(--v-warn)}.sd-k.q3 .sd-ll{color:var(--v-err)} /* solo las llamadas van del color de la franja del RMO (el dueño) */
+/* el menú: los grupos separados por una línea finita, sin titulitos (como HTB) */
+#nav .grp,#nav .grp:empty{font-size:0;line-height:0;height:0;padding:0;margin:7px 8px;border-top:1px solid var(--line)}
+/* noche = Hack The Box */
+body.dark #side{background:#0d1522;border-right:1px solid #1e2939;gap:12px}
+body.dark #bar{background:var(--bg);border-bottom:1px solid #1e2939;padding-bottom:12px}
+body.dark #nav .grp{border-top-color:#1e2939}
+body.dark #nav{gap:1px}
+body.dark #nav button{border-radius:6px;font-weight:500;color:var(--dim);padding:10px 12px;min-height:40px}
+body.dark #nav button svg{color:var(--dim)}
+body.dark #nav button:hover{background:var(--panel);color:var(--fg)}
+body.dark #nav button.on{background:#1e2939;color:var(--fg);box-shadow:none}
+body.dark #nav button.on svg{color:var(--pri)}
+body.dark .card,body.dark .kpi,body.dark .mv,body.dark .hero,body.dark .pv-hero,body.dark .pv-box,body.dark .bk-opt,body.dark .bk-tile,body.dark .bk-bank2,body.dark .bk-proc,body.dark .turno-mini,body.dark .modal .mbox,body.dark .mbox{border-radius:10px}
+body.dark .btn,body.dark .pill,body.dark .subnav,body.dark .subnav button,body.dark .seg,body.dark .seg button,body.dark .hm-sel,body.dark .hm-sel button,body.dark .ib,body.dark .badge,body.dark .chip{border-radius:6px}
+body.dark input,body.dark select,body.dark textarea{border-radius:8px}
+body.dark .turno-mini .tm-k .k{border-radius:8px;background:var(--raised)}
+body.dark .hero,body.dark .pv-hero{background-color:#1e2939;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:26px 26px}
+body.dark .track .fill,body.dark .track.lite .fill,body.dark .tl .wk{background:linear-gradient(90deg,var(--vio),var(--pri))}
+body.dark .tl{border-radius:4px}
+body.dark .track .glow{background:var(--pri);box-shadow:0 0 0 3px rgba(167,139,250,.3)}
+body.dark .btn.pri,body.dark #bar .btn.pri,body.dark #bar .pill.pri,body.dark #bar .tb.go,body.dark .subnav button.on,body.dark .seg button.on,body.dark .hm-sel button.on{background:var(--vio)!important;color:#fff!important;border-color:var(--vio)!important}
+body.dark .btn.pri:hover{background:#6d4ff0!important;opacity:1}
+body.dark .kpi .lb,body.dark .hero .lab,body.dark .turno-mini .tm-k .lb,body.dark .hm-h small{font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.02em;color:var(--dim)}
+body.dark .bk-opt.top{border-color:var(--vio)}
+body.dark .bk-n{background:var(--raised);color:var(--fg);border-radius:6px}body.dark .bk-opt.top>summary .bk-n{background:var(--vio);color:#fff}
+body.dark .act i{border-radius:12px;background:var(--panel)}
+body.dark .act.pri i{background:var(--vio);color:#fff}
+body.dark .lg-op.on,body.dark .bk-tile.on{background:var(--vio);border-color:var(--vio);color:#fff}
