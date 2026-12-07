@@ -427,6 +427,7 @@ async def main():
             await Nv.screenshot(path=OUT / 'x2d_crm_diagnostico.png')
             await Nv.close()
             # se actualiza solo la pestaña que elegís; esa avisa de los new y Vitalis abre la ficha cuando volvés
+            await sw.evaluate("chrome.storage.local.set({stationHours:{days:[0,1,2,3,4,5,6],from:0,to:1440}})")  # en la prueba, horario (fuera de horario no se actualiza)
             cpn = C.locator('#ftd-crm-button')
             ok('Actualizar esta pestaña' in await cpn.locator('#wbtn').inner_text(), 'ninguna pestaña se actualiza sola hasta que elegís una')
             await cpn.locator('#wbtn').click(); await C.wait_for_timeout(1500)
@@ -598,10 +599,16 @@ async def main():
             ok('otra pestaña' in t2 and 'Ir a esa' in await wpn2.locator('#wbtn').inner_text(), f'la otra pestaña dice que ya se actualiza otra ({t2!r})')
             await sw.evaluate(asAgent)
             ok((await sw.evaluate(f"chrome.tabs.query({{url:'https://crmnovaramarkets.com/clients?b'}}).then(([t])=>watchStart(t))")).get('busy'), 'y no se puede elegir mientras la primera exista')
+            await sw.evaluate("chrome.storage.local.set({stationHours:{days:[0,1,2,3,4,5,6],from:0,to:1440}})")  # en la prueba, horario
             await Wp.evaluate('window.__clicks=0'); await Wp2.evaluate('window.__clicks=0')
             await F.bring_to_front(); await F.wait_for_timeout(22000)  # el clic en el botón cuenta como uso: la primera vuelta se saltea
             ok(await Wp.evaluate('window.__clicks||0') >= 1, 'la elegida se actualiza sola (toca el botón de actualizar del CRM)')
             ok(await Wp2.evaluate('window.__clicks||0') == 0, 'la otra no se recarga: queda para sumar clientes')
+            # fuera de horario no toca el CRM (7/12/2026: apretaba "Search" cada 10 s de noche y el fin de semana)
+            await sw.evaluate("chrome.storage.local.set({stationHours:{days:[],from:0,to:0}})"); await Wp.evaluate('window.__clicks=0')
+            await F.wait_for_timeout(13000)
+            ok(await Wp.evaluate('window.__clicks||0') == 0, 'fuera de horario, la pestaña que se actualiza sola queda quieta: no toca el CRM')
+            await sw.evaluate("chrome.storage.local.set({stationHours:{days:[0,1,2,3,4,5,6],from:0,to:1440}})")
             ws = await sw.evaluate("chrome.storage.local.get('watches').then(s=>Object.keys(s.watches||{}).length)")
             ok(ws == 1, f'una sola pestaña vigilada ({ws})')
             # la pestaña que se actualiza sola para los news también manda el cliente abierto (el agente abre la ficha desde ahí; 1.28.0, como en la prueba)

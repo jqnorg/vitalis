@@ -72,7 +72,7 @@ function hotChance(n){
   return tenTxt(p)+' llega otro';
 }
 function hotNotify(){ // un aviso cuando una campaña se calienta (una vez por campaña y por día): cuál conviene filtrar y por qué (sin clientes: el dueño, 7/12/2026)
-  if(!ready||!profile||isLeadUid(me)||isDirector())return;
+  if(!ready||!profile||isLeadUid(me)||isDirector()||quieto())return; // quieta no avisa (nadie trabaja) ni pide nada; una venta la despierta
   const H=hotCamps();if(!H.length)return;
   if(trInfoStale()){trInfoLoad().then(()=>{if(!trInfoStale())hotNotify()});return} // primero el mínimo, para que el aviso lo diga
   const te=todayS(),seen=local.get('hot',{d:te,k:[]});if(seen.d!==te){seen.d=te;seen.k=[]}

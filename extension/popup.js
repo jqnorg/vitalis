@@ -55,7 +55,8 @@ async function renderWatch() { // páginas del CRM que se actualizan solas
   if (!ws.length) { el.hidden = true; return; }
   const last = Math.max(0, ...ws.map((w) => w.lastRefresh || 0)), inNew = ws.reduce((a, w) => a + (w.inNew || 0), 0);
   el.hidden = false;
-  dotLine(el, '', `${ws.length === 1 ? 'Una pestaña' : ws.length + ' pestañas'} del CRM se ${ws.length === 1 ? 'actualiza' : 'actualizan'} sola${ws.length === 1 ? '' : 's'} cada 10 s${inNew ? ' · ' + inNew + ' en new' : ''}${last ? ' · ' + new Date(last).toTimeString().slice(0, 5) : ''}`);
+  const { stationHours: sh = null } = await chrome.storage.local.get('stationHours'), hh = sh || { days: [1, 2, 3, 4, 5], from: 540, to: 1050 }, dd = new Date(), mm = dd.getHours() * 60 + dd.getMinutes(), enH = hh.days.includes(dd.getDay()) && mm >= hh.from && mm < hh.to;
+  dotLine(el, enH ? '' : 'off', `${ws.length === 1 ? 'Una pestaña' : ws.length + ' pestañas'} del CRM se ${ws.length === 1 ? 'actualiza' : 'actualizan'} sola${ws.length === 1 ? '' : 's'} ${enH ? 'cada 10 s' : 'en horario (ahora no)'}${inNew ? ' · ' + inNew + ' en new' : ''}${last ? ' · ' + new Date(last).toTimeString().slice(0, 5) : ''}`);
 }
 async function renderStation() { // la estación (el Chrome del team leader): cuántas vistas tiene y si está leyendo
   const { station = { views: {} }, stationHours = null } = await chrome.storage.local.get(['station', 'stationHours']);

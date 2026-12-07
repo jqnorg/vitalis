@@ -41,14 +41,16 @@ function dockBoard(){
     return {news:mine,stats:{news:P.total,done:P.done,calls:P.n,med:sp.n?sp.med:null}};
   }catch(e){return null}
 }
-// la campaña del cliente para la mini ficha: la suya (con mínimo y anuncio de `campaign_info`) y las otras de su afiliador en su país; cache de 2 min por afiliador · país
-const dkCamps=new Map();
+// la campaña del cliente para la mini ficha: la suya (con mínimo y anuncio de `campaign_info`) y las otras de su afiliador en su país.
+// Sale de la misma lista que el 🔥 y la mesa (trInfo: se pide entera cada 10 min, nunca quieta, y en vivo cuando alguien guarda un anuncio);
+// antes era un pedido cada 2 min por cliente abierto, también de noche y el fin de semana (7/12/2026: ~580 por compu por día)
 function dockCamps(aff,camp,pais){
   if(!aff||ficOk===false)return camp?[{camp,mine:true,min:'',ad:''}]:[];
-  const k=aff+'|'+pais,c=dkCamps.get(k);
-  if(!c||Date.now()-c.at>12e4){dkCamps.set(k,{at:Date.now(),rows:c?c.rows:[]});Q(sb.from('campaign_info').select('*').eq('aff',aff).eq('country',pais)).then(rows=>{dkCamps.set(k,{at:Date.now(),rows:rows||[]});dockSoon()}).catch(()=>{})}
-  const rows=(dkCamps.get(k)||{}).rows||[],mine=rows.find(i=>norm(i.camp)===norm(camp));
-  return [...(camp?[{camp,mine:true,min:mine&&mine.min_amount||'',ad:mine&&mine.ad_text||''}]:[]),...rows.filter(i=>norm(i.camp)!==norm(camp)).map(i=>({camp:i.camp,mine:false,min:i.min_amount||'',ad:i.ad_text||''}))];
+  if(trInfoStale()&&(!quieto()||!trInfo.at))trInfoLoad().then(()=>dockSoon()); // quieta, solo si nunca se cargó
+  const ap=comboKey(String(aff).trim(),'',pais),t=profile&&profile.team_id,sc=x=>(x.team_id===t?2:0)+(x.min_amount?1:0),by=new Map();
+  for(const i of trInfo.list){if(comboKey(String(i.aff||'').trim(),'',i.country)!==ap)continue;const k=norm(camN(i.camp)),o=by.get(k);if(!o||sc(i)>sc(o))by.set(k,i)} // una por campaña: la de mi mesa y con mínimo (como el 🔥: comboKey)
+  const mine=by.get(norm(camN(camp)));
+  return [...(camp?[{camp,mine:true,min:mine&&mine.min_amount||'',ad:mine&&mine.ad_text||''}]:[]),...[...by.values()].filter(i=>norm(camN(i.camp))!==norm(camN(camp))).map(i=>({camp:i.camp,mine:false,min:i.min_amount||'',ad:i.ad_text||''}))];
 }
 async function dockCampSet(r){ // "Guardar" en la mini ficha: el monto mínimo y el anuncio de esa afiliador · campaña · país
   const aff=String(r.aff||'').trim().slice(0,60),camp=String(r.camp||'').trim().slice(0,120),pais=String(r.country||'').trim().slice(0,60),min_amount=String(r.min||'').trim().slice(0,60)||null,ad_text=String(r.ad||'').trim().slice(0,2000)||null;
@@ -56,7 +58,7 @@ async function dockCampSet(r){ // "Guardar" en la mini ficha: el monto mínimo y
   try{const ex=await Q(sb.from('campaign_info').select('aff').eq('aff',aff).eq('camp',camp).eq('country',pais));
     if(ex&&ex.length)await Q(sb.from('campaign_info').update({min_amount,ad_text,updated_by:me,updated_at:new Date().toISOString()}).eq('aff',aff).eq('camp',camp).eq('country',pais));
     else await Q(sb.from('campaign_info').insert({aff,camp,country:pais,min_amount,ad_text}));
-    dkCamps.delete(aff+'|'+pais);trInfoBump();toast('Campaña guardada.');dockSoon()}
+    trInfoBump();toast('Campaña guardada.');dockSoon()}
   catch(e){toast('No pude guardar la campaña: '+errMsg(e),'err')}
 }
 async function dockData(){

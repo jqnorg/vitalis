@@ -1198,11 +1198,13 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(R.ok && R.desk === 'Mesa Prueba' && R.role === 'agent', 'con el código (en minúscula también) y el nombre entra, sin cuenta');
   await rpc(null, `select public.trial_join('${CODE}', 'Lider Prueba', 'tl', 'dev2') j`);
   const te = (await db.query("select public._trial_now_mvd() d")).rows[0].d;
+  // el registro, un rato antes de ahora (con horas fijas, antes de las 9 las llamadas quedaban antes del registro y no había velocidad)
+  const hm = (await db.query("select to_char(greatest(date_trunc('day', now() at time zone 'America/Montevideo'), now() at time zone 'America/Montevideo' - interval '20 minutes'), 'HH24:MI') t")).rows[0].t;
   R = await rpc(null, `select public.trial_seen('${CODE}', 'Pepe Rep', $1::jsonb) j`, [JSON.stringify([
-    { id: 'T1', name: 'Nuevo Uno', country: 'Peru', status: 'New', reg: te + ' 09:00', agent: 'Pepe Rep', camp: 'Finvera AI', aff: '97275' },
-    { id: 'T2', name: 'De Otro', status: 'New', reg: te + ' 09:05', agent: 'Otro Rep' },
-    { id: 'T3', name: 'Viejo', status: 'Call Again', reg: te + ' 08:00', agent: 'Pepe Rep' },
-    { id: 'T4', status: 'Talking', reg: te + ' 09:10', agent: 'Pepe Rep' }])]);
+    { id: 'T1', name: 'Nuevo Uno', country: 'Peru', status: 'New', reg: te + ' ' + hm, agent: 'Pepe Rep', camp: 'Finvera AI', aff: '97275' },
+    { id: 'T2', name: 'De Otro', status: 'New', reg: te + ' ' + hm, agent: 'Otro Rep' },
+    { id: 'T3', name: 'Viejo', status: 'Call Again', reg: te + ' 00:00', agent: 'Pepe Rep' },
+    { id: 'T4', status: 'Talking', reg: te + ' ' + hm, agent: 'Pepe Rep' }])]);
   ok(R.ok && R.new === 3 && R.fresh.length === 1 && R.fresh[0].id === 'T1', `guarda los news; un Call Again no entra; avisa solo de los míos en New (${JSON.stringify(R)})`);
   r = await db.query("select client_id, status, first_call_at is not null c from public.trial_news where desk = $1 order by client_id", [CODE]);
   ok(r.rows.map((x) => x.client_id).join() === 'T1,T2,T4' && r.rows[2].c && !r.rows[0].c, 'T4 en Talking ya cuenta como llamado; T1 todavía no');

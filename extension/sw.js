@@ -535,8 +535,10 @@ async function watchStop(tabId) { await setW(tabId, null); try { await chrome.ta
 async function tickOne(w) {
   let tab = null; try { tab = await chrome.tabs.get(w.tabId); } catch (e) {}
   if (!tab || !(await isCrmUrl(tab.url))) return watchStop(w.tabId); // se cerró o se fue del CRM
+  // fuera de horario no se toca el CRM, tampoco la pestaña que se actualiza sola (7/12/2026: apretaba "Search" cada 10 s de noche y el
+  // fin de semana si la compu quedaba prendida, y eso el CRM lo ve). Vuelve sola a las 9. Como la estación y el modo prueba.
+  if (!(await stHours())) return;
   if (tab.discarded) { try { await chrome.tabs.reload(w.tabId); } catch (e) {} return; }
-  if ((await trialCfg()) && !(await stHours())) return; // modo prueba: fuera de horario, quieta
   let r = null;
   try { r = await withTimeout(chrome.tabs.sendMessage(w.tabId, { type: 'crm-refresh' }), 5000); } catch (e) {}
   if (!r && tab.status === 'complete') { try { await chrome.tabs.reload(w.tabId); } catch (e) {} } // la página no responde: la recargo

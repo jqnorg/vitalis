@@ -253,19 +253,23 @@ function markRead(cid){
   status();
 }
 // puesta al día (si el tiempo real se cortó): chats, integrantes y mensajes nuevos
+let chatPolledAt=0;
 async function chatPoll(full=true){
   if(!ready||!sb)return;
   try{
     let since=0;for(const k in msgs){const l=lastMsg(k);if(l&&l.t>since)since=l.t}
+    if(!since&&chatPolledAt)since=chatPolledAt-5*6e4; // sin mensajes todavía: desde la vuelta anterior (con 5 min de margen por el reloj de la compu), no toda la semana otra vez
+    const polled=Date.now();
+    // los chats y quién está en cada uno llegan en vivo: se vuelven a pedir enteros solo en la vuelta completa (7/12/2026: eran ~70.000 pedidos)
     const [ch,cm,rows]=await Promise.all([
-      Q(sb.from('chats').select('*')),
-      Q(sb.from('chat_members').select('*')),
+      full?Q(sb.from('chats').select('*')):null,
+      full?Q(sb.from('chat_members').select('*')):null,
       Q(sb.from('messages').select('*').gte('created_at',new Date(since||Date.now()-7*864e5).toISOString()).order('created_at',{ascending:true}).limit(500)),
     ]);
-    const keep=new Set(ch.map(c=>c.id));
-    for(const c of chats.filter(c=>!keep.has(c.id)))chatGone(c.id);
-    chats=chatsMine(ch);chatMem=cm;clearPurge();
-    for(const r of rows)msgIn(M2X(r));
+    if(ch&&cm){const keep=new Set(ch.map(c=>c.id));
+      for(const c of chats.filter(c=>!keep.has(c.id)))chatGone(c.id);
+      chats=chatsMine(ch);chatMem=cm;clearPurge()}
+    for(const r of rows)msgIn(M2X(r));chatPolledAt=polled;
     try{const ed=await Q(sb.from('messages').select('*').gte('edited_at',new Date(Date.now()-15*6e4).toISOString()).limit(100));for(const r of ed||[])msgEdit(M2X(r))}catch(e){} // lo editado hace poco
     if(chatCur&&cur==='chat'&&!document.hidden){readsLoad(chatCur);pollsLoad(chatCur)} // quién leyó y encuestas: solo con el chat a la vista
     if(reactOk&&full)try{ // reacciones de la última semana (por si se perdió alguna en vivo)

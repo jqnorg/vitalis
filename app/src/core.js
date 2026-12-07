@@ -400,7 +400,7 @@ async function catchUp(force){
   const full=!!force||!rtOk||Date.now()-slowAt>30*6e4||callsDay!==todayS();if(full)slowAt=Date.now();
   const jobs=[socialPoll(),chatPoll(full),crmLoad(),floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}})];
   if(full)jobs.push(salesFetch().then(ch=>{if(ch)refresh()}));
-  if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}}),dedFetch().then(x=>{if(x){dedApply(x);refresh()}}));
+  if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}}),...(dedOk===false?[]:[dedFetch().then(x=>{if(x!==undefined){dedApply(x);if(x)refresh()}})]));
   else jobs.push(stLogDelta());
   catching=Promise.all(jobs).catch(()=>{}).finally(()=>{catching=null;if(catchAgain){catchAgain=false;setTimeout(()=>catchUp(true),0)}});
   return catching;
@@ -414,8 +414,11 @@ const needCatch=()=>!rtOk?Date.now()-lastCatch>(document.hidden?60e3:10e3):Date.
 // Si nadie de la mesa llamó ni pasó un cliente a Talking en 30 min (QUIET_MS) y nadie tocó este Vitalis, deja de consultar la base:
 // ponerse al día, los clientes del CRM, los news, lo que se redibuja solo. El tiempo real y la sesión siguen andando: una llamada (llega en
 // vivo), un Talking o un new (el aviso de la mesa), una venta, un mensaje o tocarlo lo despiertan, y al despertar se pone al día.
-const QUIET_MS=30*6e4;let actAt=Date.now(),quietWas=false;
+const QUIET_MS=30*6e4;let actAt=Date.now(),quietWas=false,lookAt=0;
 const touch=()=>{actAt=Date.now()};
+// quieto: lo que se pondría al día queda para cuando despierte (7/12/2026: el domingo, sin nadie trabajando, hubo ~60.000 pedidos:
+// el canal que se reconecta, la pestaña que se ve y se tapa sola en Windows, la mini ficha y el Manager seguían pidiendo)
+const catchOrWait=()=>{if(!quieto())return catchUp(true);quietWas=true;if(Date.now()-lookAt>QUIET_MS){lookAt=Date.now();catchUp(true)}}; // quieta: como mucho una vez cada 30 min (con el canal caído no llega lo que la despierta)
 function lastWork(){ // la última llamada o el último paso a Talking de la mesa
   let t=0;for(const c of calls)if(c.at>t)t=c.at;
   for(const l of stLog)if(l.at>t&&/talk|habland/.test(l.st))t=l.at;
@@ -430,9 +433,11 @@ setInterval(()=>{
   if(needCatch())catchUp();else if(!document.hidden&&Date.now()-crm.at>45e3)crmLoad();else newPoll();
 },5e3); // newPoll: los new de la estación, liviano
 for(const ev of ['pointerdown','keydown','wheel','touchstart'])addEventListener(ev,touch,{capture:true,passive:true});
-addEventListener('online',()=>catchUp(true));
+addEventListener('online',()=>{if(ready)catchOrWait()});
 addEventListener('focus',()=>{touch();if(ready&&needCatch())catchUp()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}touch();sessionFresh();if(ready&&(!rtOk||Date.now()-hidAt>2*6e4||needCatch()))catchUp(true);else if(ready&&Date.now()-crm.at>45e3)crmLoad()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}sessionFresh();if(!ready)return;
+  if(quieto()){if(Date.now()-lookAt>QUIET_MS){lookAt=Date.now();catchUp(true)}return} // volver a ver la pestaña no es trabajar (Windows la tapa y destapa solo): quieta, como mucho una mirada cada 30 min; un clic o una tecla la despiertan
+  if(!rtOk||Date.now()-hidAt>2*6e4||needCatch())catchUp(true);else if(Date.now()-crm.at>45e3)crmLoad()});
 function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde otro dispositivo
   if(chan)sb.removeChannel(chan);
   // canal de la mesa, solo para avisarse "cambió algo del CRM" (sin datos): así un new cuenta para todos apenas alguien lo ve, sin esperar los 45 s
@@ -516,8 +521,8 @@ function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde o
   if(isLeader())for(const t of ['agenda','shifts','adjustments'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},p=>mesaLive(t,p));
   chan.subscribe(st=>{
       if(gen!==rtGen)return;
-      if(st==='SUBSCRIBED'){clearTimeout(rtWd);const again=rtEver;rtOk=true;rtEver=true;if(again)catchUp(true);return}
-      rtOk=false;catchUp(true); // CHANNEL_ERROR, TIMED_OUT, CLOSED: me pongo al día y, si no vuelve solo, me vuelvo a suscribir
+      if(st==='SUBSCRIBED'){clearTimeout(rtWd);const again=rtEver;rtOk=true;rtEver=true;if(again)catchOrWait();return}
+      rtOk=false;catchOrWait(); // CHANNEL_ERROR, TIMED_OUT, CLOSED: me pongo al día (si está quieta, al despertar) y, si no vuelve solo, me vuelvo a suscribir
       clearTimeout(rtWd);rtWd=setTimeout(()=>{if(gen===rtGen&&!rtOk)live()},12e3);
     });
 }

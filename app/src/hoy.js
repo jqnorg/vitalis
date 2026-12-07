@@ -198,7 +198,7 @@ function rmoSave(){
 }
 setInterval(()=>{if(!document.hidden&&!quieto())rmoSave()},5*6e4);
 async function rmoLoad(from,to){ // los días guardados de la mesa en un rango (cache de 2 min por rango)
-  const k=from+'|'+to;if(Date.now()-(rmoAt[k]||0)<12e4)return rmoRows[k]||[];rmoAt[k]=Date.now();
+  const k=from+'|'+to;if(Date.now()-(rmoAt[k]||0)<12e4||rmoRows[k]&&quieto())return rmoRows[k]||[];rmoAt[k]=Date.now(); // quieta: con lo que ya tiene
   const q=c=>Q(sb.from('rmo_days').select(c).gte('date',from).lte('date',to).limit(2000));
   try{rmoRows[k]=await q('user_id,date,n,talk_ms,dead_ms,req,q,open,ded_ms')||[]}
   catch(e){try{rmoRows[k]=await q('user_id,date,n,talk_ms,dead_ms,req,q,open')||[]}catch(x){rmoRows[k]=rmoRows[k]||[]}} // sin la columna ded_ms (la base todavía sin los descuentos), lo de siempre

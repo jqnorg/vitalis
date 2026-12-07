@@ -1197,7 +1197,34 @@ async def main():
             await D.evaluate("window.lastWork=()=>0;actAt=Date.now()-31*6e4"); await D.wait_for_timeout(5600)
             await D.evaluate("document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))"); await D.wait_for_timeout(5600)
             ok(await D.evaluate("!quieto()&&!document.body.classList.contains('quieto')"), 'tocarlo también lo despierta')
+            # quieta de verdad (7/12/2026: el domingo hubo ~60.000 pedidos): ni el canal que se reconecta, ni volver a ver la pestaña, ni el Manager, ni la mini ficha piden nada
+            await D.evaluate("window.lastWork=()=>0;actAt=Date.now()-31*6e4"); await D.wait_for_timeout(5600)
+            qn = await D.evaluate("""(async()=>{const T=[],f=sb.from.bind(sb),r=sb.rpc.bind(sb);sb.from=(...a)=>{T.push(a[0]);return f(...a)};sb.rpc=(...a)=>{T.push('rpc:'+a[0]);return r(...a)};
+              lookAt=Date.now();quietWas=false;document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('online'));catchOrWait();trInfo.at=0;refresh();dockSync(true);hotPill();
+              await new Promise(ok=>setTimeout(ok,6000));sb.from=f;sb.rpc=r;return {T,q:quieto(),w:quietWas,cur}})()""")
+            ok(not qn['T'] and qn['q'] and qn['w'], f'quieta no pide nada: ni al reconectarse, ni al volver a ver la pestaña, ni el Manager, ni la mini ficha, ni el 🔥 ({qn!r})')
+            lk = await D.evaluate("(()=>{lookAt=0;const a=lastCatch;document.dispatchEvent(new Event('visibilitychange'));const b=lastCatch;document.dispatchEvent(new Event('visibilitychange'));return [a!==b,b===lastCatch,quieto()]})()")
+            ok(lk == [True, True, True], f'quieta, volver a ver la pestaña se pone al día una vez cada 30 min y sigue quieta (Windows la tapa y destapa sola) ({lk!r})')
+            await D.evaluate("document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))"); await D.wait_for_timeout(5600)
+            ok(await D.evaluate("!quieto()&&!quietWas"), 'y un toque la despierta y se pone al día')
+            rl = await D.evaluate("""(async()=>{const T=[],f=sb.from.bind(sb);sb.from=(...a)=>{T.push(a[0]);return f(...a)};rmoAt={};rmoRows={};await rmoLoad('2026-11-01','2026-11-30');await rmoLoad('2026-11-01','2026-11-30');sb.from=f;return T.filter(x=>x==='rmo_days').length})()""")
+            ok(rl == 1, f'el RMO guardado se pide una vez cada 2 min, no en cada dibujo ({rl})')
+            qa = await A.evaluate("""(async()=>{const T=[],f=sb.from.bind(sb);sb.from=(...a)=>{T.push(a[0]);return f(...a)};const lw=window.lastWork,aa=actAt,ti=trInfo;window.lastWork=()=>0;actAt=Date.now()-31*6e4;
+              trInfo={at:Date.now()-11*6e4,list:ti.list};dockCamps('100414','Lusida Phianzaduria','Chile');hotNotify();await new Promise(ok=>setTimeout(ok,600));const a=T.slice();
+              trInfo={at:0,list:[]};dockCamps('100414','Lusida Phianzaduria','Chile');await new Promise(ok=>setTimeout(ok,1200));const b=T.slice(a.length);
+              sb.from=f;window.lastWork=lw;actAt=aa;trInfo=ti;return {a,b,q:true}})()""")
+            ok(not qa['a'] and qa['b'].count('campaign_info') == 1, f'al agente, quieto: la mini ficha y el 🔥 no piden el anuncio (si nunca lo pidió, una vez) ({qa!r})')
+            dc = await A.evaluate("""(()=>{const ti=trInfo,t=profile.team_id,o='00000000-0000-0000-0000-000000000009';
+              trInfo={at:Date.now(),list:[{team_id:o,aff:'X1',camp:'Alfa',country:'Chile',min_amount:'200',ad_text:'de otra mesa'},{team_id:t,aff:'X1 ',camp:'alfa',country:'Chile',min_amount:'100',ad_text:'de mi mesa'},
+                {team_id:o,aff:'X1',camp:'Beta',country:'Chile',min_amount:'50',ad_text:''},{team_id:t,aff:'X1',camp:'Gama',country:'México',min_amount:'70',ad_text:''},{team_id:t,aff:'X2',camp:'Alfa',country:'Chile',min_amount:'9',ad_text:''}]};
+              const r=dockCamps('X1','Alfa','Chile');trInfo=ti;return r.map(x=>[x.camp,x.mine,x.min])})()""")
+            ok(dc == [['Alfa', True, '100'], ['Beta', False, '50']], f'la mini ficha: la campaña del cliente con el mínimo de mi mesa, y las otras del afiliador en su país, sin repetir ({dc!r})')
             await D.evaluate("window.lastWork=window._lw")
+            ft = await D.evaluate("""(async()=>{const of=window.fetch,ms=FETCH_MS;FETCH_MS=300;window.fetch=(u,o={})=>new Promise((_,no)=>{if(o.signal)o.signal.addEventListener('abort',()=>no(new Error('aborted')))});
+              let r='';try{await fetchT(location.origin+'/rest/v1/sales',{})}catch(e){r=String(e.message)}window.fetch=of;FETCH_MS=ms;return r})()""")
+            ok('aborted' in ft, f'un pedido a la base que se cuelga se corta solo (si no, "ponerse al día" quedaba trabado) ({ft!r})')
+            cp = await D.evaluate("""(async()=>{const T=[],f=sb.from.bind(sb);sb.from=(...a)=>{T.push(a[0]);return f(...a)};await chatPoll(false);const L=T.slice();T.length=0;await chatPoll(true);sb.from=f;return [L,T]})()""")
+            ok('chats' not in cp[0] and 'chat_members' not in cp[0] and 'messages' in cp[0] and 'chats' in cp[1] and 'chat_members' in cp[1], f'la vuelta liviana del chat no vuelve a pedir los chats ni quién está (llegan en vivo); la completa sí ({cp!r})')
             await D.click('#eqPool [data-hy=min]'); await D.wait_for_timeout(300); await D.fill('#mcN', '200'); await D.click('.mbox .mf .pri'); await D.wait_for_timeout(800)
             ok(sql("select min_calls from public.teams where name = 'Team Matías'")[0]['min_calls'] == 200, 'el team leader fija el mínimo de llamadas')
             sql('update public.teams set min_calls = 250')

@@ -9,11 +9,21 @@ function supaConfig() {
   return l && l.url && l.key ? l : null;
 }
 
+// cada pedido a la base tiene un límite (7/12/2026): uno colgado (la compu que vuelve de suspender, el wifi que se corta) dejaba
+// "ponerse al día" esperando para siempre. Los archivos (fotos, audios) no tienen límite: pueden tardar.
+let FETCH_MS = 30e3;
+function fetchT(u, o = {}) {
+  const url = String((u && u.url) || u);
+  if (o.signal || !/\/(rest|auth)\/v1\//.test(url) || typeof AbortController === 'undefined' || (typeof o.body === 'string' && o.body.length > 2e5)) return fetch(u, o); // un audio grande puede tardar
+  const c = new AbortController(), t = setTimeout(() => c.abort(), FETCH_MS);
+  return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t));
+}
+
 async function start() {
   const c = supaConfig();
   if (!c) return authScreen('setup');
   if (!window.supabase || !window.supabase.createClient) return authScreen('error', 'No se pudo cargar la librería de la base de datos. Revisá tu conexión y recargá.');
-  sb = window.supabase.createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'vitalis-auth' }, realtime: { worker: true } }); // worker: el latido del tiempo real no se frena con la pestaña en segundo plano
+  sb = window.supabase.createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'vitalis-auth' }, realtime: { worker: true }, global: { fetch: fetchT } }); // worker: el latido del tiempo real no se frena con la pestaña en segundo plano
   if (/mesa=/.test(location.hash || '')) { try { history.replaceState(null, '', location.pathname); } catch (e) {} } // links viejos
   local.set('desk', null);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { snapClear(); if (ready) location.reload(); } });

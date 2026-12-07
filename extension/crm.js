@@ -569,7 +569,7 @@
       if (clients && !sales) head.push(`${n} en new`);
       const tot = seen && seen.length ? ` · ${plural(seen.length, 'cliente')} a la vista` : '';
       if (watched) {
-        $('wst').innerHTML = `<span class="on">Esta pestaña se actualiza sola cada 10 s</span>${multiWatch() && nWatch() > 1 ? ` · ${nWatch()} pestañas en total` : ''}${clients ? ' · ' + plural(n, 'cliente') + ' en new' : ''}${watch && watch.lastRefresh ? ' · ' + new Date(watch.lastRefresh).toTimeString().slice(0, 8) : ''}`;
+        $('wst').innerHTML = `<span class="on">${stInHours() ? 'Esta pestaña se actualiza sola cada 10 s' : 'Fuera de horario: esta pestaña no se actualiza (vuelve a las 9)'}</span>${multiWatch() && nWatch() > 1 ? ` · ${nWatch()} pestañas en total` : ''}${clients ? ' · ' + plural(n, 'cliente') + ' en new' : ''}${watch && watch.lastRefresh ? ' · ' + new Date(watch.lastRefresh).toTimeString().slice(0, 8) : ''}`;
         b.textContent = 'Dejar de actualizar'; b.className = 'go alt';
       } else if (owner && multiWatch()) {
         $('wst').innerHTML = `Se ${nWatch() === 1 ? 'actualiza otra pestaña' : `actualizan ${nWatch()} pestañas`}. Esta suma clientes al registro${tot}.`;
@@ -686,7 +686,7 @@
     $('dk').classList.add('tr'); $('cl').hidden = false;
     const a = dk.root.activeElement, keep = !!(a && (a.id === 'cmin' || a.id === 'cad'));
     if (!keep) $('clh').innerHTML = dockTrialHTML(cl) + dockStatsHTML(dock.stats);
-    $('clc').innerHTML = ''; $('payb').innerHTML = '';
+    $('clc').innerHTML = ''; // (el depósito ya no está en la mini ficha: #payb no existe; borrarlo tiraba un error en cada dibujo de la prueba)
     if (dk.clId !== (cl ? cl.id : '')) { dk.clId = cl ? cl.id : ''; dCamp = { id: '', open: false }; }
   }
   async function dockCampSave() {
@@ -756,6 +756,7 @@
   // el camino del depósito, como en la ficha de Vitalis: ¿efectivo o digital? → ¿tarjeta o transferencia? → qué ofrecerle
   function dockPay(c) {
     const P = c.pay, $ = dk.$;
+    if (!$('payb') || !$('payp')) return; // la mini ficha ya no tiene el depósito
     $('payp').textContent = P ? P.pais : c.pais || '';
     if (dPay.id !== c.id) dPay = { id: c.id, t: '', all: false };
     if (!P) { $('payb').innerHTML = `<p class="note">${c.pais ? `No hay métodos cargados para ${escH(c.pais)}.` : 'No sé de qué país es.'}</p>`; return; }

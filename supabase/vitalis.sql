@@ -1057,11 +1057,24 @@ grant execute on function public.chat_old_until(uuid) to authenticated;
 revoke all on function public.chat_archive_info() from public, anon;
 grant execute on function public.chat_archive_info() to authenticated;
 
+-- Permisos rápidos del chat (7/12/2026): in_chat(chat_id) y chat_old_until(chat_id) se evaluaban fila por fila (los mensajes tardaban hasta
+-- 1,6 s y chats/chat_members ~50 ms por pedido). my_chats() arma la lista de mis chats una vez por consulta; has_archive() dice si tengo
+-- chats de otra mesa guardados (casi nadie: solo quien cambió de mesa) y, si no, ni se mira el archivo. Lo que cada uno ve no cambia.
+create or replace function public.my_chats() returns setof uuid
+  language sql stable security definer set search_path = public as $$
+  select c.id from public.chats c where coalesce(public.my_role(), '') <> 'director' and c.team_id = public.my_team()
+    and (c.kind = 'team' or exists (select 1 from public.chat_members m where m.chat_id = c.id and m.user_id = auth.uid())) $$;
+create or replace function public.has_archive() returns boolean
+  language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.chat_archive a where a.user_id = auth.uid()) $$;
+revoke all on function public.my_chats(), public.has_archive() from public, anon;
+grant execute on function public.my_chats(), public.has_archive() to authenticated;
+
 -- chat: se lee y se escribe donde estás; grupos y privados se arman con las funciones de arriba
 drop policy if exists chats_read on public.chats;
-create policy chats_read on public.chats for select to authenticated using ((team_id = (select public.my_team()) and public.in_chat(id)) or public.chat_old_until(id) is not null);
+create policy chats_read on public.chats for select to authenticated using ((team_id = (select public.my_team()) and id in (select public.my_chats())) or ((select public.has_archive()) and public.chat_old_until(id) is not null));
 drop policy if exists chat_members_read on public.chat_members;
-create policy chat_members_read on public.chat_members for select to authenticated using (public.in_chat(chat_id) or public.chat_old_until(chat_id) is not null);
+create policy chat_members_read on public.chat_members for select to authenticated using (chat_id in (select public.my_chats()) or ((select public.has_archive()) and public.chat_old_until(chat_id) is not null));
 -- Quien entra a la mesa no ve el historial del chat (el dueño, 1/12/2026: Alejandro Ru pasó a la mesa): profiles.chat_since = desde cuándo ve mensajes.
 -- add_member lo pone en el momento de crear la cuenta; null = ve todo (la gente de siempre).
 alter table public.profiles add column if not exists chat_since timestamptz;
@@ -1069,7 +1082,7 @@ create or replace function public.chat_since() returns timestamptz
   language sql stable security definer set search_path = public as $$
   select coalesce((select p.chat_since from public.profiles p where p.id = auth.uid()), '-infinity'::timestamptz) $$;
 drop policy if exists messages_read on public.messages;
-create policy messages_read on public.messages for select to authenticated using ((public.in_chat(chat_id) and created_at >= public.chat_since()) or created_at < public.chat_old_until(chat_id));
+create policy messages_read on public.messages for select to authenticated using ((chat_id in (select public.my_chats()) and created_at >= (select public.chat_since())) or ((select public.has_archive()) and created_at < public.chat_old_until(chat_id)));
 drop policy if exists messages_insert on public.messages;
 create policy messages_insert on public.messages for insert to authenticated with check (user_id = (select auth.uid()) and public.in_chat(chat_id));
 drop policy if exists ut_read on public.user_targets;
@@ -1080,7 +1093,7 @@ create policy ut_write on public.user_targets for all to authenticated
   using ((select public.my_role()) in ('admin','leader') and public.in_my_team(user_id))
   with check ((select public.my_role()) in ('admin','leader') and public.in_my_team(user_id));
 drop policy if exists reactions_read on public.message_reactions;
-create policy reactions_read on public.message_reactions for select to authenticated using (public.in_chat(chat_id) or public.chat_old_until(chat_id) is not null);
+create policy reactions_read on public.message_reactions for select to authenticated using (chat_id in (select public.my_chats()) or ((select public.has_archive()) and public.chat_old_until(chat_id) is not null));
 drop policy if exists reactions_insert on public.message_reactions;
 create policy reactions_insert on public.message_reactions for insert to authenticated with check (user_id = (select auth.uid()) and public.in_chat(chat_id));
 drop policy if exists reactions_delete on public.message_reactions;
@@ -3273,7 +3286,7 @@ create table if not exists public.coaching (
 alter table public.coaching enable row level security;
 drop policy if exists coaching_read on public.coaching;
 create policy coaching_read on public.coaching for select to authenticated
-  using (team_id = public.my_team() and (user_id = auth.uid() or coalesce(public.my_role(), '') in ('leader', 'admin')));
+  using (team_id = (select public.my_team()) and (user_id = (select auth.uid()) or coalesce((select public.my_role()), '') in ('leader', 'admin')));
 create or replace function public.coaching_set(w date, uid uuid, kind text, k text, punto text, acuerdo text) returns json
   language plpgsql security definer set search_path = public as $$
 declare t uuid := public.my_team(); had boolean; nm text; b uuid; pt text := left(btrim(coalesce(punto, '')), 400); ac text := nullif(left(btrim(coalesce(acuerdo, '')), 600), '');

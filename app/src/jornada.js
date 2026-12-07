@@ -13,7 +13,9 @@ const DED_K={reunion:'reunión',capacitacion:'capacitación',sistema:'sistema ca
 const DED_IC={reunion:'chat',capacitacion:'kb',sistema:'bolt',permiso:'clock',otro:'info'};
 let deds=[],dedOk=null; // dedOk: la base tiene la tabla (null = todavía no sé)
 const D2X=r=>({_id:+r.id,uid:r.user_id,s:+new Date(r.s),e:+new Date(r.e),k:r.kind,note:r.note||'',by:r.added_by||null});
-async function dedFetch(){return sb?QN(sb.from('jornada_ded').select('*').gte('e',new Date(Date.now()-3*864e5).toISOString()).order('s').limit(3000)):null}
+// null = la base no tiene la tabla (no se vuelve a pedir); undefined = no se pudo (red, límite de tiempo): se reintenta en la próxima vuelta
+const noTable=e=>{const c=String(e&&e.code||''),m=String(e&&e.message||'');return c==='42P01'||c==='PGRST205'||/does not exist|could not find the table/i.test(m)};
+async function dedFetch(){if(!sb)return null;try{return await Q(sb.from('jornada_ded').select('*').gte('e',new Date(Date.now()-3*864e5).toISOString()).order('s').limit(3000))}catch(e){return noTable(e)?null:undefined}}
 function dedApply(rows){if(rows===undefined)return;dedOk=!!rows;if(rows)deds=rows.map(D2X)}
 async function dedReload(){const x=await dedFetch();if(x){dedApply(x);pass++;refresh()}}
 function dedLive(p){

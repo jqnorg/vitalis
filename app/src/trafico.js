@@ -19,7 +19,7 @@ const trInHours=r=>{const h=trHour(r);return h!=null&&h>=9&&h<18}; // en horario
 async function trFetch(key,from,to,force,ttl){
   if(!sb)return;
   const c=trC[key]||(trC[key]={rows:[],at:0,busy:null,ok:false});if(c.busy)return c.busy;
-  if(!force&&c.ok&&Date.now()-c.at<ttl)return;
+  if(!force&&c.ok&&(Date.now()-c.at<ttl||quieto()))return; // quieta: con lo que ya tiene
   c.busy=(async()=>{try{
     const base=()=>sb.from('crm_clients').select('*').neq('brand',ARCH).gte('reg',from).lte('reg',to+' 23:59').order('client_id');
     const rows=await crmPage(base,30000);Object.assign(c,{rows:rows.map(C2X),at:Date.now(),ok:true});
@@ -33,7 +33,7 @@ let trInfoP=null;
 function trInfoLoad(){ // el mínimo y qué ve de cada campaña (campaign_info): uno a la vez, y si falla queda lo que había
   if(Date.now()-trInfo.at<10*6e4||typeof ficOk!=='undefined'&&ficOk===false)return Promise.resolve();
   if(trInfoP)return trInfoP;
-  return trInfoP=(async()=>{try{const l=await QN(sb.from('campaign_info').select('*'));trInfo={at:Date.now(),list:Array.isArray(l)?l:trInfo.list}}catch(e){trInfo.at=Date.now()}finally{trInfoP=null}})();
+  return trInfoP=(async()=>{try{const l=await crmPage(()=>sb.from('campaign_info').select('*').order('aff').order('camp').order('country'),5000).catch(()=>null);trInfo={at:Date.now(),list:Array.isArray(l)?l:trInfo.list}}catch(e){trInfo.at=Date.now()}finally{trInfoP=null}})();
 }
 function trInfoBump(){trInfo.at=0;try{const p=$('#hotPop');if(p&&!p.hidden)hotPopDraw()}catch(e){}} // alguien cargó o cambió un anuncio: se vuelve a pedir
 const trInfoStale=()=>Date.now()-trInfo.at>10*6e4&&(typeof ficOk==='undefined'||ficOk!==false); // (sin la tabla no se vuelve a pedir: si no, se redibuja sin parar)

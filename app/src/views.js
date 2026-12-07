@@ -588,8 +588,8 @@ V.equipo={
     {const dc=eqYm===now?dedCard():'';$('#eqDed').hidden=!dc;$('#eqDed').innerHTML=dc} // los descuentos de la jornada de hoy (reunión, capacitación…)
     {const pm=eqYm===now?callsMesaCard():'';$('#eqPool').hidden=!pm;$('#eqPool').innerHTML=pm} // las llamadas de hoy de cada uno
     rmoLoad(eqYm+'-01',eqYm===now?todayS():(([y,m])=>eqYm+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0'))(eqYm.split('-').map(Number))).then(rows=>{if(cur!=='equipo')return;const h=rmoHistCard(rows,act.filter(m=>!isLeadUid(m.id)),'RMO por día');const el=$('#eqRmo');el.hidden=!h;el.innerHTML=h}); // la historia del ritmo
-    stDraw();stLoad().then(()=>{if(cur==='equipo')stDraw()}); // la estación: hace cuánto se leyó cada vista del CRM
-    crmLoad();
+    stDraw();if(!stLoaded||stInHours()&&!quieto())stLoad().then(()=>{if(cur==='equipo')stDraw()}); // la estación: hace cuánto se leyó cada vista del CRM (fuera de horario no lee: no hay nada nuevo)
+    if(!quieto())crmLoad(); // quieta, con lo que ya está (7/12/2026: el Manager abierto el domingo pedía los clientes cada 20 s)
     $('#eqKpis').innerHTML=k('FTDs de la mesa',nf(R.n),T?`de ${T} de target · ${pct(R.n/T)}`:mLong(eqYm),true)+k('Monto',money(R.monto)+' USD',`prom ${nf(R.prom,1)} por FTD`)+
       k('Lates',`${R.lates} · ${pct(R.latePct)}`,R.lates?`prom ${nf(R.lateDias,1)} días`:'todos new')+
       k('Agentes con ventas',`${conV} de ${act.length}`,`${nf(conV?R.n/conV:0,1)} FTDs por agente`)+
