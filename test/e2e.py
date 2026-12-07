@@ -1184,12 +1184,12 @@ async def main():
             ok(ho['otro'] and ho['tarde'] and ho['mal'] != '99:99', f'el horario es el mío (de otro agente, su entrada + la jornada); si entré después de mi salida, desde mi entrada; uno inválido no se usa ({ho!r})')
             ok(await A.locator('[data-c="entrada"]').count() == 1, 'en Ajustes: "entrás a las (tu horario)"')
             # los descansos terminan con la siguiente llamada; las aperturas también (el dueño, 7/12/2026)
-            bv = await A.evaluate("""(async()=>{let t0=openTurno();if(!t0)return 'sin turno';const orig=JSON.parse(JSON.stringify(t0)),C=calls;calls=calls.filter(c=>c.uid!==me); // sin mis llamadas de la prueba de los últimos minutos
+            bv = await A.evaluate("""(async()=>{let t0=openTurno();if(!t0)return 'sin turno';const orig=JSON.parse(JSON.stringify(t0)),C=calls,CF=window.callsFetch;calls=calls.filter(c=>c.uid!==me);window.callsFetch=async()=>null; // sin mis llamadas de la prueba de los últimos minutos (y que la puesta al día no las traiga de vuelta en el medio)
               await marcar('d30',hhmm(Date.now()-4*6e4));const b=breakAbierto(openTurno());if(!b)return 'sin descanso';const add=(id,uid,at)=>callAdd({uid,id,brand:'Novara Markets',line:'omega',at,dur:null,res:''});
               add('BRK0',me,b.s+30e3);add('BRK9','00000000-0000-0000-0000-0000000000bb',b.s+90e3);autoEntrada();await new Promise(ok=>setTimeout(ok,900));const sigue=!!breakAbierto(openTurno());
               const at=b.s+100e3;add('BRK1',me,at);autoEntrada();await new Promise(ok=>setTimeout(ok,1500));
               const t=openTurno(),x=t.breaks.find(y=>y.s===b.s),tt=[...document.querySelectorAll('#toasts .toast')].map(e=>e.innerText).join('|');
-              calls=C;await B.saveTurno(orig);pass++;refresh();
+              calls=C;window.callsFetch=CF;await B.saveTurno(orig);pass++;refresh();
               return {sigue,abierto:!!breakAbierto(t),e:!!(x&&x.e===at),tt}})()""")
             ok(isinstance(bv, dict) and bv['sigue'], f'el descanso no lo corta una llamada en el primer minuto (la línea que faltaba del intento) ni la de otro agente ({str(bv)[:200]!r})')
             ok(isinstance(bv, dict) and not bv['abierto'] and bv['e'] and 'llamaste a un cliente' in LowStr(bv['tt']), f'el descanso de 30 termina solo con la siguiente llamada, a la hora de la llamada ({str(bv)[:200]!r})')
@@ -1199,6 +1199,27 @@ async def main():
               const L=dedOf(u).map(x=>({m:Math.round((x.e-x.s)/6e4),cut:!!x.cut})),now=(dedNow(u)||{}).k||'';
               deds=D;calls=calls.filter(c=>!/^DED/.test(c.id));pass++;return {L,now}})()""")
             ok(de['L'] == [{'m': 10, 'cut': False}, {'m': 60, 'cut': False}, {'m': 20, 'cut': True}] and de['now'] == 'sistema', f'la apertura termina con su siguiente llamada (no con la de justo al empezar) y ya no está en reunión; el sistema caído no se corta ({de!r})')
+            # la llamada larga con un cliente que ya estaba en Talking (el dueño, 7/12/2026: "esa larga franja roja estuve en llamada con un cliente en talking")
+            lg = await A.evaluate("""(()=>{const te=todayS(),n=Date.now(),T0=n-90*6e4,m=x=>T0+x*6e4,C=calls,TU=turnos[te],SL=stLog,RW=new Map(crm.rows),BI=new Map(crm.byId),out={};
+              const run=(name,id,cl,sl,row,from,to,len)=>{calls=cl.map(([c,line,x,dur])=>({uid:me,id:c,brand:DEF_BRAND,line,at:m(x),dur:dur??null,res:''}));stLog=sl.map(([st,grp,x])=>({id:norm(id),at:m(x),st,grp}));
+                crm.rows=new Map(RW);crm.byId=new Map(BI);if(row){const r=C2X({brand:DEF_BRAND,client_id:id,status_group:'new',left_new_at:null,...row});crm.rows.set(ckey(DEF_BRAND,id),r);crm.byId.set(norm(id),r)}
+                turnos[te]={date:te,in:m(-10),out:null,breaks:[]};pass++;const r=ritmo(me),ov=k=>r.segs.filter(s=>s.k===k&&s.b>m(from)&&s.a<m(to)).reduce((a,s)=>a+Math.min(s.b,m(to))-Math.max(s.a,m(from)),0);
+                out[name]={dead:Math.round(ov('dead')/6e4),talk:Math.round(ov('talk')/6e4)}};
+              const iso=x=>new Date(m(x)).toISOString();
+              // A: el caso del dueño: Talking, rellamada a los 6 min, una hora, y al terminar dejó la lista de news
+              run('A','700207',[['700207','voiso',0],['700207','omega',6],['700207','gizat',68],['700300','voiso',75]],[['talking','new',0.05]],{status:'Talking',status_since:iso(0.05),left_new_at:iso(70)},8,67);
+              run('A2','700207',[['700207','voiso',0],['700207','omega',6],['700207','gizat',68],['700300','voiso',75]],[['talking','new',0.05]],{status:'Talking',status_since:iso(0.05),left_new_at:iso(70)},71,75);
+              // B: deposita en el medio de la llamada larga: no la corta
+              run('B','700208',[['700208','voiso',0],['700208','omega',6],['700208','gizat',62],['700301','voiso',70]],[['talking','new',0.05],['ftd','ftd',30]],{status:'FTD',status_group:'ftd',status_since:iso(30)},8,61);
+              // C: cliente viejo: el CRM dice 40 s, le vuelve a marcar sin duración y se queda quieto: es muerto
+              run('C','700209',[['700209','voiso',0,40],['700209','omega',5],['700302','voiso',50]],[],null,8,49);
+              // D: rellamada sin respuesta a un cliente que quedó en Talking (no se sabe cuándo lo deja): es muerto
+              run('D','700210',[['700210','voiso',0],['700210','omega',12],['700303','voiso',45]],[['talking','new',0.05]],{status:'Talking',status_since:iso(0.05)},14,44);
+              calls=C;turnos[te]=TU;stLog=SL;crm.rows=RW;crm.byId=BI;pass++;return out})()""")
+            ok(lg['A']['dead'] == 0 and lg['A']['talk'] >= 58, f'la llamada larga con un cliente en Talking es conversación aunque después haya dejado de ser new ({lg!r})')
+            ok(lg['A2']['dead'] >= 4 and lg['A2']['talk'] == 0, f'y termina cuando el cliente deja el Talking: lo que sigue es muerto ({lg!r})')
+            ok(lg['B']['dead'] == 0, f'un depósito en medio de la llamada no la corta ({lg!r})')
+            ok(lg['C']['dead'] >= 40 and lg['D']['dead'] >= 29, f'una rellamada sin duración a un cliente viejo, o sin respuesta a uno que quedó en Talking, no es charla ({lg!r})')
             await A.evaluate("calls=[];callsFetch().then(x=>{callsApply(x);refresh()})"); await A.wait_for_timeout(1000)
             ok(await A.is_visible('#sNew') and '1' in await A.inner_text('#sNew'), 'llamado y todavía en New: sigue siendo urgente, la pastilla queda')
             await A.evaluate("go('agenda')"); await A.wait_for_timeout(400)

@@ -131,7 +131,8 @@ function hoyBand(){ // los clientes en New, como pastilla en la barra (lo pidió
    con los datos de todos juntos"): de las llamadas de hoy de todos, el tiempo entre un toque y el siguiente. La espera de una línea (`ring`) es la
    mediana entre dos toques al mismo cliente; lo que cubre un intento hasta el siguiente cliente (`cap`) es el cuartil 75 de los cambios de
    cliente. Con menos de 200 muestras quedan los fijos CALL_S (53 s) y RING_S (50 s). Los toques seguidos al mismo cliente (Omega, Gizat, Voiso) son un
-   intento. Un intento es conversación si después el cliente pasó a Talking (o depositó) antes del siguiente intento. Lo hablado es el tiempo
+   intento. Un intento es conversación si después el cliente pasó a Talking (o depositó) antes del siguiente intento, o si sigue la charla con el mismo
+   cliente que ya estaba en Talking (hasta que lo dejó: la llamada larga, 7/12/2026). Lo hablado es el tiempo
    en Talking menos 50 s por cada línea que hubo que marcar (1 línea: 50 s; 2: 100 s; 3: 150 s): el tiempo que costó llamarlo no es charla.
    Lo demás, sin descanso marcado, es tiempo muerto.
    El día se cumple con una de dos, sin compensar (lo corrigió el dueño, 24/11/2026): 250 llamadas (teams.min_calls) o 2 h 30 habladas
@@ -169,13 +170,30 @@ function ritmo(uid){
       if(cur&&/talk|habl/.test(norm(cur.status))&&cur.since){const t=Date.parse(cur.since);if(t>=from-10*6e4&&t<=until+10*6e4)return true} // pasó a Talking alrededor del intento (uno colgado de días es un error del CRM, no charla)
       return stLog.some(l=>l.id===k&&l.at>=from&&l.at<=until+10*6e4&&(isTalk(l)||TALK_G.includes(l.grp)));
     };
+    // cuándo dejó de estar en Talking después de `from` (Infinity si sigue): otro status en el log, o que dejó la lista de news (`left`)
+    // (7/12/2026, el dueño: "esa larga franja roja estuve en llamada con un cliente en talking": la llamada de una hora con el cliente que ya estaba
+    // en Talking quedó como tiempo muerto, porque al terminar dejó de ser new y solo se miraba el status de ahora)
+    const talkEnd=(id,from)=>{ // un depósito no corta la charla
+      const k=norm(id),cur=crmStatusOf(id);let e=Infinity;
+      for(const l of stLog)if(l.id===k&&l.at>from&&l.at<e&&!(isTalk(l)||TALK_G.includes(l.grp)))e=l.at;
+      if(cur&&!paidCrm(cur)){const x=cur.left?Date.parse(cur.left):!/talk|habl/.test(norm(cur.status||''))&&cur.since?Date.parse(cur.since):NaN;if(x>from&&x<e)e=x}
+      return e;
+    };
+    const inTalkAt=(id,t)=>{ // estaba en Talking (o depositó) a la hora t: el último del log hasta t, o el status de ahora si empezó antes (el que dejó la lista ya no dice cuál era)
+      const k=norm(id),cur=crmStatusOf(id);let last=null;
+      for(const l of stLog)if(l.id===k&&l.at<=t&&(!last||l.at>last.at))last=l;
+      let on=!!last&&(isTalk(last)||TALK_G.includes(last.grp));
+      if(cur){if(cur.left){if(Date.parse(cur.left)<=t)return false}
+        else{const sx=cur.since?Date.parse(cur.since):NaN;if(sx<=t&&(!last||sx>=last.at))on=/talk|habl/.test(norm(cur.status||''))||paidCrm(cur)}}
+      return on;
+    };
     const CAL=callCal();
     let dead=0,talk=0,cur=t.in;const segs=[]; // segs: qué pasó en cada tramo del día (para el detalle)
     const seg=(k,a,b,x)=>{if(b-a>=1000)segs.push({k,a,b,...x})}; // k: call · talk · dead · br
     const deadSeg=(a,b)=>{const d=Math.max(0,b-a-brIn(a,b));dead+=d;if(d>0)seg('dead',a,b,{d})};
     // los toques seguidos al mismo cliente son un intento (1, 2 o 3 líneas)
     const G=[];for(const c of L){const g=G[G.length-1];if(g&&norm(g.id)===norm(c.id)&&c.at-g.last<2*6e4){g.n++;g.last=c.at;g.lines.push(c.line);g.durs.push(c.dur)}else G.push({id:c.id,at:c.at,last:c.at,n:1,lines:[c.line],durs:[c.dur]})}
-    let known=0; // intentos con la duración que dice el CRM
+    let known=0,prevT=null; // known: intentos con la duración que dice el CRM; prevT: el intento anterior, si fue conversación
     for(let i=0;i<G.length;i++){
       const g=G[i],nx=G[i+1],until=nx?nx.at:end;
       deadSeg(cur,g.at); // antes de este intento: nada cubría
@@ -186,10 +204,17 @@ function ritmo(uid){
         known++;const d=Math.max(...D)*1000,a=Math.min(g.at+ring,until),x=Math.min(d,until-a,TALK_MAX);
         if(x>0){talk+=x;seg('talk',a,a+x,{id:g.id,n:g.n,crm:1})}
         deadSeg(a+Math.max(0,x),until);
+        prevT=x>0?{id:g.id,at:g.at}:null;
       }else if(gap>0){
-        if(talked(g.id,g.at,until)){const x=Math.min(Math.max(0,until-g.at-CAL.ring*g.n),TALK_MAX);talk+=x;seg('talk',g.at+ring,g.at+ring+Math.max(0,x-(ring-CAL.ring*g.n)),{id:g.id,n:g.n})} // sin duración del CRM: el hueco menos la espera de cada línea marcada, si pasó a Talking
-        else deadSeg(g.at+ring,until);
-      }
+        const tk=talked(g.id,g.at,until);
+        // sigue con el mismo cliente: el intento anterior fue conversación, el cliente estaba en Talking al marcar y lo dejó a más tardar 10 min
+        // después del siguiente intento (una llamada larga, o volver a marcarle en la misma charla): también es conversación, hasta que lo dejó.
+        // Sin saber cuándo lo dejó no se cuenta (una rellamada sin respuesta a un cliente que quedó en Talking no es charla); al dejarlo, se corrige
+        const tEnd=!tk&&prevT&&norm(prevT.id)===norm(g.id)&&inTalkAt(g.id,g.at)?talkEnd(g.id,g.at):Infinity,chain=tEnd<=until+10*6e4;
+        if(tk){const x=Math.min(Math.max(0,until-g.at-CAL.ring*g.n),TALK_MAX);talk+=x;seg('talk',g.at+ring,g.at+ring+Math.max(0,x-(ring-CAL.ring*g.n)),{id:g.id,n:g.n});prevT={id:g.id,at:g.at}} // sin duración del CRM: el hueco menos la espera de cada línea marcada, si pasó a Talking
+        else if(chain){const a=g.at+ring,x=Math.min(Math.max(0,Math.min(until,tEnd)-a),TALK_MAX);if(x>0){talk+=x;seg('talk',a,a+x,{id:g.id,n:g.n})}deadSeg(a+x,until);prevT=x>0?{id:g.id,at:g.at}:null}
+        else{deadSeg(g.at+ring,until);prevT=null}
+      }else if(prevT&&norm(prevT.id)!==norm(g.id))prevT=null;
       cur=until;
     }
     if(!L.length)deadSeg(t.in,end);
@@ -254,7 +279,8 @@ function ritmoModal(uid){
   const name=id=>{const r=crmStatusOf(id);return r&&r.name?clip(r.name,22):''};
   const tl=R.segs.map(s=>`<div class="rs ${s.k}" style="left:${P(s.a)}%;width:${Math.max(.3,P(s.b)-P(s.a))}%" title="${esc(s.k==='call'?`Llamada ${hhmm(s.a)} · ${s.id}`:s.k==='talk'?`Conversación ${hhmm(s.a)}–${hhmm(s.b)} · ${s.id} ${name(s.id)}`:s.k==='br'?`Descanso ${hhmm(s.a)}–${hhmm(s.b)}`:s.k==='ded'?`${DED_K[s.kind]||'Descontado'} ${hhmm(s.a)}–${hhmm(s.b)}`:`Sin marcar ${hhmm(s.a)}–${hhmm(s.b)}`)}"></div>`).join('');
   const holes=R.segs.filter(s=>s.k==='dead'&&s.d>=3*6e4).sort((a,b)=>b.d-a.d).slice(0,8);
-  const talks=R.segs.filter(s=>s.k==='talk').sort((a,b)=>(b.b-b.a)-(a.b-a.a)).slice(0,6);
+  const talks=R.segs.filter(s=>s.k==='talk').sort((a,b)=>a.a-b.a).reduce((A,s)=>{const p=A[A.length-1];if(p&&norm(p.id)===norm(s.id)&&s.a-p.b<3*6e4){A[A.length-1]={...p,b:Math.max(p.b,s.b),n:Math.max(p.n||1,s.n||1),crm:p.crm&&s.crm}}else A.push(s);return A},[]) // la llamada larga, un renglón
+    .sort((a,b)=>(b.b-b.a)-(a.b-a.a)).slice(0,6);
   const before=(s)=>{const prev=[...R.segs].filter(x=>x.k==='call'&&x.b<=s.a+1000).sort((x,y)=>y.a-x.a)[0];return prev?`después de llamar a <b>${esc(prev.id)}</b> ${esc(name(prev.id))}${prev.n>1?` (${prev.n} líneas)`:''}`:'antes de la primera llamada'};
   modal({wide:true,title:`RMO · ${esc(nm)} · ${qBadge(R,true)}`,body:`
     <div class="rt-sum"><span><b>${R.n}</b> llamadas <span class="d">de ${R.req}</span></span><span><b class="${R.talkOk?'ok':''}">${esc(minsTxt(R.talk))}</b> hablando <span class="d">de ${esc(minsTxt(R.talkReq))}</span></span>${R.ded?`<span><b>${esc(minsTxt(R.ded))}</b> descontados</span>`:''}<span><b class="${R.dead>=Q_MIN[1]?'hot':R.dead>=Q_MIN[0]?'warn':''}">${esc(minsTxt(R.dead))}</b> muertos${R.open?` <span class="d">(a fin de día serían ${esc(minsTxt(R.proj))})</span>`:''}</span></div>
@@ -264,7 +290,7 @@ function ritmoModal(uid){
     <h4 class="rt-h">Huecos sin marcar</h4>${holes.length?`<ul class="rt-list">${holes.map(s=>`<li><b>${esc(minsTxt(s.d))}</b> de ${hhmm(s.a)} a ${hhmm(s.b)}, ${before(s)}</li>`).join('')}</ul>`:'<p class="p-sub" style="margin:0">Ninguno de más de 3 minutos.</p>'}
     ${dedListHTML(uid)}
     ${talks.length?`<h4 class="rt-h">Conversaciones</h4><ul class="rt-list">${talks.map(s=>`<li><b>${esc(minsTxt(s.b-s.a))}</b> desde las ${hhmm(s.a)} con <b>${esc(s.id)}</b> ${esc(name(s.id))}${s.crm?' <span class="d">(según el CRM)</span>':s.n>1?` <span class="d">(atendió a la ${s.n}ª línea)</span>`:''}</li>`).join('')}</ul>`:''}
-    <p class="p-sub" style="margin:10px 0 0">Lo hablado es la duración que registra el CRM en cada llamada (la ficha, historial de llamadas). Si el CRM todavía no la tiene, cuenta como conversación si el cliente pasó a Talking antes del siguiente intento, menos la espera de cada línea marcada. Los descansos marcados y lo descontado (reunión, capacitación, sistema caído) no cuentan; lo descontado también baja el mínimo del día en proporción.</p>`,
+    <p class="p-sub" style="margin:10px 0 0">Lo hablado es la duración que registra el CRM en cada llamada (la ficha, historial de llamadas). Si el CRM todavía no la tiene, cuenta como conversación si el cliente pasó a Talking antes del siguiente intento, menos la espera de cada línea marcada; y si le volvés a marcar en la misma charla, también, hasta que el cliente deja el Talking. Los descansos marcados y lo descontado (reunión, capacitación, sistema caído) no cuentan; lo descontado también baja el mínimo del día en proporción.</p>`,
     actions:[...(isLeader()&&dedOk!==false&&uid!==me?[{l:'descontar tiempo',fn:()=>{setTimeout(()=>dedModal({uids:[uid]}),0)}}]:[]),{l:'Listo',cls:'pri'}]});
 }
 
