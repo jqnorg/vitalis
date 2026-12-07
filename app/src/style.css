@@ -1894,14 +1894,9 @@ tr.an-miss td{background:color-mix(in srgb,var(--err) 6%,transparent)}
 .lm-t tr[data-lmk]{cursor:pointer}.lm-t tr[data-lmk]:hover td{background:var(--raised)}
 .lm-t .chip.hot{font-size:11.5px;padding:2px 8px;white-space:nowrap}
 .lm-t td:first-child{max-width:380px}
-/* home: las campañas calientes de hoy */
-.hot-c .card-h{margin-bottom:6px}
-.hot-r{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0}.hot-r+.hot-r{border-top:1px solid var(--line)}
+/* la bandera de cada campaña en la lista del 🔥 */
 .hot-fl{width:40px;height:40px;border-radius:50%;background:var(--raised);display:grid;place-items:center}.hot-fl svg.fl{width:24px;height:16px}
-.hot-t b{font-size:15px}.hot-t .p-sub{margin-top:2px}
-.hot-me{display:inline-block;background:var(--pri-soft);color:var(--pri);border-radius:99px;font-weight:700;font-size:12px;padding:2px 9px}
-.hot-ids{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-@media (max-width:760px){.lm-pa{margin-left:0}.hot-r{grid-template-columns:32px minmax(0,1fr)}.hot-ids{grid-column:1/-1;justify-content:flex-start}}
+@media (max-width:760px){.lm-pa{margin-left:0}}
 .lm-me td{background:var(--pri-soft)}.lm-me td:first-child{border-radius:12px 0 0 12px}.lm-me td:last-child{border-radius:0 12px 12px 0}
 /* ---------- cuestionario: el simulador del cuestionario de la plataforma (2/12/2026) ---------- */
 .cu-tip{margin:0 0 12px;font-size:14px;color:var(--dim);line-height:1.5}.cu-tip b{color:var(--fg)}
@@ -2219,7 +2214,7 @@ body.dark .lg-op.on,body.dark .bk-tile.on{background:var(--vio);border-color:var
    Claro no cambia. */
 body.dark{--r:10px;--r-sm:8px;--sx:#2e3a4f}
 /* esquinas: lo chico (pastillas, chips, botones, selectores) */
-body.dark :is(.pill,.tb,.btn,.chip,.seg,.seg button,.badge,.hero .hb,.tk-p,.tk-pb,.ms-p,.rx,.rx-pick,.ut-c,.bk-m,.bk-chip,.bk-flag,.rl,.ch-aviso,.sg-tag,.qb,.kb-tp,.kb-on,.ib,.hero .cr .cr-t,.hm-sel,.hm-sel button,.lg-vb,.tz-pill,.kb-gl,#toasts .t-all,.an-wk,.pv-chip,.hot-me,.cu-cnt,.bk-tr,.bk-fst,.ch-once,.au-r,.subnav,.subnav button,.ch-day span,.lg-eb,.cu-n,.bk-tre,.an-wk .ib){border-radius:6px}
+body.dark :is(.pill,.tb,.btn,.chip,.seg,.seg button,.badge,.hero .hb,.tk-p,.tk-pb,.ms-p,.rx,.rx-pick,.ut-c,.bk-m,.bk-chip,.bk-flag,.rl,.ch-aviso,.sg-tag,.qb,.kb-tp,.kb-on,.ib,.hero .cr .cr-t,.hm-sel,.hm-sel button,.lg-vb,.tz-pill,.kb-gl,#toasts .t-all,.an-wk,.pv-chip,.cu-cnt,.bk-tr,.bk-fst,.ch-once,.au-r,.subnav,.subnav button,.ch-day span,.lg-eb,.cu-n,.bk-tre,.an-wk .ib){border-radius:6px}
 body.dark .step button:first-child{border-radius:6px 0 0 6px}body.dark .step button:last-child{border-radius:0 6px 6px 0}
 body.dark .bk-bord li::before{border-radius:5px}
 /* las casillas de adentro */
@@ -2401,24 +2396,13 @@ body.dark #toasts .toast[data-key="afk"] .ta .btn:first-child{background:#7c5cf5
 
 /* ===== 🔥 caliente ahora (el dueño, 6/12/2026: "C pero que solo diga 🔥"): la pastilla de la barra y su lista ===== */
 #bar .pill.hot-p{font-size:17px;padding:0 12px;min-width:44px;justify-content:center}
-#bar .pill.hot-p.on{background:color-mix(in srgb,#ff6b4a 22%,var(--panel));box-shadow:0 0 0 1px color-mix(in srgb,#ff6b4a 45%,transparent) inset}
 #bar .pill.hot-p[aria-expanded="true"]{box-shadow:0 0 0 2px #7c5cf5 inset}
 .hot-pop{position:fixed;top:70px;left:24px;width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 96px);overflow:auto;z-index:35;margin:0;
   border:1px solid color-mix(in srgb,#7c5cf5 45%,transparent);box-shadow:0 18px 50px rgba(0,0,0,.45)}
 .hot-pop .hp-h{display:flex;align-items:center;gap:10px}.hot-pop .hp-h h3{flex:1;margin:0;font-size:18px;font-weight:800}.hot-pop .hp-s{margin:4px 0 6px}
 .hot-pop .x{border:0;background:var(--raised);color:var(--fg);width:30px;height:30px;border-radius:6px;font-size:18px;line-height:1;cursor:pointer}
 .lt-camp{padding:12px 0}.lt-camp+.lt-camp{border-top:1px solid var(--line)}
-.lt-ch{display:flex;gap:12px;align-items:center}.lt-ch .hot-fl{flex:none}
+.lt-ch{display:flex;gap:12px;align-items:flex-start}.lt-ch .hot-fl{flex:none}
 .lt-ch b.t{font-size:15.5px}
-.lt-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-.lt-tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:6px;background:var(--raised)}
-.lt-tag.fire{background:color-mix(in srgb,#ff6b4a 18%,transparent);color:#e2553a}body.dark .lt-tag.fire{color:#ff9a80}
-.lt-tag.now{background:color-mix(in srgb,#7c5cf5 20%,transparent);color:var(--pri)}
-.lt-ad{margin:6px 0 2px 52px;font-size:13px;color:var(--dim)}
-.lt-tl{margin:8px 0 0 52px;font-size:13px;color:var(--dim)}.lt-tl b{color:var(--fg)}
-.lt-cl{display:grid;gap:6px;margin:10px 0 0 52px}
-.lt-r{display:flex;align-items:center;gap:12px;background:var(--raised);border-radius:8px;padding:9px 12px}
-.lt-r .num{font-size:16px;font-weight:700;min-width:70px}
-.lt-r .w{flex:1;min-width:0;font-size:13px;color:var(--dim)}.lt-r .w b{color:var(--fg)}
-.lt-r .w .wait{color:var(--v-warn,#d29a00)}
-@media (max-width:760px){.lt-ad,.lt-tl,.lt-cl{margin-left:0}}
+.lt-why{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--dim)}.lt-why b{color:var(--fg)}
+.hot-pop .hp-f{display:flex;justify-content:flex-end;padding-top:10px;border-top:1px solid var(--line)}

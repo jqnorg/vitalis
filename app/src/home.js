@@ -53,7 +53,6 @@ V.home={
       const b=e.target.closest('[data-hm]');if(!b||!ready)return;
       const {hm,id,key}=b.dataset;
       if(hm==='copiar')openFicha(id);
-      else if(hm==='hot'){lmP={k:'dia',d:todayS()};lmVer='camp';go('lamesa')}
       else if(hm==='chat')go('chat',{chat:id});
       else if(hm==='ok'){const d=hmDone();for(const k of key.split(' '))d[k]=Date.now();local.set('hmDone',d);refresh()}
       else if(hm==='agHecho'){const p=pend.find(x=>x._id===id);if(p&&noRO())pendHecho(p)}
@@ -74,7 +73,6 @@ V.home={
     crmLoad();
     $('#iMesa').hidden=false;$('#iMesa').innerHTML=TL?mesaBoard():mesaCard();
     $('#iHoy').innerHTML=hoyMesaCard();
-    hotCard();
     ayerCard();
     const L=isLeader();$('#cmBody').hidden=!L;$('#cmSub').hidden=!L;if(L)V.callman.render({});
     hotNotify();
@@ -155,18 +153,4 @@ async function ayerCard(){
   finally{ayerBusy=false}
 }
 
-/* ---------- las campañas calientes de hoy (el dueño, 2/12/2026: "lo que está en campañas no podríamos reubicarlo?") ----------
-   En "la mesa hoy": las campañas (afiliador · campaña · país) con 2 FTDs o más hoy, sumando la mesa y el piso (hotCamps), con el
-   mínimo y el anuncio (campaign_info) y, al agente, sus news sin depositar de esa campaña para copiar el ID (hotMine). Sin
-   calientes no se ve. El análisis de cada campaña vive en la mesa → ver por campaña. */
-function hotCard(){
-  const el=$('#iHot');if(!el)return;
-  const H=hotCamps().slice(0,4);el.hidden=!H.length;if(!H.length){el.innerHTML='';return}
-  if(trInfoStale())trInfoLoad().then(()=>{if(cur==='home'&&!trInfoStale())hotCard()});
-  const mine=isLeadUid(me)?[]:hotMine(newsOf(me));
-  el.innerHTML=`<div class="card-h"><h3>calientes hoy</h3><span class="p-sub">campañas con 2 FTDs o más hoy, en la mesa y el piso</span><span class="grow"></span><button type="button" class="btn sm" data-hm="hot">ver en la mesa</button></div>
-    ${H.map(h=>{const x=mine.find(y=>y.k===h.k),i=trInfoOf(h.aff,h.camp,h.country),ids=x?x.cl.slice(0,3):[];
-      return `<div class="hot-r"><span class="hot-fl">${bandera(paisOf(h.country))}</span><div class="hot-t"><b class="keep">${esc(h.txt)}</b> <span class="chip hot">🔥 ${h.n} hoy</span>${x?` <span class="hot-me">tenés ${plural(x.cl.length,'new')} de esta</span>`:''}
-        <div class="p-sub">${h.mesa?`${h.mesa} de la mesa`:''}${h.mesa&&h.piso?' y ':''}${h.piso?`${h.piso} del piso`:''}${i&&i.min_amount?` · mínimo ${esc(i.min_amount)}`:''}${i&&i.ad_text?` · <span class="keep">“${esc(i.ad_text)}”</span>`:''}</div></div>
-        <div class="hot-ids">${ids.map(r=>`<button type="button" class="btn sm${r===ids[0]?' pri':''}" data-hm="copiar" data-id="${esc(r.id)}" title="Copiar el ID">${esc(r.id)}</button>`).join('')}</div></div>`}).join('')}`;
-}
+/* las campañas calientes de hoy ya no van en home: viven en el 🔥 de la barra (el dueño, 7/12/2026, "sí, sacalo"; ver radar.js) */

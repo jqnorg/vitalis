@@ -675,7 +675,7 @@ function ayuda(){
     <dt>Velocidad al new</dt><dd>Del registro a la primera llamada (el primer toque en Omega, Gizat o Voiso, o el paso a Talking). Se ve en el Manager, en Equipo y en el cierre del día.</dd></dl>
   <h4>La mesa</h4><dl>
     <dt>Una página</dt><dd>En <b>rendimiento → la mesa</b> (tecla 7): elegís el período (hoy, ayer, la semana o el mes; ‹ › para ir para atrás), cómo verlo (por agente, campaña, afiliador o país) y el país. Cada número se compara con su "antes": el día con los 10 días de trabajo anteriores, la semana con la anterior y el mes con el anterior.</dd>
-    <dt>Campañas</dt><dd>Por campaña: news, cuántos depositaron, en qué quedaron, los FTDs de la mesa y los del piso (las otras mesas) y el mínimo del anuncio. Tocá una para ver el anuncio y sus news, y cargarlo o pedir el cambio. Las que llevan 2 FTDs o más hoy (🔥) también salen en home, en "la mesa hoy", con tus news de esa campaña.</dd></dl>
+    <dt>Campañas</dt><dd>Por campaña: news, cuántos depositaron, en qué quedaron, los FTDs de la mesa y los del piso (las otras mesas) y el mínimo del anuncio. Tocá una para ver el anuncio y sus news, y cargarlo o pedir el cambio. Las que llevan 2 FTDs o más hoy salen en el 🔥 de arriba.</dd></dl>
   <h4>RMO (tu ritmo del día)</h4><dl>
     <dt>Qué es</dt><dd>RMO es la medida del ritmo del día: cuántas llamadas, cuánto tiempo muerto y en qué franja vas. Se ve en el Inicio, en el Manager y en Equipo; "Ver qué pasó" lo abre con el detalle.</dd>
     <dt>Qué se mide</dt><dd>Solo lo que depende de vos: cuando no estás hablando, que marques una llamada tras otra. Hablar no suma ni resta (no depende de vos que atiendan).</dd>
@@ -689,7 +689,7 @@ function ayuda(){
   <h4>Tus news</h4><dl>
     <dt>Cuando entra un new</dt><dd>Te avisa con el ID (y, con la extensión, con una tarjeta y sonido). En el CRM, la mini ficha te muestra su campaña, qué ofrecerle para depositar (según Banking) y los comentarios de la mesa.</dd>
     <dt>En New</dt><dd>La pastilla roja de la barra cuenta los tuyos que están en New: llamalos ya. Se va cuando dejan de ser New.</dd>
-    <dt>🔥</dt><dd>Aparece arriba cuando una campaña se está vendiendo hoy (2 FTDs o más entre la mesa y el piso). Tocalo: ves qué se vende y tus clientes de esas campañas que no depositaron, de hoy y de los últimos 14 días, para traer un late. Copiá el ID y llamalo; si lo llamaste hace menos de 10 min, te dice cuánto esperar.</dd>
+    <dt>🔥</dt><dd>Aparece arriba cuando una campaña se está vendiendo hoy (2 FTDs o más entre la mesa y el piso). Tocalo: te dice qué campaña conviene filtrar en el CRM y por qué, para traer lates.</dd>
     <dt>La hora de cada país</dt><dd>El Radar sabe a qué hora deposita cada país: al Agendar, aparece un botón con la hora que más deposita el país del cliente.</dd></dl>
   <h4>Clientes</h4><dl>
     <dt>Registro</dt><dd>Con la extensión, los news que ves en el CRM se guardan con su registro, campaña y agente (los otros status no). Una sola pestaña se actualiza sola: la que elegís con <b>Actualizar esta pestaña</b>; esa avisa cuando entra un new.</dd>

@@ -54,8 +54,8 @@ function newClock(r){
 /* ---------- 2) campaña caliente ---------- */
 const hotCamps=perPass(()=>{
   const te=todayS(),m=new Map();
-  for(const f of [...team,...floor]){if(f.date!==te||isArch(f.brand))continue;const k=comboKey(f.aff,f.camp,f.country);let o=m.get(k);if(!o)m.set(k,o={k,n:0,mesa:0,piso:0,txt:campTxt(f.aff,f.camp,f.country),aff:f.aff,camp:f.camp,country:f.country});o.n++;if(f.piso)o.piso++;else o.mesa++} // con el piso: la campaña está caliente aunque no vendamos nosotros (el dueño, 30/11/2026)
-  return [...m.values()].filter(o=>o.n>=2).sort((a,b)=>b.n-a.n);
+  for(const f of [...team,...floor]){if(f.date!==te||isArch(f.brand))continue;const k=comboKey(f.aff,f.camp,f.country);let o=m.get(k);if(!o)m.set(k,o={k,n:0,mesa:0,piso:0,last:'',txt:campTxt(f.aff,f.camp,f.country),aff:f.aff,camp:f.camp,country:f.country});o.n++;if(f.piso)o.piso++;else o.mesa++;const t=String(f.time||'').slice(0,5);if(t>o.last)o.last=t} // con el piso: la campaña está caliente aunque no vendamos nosotros (el dueño, 30/11/2026)
+  return [...m.values()].filter(o=>o.n>=2).sort((a,b)=>b.n-a.n||b.last.localeCompare(a.last));
 });
 // de los días en que una campaña llegó a n FTDs, en cuántos llegó otro más
 const HOT_MIN=20;
@@ -71,80 +71,37 @@ function hotChance(n){
   if(p==null)return n>=3?'casi la mitad de las veces llega otro':'1 de cada 3 veces llega otro';
   return tenTxt(p)+' llega otro';
 }
-function hotMine(list){ // list: los news de quien mira; devuelve las campañas calientes con sus news sin depositar
-  const H=hotCamps();if(!H.length||!list)return [];
-  return H.map(h=>({...h,cl:list.filter(r=>comboKey(r.aff,r.camp,r.country)===h.k)})).filter(h=>h.cl.length);
-}
-function hotNotify(){ // un aviso por campaña y por día, cuando llega a 2 y tenés clientes de esa campaña (news de hoy o para traer de vuelta)
-  if(!ready||!crm.ok||isLeadUid(me))return;
+function hotNotify(){ // un aviso cuando una campaña se calienta (una vez por campaña y por día): cuál conviene filtrar y por qué (sin clientes: el dueño, 7/12/2026)
+  if(!ready||!profile||isLeadUid(me)||isDirector())return;
   const H=hotCamps();if(!H.length)return;
   const te=todayS(),seen=local.get('hot',{d:te,k:[]});if(seen.d!==te){seen.d=te;seen.k=[]}
   const fresh=H.filter(h=>!seen.k.includes(h.k));if(!fresh.length)return;
-  const all=hotList();
-  for(const h of fresh){seen.k.push(h.k);const L=all.filter(y=>y.h.k===h.k),o=L.filter(y=>y.d&&y.d<te).length,ids=L.map(y=>y.r);
-    if(ids.length)toast(`🔥 <b>${esc(h.txt)}</b> lleva ${h.n} FTDs hoy${h.piso?` en el piso (${h.mesa} de la mesa)`:''}. Tenés ${plural(ids.length,'cliente')} de esa campaña sin depositar${o?` (${o} para traer de vuelta)`:''}: ${ids.slice(0,4).map(r=>`<b>${esc(r.id)}</b>`).join(', ')}${ids.length>4?'…':''}.`,'imp',{ms:15000,key:'hot'+h.k,actions:[{l:'ver',fn:()=>hotPop(true)},{l:'Copiar ID',fn:()=>openFicha(ids[0].id)}]})}
-  local.set('hot',seen);
+  for(const h of fresh)seen.k.push(h.k);local.set('hot',seen);
+  const a=[{l:'ver',fn:()=>hotPop(true)}];
+  if(fresh.length===1)toast(`🔥 <b>Conviene filtrar ${esc(fresh[0].txt)}</b>: ${hotWhy(fresh[0])}.`,'imp',{ms:15000,key:'hot',actions:a});
+  else toast(`🔥 <b>Hay ${fresh.length} campañas que conviene filtrar ahora.</b> Tocá ver para saber cuáles y por qué.`,'imp',{ms:15000,key:'hot',actions:a}); // al entrar con varias ya calientes, un solo aviso
 }
 
-/* ---------- 🔥 lo que se vende ahora y los lates para traer (el dueño, 6/12/2026) ----------
+/* ---------- 🔥 qué campaña filtrar ahora y por qué (el dueño, 6 y 7/12/2026) ----------
    "Traer lates es lo más importante" y se logra "filtrando campañas valiosas en el momento justo"; eligió la C entre tres capturas,
-   "pero que solo diga 🔥. Que tenga lo que se está vendiendo ahora en el piso y también las oportunidades para traer lates".
-   La pastilla 🔥 (#sHot) está en la barra mientras haya una campaña caliente (2 FTDs o más hoy entre la mesa y el piso, hotCamps);
-   tocarla abre la lista (#hotPop): cada campaña con lo que vendió hoy, el mínimo y el anuncio, si ahora es la hora fuerte de su país,
-   y los clientes del agente de esa campaña sin depositar: los news de hoy y los registrados los últimos 14 días (LATE_DAYS: en los
-   120 días antes del 6/12/2026 los 10 lates de Novara cayeron entre 1 y 14 días después del registro), con hace cuánto, si está
-   agendado y la regla de los 10 minutos ("no antes de los 10 minutos después de la última línea intentada": "esperá 6").
-   Al team leader, cuántos tiene cada agente. También van en "Siguiente" de la mini ficha del CRM, después de los news. */
-const LATE_DAYS=14,LATE_WAIT=10;
-function lateOpps(uid){ // de uid (null = toda la mesa): los clientes de las campañas calientes registrados antes de hoy (hasta 14 días), sin depositar
-  const H=hotCamps();if(!H.length||!crm.ok)return [];
-  const te=todayS(),from=addDays(te,-LATE_DAYS),S=soldIdx(),hk=new Map(H.map(h=>[h.k,h])),out=[];
-  for(const r of crmAll()){
-    if(isArch(r.brand)||paidCrm(r)||S.has(ckey(r.brand,r.id)))continue;
-    const d=regDay(r);if(!d||d>=te||d<from)continue;
-    const h=hk.get(comboKey(r.aff,r.camp,r.country));if(!h)continue;
-    const o=crmOwner(r);if(!o||(uid!=null&&o!==uid))continue;
-    out.push({r,h,uid:o,d});
-  }
-  return out.sort((a,b)=>b.d.localeCompare(a.d)||String(a.r.id).localeCompare(String(b.r.id)));
-}
-// los clientes de quien mira en las campañas calientes, una sola vez cada uno: sus news (de hoy, o que siguen en New o Talking) y los de los últimos 14 días
-const hotList=perPass(()=>{
-  if(isLeadUid(me))return [];
-  const H=hotCamps();if(!H.length||!crm.ok)return [];
-  const seen=new Set(),out=[];
-  for(const h of hotMine(newsOf(me)))for(const r of h.cl){const k=ckey(r.brand,r.id);if(seen.has(k))continue;seen.add(k);out.push({r,h,uid:me,d:regDay(r)})}
-  for(const x of lateOpps(me)){const k=ckey(x.r.brand,x.r.id);if(seen.has(k))continue;seen.add(k);out.push(x)}
-  return out;
-});
-const lateMine=perPass(()=>{const te=todayS();return hotList().filter(x=>x.d&&x.d<te)}); // los de días anteriores: los lates para traer
-const lastCallTo=(uid,id)=>{const k=norm(id);let m=0;for(const c of calls)if(c.uid===uid&&norm(c.id)===k&&c.at>m)m=c.at;return m};
-const lateWait=(uid,id)=>{const l=lastCallTo(uid,id),m=l?(Date.now()-l)/6e4:Infinity;return m<LATE_WAIT?Math.max(1,Math.ceil(LATE_WAIT-m)):0}; // minutos que faltan para volver a llamarlo
-function lateAge(d){if(!d)return '';const n=Math.round((parseYMD(todayS())-parseYMD(d))/864e5);return n<=0?'new de hoy':n===1?'registrado ayer':`hace ${n} días`}
-function lateRow(x,k){
-  const r=x.r,now=Date.now(),ln=lastCallTo(me,r.id),wt=lateWait(me,r.id);
-  const ag=agOf(me).filter(p=>!p.done&&norm(p.id)===norm(r.id)).sort((a,b)=>a.due.localeCompare(b.due))[0];
-  const agT=ag?(ag.due.slice(0,10)===todayS()?`agendado hoy ${ag.due.slice(11,16)}`:`agendado ${dm(ag.due.slice(0,10))} ${ag.due.slice(11,16)}`):'';
-  const w=[lateAge(x.d),agT?`<b>${esc(agT)}</b>`:'',wt?`<span class="wait">lo llamaste hace ${Math.max(1,Math.round((now-ln)/6e4))} min: esperá ${wt}</span>`:ln?`lo llamaste a las ${hhmm(ln)}`:''].filter(Boolean).join(' · ');
-  return `<div class="lt-r"><span class="num">${esc(r.id)}</span><span class="w">${w}</span><button type="button" class="btn sm${k===0&&!wt?' pri':''}" data-hot-cp="${esc(r.id)}">copiar ID</button></div>`;
+   "pero que solo diga 🔥". El 7/12/2026: "que no te diga cuántos clientes tenés. Solamente que te diga qué campaña se podría filtrar
+   y por qué". La pastilla 🔥 (#sHot) está en la barra mientras haya una campaña caliente (2 FTDs o más hoy entre la mesa y el piso,
+   hotCamps); tocarla abre la lista (#hotPop): cada campaña y, en una frase, por qué filtrarla en el CRM (hotWhy). Igual para todos. */
+function hotWhy(h){ // lleva 3 FTDs hoy (1 de la mesa y 2 del piso), el último hace 12 min, ahora es la hora fuerte de México y sus clientes suelen depositar otro día
+  const w=[`lleva <b>${plural(h.n,'FTD')} hoy</b> (${h.mesa&&h.piso?`${h.mesa} de la mesa y ${h.piso} del piso`:h.mesa?`los ${h.n} de la mesa`:`los ${h.n} del piso`})`];
+  if(/^\d\d:\d\d$/.test(h.last)){const d=new Date(),ago=d.getHours()*60+d.getMinutes()-(+h.last.slice(0,2)*60+ +h.last.slice(3));
+    w.push(ago>=0&&ago<1?'el último recién':ago>=0&&ago<60?`el último hace ${ago} min`:`el último a las ${h.last}`)}
+  const pa=paisOf(h.country)||'';if(pa&&hourNow(h.country)===2)w.push(`ahora es la hora fuerte de ${esc(pa)}`);
+  const a=norm(String(h.aff||'').trim());if(a&&affLate().L.some(o=>o.slow&&norm(o.a)===a))w.push('sus clientes suelen depositar otro día (late)');
+  return w.length>1?w.slice(0,-1).join(', ')+' y '+w[w.length-1]:w[0];
 }
 function hotPanelHTML(){
-  const H=hotCamps(),TL=isLeadUid(me);
-  const head=`<div class="hp-h"><h3>🔥 caliente ahora</h3><button type="button" class="x" data-hot-x aria-label="Cerrar">×</button></div><p class="p-sub hp-s">lo que se está vendiendo hoy en el piso${TL?' y los clientes de la mesa para traer de vuelta':' y tus clientes de esas campañas sin depositar. Antes de llamar, mirá su status en el CRM'}</p>`;
+  const H=hotCamps();
+  const head=`<div class="hp-h"><h3>🔥 caliente ahora</h3><button type="button" class="x" data-hot-x aria-label="Cerrar">×</button></div><p class="p-sub hp-s">campañas que conviene filtrar en el CRM ahora, y por qué</p>`;
   if(!H.length)return head+'<p class="p-sub">Ahora no hay campañas calientes.</p>';
-  if(trInfoStale())trInfoLoad().then(()=>{const p=$('#hotPop');if(p&&!p.hidden&&!trInfoStale())hotPopDraw()});
-  const all=TL?lateOpps(null):hotList();
-  const C=H.map(h=>({h,L:all.filter(x=>x.h.k===h.k)})).sort((a,b)=>(b.L.length>0)-(a.L.length>0)||b.h.n-a.h.n).slice(0,8); // primero las campañas donde tenés a quién llamar
-  return head+C.map(({h,L})=>{
-    const i=trInfoOf(h.aff,h.camp,h.country),pa=paisOf(h.country)||'';
-    const tags=`<span class="lt-tag fire">🔥 ${plural(h.n,'FTD')} hoy</span><span class="lt-tag">${[h.mesa?`${h.mesa} de la mesa`:'',h.piso?`${h.piso} del piso`:''].filter(Boolean).join(' y ')}</span>${pa&&hourNow(h.country)===2?`<span class="lt-tag now">ahora es la hora fuerte de ${esc(pa)}</span>`:''}`;
-    const ad=[i&&i.min_amount?`mínimo ${esc(i.min_amount)}`:'',i&&i.ad_text?`“${esc(i.ad_text)}”`:''].filter(Boolean).join(' · ');
-    let body;
-    if(TL){const by=new Map();for(const x of L)by.set(x.uid,(by.get(x.uid)||0)+1);
-      body=by.size?`<p class="lt-tl">para traer de vuelta: ${[...by].sort((a,b)=>b[1]-a[1]).map(([u,n])=>`<b>${esc(first(u))}</b> ${n}`).join(' · ')}</p>`:''}
-    else body=L.length?`<div class="lt-cl">${L.slice(0,8).map(lateRow).join('')}</div>${L.length>8?`<p class="lt-tl">y ${L.length-8} más</p>`:''}`:'<p class="lt-tl">no tenés clientes de esta campaña sin depositar.</p>';
-    return `<div class="lt-camp"><div class="lt-ch"><span class="hot-fl">${bandera(pa)}</span><div><b class="t keep">${esc(h.txt)}</b><div class="lt-tags">${tags}</div></div></div>${ad?`<div class="lt-ad keep">${ad}</div>`:''}${body}</div>`;
-  }).join('');
+  return head+H.slice(0,8).map(h=>{const pa=paisOf(h.country)||'';
+    return `<div class="lt-camp"><div class="lt-ch"><span class="hot-fl">${bandera(pa)}</span><div><b class="t keep">${esc(h.txt)}</b><p class="lt-why">${hotWhy(h)}.</p></div></div></div>`;
+  }).join('')+'<div class="hp-f"><button type="button" class="btn" data-hot-mesa>ver todo en la mesa</button></div>'; // el análisis de cada campaña, en la mesa hoy por campaña
 }
 let hotHtml='';
 function hotPlace(){ // la lista se abre debajo de la pastilla
@@ -152,20 +109,19 @@ function hotPlace(){ // la lista se abre debajo de la pastilla
   const r=b.getBoundingClientRect(),w=p.offsetWidth||480;
   p.style.top=Math.round(r.bottom+8)+'px';p.style.left=Math.round(Math.max(12,Math.min(r.left,innerWidth-w-12)))+'px';
 }
-function hotPopDraw(){const p=$('#hotPop');if(!p)return;const h=hotPanelHTML();if(h!==hotHtml||!p.firstChild){hotHtml=h;p.innerHTML=h;lowerize(p)}hotPlace()} // solo si cambió: si no, un toque en "copiar ID" se pierde
+function hotPopDraw(){const p=$('#hotPop');if(!p)return;const h=hotPanelHTML();if(h!==hotHtml||!p.firstChild){hotHtml=h;p.innerHTML=h;lowerize(p)}hotPlace()} // solo si cambió
 function hotPop(open){const p=$('#hotPop'),b=$('#sHot');if(!p||!b)return;const o=open==null?p.hidden:open;if(!o&&p.hidden)return;p.hidden=!o;b.setAttribute('aria-expanded',String(o));if(o){hotHtml='';hotPopDraw()}}
-function hotPill(){ // la pastilla 🔥: solo mientras haya una campaña caliente; con tus clientes para llamar, encendida
+function hotPill(){ // la pastilla 🔥: solo mientras haya una campaña caliente
   const b=$('#sHot');if(!b)return;
   const H=ready&&profile&&!isDirector()?hotCamps():[];
   b.hidden=!H.length;if(!H.length){hotPop(false);return}
-  const mine=!isLeadUid(me)&&hotList().length>0;
-  b.classList.toggle('on',mine);
-  b.title=mine?'Campañas calientes ahora y tus clientes para traer de vuelta':'Lo que se está vendiendo ahora en el piso';
+  b.title='Campañas que conviene filtrar ahora';
+  hotNotify(); // el aviso sale al calentarse, en cualquier sección
   if(!$('#hotPop').hidden)hotPopDraw();
 }
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   if(t.closest('#sHot')){hotPop();return}
-  const cp=t.closest('[data-hot-cp]');if(cp){openFicha(cp.dataset.hotCp);return}
+  if(t.closest('[data-hot-mesa]')){hotPop(false);lmP={k:'dia',d:todayS()};lmVer='camp';lmPais='';go('lamesa');return}
   if(t.closest('[data-hot-x]')||!t.closest('#hotPop'))hotPop(false)},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hotPop(false)});
 addEventListener('resize',()=>hotPlace());

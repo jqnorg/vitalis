@@ -65,7 +65,6 @@ async function dockData(){
   const {t,b}=turnoState(),h=turnos[todayS()];
   const tu=!t?{st:h&&h.out?'out':'none'}:b?{st:'br',k:b.k||0,s:b.s}:{st:'in'};
   let next=[];if(crm.ok)try{next=newsOf(me).filter(inNew).slice(0,6).map(r=>({id:r.id,name:'',why:'En New: llamalo ya'}))}catch(e){}
-  if(crm.ok)try{const ya=new Set(next.map(x=>norm(x.id)));next=next.concat(hotList().filter(x=>!ya.has(norm(x.r.id))&&!lateWait(me,x.r.id)).slice(0,6).map(x=>({id:x.r.id,name:'',why:`🔥 campaña caliente: llamalo · ${lateAge(x.d)}`})))}catch(e){} // después de los news en New, los de las campañas calientes (una vez cada uno, sin los que llamaste hace menos de 10 min)
   let cl=null;
   if(curCl&&curCl.id){
     const c=fichaCache.get(curCl.id),d=c?c.d:await fichaData(curCl.id).catch(()=>null);

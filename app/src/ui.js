@@ -139,7 +139,7 @@ const V={}; // vistas: {build(), render()}
 function cliBadge(){const c=$('#nbCli');if(c){c.textContent=curCl?curCl.id:'';c.title=curCl?'Cliente actual: '+(curCl.name||curCl.id):''}} // el cliente actual, en el botón del menú
 // el menú (4/12/2026): arriba, la fila de tres botones como la de Hack The Box: home · yo (mis números; al team leader "por agente") · la mesa; debajo tu estado (sideMe) y la lista: agenda · tareas · chat | banking · docs · knowledgebase · cuestionario | turnos · sueldo (grupos separados por una línea)
 const GROUPS=[
-  {g:'home',views:['home']}, // lo de hoy, tuyo y de la mesa: el turno, ayer, la mesa hoy (y las campañas calientes) y, para team leader/admin, el Manager
+  {g:'home',views:['home']}, // lo de hoy, tuyo y de la mesa: el turno, ayer, la mesa hoy y, para team leader/admin, el Manager
   {g:'agenda',views:['agenda']},
   {g:'tareas',views:['tareas']},
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},

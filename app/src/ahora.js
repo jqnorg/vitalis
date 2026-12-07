@@ -69,7 +69,7 @@ async function crmLoad(force){
   kwLoad(force);
   crm.busy=(async()=>{
     try{
-      const te=todayS(),from=[te.slice(0,8)+'01',weekStart(te),addDays(te,-LATE_DAYS)].sort()[0],fromTs=parseYMD(from).toISOString(); // también los últimos 14 días: los lates del 🔥
+      const te=todayS(),from=[te.slice(0,8)+'01',weekStart(te)].sort()[0],fromTs=parseYMD(from).toISOString();
       const base=()=>sb.from('crm_clients').select('*').neq('brand',ARCH);
       const ids=[...new Set([...pend,...teamAg].filter(p=>!p.done).map(p=>String(p.id)))].slice(0,300);
       // todo junto: los que están en New o Talking, los registrados del mes y la semana, los de la agenda y las rotaciones de hoy
@@ -107,7 +107,7 @@ async function crmDelta(){
   if(crm.busy||crm.dBusy)return;
   crm.dBusy=true;let full=false;
   try{
-    const te=todayS(),from=[te.slice(0,8)+'01',weekStart(te),addDays(te,-LATE_DAYS)].sort()[0],fromMs=parseYMD(from).getTime();
+    const te=todayS(),from=[te.slice(0,8)+'01',weekStart(te)].sort()[0],fromMs=parseYMD(from).getTime();
     const [rows,rot]=await Promise.all([
       Q(sb.from('crm_clients').select('*').neq('brand',ARCH).gt('last_seen',new Date(crm.seenMs-3000).toISOString()).order('last_seen').limit(1000)),
       QO(sb.from('crm_agent_log').select('client_id,brand,old_agent,new_agent,status,seen_at').gt('seen_at',new Date(Math.max(crm.rotMs,parseYMD(te).getTime())).toISOString()).order('seen_at').limit(500)),

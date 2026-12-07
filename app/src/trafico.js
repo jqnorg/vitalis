@@ -247,5 +247,5 @@ V.lamesa={
     const c=trC[R.key];if(!quieto()&&c&&Date.now()-c.at>(R.to>=te?60e3:5*6e4))lmLoad(R).then(again); // lo guardado al toque; lo nuevo, después
   }
 };
-// desde home ("¿qué pasó ayer?" y las calientes de hoy): abre la mesa en ese día
+// desde home ("¿qué pasó ayer?"): abre la mesa en ese día
 document.addEventListener('click',e=>{const b=e.target.closest('[data-trgo]');if(b){e.preventDefault();lmP={k:'dia',d:b.dataset.trgo};if(b.dataset.ver)lmVer=b.dataset.ver;go('lamesa')}});
