@@ -10,6 +10,28 @@ Tres trabajos, entonces:
 2. **Acompañar al agente** en su día: ayudarlo y hacerle el trabajo más fácil (por eso todo tiene que ser demasiado intuitivo).
 3. **Traducir el CRM**, que es muy crudo, a algo que se entienda, y **encontrar debilidades y oportunidades para vender**.
 
+## Qué es que Vitalis funcione
+> "Ayudar al agente a que el new termine en FTD, contactarlo más rápido, que no tenga dudas con banking y que sepa cómo hacer todo, también efectivizar la legalización a través de documentos del cliente. Mejorar los procesos mal ejecutados y también poder obtener información rica para traer 'lates' (este último punto es muy importante), se logra dándole buen seguimiento a los clientes agendados y también filtrando campañas valiosas en el momento justo." (6/12/2026)
+
+- Que **el new termine en FTD** y se lo **contacte más rápido**.
+- Que el agente **no tenga dudas con banking** y **sepa cómo hacer todo** (banking, knowledgebase, docs).
+- Que **la legalización con documentos se concrete**.
+- **Mejorar los procesos mal ejecutados.**
+- **Traer lates, lo más importante**, con dos cosas: **buen seguimiento de los clientes agendados** y **filtrar las campañas valiosas en el momento justo**.
+
+Todavía no hay números de meta (cuánto tiene que mejorar cada cosa).
+
+## El blanqueo con gerencia
+Todavía no está definido cuándo ni cómo (6/12/2026). Hasta entonces valen las reglas de `CLAUDE.md`: del CRM solo se lee, nada fuera de horario, nada que llame la atención.
+
+## Palabras de la mesa
+- **NA** (no answer), **NA2, NA3, NA4**: no contestó, después de un intento por todas las líneas; el número es cuántas veces.
+- **Call Again**, **Hang Up**: status del CRM que también se repasan al empezar el día.
+- **Pending payment**: generó un boleto y no lo pagó. "Generalmente no pagan, se arrepintieron."
+- **CallBack**: "un cliente que casi seguro paga, que no se pudo concretar por algún problema pero el agente cree que va a pagar. **Debe tener agenda.**"
+- **Late**: el FTD cae otro día calendario que el registro.
+- **Apertura**: reunión de equipo. **1 a 1**: con el team leader.
+
 ## El camino de un cliente
 > "El cliente se registra y le aparece a el equipo de CRM, CRM se lo asigna a un agente (o a veces a los team leaders y los teamleaders asignan), el agente tiene esta obligación; pasarlo a talking y llamarlo tan rápido como sea posible, gestionarlo (si no contestó va en NA (luego de un intento obligatorio por todas las líneas, si todas funcionan), si sí contestó sacar una conclusión y pasarlo al status correspondiente). A ese cliente (si no depositó, se lo debe seguir llamando. Tanto como se pueda (no antes de los 10 minutos después de la última línea intentada). Si depositó tiene que legalizar su cuenta a través de los documentos y una vez terminado, no lo vuelve a ver."
 
