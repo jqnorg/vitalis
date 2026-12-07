@@ -2,6 +2,8 @@
 
 Vitalis es el asistente de ventas de la mesa **Team Matías** (12 agentes + 1 team leader): una web (`app/src/*` → `site/`, en Cloudflare Workers), una base en Supabase (`supabase/vitalis.sql`) y una extensión de Chrome (`extension/*`) que lee el CRM. El nombre es por un excompañero que siempre cebaba mates. El dueño (Joaquín Or, admin) pide cambios en español rioplatense; las respuestas y los textos de la app van en ese mismo español, cortos y sin explicaciones de más (la ayuda vive en el modal `?`).
 
+**Para qué existe** (el dueño, 6/12/2026; el detalle y el camino de un cliente en `docs/claude/proposito.md`, que se lee antes de decidir algo de producto): ordenar y aclarar los procesos que en la empresa están mal organizados, ser el "amigo" del agente en su jornada, y traducir el CRM, que es muy crudo, para encontrar debilidades y oportunidades de venta.
+
 **Siempre, pensando en los agentes: muchos no tienen muchas capacidades.** Todo tiene que ser demasiado intuitivo: una acción clara por pantalla, palabras simples, botones grandes, nada que haya que aprender ni configurar (lo pidió el dueño, noviembre 2026).
 
 **Antes de cambios visuales grandes, mostrarle opciones en capturas y preguntar** (skill `opciones-en-capturas`): descartó un rediseño hecho sin consultar.
@@ -11,6 +13,7 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 
 | Archivo | Qué tiene |
 |---|---|
+| `docs/claude/proposito.md` | **Para qué existe Vitalis**, el camino de un cliente, el día del agente y del team leader, y qué hace Vitalis en cada paso |
 | `docs/claude/diseno.md` | Temas (noche Hack The Box, claro Revolut), letra, minúsculas, íconos, banderas, el menú lateral |
 | `docs/claude/pantallas.md` | Menú y teclas, home, Manager, mis números, avisos, targets de la mesa |
 | `docs/claude/crm.md` | Clientes del CRM (news y FTDs), New/Talking, cliente actual, el piso, la estación, sin nombres de clientes |
