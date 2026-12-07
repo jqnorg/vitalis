@@ -289,7 +289,7 @@ async function marcar(kind,hv=''){
       if(await B.saveTurno({...h,out:null}))toast(`▶ Turno reabierto (entrada ${hhmm(h.in)}).`);turnoBar(true);return;
     }
     r=markTime(hv);if(r.err)return toast(r.err,'err');
-    nt={date:todayS(),in:r.ms,out:null,breaks:[]};msg=`▶ Entrada <b>${hhmm(r.ms)}</b> · salida ${hhmm(r.ms+jorMs())}`;
+    nt={date:todayS(),in:r.ms,out:null,breaks:[]};msg=`▶ Entrada <b>${hhmm(r.ms)}</b> · salida ${hhmm(salidaDe(nt))}`;
   }else if(kind==='d10'||kind==='d30'||kind==='bano'){
     const k=kind==='d10'?10:kind==='d30'?30:0;
     if(!t)return toast('Sin entrada marcada.','warn');
@@ -683,7 +683,8 @@ function ayuda(){
     <dt>Hablado</dt><dd>La duración real de cada llamada, la que registra el CRM en el historial de llamadas de la ficha (la extensión la lee cuando tenés la ficha abierta). Vale para news y para clientes viejos, haya Talking o no. Si el CRM todavía no la tiene, cuenta como conversación si el cliente pasó a Talking antes del siguiente intento.</dd>
     <dt>Tiempo muerto</dt><dd>Lo del turno que no es hablar, ni descanso marcado, ni marcar (lo que cubre cada línea marcada se calibra con la mesa).</dd>
     <dt>Lo que se pide por día</dt><dd>Una de dos, sin compensar: <b>250 llamadas</b> (lo fija el team leader) o <b>2 h 30 habladas</b>. Con cualquiera de las dos el día está cumplido.</dd>
-    <dt>Descontado</dt><dd>Una reunión, una capacitación o el sistema caído: el team leader lo descuenta y ese rato no es tiempo muerto; el mínimo del día baja en proporción.</dd>
+    <dt>Descontado</dt><dd>Una reunión, una capacitación o el sistema caído: el team leader lo descuenta y ese rato no es tiempo muerto; el mínimo del día baja en proporción. Una apertura (reunión) termina para vos con tu siguiente llamada.</dd>
+    <dt>Descansos</dt><dd>Los 30, los 10 y el baño terminan solos con tu siguiente llamada (como tocar <b>Volví</b>), a la hora de esa llamada. Si lo reabrís con Deshacer, queda abierto.</dd>
     <dt>¿Estabas en los 10?</dt><dd>Si pasás 10 min sin usar la compu en turno, Vitalis te pregunta: <b>sí, en los 10</b> o <b>en el baño</b> lo anota como descanso; <b>en una reunión</b> lo descuenta (tu team leader lo ve); <b>no</b> lo deja como está. Si fueron más de 15 min, te pregunta si estabas <b>en la media</b> (o en una reunión).</dd>
     <dt>Franja</dt><dd>Según el tiempo muerto proyectado al día: <b>Q1</b> menos de 30 min (la mejor) · <b>Q2</b> hasta 1 h · <b>Q3</b> más de 1 h.</dd></dl>
   <h4>Tus news</h4><dl>
@@ -761,7 +762,7 @@ function ayuda(){
     <dt>Ventas</dt><dd>Entran solas desde el CRM con la extensión. Ya no se cargan FTDs sin detalle.</dd>
     <dt>Líquido</dt><dd>Estimación con valores BPS 2026: jubilatorio 15%, FONASA ${fon}% (3% hasta 2,5 BPC), FRL 0,1% e IRPF por franjas. Sin aguinaldo ni vacacional.</dd></dl>
   <h4>Turno y agenda</h4><dl>
-    <dt>Jornada</dt><dd>${dur(jorMs())} desde la entrada. Los descansos cuentan como trabajados.</dd>
+    <dt>Jornada</dt><dd>${dur(jorMs())}: tu horario es de ${horarioIn()} a ${hhmm(msAt(todayS(),horarioIn())+jorMs())}. Llegar antes o después no mueve la salida (el horario se cambia en Ajustes). Los descansos cuentan como trabajados.</dd>
     <dt>Encuestas</dt><dd>Cualquiera arma una en cualquier chat (el botón ◎ o escribiendo <b>/vitalis encuesta ¿Pregunta? | opción | opción</b>, que la manda Vitalis). Elegís si es anónima, si se votan varias opciones y cómo termina: cuando la cerrás, a una hora o cuando votaron todos. El voto se cambia hasta que cierra.</dd>
     <dt>Avisos</dt><dd>Tarjeta, sonido y destello acá. Con la extensión, también en la pestaña que estés y con Vitalis cerrado. Si a los 15 minutos no marcaste "Ya lo llamé", vuelve a avisar (cada 15 min, hasta hora y media) con la ficha a un toque.</dd>
     <dt>Tu día</dt><dd>Al marcar Salida ves tu resumen: llamadas, hablado, tiempo muerto y franja, FTDs y CR (%) del día y agendas.</dd></dl>

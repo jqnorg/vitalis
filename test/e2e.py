@@ -1170,6 +1170,35 @@ async def main():
             ok(br and br['k'] == 30 and 24 <= br['m'] <= 25, f'"sí, en la media": un descanso de 30\' hacia atrás ({br})')
             if sh0: sql(f"update public.shifts s set data = $1::jsonb from public.profiles p where p.id=s.user_id and p.name='Joaquín Or' and s.date='{te}'", [json.dumps(sh0[0]['data'])])
             await A.evaluate("(()=>{const t=openTurno()||turnos[todayS()];if(t)t.breaks=t.breaks.filter(b=>!b.v)})();localStorage.removeItem('vitalis.afk');pass++;refresh()")
+            # el horario (el dueño, 7/12/2026: "hoy marqué 8:57 y me dijo que mi horario de salida era 16:27. eso está mal. entre a la hora que entre mi horario es mi horario")
+            ho = await A.evaluate("""(()=>{const c=cfg.entrada,T=turnos,te=todayS(),t={date:te,in:msAt(te,'08:57'),out:null,breaks:[]},r={jor:jorMs()/6e4};
+              cfg.entrada='';turnos={};pass++;r.def=[horarioIn(),hhmm(salidaDe(t))];
+              turnos={};for(const [d,h] of [['2026-11-20','09:01'],['2026-11-23','09:58'],['2026-11-24','10:02'],['2026-11-25','09:59']])turnos[d]={date:d,in:msAt(d,h),out:null,breaks:[]};pass++;r.learn=horarioIn();
+              cfg.entrada='10:00';turnos=T;pass++;r.set=[horarioIn(),hhmm(salidaDe(t))];
+              r.otro=salidaDe(t,'otro')===t.in+jorMs();const tl={date:te,in:msAt(te,'18:00'),out:null,breaks:[]};r.tarde=salidaDe(tl)===tl.in+jorMs();
+              cfg.entrada='99:99';pass++;r.mal=horarioIn();
+              cfg.entrada=c;turnos=T;pass++;return r})()""")
+            hm_ = lambda m: f"{int(m)//60:02d}:{int(m)%60:02d}"
+            ok(ho['def'] == ['09:00', hm_(540 + ho['jor'])], f'entrar a las 8:57 no adelanta la salida: es la de tu horario (9:00 + la jornada) ({ho!r})')
+            ok(ho['learn'] == '10:00' and ho['set'] == ['10:00', hm_(600 + ho['jor'])], f'el horario sale de tus días (el que más se repite, a la hora) o de Ajustes ({ho!r})')
+            ok(ho['otro'] and ho['tarde'] and ho['mal'] != '99:99', f'el horario es el mío (de otro agente, su entrada + la jornada); si entré después de mi salida, desde mi entrada; uno inválido no se usa ({ho!r})')
+            ok(await A.locator('[data-c="entrada"]').count() == 1, 'en Ajustes: "entrás a las (tu horario)"')
+            # los descansos terminan con la siguiente llamada; las aperturas también (el dueño, 7/12/2026)
+            bv = await A.evaluate("""(async()=>{let t0=openTurno();if(!t0)return 'sin turno';const orig=JSON.parse(JSON.stringify(t0)),C=calls;calls=calls.filter(c=>c.uid!==me); // sin mis llamadas de la prueba de los últimos minutos
+              await marcar('d30',hhmm(Date.now()-4*6e4));const b=breakAbierto(openTurno());if(!b)return 'sin descanso';const add=(id,uid,at)=>callAdd({uid,id,brand:'Novara Markets',line:'omega',at,dur:null,res:''});
+              add('BRK0',me,b.s+30e3);add('BRK9','00000000-0000-0000-0000-0000000000bb',b.s+90e3);autoEntrada();await new Promise(ok=>setTimeout(ok,900));const sigue=!!breakAbierto(openTurno());
+              const at=b.s+100e3;add('BRK1',me,at);autoEntrada();await new Promise(ok=>setTimeout(ok,1500));
+              const t=openTurno(),x=t.breaks.find(y=>y.s===b.s),tt=[...document.querySelectorAll('#toasts .toast')].map(e=>e.innerText).join('|');
+              calls=C;await B.saveTurno(orig);pass++;refresh();
+              return {sigue,abierto:!!breakAbierto(t),e:!!(x&&x.e===at),tt}})()""")
+            ok(isinstance(bv, dict) and bv['sigue'], f'el descanso no lo corta una llamada en el primer minuto (la línea que faltaba del intento) ni la de otro agente ({str(bv)[:200]!r})')
+            ok(isinstance(bv, dict) and not bv['abierto'] and bv['e'] and 'llamaste a un cliente' in LowStr(bv['tt']), f'el descanso de 30 termina solo con la siguiente llamada, a la hora de la llamada ({str(bv)[:200]!r})')
+            de = await A.evaluate("""(()=>{const D=deds,n=Date.now(),u='00000000-0000-0000-0000-0000000000aa';
+              deds=[{_id:-1,uid:u,s:n-30*6e4,e:n+30*6e4,k:'reunion',by:null,note:''},{_id:-2,uid:u,s:n-60*6e4,e:n-50*6e4,k:'reunion',by:null,note:''},{_id:-3,uid:u,s:n-40*6e4,e:n+20*6e4,k:'sistema',by:null,note:''}];
+              callAdd({uid:u,id:'DED1',brand:'Novara Markets',line:'omega',at:n-10*6e4,dur:null,res:''});callAdd({uid:u,id:'DED2',brand:'Novara Markets',line:'gizat',at:n-29.5*6e4,dur:null,res:''});pass++;
+              const L=dedOf(u).map(x=>({m:Math.round((x.e-x.s)/6e4),cut:!!x.cut})),now=(dedNow(u)||{}).k||'';
+              deds=D;calls=calls.filter(c=>!/^DED/.test(c.id));pass++;return {L,now}})()""")
+            ok(de['L'] == [{'m': 10, 'cut': False}, {'m': 60, 'cut': False}, {'m': 20, 'cut': True}] and de['now'] == 'sistema', f'la apertura termina con su siguiente llamada (no con la de justo al empezar) y ya no está en reunión; el sistema caído no se corta ({de!r})')
             await A.evaluate("calls=[];callsFetch().then(x=>{callsApply(x);refresh()})"); await A.wait_for_timeout(1000)
             ok(await A.is_visible('#sNew') and '1' in await A.inner_text('#sNew'), 'llamado y todavía en New: sigue siendo urgente, la pastilla queda')
             await A.evaluate("go('agenda')"); await A.wait_for_timeout(400)
@@ -1209,7 +1238,7 @@ async def main():
             ok(await D.evaluate("!quieto()&&!quietWas"), 'y un toque la despierta y se pone al día')
             rl = await D.evaluate("""(async()=>{const T=[],f=sb.from.bind(sb);sb.from=(...a)=>{T.push(a[0]);return f(...a)};rmoAt={};rmoRows={};await rmoLoad('2026-11-01','2026-11-30');await rmoLoad('2026-11-01','2026-11-30');sb.from=f;return T.filter(x=>x==='rmo_days').length})()""")
             ok(rl == 1, f'el RMO guardado se pide una vez cada 2 min, no en cada dibujo ({rl})')
-            qa = await A.evaluate("""(async()=>{const T=[],f=sb.from.bind(sb);sb.from=(...a)=>{T.push(a[0]);return f(...a)};const lw=window.lastWork,aa=actAt,ti=trInfo;window.lastWork=()=>0;actAt=Date.now()-31*6e4;
+            qa = await A.evaluate("""(async()=>{const T=[],f=sb.from.bind(sb);sb.from=(...a)=>{T.push(a[0]);return f(...a)};const lw=window.lastWork,aa=actAt,ti=trInfo;window.lastWork=()=>0;actAt=Date.now()-31*6e4;lookAt=Date.now(); // (la mirada de cada 30 min ya pasó: el canal de prueba se cae solo)
               trInfo={at:Date.now()-11*6e4,list:ti.list};dockCamps('100414','Lusida Phianzaduria','Chile');hotNotify();await new Promise(ok=>setTimeout(ok,600));const a=T.slice();
               trInfo={at:0,list:[]};dockCamps('100414','Lusida Phianzaduria','Chile');await new Promise(ok=>setTimeout(ok,1200));const b=T.slice(a.length);
               sb.from=f;window.lastWork=lw;actAt=aa;trInfo=ti;return {a,b,q:true}})()""")

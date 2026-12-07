@@ -38,7 +38,8 @@ function callLive(p){
   if(!p.new||p.new.team_id!==profile.team_id)return;
   if(p.eventType==='UPDATE'){const c=C2C(p.new),x=calls.find(y=>y.cid===c.cid)||calls.find(y=>y.uid===c.uid&&norm(y.id)===norm(c.id)&&y.line===c.line&&Math.abs(y.at-c.at)<1000);if(!x||(x.dur===c.dur&&x.res===c.res))return;x.dur=c.dur;x.res=c.res;x.cid=c.cid;refresh();return}
   if(p.eventType!=='INSERT')return;
-  if(callAdd(C2C(p.new))){if(p.new.user_id===me)autoEntrada();refresh()}
+  const c=C2C(p.new);if(!(c.at>=+parseYMD(todayS())))return; // el historial del CRM trae llamadas de días anteriores: no son de hoy
+  if(callAdd(c)){if(p.new.user_id===me)autoEntrada();refresh()}
 }
 // lo que mandó la extensión: los toques (pueden venir atrasados si Vitalis estaba cerrado)
 async function callsFromExt(rows){
@@ -53,13 +54,30 @@ async function callsFromExt(rows){
    antes de la llamada, se corrige a la hora de la llamada. Un día cerrado no se toca. "Marcar entrada" queda para cuando no hay llamadas. */
 let autoEnt=null;
 function autoEntrada(){
-  if(!ready||readOnly||!profile||isLeadUid(me)||autoEnt)return;
+  autoVuelta();
+  if(!ready||!liveData||readOnly||!profile||isLeadUid(me)||autoEnt)return;
   const te=todayS();let first=Infinity;for(const c of calls)if(c.uid===me&&c.at<first)first=c.at;
   if(!isFinite(first)||ymd(new Date(first))!==te)return;
   const t=turnos[te];
   if(t&&(t.out||t.in===first||(t.breaks||[]).some(b=>b.s<first+6e4)))return;
   const nt=t?{...t,in:first}:{date:te,in:first,out:null,breaks:[]};
-  autoEnt=B.saveTurno(nt).then(ok=>{autoEnt=null;if(!ok)return;turnoBar(true);toast(t?`▶ entrada corregida a las <b>${hhmm(first)}</b>: tu primera llamada.`:`▶ entrada <b>${hhmm(first)}</b> (tu primera llamada) · salida ${hhmm(first+jorMs())}`)}).catch(()=>{autoEnt=null});
+  autoEnt=B.saveTurno(nt).then(ok=>{autoEnt=null;if(!ok)return;turnoBar(true);toast(t?`▶ entrada corregida a las <b>${hhmm(first)}</b>: tu primera llamada.`:`▶ entrada <b>${hhmm(first)}</b> (tu primera llamada) · salida ${hhmm(salidaDe(nt))}`)}).catch(()=>{autoEnt=null});
+}
+
+/* ---------- el descanso termina con la siguiente llamada (el dueño, 7/12/2026: "que los descansos se terminen con la siguiente llamada, por
+   ejemplo, si marco los treinta minutos, cuando llame un cliente se terminan. también con los 10, también con las aperturas y con el baño") ----------
+   Los 30, los 10 y el baño: con mi primera llamada después de marcarlo, el descanso se cierra a la hora de esa llamada (como tocar "Volví").
+   Las aperturas y los demás descuentos los corta `dedEff` (jornada.js) al contar, sin tocar la base. */
+let autoVu=null;const vuDone=new Set(); // un descanso se cierra solo una vez (si lo reabrís con "Deshacer", queda abierto)
+function autoVuelta(){
+  if(!ready||!liveData||readOnly||!profile||autoVu)return;
+  const t=openTurno(),b=breakAbierto(t);if(!b||vuDone.has(t.date+':'+b.s))return;
+  let first=Infinity;for(const c of calls)if(c.uid===me&&c.at>b.s+6e4&&c.at<first)first=c.at; // 1 min de margen: la línea que faltaba del intento no lo corta
+  if(!isFinite(first)||first>Date.now()+6e4)return;
+  const nt={...t,breaks:t.breaks.map(x=>x===b?{...x,e:first}:x)},d=first-b.s,ex=isBano(b)?0:d-b.k*6e4;
+  vuDone.add(t.date+':'+b.s);
+  autoVu=B.saveTurno(nt).then(ok=>{autoVu=null;if(!ok)return;const a=$('#toasts [data-key="brk"]');if(a)a.remove();turnoBar(true);
+    toast(`↩ volviste <b>${hhmm(first)}</b> (llamaste a un cliente) · ${brTxt(b)}: ${mins(d)} min${ex>=6e4?' '+sp('warn','(+'+mins(ex)+' min)'):''}`)}).catch(()=>{autoVu=null});
 }
 
 /* ---------- cuentas del día ---------- */
@@ -143,7 +161,7 @@ function ritmo(uid){
     // lo descontado de la jornada (reunión, capacitación, sistema caído…, `jornada_ded`): como un descanso, no es tiempo muerto; y achica el mínimo del día
     const dd=dedOf(uid,te).map(x=>({...x,a:Math.max(x.s,t.in),b:Math.min(x.e,end)})).filter(x=>x.b>x.a);
     const exc=unionIv([...brs,...dd.map(x=>[x.a,x.b])]);
-    const dAll=unionIv(dedOf(uid,te).map(x=>[Math.max(x.s,t.in),Math.min(x.e,t.out||Math.max(end,t.in+jorMs()))])),dedDay=ivLen(dAll),dedFut=ivLen(dAll.map(([a,b])=>[Math.max(a,end),b]));
+    const dAll=unionIv(dedOf(uid,te).map(x=>[Math.max(x.s,t.in),Math.min(x.e,t.out||Math.max(end,salidaDe(t,uid)))])),dedDay=ivLen(dAll),dedFut=ivLen(dAll.map(([a,b])=>[Math.max(a,end),b]));
     const brIn=(a,b)=>{let x=0;for(const [s,e] of exc){const lo=Math.max(a,s),hi=Math.min(b,e);if(hi>lo)x+=hi-lo}return x}; // descanso o descuento dentro de un tramo
     const L=calls.filter(c=>c.uid===uid&&c.at>=t.in&&c.at<=end).sort((a,b)=>a.at-b.at);
     const talked=(id,from,until)=>{ // pasó a Talking (o ya lo estaba) o depositó antes del siguiente intento

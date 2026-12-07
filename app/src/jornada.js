@@ -26,9 +26,18 @@ function dedLive(p){
   refresh();
 }
 // los de alguien en un día, el que tiene ahora, la unión de tramos
-const dedOf=(uid,d=todayS())=>{const a=+parseYMD(d),b=a+864e5;return deds.filter(x=>x.uid===uid&&x.e>a&&x.s<b).sort((x,y)=>x.s-y.s)};
-const dedNow=(uid,now=Date.now())=>deds.find(x=>x.uid===uid&&x.s<=now&&x.e>now)||null;
-const dedEnded=(uid,now=Date.now())=>deds.reduce((m,x)=>x.uid===uid&&x.e<=now&&x.e>m?x.e:m,0); // el último que terminó (para "no llama hace…")
+// la apertura (reunión) termina con la siguiente llamada de esa persona (el dueño, 7/12/2026: "que los descansos se terminen con la
+// siguiente llamada … también con las aperturas"): se corta al contar, sin tocar la base; la llamada tiene que ser 2 min después de que empezó
+// (la que alguien hizo justo antes de entrar no la corta). `cut` = la hora en que la cortó una llamada.
+const DED_GRACE=2*6e4;
+const dedEff=perPass(()=>{ // solo las aperturas (reunión): un permiso o el sistema caído no terminan con una llamada; las llamadas son de hoy
+  const t0=+parseYMD(todayS()),U=new Set(deds.filter(x=>x.k==='reunion'&&x.e>t0).map(x=>x.uid)),by=new Map();if(!U.size)return deds;
+  for(const c of calls)if(U.has(c.uid))(by.get(c.uid)||by.set(c.uid,[]).get(c.uid)).push(c.at);
+  return deds.map(x=>{if(x.k!=='reunion'||x.e<=t0)return x;let f=Infinity;for(const a of by.get(x.uid)||[])if(a>x.s+DED_GRACE&&a<x.e&&a<f)f=a;return isFinite(f)?{...x,e:f,cut:f}:x});
+});
+const dedOf=(uid,d=todayS())=>{const a=+parseYMD(d),b=a+864e5;return dedEff().filter(x=>x.uid===uid&&x.e>a&&x.s<b).sort((x,y)=>x.s-y.s)};
+const dedNow=(uid,now=Date.now())=>dedEff().find(x=>x.uid===uid&&x.s<=now&&x.e>now)||null;
+const dedEnded=(uid,now=Date.now())=>dedEff().reduce((m,x)=>x.uid===uid&&x.e<=now&&x.e>m?x.e:m,0); // el último que terminó (para "no llama hace…")
 function unionIv(L){const o=[];for(const [a,b] of L.filter(x=>x[1]>x[0]).sort((x,y)=>x[0]-y[0])){const l=o[o.length-1];if(l&&a<=l[1])l[1]=Math.max(l[1],b);else o.push([a,b])}return o}
 const ivLen=L=>L.reduce((t,[a,b])=>t+b-a,0);
 const talkReqOf=ms=>Math.round(TALK_MIN*Math.max(0,1-(+ms||0)/jorMs())); // lo hablado que se pide, con lo descontado
@@ -163,8 +172,8 @@ function dedCard(){
   const G=new Map();for(const x of L){const k=[x.s,x.e,x.k,x.note,x.by===x.uid?x.uid:x.by].join('|');(G.get(k)||G.set(k,[]).get(k)).push(x)}
   const rows=[...G.values()].sort((a,b)=>a[0].s-b[0].s).map(g=>{
     const x=g[0],all=ppl.length>1&&ppl.every(m=>g.some(y=>y.uid===m.id));
-    const who=all?`toda la mesa (${g.length})`:g.map(y=>first(y.uid)).join(', ');
-    return hmRow('',DED_IC[x.k]||'info',`${esc(DED_K[x.k]||x.k)} · ${hhmm(x.s)} a ${hhmm(x.e)} <span class="d">(${esc(minsTxt(x.e-x.s))})</span>`,[esc(who),esc(dedBy(x)),x.note?`<span class="keep">${esc(x.note)}</span>`:''].filter(Boolean).join(' · '),
+    const who=all?`toda la mesa (${g.length})`:g.map(y=>first(y.uid)).join(', '),E=dedEff(),nc=g.filter(y=>{const z=E.find(w=>w._id===y._id);return z&&z.cut}).length;
+    return hmRow('',DED_IC[x.k]||'info',`${esc(DED_K[x.k]||x.k)} · ${hhmm(x.s)} a ${hhmm(x.e)} <span class="d">(${esc(minsTxt(x.e-x.s))})</span>`,[esc(who),nc?esc(nc===1&&g.length===1?'terminó antes con su llamada':`a ${nc} les terminó antes con su llamada`):'',esc(dedBy(x)),x.note?`<span class="keep">${esc(x.note)}</span>`:''].filter(Boolean).join(' · '),
       `<button type="button" class="btn sm" data-ded="del" data-ids="${g.map(y=>y._id).join(',')}" data-ic="0">quitar</button>`);
   }).join('');
   return `<div class="card-h"><h3>descuentos de hoy</h3><span class="p-sub">reuniones, capacitaciones, el sistema caído: no cuentan como tiempo muerto y bajan el mínimo del día</span><span class="grow"></span><button type="button" class="btn sm pri" data-ded="new" data-ic="0">+ descontar tiempo</button></div>
@@ -173,7 +182,7 @@ function dedCard(){
 // en "ver qué pasó" (el RMO de alguien): lo descontado ese día
 function dedListHTML(uid){
   const L=dedOf(uid);if(!L.length)return '';
-  return `<h4 class="rt-h">Descontado</h4><ul class="rt-list">${L.map(x=>`<li><b>${esc(minsTxt(x.e-x.s))}</b> de ${esc(DED_K[x.k]||x.k)}, de ${hhmm(x.s)} a ${hhmm(x.e)}${dedBy(x)?` <span class="d">(${esc(dedBy(x))})</span>`:''}${x.note?` · <span class="keep">${esc(x.note)}</span>`:''}${canDel(x)?` <button type="button" class="lnk" data-ded="del" data-ids="${x._id}" data-uid="${esc(uid)}">quitar</button>`:''}</li>`).join('')}</ul>`;
+  return `<h4 class="rt-h">Descontado</h4><ul class="rt-list">${L.map(x=>`<li><b>${esc(minsTxt(x.e-x.s))}</b> de ${esc(DED_K[x.k]||x.k)}, de ${hhmm(x.s)} a ${hhmm(x.e)}${x.cut?' <span class="d">(terminó con su llamada)</span>':''}${dedBy(x)?` <span class="d">(${esc(dedBy(x))})</span>`:''}${x.note?` · <span class="keep">${esc(x.note)}</span>`:''}${canDel(x)?` <button type="button" class="lnk" data-ded="del" data-ids="${x._id}" data-uid="${esc(uid)}">quitar</button>`:''}</li>`).join('')}</ul>`;
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-ded]');if(!b||!ready)return;

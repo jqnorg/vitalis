@@ -31,7 +31,7 @@ const local={
   set(k,v){try{localStorage.setItem('vitalis.'+k,JSON.stringify(v))}catch(e){}}
 };
 const DEF={base:33500,porftd:20,bonos:[[10,80],[16,150],[21,250],[26,350],[31,450]],tc:0,hora:'09:00',sep:',',tema:'oscuro',
-  fonasa:'nadie',hijos:0,comRecibo:true,bpc:6864,fondoSol:0,tcFecha:'',jornada:450,
+  fonasa:'nadie',hijos:0,comRecibo:true,bpc:6864,fondoSol:0,tcFecha:'',jornada:450,entrada:'',
   laborables:[1,2,3,4,5],libres:['05-01','08-25'],faltas:[],inicio:'',sinFer:{no:true,lab:true},premios:[],descFalta:0,faltaJust:true};
   // libres: 'MM-DD' todos los años · faltas: [{d:'YYYY-MM-DD',j:true}] · sinFer: feriados que no se cuentan (no laborables / laborables)
   // premios: [{id,ym:'YYYY-MM',c:'concepto',m:monto,cur:'USD'|'UYU'}] · descFalta: UYU por falta (0 = el fijo ÷ 30) · faltaJust: las justificadas también descuentan
@@ -384,11 +384,12 @@ function bootApply(R,quiet){
 async function loadAll(first){
   const snap=me?await snapGet('boot:'+me):null,h=snap&&snap.raw?{lead:snap.raw.prof&&['admin','leader'].includes(snap.raw.prof.role),nSales:snap.raw.sales.length,nLeads:snap.raw.ld.length}:{lead:!!(authPerson&&['admin','leader'].includes(authPerson.role))};
   const R=await bootFetch(h);
-  bootApply(R,!!first);
+  bootApply(R,!!first);liveData=true;
   if(!(profile.login&&!profile.pin_set))snapPut('boot:'+me,{v:SNAP_V,at:Date.now(),ver:VERSION,raw:R});
 }
 // tiempo real: si el canal se cae, me pongo al día enseguida y sondeo cada 5 s hasta que vuelva
 let rtOk=false,rtGen=0,rtWd=null,rtEver=false,lastCatch=0,catching=null;
+let liveData=false; // ya llegó lo de la base (no solo lo guardado en la compu): recién ahí se corrige el turno solo (autoEntrada, autoVuelta)
 async function catchUp(force){
   if(!ready||!sb)return;
   if(catching){if(force)catchAgain=true;return catching} // uno forzado mientras otro corre: se repite al terminar (si no, lo nuevo se perdía)
@@ -541,7 +542,7 @@ async function connect(cached){
   }
   closeToast('boot');
   if(profile.login&&!profile.pin_set)return authScreen('newpin'); // primera vez: crear el PIN
-  if(cached){applyTheme();navRoles();refresh();crmLoad(true);return}
+  if(cached){applyTheme();navRoles();refresh();crmLoad(true);autoEntrada();return}
   enter();
 }
 // arranque instantáneo: con lo guardado de esta persona, antes de que conteste la base
@@ -892,6 +893,16 @@ const dur=ms=>{const m=Math.max(0,mins(ms));return m<60?`${m} min`:`${Math.floor
 const durS=ms=>{const m=Math.max(0,mins(ms));return `${Math.floor(m/60)}h${z(m%60)}`};
 const mmss=ms=>{const t=Math.max(0,Math.floor(ms/1e3));return `${z(Math.floor(t/60))}:${z(t%60)}`};
 const jorMs=()=>(+cfg.jornada||450)*6e4;
+// tu horario (el dueño, 7/12/2026: "hoy marqué 8:57 y me dijo que mi horario de salida era 16:27. eso está mal. entre a la hora que entre mi
+// horario es mi horario"): la salida es la entrada de tu horario + la jornada, no tu entrada de hoy + la jornada. La entrada del horario es la de
+// Ajustes; si no la pusiste, la que más se repite en tus últimos 20 días (a la hora: de 8:45 a 9:44 son las 9, de 9:45 a 10:44 las 10); si no, las 9.
+const horarioIn=perPass(()=>{
+  const e=cfg.entrada&&parseTime(String(cfg.entrada));if(e)return e;
+  const c={};for(const t of Object.values(turnos).filter(t=>t&&t.in).sort((a,b)=>a.date<b.date?1:-1).slice(0,20)){const d=new Date(t.in),m=Math.floor((d.getHours()*60+d.getMinutes()+15)/60)*60%1440;c[m]=(c[m]||0)+1} // a la hora: de 8:45 a 9:44 son las 9 (la entrada es la primera llamada, que puede ser un rato después)
+  let best=540,n=0;for(const k in c)if(c[k]>n){n=c[k];best=+k}
+  return n>=3?`${z(Math.floor(best/60))}:${z(best%60)}`:'09:00';
+});
+const salidaDe=(t,uid=me)=>{if(uid!==me)return t.in+jorMs();const s=msAt(t.date,horarioIn())+jorMs();return s>t.in?s:t.in+jorMs()}; // el horario y la jornada son los míos: de otro, su entrada + la jornada // entró después de su salida (un día raro): desde su entrada
 const msAt=(date,hm)=>{const d=parseYMD(date);const [H,M]=hm.split(':').map(Number);d.setHours(H,M,0,0);return d.getTime()};
 function openTurno(){ // el de hoy, o el de ayer si cruzó la medianoche
   const t=turnos[todayS()];if(t&&!t.out)return t;
@@ -909,5 +920,5 @@ function metr(t,now=Date.now()){
   const ftd=ftds.filter(f=>f.date===t.date).length;
   const cont=pend.filter(p=>p.done&&p.doneAt&&ymd(new Date(p.doneAt))===t.date).length;
   const horas=total/36e5;
-  return {total,desc,exceso,br,extra:total-jorMs(),ftd,cont,fph:horas>=.25?ftd/horas:null,salidaEst:t.in+jorMs()};
+  return {total,desc,exceso,br,extra:total-jorMs(),ftd,cont,fph:horas>=.25?ftd/horas:null,salidaEst:salidaDe(t)};
 }

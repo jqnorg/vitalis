@@ -93,7 +93,7 @@ V.home={
       const m=metr(day,now);
       if(b&&isBano(b))st=`<span class="big">${mmss(now-b.s)}</span><span>en el baño desde las ${hhmm(b.s)}</span>`;
       else if(b){const left=b.s+b.k*6e4-now;st=`<span class="big${left<0?' hot':''}">${left>=0?mmss(left):'+'+mmss(-left)}</span><span>descanso de ${b.k}': ${left>=0?'volvés a las '+hhmm(b.s+b.k*6e4):sp('hot','te pasaste')}</span>`}
-      else if(t){const rest=m.salidaEst-now;st=`<span class="big">${durS(m.total)}</span><span>${rest>0?`salís a las ${hhmm(m.salidaEst)}, faltan ${dur(rest)}`:sp('hot','+'+dur(-rest)+' extra')}</span>`}
+      else if(t){const rest=m.salidaEst-now;st=`<span class="big">${durS(m.total)}</span><span>${rest>0?`salís a las ${hhmm(m.salidaEst)}, faltan ${dur(rest)}`:m.extra>0?sp('hot','+'+dur(m.extra)+' extra'):`ya es tu hora de salida (${hhmm(m.salidaEst)})`}</span>`}
       else st=`<span class="big">${durS(m.total)}</span><span>${hhmm(day.in)} a ${hhmm(day.out)}, ${Math.abs(m.extra)<6e4?'justo':m.extra>0?sp('hot','+'+dur(m.extra)+' extra'):dur(-m.extra)+' menos'}</span>`;
     }
     $('#itState').innerHTML=st;

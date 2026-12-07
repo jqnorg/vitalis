@@ -61,7 +61,7 @@ V.inicio={
   },
 };
 function timeline(t,now){
-  const end=t.out||now,tgt=t.in+jorMs(),span=Math.max(end,tgt)-t.in||1,P=ms=>Math.max(0,Math.min(100,(ms-t.in)/span*100));
+  const end=t.out||now,tgt=salidaDe(t),span=Math.max(end,tgt)-t.in||1,P=ms=>Math.max(0,Math.min(100,(ms-t.in)/span*100));
   let s=`<div class="seg wk" style="left:0;width:${P(end)}%"></div>`;
   for(const b of t.breaks){const e=b.e||end,ex=!isBano(b)&&e-b.s>b.k*6e4+6e4;s+=`<div class="seg br${ex?' x':''}" style="left:${P(b.s)}%;width:${Math.max(.8,P(e)-P(b.s))}%" title="${brTxt(b)} ${hhmm(b.s)}–${b.e?hhmm(b.e):'…'}${b.v?' (lo contestó al volver)':''}"></div>`}
   s+=`<div class="seg" style="left:calc(${P(tgt)}% - 2px);width:0;border-left:2px dashed var(--fg);opacity:.7" title="fin de jornada ${hhmm(tgt)}"></div>`;
@@ -512,6 +512,7 @@ V.config={
         if(!m)return bad('Ej: 7:30');let mm=+m[1]*60;if(m[3])mm+=(m[2]===','||m[2]==='.')&&m[3].length===1?+m[3]*6:+m[3];
         if(mm<60||mm>16*60)return bad('Ej: 7:30');val=mm;break}
       case 'hora':{const h=parseTime(v);if(!h)return bad('Hora inválida.');val=h;break}
+      case 'entrada':{if(!String(v).trim()){val='';break}const h=parseTime(v);if(!h)return bad('Hora inválida.');val=h;break} // vacío: el horario sale de tus días
       case 'sep':val=v===';'?';':',';break;
       default:return;
     }
@@ -532,6 +533,7 @@ V.config={
     if(await B.saveCfg()){this.saved();toast('Bonos guardados.')}
   },
   render(){
+    {const h=$('#cfHor');if(h)h.textContent=`ahora: de ${horarioIn()} a ${hhmm(msAt(todayS(),horarioIn())+jorMs())}${cfg.entrada?'':' (sale de tus días)'}`}
     $$('[data-c]',$('#v-config')).forEach(el=>{
       if(el===document.activeElement)return;const k=el.dataset.c;
       if(k==='comRecibo')el.value=cfg.comRecibo?'1':'0';

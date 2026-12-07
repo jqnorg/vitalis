@@ -376,7 +376,7 @@ function turnoBar(force){
   const live=el.querySelector('.tLive');if(!live||!t)return;
   if(b&&isBano(b)){live.innerHTML=`<b>${mmss(now-b.s)}</b>`;return}
   if(b){const left=b.s+b.k*6e4-now;live.innerHTML=left>=0?`<b>${mmss(left)}</b>`:`<b class="hot">+${mmss(-left)}</b>`}
-  else{const rest=t.in+jorMs()-now;live.innerHTML=`<b>${durS(now-t.in)}</b> <span class="dim">${rest>0?'salís '+hhmm(t.in+jorMs()):''}</span>${rest>0?'':` <span class="hot">+${durS(-rest)}</span>`}`}
+  else{const sal=salidaDe(t),rest=sal-now,ex=now-t.in-jorMs();live.innerHTML=`<b>${durS(now-t.in)}</b> <span class="dim">${rest>0?'salís '+hhmm(sal):ex>0?'':'tu hora de salida'}</span>${rest>0||ex<=0?'':` <span class="hot">+${durS(ex)}</span>`}`} // pasada la hora, extra es lo trabajado de más (si entró tarde, todavía no)
 }
 
 // el líquido del mes en la barra: escondido por defecto, el ojo lo muestra (queda en `local` liqShow)
