@@ -1,0 +1,8 @@
+# Sueldo: dólar, aguinaldo, cobro y faltas
+
+Leelo antes de tocar: `core.js` (`tcAuto`, `aguinaldo`), `views.js` (Sueldo, `cobroCard`), `radar.js` (`payDays`), `supabase/functions/dolar-brou`.
+
+- Dólar del sueldo: BROU **pizarra, compra** (no el eBROU; lo eligió el dueño). Se trae solo una vez por día (`tcAuto` en `core.js`, al entrar y en `catchUp`) desde la función de Supabase `dolar-brou` (`supabase/functions/dolar-brou/index.ts`, lee brou.com.uy/cotizaciones, guarda 15 min, pide sesión; se sube con `deploy_edge_function`). Queda en `cfg.tc`/`tcFecha`/`tcAuto` de cada uno. Si se carga a mano, se respeta hasta el día siguiente; si la función falla (502), queda el último valor, nunca otra fuente. El server de prueba la imita (`/functions/v1/dolar-brou`, `/__dolar`).
+- **Aguinaldo** (pedido del dueño, 25/11/2026; `aguiPeriodo`/`nominalMes`/`aguinaldo` en `core.js`, tarjeta `#suAgui` en Sueldo): la suma de lo nominal del semestre ÷ 12, en dos medios —junio (diciembre a mayo) y diciembre (junio a noviembre)—; entra el fijo menos faltas, los premios en pesos y, con `cfg.comRecibo`, las comisiones y premios en dólares al dólar de hoy (lo que va aparte no entra). Mes por mes con FTDs y nominal, "hasta ahora", el líquido estimado (la retención como si se sumara al recibo del mes actual: `liquido(base+N)-liquido(base)`) y "si seguís así" con el promedio para los meses que faltan. "Trabajás desde" (`cfg.ingreso`, AAAA-MM) descuenta los meses previos al ingreso. Es estimación (lo dice la nota).
+- Cobro: el 5º día hábil del mes (`payDays`/`nextPay`: sin domingos, ni lo que `noTrabajo` marca salvo las faltas); cuenta regresiva arriba en Sueldo (`cobroCard`).
+- Faltas: solo en Sueldo. Días libres en Ajustes: día y mes (`MM-DD`, todos los años).
