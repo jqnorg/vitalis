@@ -66,7 +66,8 @@ Sus pausas (el dueño, 6/12/2026):
 - Asignación y "lo más rápido posible": avisos de new, velocidad al new, Manager y tarjetas al team leader (`crm.md`, `pantallas.md`, `extension.md`).
 - Un intento por todas las líneas: el intento completo y el RMO (`turno.md`).
 - Seguir llamando al que no depositó: agenda y agendas vencidas (`agenda-tareas.md`). **El repaso de NA, callbacks y pending payments hoy se hace en el CRM**: la Cola, que los listaba, se sacó el 24/11/2026 ("Vitalis es solo news y FTDs"). No vuelve sin que el dueño lo pida; el 6/12/2026, preguntado si Vitalis tenía que volver a ayudar con el repaso: "por ahora no".
-- La regla de los 10 minutos después de la última línea: **todavía no está en Vitalis**.
+- La regla de los 10 minutos después de la última línea: en la lista del 🔥 y en "Siguiente" de la mini ficha (6/12/2026); en el resto, todavía no.
 - Depositó: el festejo, la conversión y, después, **docs** para legalizar (`docs-legal.md`).
 - El agente trabado: **pedir ayuda** le avisa al team leader (`turno.md`); el coaching de la semana (`analisis.md`).
 - Leer el CRM crudo y buscar oportunidades: la mesa, el piso, campañas calientes, el análisis de la semana y Gerencia (`analisis.md`).
+- **Traer lates**: la pastilla 🔥 de la barra con lo que se vende ahora en el piso y los clientes de esas campañas para traer de vuelta, con la regla de los 10 minutos (`analisis.md`, 6/12/2026); y la agenda para el seguimiento.

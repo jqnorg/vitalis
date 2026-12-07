@@ -33,6 +33,7 @@ new MutationObserver(()=>toastAll()).observe(document.getElementById('toasts')||
 
 let modals=[];
 function modal({title,body,actions=[],onOpen,onClose,wide}){
+  try{hotPop(false)}catch(e){} // la lista del 🔥 no queda arriba de una ventana
   const ov=document.createElement('div');ov.className='ov';
   const box=document.createElement('div');box.className='mbox'+(wide?' wide':'');box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');
   box.innerHTML=`<div class="mh"><span class="mt">${title}</span><button type="button" class="tx" data-x aria-label="Cerrar">✕</button></div><div class="mb"></div><div class="mf"></div>`;
@@ -177,7 +178,7 @@ function go(v,opts){
   sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===v}"${x===v?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>`).join('');
   try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
   $('#main').scrollTop=0;stuckSync();
-  if(ready){V[v].render(opts||{});hoyBand();lowerize($('#main'));iconize($('#main'))}
+  if(ready){V[v].render(opts||{});hoyBand();hotPill();lowerize($('#main'));iconize($('#main'))}
 }
 // tu cuenta, abajo del menú: tocar tu nombre abre ajustes · ayuda · salir (el dueño eligió "menú al tocar", 4/12/2026); se cierra al elegir, al tocar afuera o con Esc
 function mePop(open){const p=$('#mePop'),b=$('#sMe');if(!p||!b)return;const o=open==null?p.hidden:open;if(!o&&p.hidden)return;p.hidden=!o;b.setAttribute('aria-expanded',String(o));b.classList.toggle('open',o)}
@@ -329,7 +330,7 @@ function status(){
   document.title=(so+ch+tk.length?`(${so+ch+tk.length}) `:'')+'Vitalis';
   $('#sDb').hidden=navigator.onLine;
   $('#sMe').innerHTML=profile?`${avatar(profile.name)}<span style="min-width:0"><span class="nm">${esc(profile.name)}</span><span class="rl">${esc(roleTxt(profile.role))}</span></span><svg class="ch" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14.5 5-5 5 5"/></svg>`:'';
-  turnoBar();hoyBand();sideMe();
+  turnoBar();hoyBand();hotPill();sideMe();
 }
 /* ---------- tu estado arriba del menú (como el nivel de Hack The Box; el dueño, 3/12/2026) ----------
    Arriba, los FTDs del mes con un rombo por bono (lleno = alcanzado) y la pista al próximo bono; abajo, ventas, conversión y

@@ -2398,3 +2398,27 @@ body.dark .bk-hint2 svg.ic{color:#a78bfa}
 .ded-sum b{color:var(--fg)}
 #toasts .toast[data-key="afk"] .ta .btn:first-child{background:var(--pri);color:var(--pri-ink);border-color:transparent}
 body.dark #toasts .toast[data-key="afk"] .ta .btn:first-child{background:#7c5cf5;color:#fff}
+
+/* ===== 🔥 caliente ahora (el dueño, 6/12/2026: "C pero que solo diga 🔥"): la pastilla de la barra y su lista ===== */
+#bar .pill.hot-p{font-size:17px;padding:0 12px;min-width:44px;justify-content:center}
+#bar .pill.hot-p.on{background:color-mix(in srgb,#ff6b4a 22%,var(--panel));box-shadow:0 0 0 1px color-mix(in srgb,#ff6b4a 45%,transparent) inset}
+#bar .pill.hot-p[aria-expanded="true"]{box-shadow:0 0 0 2px #7c5cf5 inset}
+.hot-pop{position:fixed;top:70px;left:24px;width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 96px);overflow:auto;z-index:35;margin:0;
+  border:1px solid color-mix(in srgb,#7c5cf5 45%,transparent);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.hot-pop .hp-h{display:flex;align-items:center;gap:10px}.hot-pop .hp-h h3{flex:1;margin:0;font-size:18px;font-weight:800}.hot-pop .hp-s{margin:4px 0 6px}
+.hot-pop .x{border:0;background:var(--raised);color:var(--fg);width:30px;height:30px;border-radius:6px;font-size:18px;line-height:1;cursor:pointer}
+.lt-camp{padding:12px 0}.lt-camp+.lt-camp{border-top:1px solid var(--line)}
+.lt-ch{display:flex;gap:12px;align-items:center}.lt-ch .hot-fl{flex:none}
+.lt-ch b.t{font-size:15.5px}
+.lt-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.lt-tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:6px;background:var(--raised)}
+.lt-tag.fire{background:color-mix(in srgb,#ff6b4a 18%,transparent);color:#e2553a}body.dark .lt-tag.fire{color:#ff9a80}
+.lt-tag.now{background:color-mix(in srgb,#7c5cf5 20%,transparent);color:var(--pri)}
+.lt-ad{margin:6px 0 2px 52px;font-size:13px;color:var(--dim)}
+.lt-tl{margin:8px 0 0 52px;font-size:13px;color:var(--dim)}.lt-tl b{color:var(--fg)}
+.lt-cl{display:grid;gap:6px;margin:10px 0 0 52px}
+.lt-r{display:flex;align-items:center;gap:12px;background:var(--raised);border-radius:8px;padding:9px 12px}
+.lt-r .num{font-size:16px;font-weight:700;min-width:70px}
+.lt-r .w{flex:1;min-width:0;font-size:13px;color:var(--dim)}.lt-r .w b{color:var(--fg)}
+.lt-r .w .wait{color:var(--v-warn,#d29a00)}
+@media (max-width:760px){.lt-ad,.lt-tl,.lt-cl{margin-left:0}}

@@ -689,6 +689,7 @@ function ayuda(){
   <h4>Tus news</h4><dl>
     <dt>Cuando entra un new</dt><dd>Te avisa con el ID (y, con la extensión, con una tarjeta y sonido). En el CRM, la mini ficha te muestra su campaña, qué ofrecerle para depositar (según Banking) y los comentarios de la mesa.</dd>
     <dt>En New</dt><dd>La pastilla roja de la barra cuenta los tuyos que están en New: llamalos ya. Se va cuando dejan de ser New.</dd>
+    <dt>🔥</dt><dd>Aparece arriba cuando una campaña se está vendiendo hoy (2 FTDs o más entre la mesa y el piso). Tocalo: ves qué se vende y tus clientes de esas campañas que no depositaron, de hoy y de los últimos 14 días, para traer un late. Copiá el ID y llamalo; si lo llamaste hace menos de 10 min, te dice cuánto esperar.</dd>
     <dt>La hora de cada país</dt><dd>El Radar sabe a qué hora deposita cada país: al Agendar, aparece un botón con la hora que más deposita el país del cliente.</dd></dl>
   <h4>Clientes</h4><dl>
     <dt>Registro</dt><dd>Con la extensión, los news que ves en el CRM se guardan con su registro, campaña y agente (los otros status no). Una sola pestaña se actualiza sola: la que elegís con <b>Actualizar esta pestaña</b>; esa avisa cuando entra un new.</dd>

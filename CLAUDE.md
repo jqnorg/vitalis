@@ -19,7 +19,8 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 | `docs/claude/crm.md` | Clientes del CRM (news y FTDs), New/Talking, cliente actual, el piso, la estación, sin nombres de clientes |
 | `docs/claude/turno.md` | Entrada, descansos, baño, pedir ayuda, descuentos y "¿estabas en los 10?", llamadas, RMO, cierre del día |
 | `docs/claude/agenda-tareas.md` | Agendar, la hora de cada país, agendas vencidas, tareas |
-| `docs/claude/analisis.md` | La mesa, Gerencia, campañas, historial, análisis de la semana, la previa, coaching, radar, filtros |
+| `docs/claude/analisis.md` | La mesa, Gerencia, historial, análisis de la semana, la previa, coaching, filtros |
+| `docs/claude/campanas.md` | Campañas (afiliador · campaña · país), **el 🔥: lo que se vende ahora y los lates para traer**, el Radar y la hora de cada país |
 | `docs/claude/chat.md` | Chat, encuestas, GIFs y audios, compartir, social, Vitalis (el bot) |
 | `docs/claude/banking.md` | ¿Cómo paga el cliente?, procesadores, bancos, efectivo, carpetas, fallas |
 | `docs/claude/docs-legal.md` | Docs (POI/POR) y el cuestionario de la plataforma |
