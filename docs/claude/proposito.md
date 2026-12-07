@@ -21,6 +21,8 @@ Tres trabajos, entonces:
 
 Todavía no hay números de meta (cuánto tiene que mejorar cada cosa).
 
+
+**El mínimo y qué ve la persona en el anuncio**: cuando se sacaron del 🔥 por error, el dueño (7/12/2026): "sacaste mínimo y qué ve? es casi lo fundamental de vitalis!!". No se sacan de donde estén (el 🔥, la mini ficha, la mesa por campaña).
 ## El blanqueo con gerencia
 Todavía no está definido cuándo ni cómo (6/12/2026). Hasta entonces valen las reglas de `CLAUDE.md`: del CRM solo se lee, nada fuera de horario, nada que llame la atención.
 
@@ -70,4 +72,4 @@ Sus pausas (el dueño, 6/12/2026):
 - Depositó: el festejo, la conversión y, después, **docs** para legalizar (`docs-legal.md`).
 - El agente trabado: **pedir ayuda** le avisa al team leader (`turno.md`); el coaching de la semana (`analisis.md`).
 - Leer el CRM crudo y buscar oportunidades: la mesa, el piso, campañas calientes, el análisis de la semana y Gerencia (`analisis.md`).
-- **Traer lates**: la pastilla 🔥 de la barra dice qué campaña conviene filtrar en el CRM ahora y por qué (se vende hoy en la mesa y el piso, la hora fuerte del país, el afiliador que madura tarde), sin clientes ni cuántos (`campanas.md`, 6 y 7/12/2026); y la agenda para el seguimiento.
+- **Traer lates**: la pastilla 🔥 de la barra dice qué campaña conviene filtrar en el CRM ahora y por qué (se vende hoy en la mesa y el piso, la hora fuerte del país, el afiliador que madura tarde), con el mínimo y qué ve en el anuncio, sin clientes ni cuántos (`campanas.md`, 6 y 7/12/2026); y la agenda para el seguimiento.

@@ -56,7 +56,7 @@ async function dockCampSet(r){ // "Guardar" en la mini ficha: el monto mínimo y
   try{const ex=await Q(sb.from('campaign_info').select('aff').eq('aff',aff).eq('camp',camp).eq('country',pais));
     if(ex&&ex.length)await Q(sb.from('campaign_info').update({min_amount,ad_text,updated_by:me,updated_at:new Date().toISOString()}).eq('aff',aff).eq('camp',camp).eq('country',pais));
     else await Q(sb.from('campaign_info').insert({aff,camp,country:pais,min_amount,ad_text}));
-    dkCamps.delete(aff+'|'+pais);toast('Campaña guardada.');dockSoon()}
+    dkCamps.delete(aff+'|'+pais);trInfoBump();toast('Campaña guardada.');dockSoon()}
   catch(e){toast('No pude guardar la campaña: '+errMsg(e),'err')}
 }
 async function dockData(){

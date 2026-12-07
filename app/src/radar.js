@@ -74,11 +74,12 @@ function hotChance(n){
 function hotNotify(){ // un aviso cuando una campaña se calienta (una vez por campaña y por día): cuál conviene filtrar y por qué (sin clientes: el dueño, 7/12/2026)
   if(!ready||!profile||isLeadUid(me)||isDirector())return;
   const H=hotCamps();if(!H.length)return;
+  if(trInfoStale()){trInfoLoad().then(()=>{if(!trInfoStale())hotNotify()});return} // primero el mínimo, para que el aviso lo diga
   const te=todayS(),seen=local.get('hot',{d:te,k:[]});if(seen.d!==te){seen.d=te;seen.k=[]}
   const fresh=H.filter(h=>!seen.k.includes(h.k));if(!fresh.length)return;
   for(const h of fresh)seen.k.push(h.k);local.set('hot',seen);
   const a=[{l:'ver',fn:()=>hotPop(true)}];
-  if(fresh.length===1)toast(`🔥 <b>Conviene filtrar ${esc(fresh[0].txt)}</b>: ${hotWhy(fresh[0])}.`,'imp',{ms:15000,key:'hot',actions:a});
+  if(fresh.length===1){const m=hotAd(fresh[0]).min;toast(`🔥 <b>Conviene filtrar ${esc(fresh[0].txt)}</b>: ${hotWhy(fresh[0])}.${m?` Mínimo: <b class="keep">${esc(m)}</b>.`:''}`,'imp',{ms:15000,key:'hot',actions:a})}
   else toast(`🔥 <b>Hay ${fresh.length} campañas que conviene filtrar ahora.</b> Tocá ver para saber cuáles y por qué.`,'imp',{ms:15000,key:'hot',actions:a}); // al entrar con varias ya calientes, un solo aviso
 }
 
@@ -86,7 +87,9 @@ function hotNotify(){ // un aviso cuando una campaña se calienta (una vez por c
    "Traer lates es lo más importante" y se logra "filtrando campañas valiosas en el momento justo"; eligió la C entre tres capturas,
    "pero que solo diga 🔥". El 7/12/2026: "que no te diga cuántos clientes tenés. Solamente que te diga qué campaña se podría filtrar
    y por qué". La pastilla 🔥 (#sHot) está en la barra mientras haya una campaña caliente (2 FTDs o más hoy entre la mesa y el piso,
-   hotCamps); tocarla abre la lista (#hotPop): cada campaña y, en una frase, por qué filtrarla en el CRM (hotWhy). Igual para todos. */
+   hotCamps); tocarla abre la lista (#hotPop): cada campaña y, en una frase, por qué filtrarla en el CRM (hotWhy), con el mínimo y qué ve
+   la persona en el anuncio (campaign_info: el dueño, 7/12/2026, "es casi lo fundamental de vitalis"). Igual para todos. */
+function hotAd(h){const i=trInfoOf(h.aff,h.camp,h.country);return {min:i&&i.min_amount?String(i.min_amount):'',ad:i&&i.ad_text?String(i.ad_text):''}}
 function hotWhy(h){ // lleva 3 FTDs hoy (1 de la mesa y 2 del piso), el último hace 12 min, ahora es la hora fuerte de México y sus clientes suelen depositar otro día
   const w=[`lleva <b>${plural(h.n,'FTD')} hoy</b> (${h.mesa&&h.piso?`${h.mesa} de la mesa y ${h.piso} del piso`:h.mesa?`los ${h.n} de la mesa`:`los ${h.n} del piso`})`];
   if(/^\d\d:\d\d$/.test(h.last)){const d=new Date(),ago=d.getHours()*60+d.getMinutes()-(+h.last.slice(0,2)*60+ +h.last.slice(3));
@@ -99,8 +102,10 @@ function hotPanelHTML(){
   const H=hotCamps();
   const head=`<div class="hp-h"><h3>🔥 caliente ahora</h3><button type="button" class="x" data-hot-x aria-label="Cerrar">×</button></div><p class="p-sub hp-s">campañas que conviene filtrar en el CRM ahora, y por qué</p>`;
   if(!H.length)return head+'<p class="p-sub">Ahora no hay campañas calientes.</p>';
-  return head+H.slice(0,8).map(h=>{const pa=paisOf(h.country)||'';
-    return `<div class="lt-camp"><div class="lt-ch"><span class="hot-fl">${bandera(pa)}</span><div><b class="t keep">${esc(h.txt)}</b><p class="lt-why">${hotWhy(h)}.</p></div></div></div>`;
+  if(trInfoStale())trInfoLoad().then(()=>{const p=$('#hotPop');if(p&&!p.hidden&&!trInfoStale())hotPopDraw()}); // el mínimo y qué ve
+  return head+H.slice(0,8).map(h=>{const pa=paisOf(h.country)||'',{min,ad}=hotAd(h);
+    const box=min||ad?`<div class="lt-ad">${min?`<div><span>mínimo</span> <b class="keep">${esc(min)}</b></div>`:''}${ad?`<div><span>qué ve</span> <q class="keep">${esc(ad)}</q></div>`:''}</div>`:'';
+    return `<div class="lt-camp"><div class="lt-ch"><span class="hot-fl">${bandera(pa)}</span><div><b class="t keep">${esc(h.txt)}</b><p class="lt-why">${hotWhy(h)}.</p>${box}</div></div></div>`;
   }).join('')+'<div class="hp-f"><button type="button" class="btn" data-hot-mesa>ver todo en la mesa</button></div>'; // el análisis de cada campaña, en la mesa hoy por campaña
 }
 let hotHtml='';

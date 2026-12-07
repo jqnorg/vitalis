@@ -39,6 +39,7 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 - `app/config.json` tiene la URL y la clave **publishable** (pública). Jamás commitear la clave secret/service_role.
 - Nunca habilitar el registro con email, nunca cargar ni resetear PINs, nunca escribir contraseñas.
 - Lo nuevo de la base se aplica con migraciones re-ejecutables que no borran datos, y **la app nueva se fija si existe** (como `dedOk`, `chatDelOk`, `foldOk`): si la migración se atrasa, lo nuevo no se ofrece y nada se rompe.
+- **El mínimo y qué ve la persona en el anuncio son "casi lo fundamental de vitalis"** (el dueño, 7/12/2026): no se sacan de donde estén (ver `proposito.md`).
 - **Lo que el dueño descartó no vuelve sin que lo pida**: la Cola y los grupos de status (Vitalis es solo news y FTDs), la sección Cliente, el pool con estrellas, la Bandeja y "para hacer ahora", los mensajes para el cliente en docs, la regla/tema/guía del día en la previa, Campañas como sección, los bancos por defecto en banking, los clientes (y cuántos) en el 🔥. El detalle, en el archivo de cada parte.
 
 ## Diseño en una línea (el detalle en `diseno.md`)

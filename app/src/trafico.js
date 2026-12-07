@@ -29,12 +29,16 @@ async function trFetch(key,from,to,force,ttl){
 const trLoad=(d,force)=>trFetch(d,d,d,force,d===todayS()?60e3:5*6e4);
 const trBaseLoad=(d,force)=>{const B=trBaseDays(d);return B.length?trFetch('b:'+d,B[B.length-1],B[0],force,30*6e4):Promise.resolve()};
 const trOk=d=>!!(trC[d]&&trC[d].ok)&&(!trBaseDays(d).length||!!(trC['b:'+d]&&trC['b:'+d].ok));
-async function trInfoLoad(){
-  if(Date.now()-trInfo.at<10*6e4||typeof ficOk!=='undefined'&&ficOk===false)return;
-  try{trInfo={at:Date.now(),list:await QO(sb.from('campaign_info').select('*'))||[]}}catch(e){trInfo.at=Date.now()}
+let trInfoP=null;
+function trInfoLoad(){ // el mínimo y qué ve de cada campaña (campaign_info): uno a la vez, y si falla queda lo que había
+  if(Date.now()-trInfo.at<10*6e4||typeof ficOk!=='undefined'&&ficOk===false)return Promise.resolve();
+  if(trInfoP)return trInfoP;
+  return trInfoP=(async()=>{try{const l=await QN(sb.from('campaign_info').select('*'));trInfo={at:Date.now(),list:Array.isArray(l)?l:trInfo.list}}catch(e){trInfo.at=Date.now()}finally{trInfoP=null}})();
 }
+function trInfoBump(){trInfo.at=0;try{const p=$('#hotPop');if(p&&!p.hidden)hotPopDraw()}catch(e){}} // alguien cargó o cambió un anuncio: se vuelve a pedir
 const trInfoStale=()=>Date.now()-trInfo.at>10*6e4&&(typeof ficOk==='undefined'||ficOk!==false); // (sin la tabla no se vuelve a pedir: si no, se redibuja sin parar)
-const trInfoOf=(aff,cp,pais)=>trInfo.list.find(i=>comboKey(i.aff,i.camp,i.country)===comboKey(aff,cp,pais))||null;
+const trInfoOf=(aff,cp,pais)=>{const k=comboKey(aff,cp,pais),L=trInfo.list.filter(i=>comboKey(i.aff,i.camp,i.country)===k),t=profile&&profile.team_id,mine=L.filter(i=>!t||i.team_id===t); // primero el de mi mesa y el que tiene mínimo
+  return mine.find(i=>i.min_amount)||mine[0]||L.find(i=>i.min_amount)||L[0]||null};
 
 // los números de un grupo de news: cuántos, cuántos depositaron (el mismo día o después), en qué quedaron y cuánto tardaron en gestionarse
 const TR0=()=>({n:0,reg:0,at:0,dep:0,nw:0,lt:0,grp:{},sp:[],spIn:[],slow:0,rate:0,med:null});

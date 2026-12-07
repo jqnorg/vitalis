@@ -2405,4 +2405,5 @@ body.dark #toasts .toast[data-key="afk"] .ta .btn:first-child{background:#7c5cf5
 .lt-ch{display:flex;gap:12px;align-items:flex-start}.lt-ch .hot-fl{flex:none}
 .lt-ch b.t{font-size:15.5px}
 .lt-why{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--dim)}.lt-why b{color:var(--fg)}
+.lt-ad{margin-top:8px;background:var(--raised);border-radius:8px;padding:8px 12px;display:grid;gap:4px;font-size:14px;line-height:1.45}.lt-ad span{color:var(--dim);margin-right:4px}.lt-ad b{color:var(--fg)}.lt-ad q{color:var(--fg)}
 .hot-pop .hp-f{display:flex;justify-content:flex-end;padding-top:10px;border-top:1px solid var(--line)}

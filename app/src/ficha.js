@@ -94,7 +94,7 @@ function setCurrent(id,name,src,info){ // el cliente que tenés abierto en el CR
   if(src==='new'&&!same&&ready&&!isLeadUid(me))toast(`Entró un new: <b>${esc(id)}</b>. Llamalo ya.`,'imp',{sticky:1,key:'ficha',actions:[{l:'Copiar ID',fn:()=>openFicha(id)}]});
 }
 // en vivo: comentarios y campañas del cliente que tenés abierto
-function fichaLive(){if(!curCl)return;fichaCache.delete(curCl.id);dockSoon()}
+function fichaLive(p){if(p&&p.table==='campaign_info')trInfoBump();if(!curCl)return;fichaCache.delete(curCl.id);dockSoon()}
 const ficFetch=()=>QN(sb.from('client_comments').select('id').limit(1)).then(r=>!!r);
 
 /* ---------- cuando entra un new ---------- */
