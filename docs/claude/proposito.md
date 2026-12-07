@@ -27,6 +27,13 @@ Tres trabajos, entonces:
 - **Acordarse de sus callbacks y pending payments**.
 - **Lo más importante: los news y los clientes del día.**
 
+Sus pausas (el dueño, 6/12/2026):
+> "El agente tiene descanso de 30 minutos, reposo visual de 10 minutos y derecho a ir al baño (aunque no puede abusar). A veces hay 'aperturas' (reunión de equipo) y a veces hay 1a1 con el team leader."
+
+- **Descanso de 30 minutos** ("la media") y **reposo visual de 10** ("los 10"): los descansos de 30 y 10 de Vitalis.
+- **Baño**: es un derecho, pero **no se puede abusar**. En Vitalis es un descanso sin tiempo fijo que se ve en Turnos y en Equipo.
+- **Aperturas** (reunión de equipo) y **1 a 1 con el team leader**: en Vitalis son descuentos de la jornada (`turno.md`), hoy con el tipo "reunión".
+
 ## El día del team leader
 > "El teamleader debe gestionar que todo esto se cumpla y cerrar ventas que un agente se trabe (no pueda ayudar al cliente a completar algún proceso o no logre responder las preguntas del cliente)."
 
