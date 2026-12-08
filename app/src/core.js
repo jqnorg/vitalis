@@ -388,7 +388,7 @@ async function loadAll(first){
   if(!(profile.login&&!profile.pin_set))snapPut('boot:'+me,{v:SNAP_V,at:Date.now(),ver:VERSION,raw:R});
 }
 // tiempo real: si el canal se cae, me pongo al día enseguida y sondeo cada 5 s hasta que vuelva
-let rtOk=false,rtGen=0,rtWd=null,rtEver=false,lastCatch=0,catching=null;
+let rtOk=false,rtGen=0,rtWd=null,rtEver=false,lastCatch=0,catching=null,rtFails=0,rtCatchAt=0,rtWdGen=0;
 let liveData=false; // ya llegó lo de la base (no solo lo guardado en la compu): recién ahí se corrige el turno solo (autoEntrada, autoVuelta)
 async function catchUp(force){
   if(!ready||!sb)return;
@@ -398,7 +398,7 @@ async function catchUp(force){
   // liviano (1/12/2026): con el tiempo real andando, lo que ya llega en vivo (tareas, snippets, la mesa, fotos, banking, reacciones, todas las
   // llamadas del día) se vuelve a pedir entero solo cada 30 min; en cada vuelta, lo que no llega en vivo (pings recientes, chat nuevo, CRM,
   // piso) y los cambios de status de hoy desde el último. Forzado (al volver, al despertar, sin canal): todo.
-  const full=!!force||!rtOk||Date.now()-slowAt>30*6e4||callsDay!==todayS();if(full)slowAt=Date.now();
+  const full=!!force||Date.now()-slowAt>(rtOk?30*6e4:6e4)||callsDay!==todayS();if(full)slowAt=Date.now(); // sin tiempo real, la completa como mucho cada minuto (8/12/2026)
   const jobs=[socialPoll(),chatPoll(full),crmLoad(),floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}})];
   if(full)jobs.push(salesFetch().then(ch=>{if(ch)refresh()}));
   if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}}),...(dedOk===false?[]:[dedFetch().then(x=>{if(x!==undefined){dedApply(x);if(x)refresh()}})]),...(aiDue()?[aiLoad()]:[]));
@@ -522,9 +522,12 @@ function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde o
   if(isLeader())for(const t of ['agenda','shifts','adjustments'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},p=>mesaLive(t,p));
   chan.subscribe(st=>{
       if(gen!==rtGen)return;
-      if(st==='SUBSCRIBED'){clearTimeout(rtWd);const again=rtEver;rtOk=true;rtEver=true;if(again)catchOrWait();return}
-      rtOk=false;catchOrWait(); // CHANNEL_ERROR, TIMED_OUT, CLOSED: me pongo al día (si está quieta, al despertar) y, si no vuelve solo, me vuelvo a suscribir
-      clearTimeout(rtWd);rtWd=setTimeout(()=>{if(gen===rtGen&&!rtOk)live()},12e3);
+      if(st==='SUBSCRIBED'){clearTimeout(rtWd);rtFails=0;rtWdGen=0;const again=rtEver;rtOk=true;rtEver=true;if(again)catchOrWait();return}
+      // CHANNEL_ERROR, TIMED_OUT, CLOSED: me pongo al día (como mucho una vez por minuto) y, si no vuelve solo, me vuelvo a suscribir cada vez
+      // más espaciado (12 s, 24 s, 48 s… hasta 5 min, con un poco de azar). 8/12/2026: con el tiempo real caído, las 13 compus se volvían a
+      // suscribir cada 12 s y se ponían al día enteras cada 10 s: la base no daba abasto y Vitalis quedó "sin conexión".
+      rtOk=false;if(Date.now()-rtCatchAt>6e4){rtCatchAt=Date.now();catchOrWait()}
+      if(gen!==rtWdGen){rtWdGen=gen;clearTimeout(rtWd);const w=Math.min(3e5,12e3*2**Math.min(rtFails++,5))*(.75+Math.random()*.5);rtWd=setTimeout(()=>{if(gen===rtGen&&!rtOk)live()},w)}
     });
 }
 // cached: ya se dibujó con lo guardado; acá llega lo nuevo y se vuelve a dibujar

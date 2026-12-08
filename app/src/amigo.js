@@ -12,7 +12,7 @@ const aiDraft={w:null,to:'',from:''}; // lo que estás escribiendo: no se pierde
 const AI_MAX=10;
 const aiNoFn=e=>{const c=String(e&&e.code||''),m=String(e&&e.message||'');return c==='PGRST202'||c==='42883'||/could not find the function|function .* does not exist/i.test(m)};
 async function aiFetch(){if(!sb||isDirector())return null;try{return await Q(sb.rpc('gift_state'))}catch(e){return aiNoFn(e)?null:undefined}} // null: la base todavía no lo tiene; undefined: sin red
-function aiApply(x){if(x===undefined)return;aiOk=!!x;aiS=x||null;if(aiWant()&&!aiCh)aiSub();aiNav()}
+function aiApply(x){if(x===undefined)return;aiOk=!!x;aiS=x||null;aiNav()} // sin canal propio (8/12/2026): ni una suscripción más por compu
 async function aiInit(){aiAt=Date.now();const x=await aiFetch();aiApply(x);if(!aiS)return;aiNews(null,aiS,0);if(cur==='amigo')V.amigo.render({})}
 let aiAt=0;
 async function aiLoad(){
