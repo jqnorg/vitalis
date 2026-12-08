@@ -540,7 +540,7 @@ async function connect(cached){
       if(m==='INACTIVE'||m==='NO_PROFILE'){snapClear();if(cached){ready=false;document.body.classList.add('auth')}return authScreen(m==='INACTIVE'?'inactive':'noprofile')}
       if(!cached){if(apiDown(e)&&i<5){await new Promise(r=>setTimeout(r,Math.round(Math.min(15e3,1500*2**i)*(0.7+Math.random()*0.6))));continue}return authScreen('error',errMsg(e))} // la API está sobrecargada: reintento con freno antes de rendirme
       if(i===0)toast('Sin conexión: ves lo último que cargó esta computadora. Sigo intentando.','warn',{key:'boot',sticky:true});
-      await new Promise(r=>setTimeout(r,Math.min(30e3,3e3*(i+1)))); // con lo guardado a la vista, reintento solo
+      await new Promise(r=>setTimeout(r,Math.round(Math.min(120e3,5e3*2**i)*(0.7+Math.random()*0.6)))); // con lo guardado a la vista, reintento solo, cada vez más espaciado y con azar (5 s, 10 s, 20 s… hasta 2 min): 8/12/2026, las 13 compus reintentando todo cada pocos segundos no dejaban levantar la base
     }
   }
   closeToast('boot');
