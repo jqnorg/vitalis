@@ -13,20 +13,25 @@ const AI_MAX=10;
 const aiNoFn=e=>{const c=String(e&&e.code||''),m=String(e&&e.message||'');return c==='PGRST202'||c==='42883'||/could not find the function|function .* does not exist/i.test(m)};
 async function aiFetch(){if(!sb||isDirector())return null;try{return await Q(sb.rpc('gift_state'))}catch(e){return aiNoFn(e)?null:undefined}} // null: la base todavía no lo tiene; undefined: sin red
 function aiApply(x){if(x===undefined)return;aiOk=!!x;aiS=x||null;if(aiWant()&&!aiCh)aiSub();aiNav()}
-async function aiInit(){const x=await aiFetch();aiApply(x);if(!aiS)return;aiNews(null,aiS,0);if(cur==='amigo')V.amigo.render({})}
+async function aiInit(){aiAt=Date.now();const x=await aiFetch();aiApply(x);if(!aiS)return;aiNews(null,aiS,0);if(cur==='amigo')V.amigo.render({})}
+let aiAt=0;
 async function aiLoad(){
-  const x=await aiFetch();if(x===undefined)return;
+  aiAt=Date.now();const x=await aiFetch();if(x===undefined)return;
   const p=aiS,u0=aiUn(p);
   if(p&&p.ev&&x&&x.ev&&p.ev.drawn_at!==x.ev.drawn_at){aiOpen=false;aiDraft.to='';aiDraft.from=''} // se volvió a sortear: a quién le regalás vuelve a estar escondido y lo que le escribías al de antes se va
   aiApply(x);aiNews(p,x,u0);
   if(cur==='amigo'&&ready)V.amigo.render({});
 }
+// en vivo solo "te escribieron" (gift_nudge, una fila por persona: le llega solo a quien le escribieron). Los cambios de la mesa (anotarse,
+// la lista, el sorteo) NO van en vivo (8/12/2026: cada lista guardada hacía consultar a toda la mesa a la vez y, con el sorteo recién armado,
+// Vitalis se puso lento): se traen al abrir Vitalis, cada 10 min en la puesta al día y cada minuto mientras mirás la sección.
 function aiSub(){
   try{aiCh=sb.channel('vitalis-ai-'+me)
-    .on('postgres_changes',{event:'*',schema:'public',table:'gift_events'},()=>aiSoon(700)) // se armó, alguien se anotó o armó su lista, se sorteó
-    .on('postgres_changes',{event:'*',schema:'public',table:'gift_nudge',filter:'user_id=eq.'+me},()=>aiSoon(150)) // te escribieron (sin quién ni qué)
+    .on('postgres_changes',{event:'*',schema:'public',table:'gift_nudge',filter:'user_id=eq.'+me},()=>aiSoon(300+Math.random()*1500))
     .subscribe()}catch(e){aiCh=null}
 }
+const aiDue=()=>aiWant()&&Date.now()-aiAt>10*6e4; // en la puesta al día completa, como mucho cada 10 min
+setInterval(()=>{if(ready&&cur==='amigo'&&!document.hidden&&aiOk&&Date.now()-aiAt>6e4)aiLoad()},15e3); // mirando la sección: cada minuto
 function aiSoon(ms){clearTimeout(aiT);aiT=setTimeout(aiLoad,ms)}
 // en diciembre (del 15/11 al 10/1) el team leader y el admin lo ven para armarlo; armado, lo ve toda la mesa hasta una semana después de la entrega
 const aiSeason=()=>{const d=new Date(),m=d.getMonth()+1,x=d.getDate();return m===12||(m===11&&x>=15)||(m===1&&x<=10)};
