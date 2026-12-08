@@ -20,7 +20,7 @@ Leelo antes de tocar: `amigo.js`, `#v-amigo`/`#navAi` en `body.html`, `.ai-*` en
 - Lo que escribís (la lista, los mensajes) no se pierde cuando la sección se redibuja (`aiDraft`, `aiPaint` compara el HTML y devuelve el foco).
 
 ## Ojo
-- **La base**: `supabase/amigo_invisible_20261208.sql` (re-ejecutable, no borra nada). El 8/12/2026 el conector de Supabase canceló solo cuatro veces la confirmación: quedó para que el dueño la apruebe o la pegue en SQL Editor → Run. Hasta entonces la app no muestra nada (`aiOk` = false).
+- **La base**: `supabase/amigo_invisible_20261208.sql` (re-ejecutable, no borra nada). Aplicada con el conector el 8/12/2026 (al quinto intento, con el dueño mirando: las primeras cuatro confirmaciones se cancelaron solas) y verificada: 5 tablas con RLS, 11 funciones, `gift_events` y `gift_nudge` en tiempo real, solo esas dos se leen. Sin la base, la app no muestra nada (`aiOk` = false).
 - "Ni el organizador" vale para la app: quien entre al panel de Supabase (Table Editor) puede abrir `gift_pairs` y `gift_msgs` y ver quién le regala a quién. Se le avisó al dueño (8/12/2026).
 
 ## Pruebas
