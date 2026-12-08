@@ -132,7 +132,7 @@ function colChart(el,data,o={}){
 }
 
 /* ---------- navegación ---------- */
-const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','cuest','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar'];
+const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','cuest','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar','amigo'];
 let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
@@ -143,6 +143,7 @@ const GROUPS=[
   {g:'agenda',views:['agenda']},
   {g:'tareas',views:['tareas']},
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},
+  {g:'amigo',views:['amigo']}, // amigo invisible (8/12/2026): aparece en diciembre (amigo.js, aiVisible)
   {g:'rend',views:['inicio','historial','analisis'],tabs:['tu mes','historial','análisis']}, // rendimiento → mis números (el team leader: "por agente", sin "tu mes")
   {g:'mesa',views:['lamesa','equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','equipo','gerencia','ventas','clientes','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; equipo, gerencia y clientes son de team leader y admin)
   {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el cliente?','procesadores','bancos'],def:'banking'},
@@ -169,6 +170,7 @@ function go(v,opts){
   if(isDirector()&&v!=='gerencia'&&v!=='config')v='gerencia'; // el director solo ve Gerencia (y sus Ajustes)
   if(v==='clientes'&&!isLeader())v='lamesa'; // la solapa Clientes es del team leader (y el admin)
   if(v!=='chat'&&typeof chatPadOff==='function')chatPadOff(); // el teclado del PIN del chat no se queda escuchando en otra sección
+  if(v!=='amigo'&&typeof aiHide==='function')aiHide(); // a quién le regalás se vuelve a esconder
   cur=v;hideTip();document.body.dataset.view=v;
   $$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
   const G=groupOf(v);lastTab[G.g]=v;local.set('tabs',lastTab);
@@ -252,7 +254,7 @@ function lowerize(root){
 // El dueño eligió B (títulos y botones) entre las dos capturas, 1/12/2026. '' apaga, 'A' solo títulos.
 let IC_MODE='B';
 const ICONS=[ // [palabras, ícono, tono]: el primero que coincide
-  [/cuestionario|^pagina \d+ de \d+/,'quest','p'],[/registro de accesos|accesos/,'shield','r'],[/coaching|acordaste|mejoro lo que/,'chat','p'],[/descuento|descontad/,'clock','k'],[/lo que hay que mirar/,'ojo','b'],[/en que quedaron/,'filtros','k'],[/calidad|falla/,'alerta','r'],[/aguinaldo/,'gift','a'],[/simulador/,'calc','a'],[/dolar/,'cash','k'],
+  [/cuestionario|^pagina \d+ de \d+/,'quest','p'],[/amigo invisible|regalas|te regala|lista de deseos|^sorteo|^anotados|^participan|te anotas/,'gift','p'],[/registro de accesos|accesos/,'shield','r'],[/coaching|acordaste|mejoro lo que/,'chat','p'],[/descuento|descontad/,'clock','k'],[/lo que hay que mirar/,'ojo','b'],[/en que quedaron/,'filtros','k'],[/calidad|falla/,'alerta','r'],[/aguinaldo/,'gift','a'],[/simulador/,'calc','a'],[/dolar/,'cash','k'],
   [/dias de cobro|sueldo|nominal|liquido|bono|premio|falta|cobr/,'sueldo','a'],
   [/paga|banco|banking|procesador|metodo/,'bank2','k'],[/extension/,'bolt','p'],[/target/,'diana','p'],
   [/agenda|agendar|contacto/,'agenda','b'],[/turno|jornada|horas por dia|horario|dias de trabajo/,'turnos','p'],

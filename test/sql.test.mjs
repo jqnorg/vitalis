@@ -13,7 +13,7 @@ const sql = fs.readFileSync(new URL('../supabase/vitalis.sql', import.meta.url),
 await db.exec(sql);
 await db.exec(sql); // se puede correr dos veces
 ok((await db.query("select count(*)::int c from public.teams where slug is distinct from 'pruebas'")).rows[0].c === 1, 'una sola mesa aunque se corra dos veces (más la de Pruebas, que no es una mesa)');
-ok((await db.query("select count(*)::int c from pg_publication_tables where pubname='supabase_realtime'")).rows[0].c === 30, 'tablas en tiempo real');
+ok((await db.query("select count(*)::int c from pg_publication_tables where pubname='supabase_realtime'")).rows[0].c === 32, 'tablas en tiempo real');
 
 async function as(uid, q, params = []) {
   await db.exec('reset role');
@@ -1689,6 +1689,94 @@ ok(!!r.error, 'nadie llama directo a sales_mesa_guard (es de un trigger)');
   ok(!!r.error, '"Toda la mesa" no se borra para uno');
   r = await as(M, 'select public.chat_clear($1) j', [d]);
   ok(!!r.error, 'quien no está en el privado no lo borra');
+}
+
+// ---------- amigo invisible (el dueño, 8/12/2026) ----------
+{
+  const team = (await db.query("select id from public.profiles where role = 'agent' and active and not bot and id <> $1 and team_id = (select team_id from public.profiles where id = $1) order by name limit 3", [B])).rows.map(x => x.id);
+  const [Y1, Y2, Y3] = team;
+  const st = (u) => rpc(u, 'select public.gift_state() j');
+  R = await st(B);
+  ok(R.ok && R.ev === null && R.org === false, 'sin armar: el agente no ve nada ni puede organizar');
+  r = await as(B, 'select public.gift_open(1000, current_date + 15) j');
+  ok(!!r.error && /FORBIDDEN/.test(r.error), 'un agente no lo arma');
+  r = await as(M, "select public.gift_open(1000, current_date - 3) j");
+  ok(!!r.error && /DAY/.test(r.error), 'el día de entrega no puede ser pasado');
+  r = await as(M, 'select public.gift_open(1000, current_date + 15) j');
+  ok(!r.error, `el team leader lo arma con monto y día ${r.error || ''}`);
+  r = await as(M, 'select public.gift_open(1500, current_date + 15) j');
+  ok(!r.error && (await db.query('select count(*)::int c, max(budget) b from public.gift_events')).rows[0].c === 1, 'cambiarlo no arma otro');
+  R = await st(B);
+  ok(R.ev && R.ev.budget === 1500 && !R.ev.drawn && R.joined === false && R.people.length === 0, 'el agente lo ve: monto, sin sortear, nadie anotado');
+  r = await as(B, 'select public.gift_wishes($1::jsonb) j', [JSON.stringify([{ t: 'chocolate' }])]);
+  ok(!!r.error && /JOIN/.test(r.error), 'sin anotarse no arma la lista');
+  for (const u of [B, Y1]) await as(u, 'select public.gift_join(true) j');
+  await as(Y2, 'select public.gift_join(true) j');
+  r = await as(M, 'select public.gift_draw() j');
+  ok(!!r.error && /FEW/.test(r.error), 'con 3 anotados no se sortea (a quien le regalás te diría quién te regala)');
+  await as(Y3, 'select public.gift_join(true) j');
+  r = await as(B, 'select public.gift_wishes($1::jsonb) j', [JSON.stringify([{ t: 'chocolate  amargo' }, { t: 'buzo talle M', url: 'https://tienda.com.uy/buzo?a=1' }, { t: '' }])]);
+  ok(!r.error && J(r.rows[0].j).wishes.length === 2 && J(r.rows[0].j).wishes[0].t === 'chocolate amargo', `B arma su lista de deseos (sin renglones vacíos) ${r.error || ''}`);
+  r = await as(B, 'select public.gift_wishes($1::jsonb) j', [JSON.stringify([{ t: 'x', url: 'javascript:alert(1)' }])]);
+  ok(!!r.error && /URL/.test(r.error), 'un link que no es https no entra');
+  r = await as(B, 'select public.gift_wishes($1::jsonb) j', [JSON.stringify(Array.from({ length: 11 }, (_, i) => ({ t: 'cosa ' + i })))]);
+  ok(!!r.error && /MAX/.test(r.error), 'hasta 10 deseos');
+  R = await st(Y1);
+  ok(R.people.length === 4 && R.people.find(p => p.uid === B).list === true && R.people.find(p => p.uid === Y2).list === false && !('wishes' in R.people[0]), 'la mesa ve quiénes se anotaron y si armaron su lista, no qué pidieron');
+  ok(!JSON.stringify(R).includes('chocolate'), 'la lista de B no le llega a nadie antes del sorteo');
+  for (const t of ['gift_people', 'gift_pairs', 'gift_msgs']) { r = await as(B, `select * from public.${t}`); ok(!!r.error || r.rows.length === 0, `nadie lee ${t} directo`); }
+  r = await as(B, 'select * from public.gift_events'); ok(!r.error && r.rows.length === 1, 'el amigo invisible de la mesa se lee (para el tiempo real)');
+  r = await as(B, 'select public.gift_draw() j');
+  ok(!!r.error && /FORBIDDEN/.test(r.error), 'un agente no sortea');
+  r = await as(M, 'select public.gift_draw() j');
+  ok(!r.error && J(r.rows[0].j).n === 4, `el team leader sortea entre los 4 ${r.error || ''}`);
+  const S = {}; for (const u of [B, Y1, Y2, Y3]) S[u] = await st(u);
+  const to = Object.fromEntries(Object.entries(S).map(([u, x]) => [u, x.to && x.to.uid]));
+  ok(Object.entries(to).every(([u, x]) => x && x !== u) && new Set(Object.values(to)).size === 4, 'a cada uno le toca otro, y a cada uno lo regala uno solo');
+  ok(Object.entries(to).every(([u, x]) => to[x] !== u), 'nadie se regala de a dos (un solo círculo)');
+  ok(Object.values(S).every(x => x.giver === true), 'cada uno sabe que alguien le regala');
+  const gB = Object.keys(to).find(u => to[u] === B);
+  ok(S[gB].to.wishes.length === 2 && S[gB].to.wishes[1].url === 'https://tienda.com.uy/buzo?a=1', 'quien le regala a B ve su lista de deseos');
+  R = await st(M);
+  ok(R.ev.drawn && R.to === null && R.from_msgs.length === 0 && !Object.values(to).some(x => JSON.stringify(R).includes(x) && !R.people.some(p => p.uid === x)), 'el organizador no ve las parejas');
+  r = await as(M, 'select public.gift_join(true) j');
+  ok(!!r.error && /DRAWN/.test(r.error), 'ya sorteado, no se anota nadie más');
+  r = await as(gB, 'select public.gift_send(true, $1) j', ['¿sos más de dulce o de salado?']);
+  ok(!r.error, `quien le regala a B le escribe ${r.error || ''}`);
+  R = await st(B);
+  ok(R.from_msgs.length === 1 && R.from_msgs[0].mine === false && Object.keys(R.from_msgs[0]).sort().join() === 'at,body,id,mine', 'B lo lee sin saber quién es');
+  r = await as(B, 'select * from public.gift_nudge'); ok(!r.error && r.rows.length === 1 && r.rows[0].user_id === B, 'a B le llega el aviso en vivo');
+  r = await as(gB, 'select * from public.gift_nudge'); ok(!r.error && r.rows.length === 0, 'el aviso de B no lo ve otro');
+  r = await as(B, 'select public.gift_send(false, $1) j', ['dulce, siempre']);
+  ok(!r.error, 'B le responde a quien le regala');
+  R = await st(gB);
+  ok(R.to_msgs.length === 2 && R.to_msgs[0].mine === true && R.to_msgs[1].mine === false && R.to_msgs[1].body === 'dulce, siempre', 'quien regala ve la conversación con B');
+  R = await st(Y1 === gB ? Y2 : Y1);
+  ok(!JSON.stringify(R).includes('dulce'), 'los demás no ven esa conversación');
+  r = await as(M, 'select public.gift_send(true, $1) j', ['hola']);
+  ok(!!r.error && /NOPAIR/.test(r.error), 'quien no está en el sorteo no escribe');
+  r = await as(B, 'select public.gift_read(false) j'); R = await st(B);
+  ok(!r.error && R.read_from, 'B marca como leído');
+  r = await as(M, 'select public.gift_undraw() j');
+  ok(!r.error && (await db.query('select count(*)::int c from public.gift_pairs')).rows[0].c === 0 && (await db.query('select count(*)::int c from public.gift_msgs')).rows[0].c === 0, 'sortear de nuevo borra las parejas y los mensajes');
+  R = await st(B);
+  ok(!R.ev.drawn && R.to === null && R.joined && R.wishes.length === 2, 'vuelve a estar para anotarse, con las listas intactas');
+  r = await as(B, 'select public.gift_join(false) j'); R = await st(B);
+  ok(!r.error && !R.joined && R.people.length === 3, 'antes del sorteo uno se puede bajar');
+  r = await as(null, 'select public.gift_state() j'); ok(!!r.error, 'sin sesión, nada');
+  r = await as(B, 'select public.gift_cur()'); ok(!!r.error, 'gift_cur no se llama directo');
+  // quien se pasa a otra mesa después de anotarse no entra al sorteo de esta
+  await as(B, 'select public.gift_join(true) j');
+  const X2 = (await db.query("select id from public.teams where id <> (select team_id from public.profiles where id = $1) limit 1", [B])).rows[0];
+  if (X2) {
+    await db.query('update public.profiles set team_id = $1 where id = $2', [X2.id, Y3]);
+    R = await st(Y1);
+    ok(!R.people.some(p => p.uid === Y3), 'quien se pasó a otra mesa no figura entre los anotados');
+    r = await as(M, 'select public.gift_draw() j');
+    ok(!!r.error && /FEW/.test(r.error), 'ni entra al sorteo (quedan 3: no alcanza)');
+    await db.query('update public.profiles set team_id = (select team_id from public.profiles where id = $1) where id = $2', [B, Y3]);
+  }
+  await db.query('delete from public.gift_events');
 }
 
 // ---------- baja ----------

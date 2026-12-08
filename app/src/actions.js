@@ -734,6 +734,11 @@ function ayuda(){
   <h4>Tareas</h4><dl>
     <dt>Para hacer</dt><dd>Las que te manda el team leader (campañas, afiliadores, fechas y status). Tocá un valor para copiarlo y pegarlo en el filtro del CRM. Cuando la termines, <b>Marcar hecha</b>.</dd>
     <dt>Team leader</dt><dd><b>Tarea</b> manda una a toda la mesa o a quienes elijas. En <b>Mandadas</b> ves quién ya la hizo.</dd></dl>
+  ${aiVisible()?`<h4>Amigo invisible</h4><dl>
+    <dt>Cómo es</dt><dd>En diciembre, el team leader lo arma con el monto tope y el día de entrega, y aparece en el menú. Cada uno toca <b>me anoto</b> y arma su <b>lista de deseos</b> (un deseo por renglón y, si quiere, el link de la tienda). Cuando están todos, el team leader sortea.</dd>
+    <dt>A quién le regalás</dt><dd>Está escondido para que nadie lo vea de reojo: con el botón <b>tocá para ver</b> aparecen su nombre y su lista de deseos. Nadie ve las parejas, ni el team leader. Hacen falta al menos 4 anotados.</dd>
+    <dt>Mensajes</dt><dd>Le podés preguntar cosas a quien te tocó sin que sepa que sos vos, y responderle a quien te regala sin saber quién es.</dd>
+    <dt>Volver a sortear</dt><dd>Si alguien se quiere sumar después del sorteo, el team leader vuelve a sortear: a todos les cambia a quién le regalan y se borran los mensajes.</dd></dl>`:''}
   <h4>Social</h4><dl>
     <dt>Pedidos</dt><dd>Pedir un mate (cada 20 min) o salir a los 10 o a la media, a toda la mesa o a alguien. Le llega como aviso; el primero que contesta se lo lleva.</dd>
     <dt>Perfiles</dt><dd>Tocá a alguien (en Social, en el chat o en Equipo) para ver sus números y darle un toque 👉 (uno cada 2 min por persona).</dd>

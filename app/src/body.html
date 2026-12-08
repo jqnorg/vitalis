@@ -91,6 +91,7 @@
     <button type="button" data-g="agenda" data-v="agenda" id="navAgenda" title="Agenda (2)"><svg><use href="#i-agenda"/></svg><span class="nm">agenda</span><span class="nb hot" id="nbPanel"></span><kbd>2</kbd></button>
     <button type="button" data-g="tareas" data-v="tareas" title="Tareas (3)"><svg><use href="#i-tareas"/></svg><span class="nm">tareas</span><span class="nb hot" id="nbTa"></span><kbd>3</kbd></button>
     <button type="button" data-g="chat" data-v="chat" title="Chat (4)"><svg><use href="#i-chat"/></svg><span class="nm">chat</span><span class="nb hot" id="nbChat"></span><kbd>4</kbd></button>
+    <button type="button" data-g="amigo" data-v="amigo" id="navAi" hidden title="Amigo invisible de la mesa"><svg><use href="#i-gift"/></svg><span class="nm">amigo invisible</span><span class="nb hot" id="nbAi"></span></button>
     <div class="grp" aria-hidden="true" data-grp="utilidades"></div>
     <button type="button" class="s2" data-g="banking" data-v="banking" title="Banking: cómo paga el cliente (5)"><svg><use href="#i-banking"/></svg><span class="nm">banking</span><span class="nb hot" id="nbBk"></span><kbd>5</kbd></button>
     <button type="button" class="s2" data-g="legal" data-v="legal" title="Docs: legalizar la cuenta, qué POI y POR sirven (8)"><svg><use href="#i-legal"/></svg><span class="nm">docs</span><kbd>8</kbd></button>
@@ -285,6 +286,11 @@
 <section class="view" id="v-cuest" hidden>
   <div class="vh"><div><h1>cuestionario</h1><p class="sub">El de la plataforma, página por página: qué le pregunta al cliente y todas las respuestas que puede elegir.</p></div></div>
   <div id="cuBody"></div>
+</section>
+
+<section class="view" id="v-amigo" hidden>
+  <div class="vh"><div><h1>amigo invisible</h1><p class="sub">Te anotás, armás tu lista de deseos y, cuando se sortea, ves a quién le regalás. Nadie ve las parejas.</p></div></div>
+  <div id="aiBody"></div>
 </section>
 
 <section class="view" id="v-kb" hidden>

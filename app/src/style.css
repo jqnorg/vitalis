@@ -2407,3 +2407,37 @@ body.dark #toasts .toast[data-key="afk"] .ta .btn:first-child{background:#7c5cf5
 .lt-why{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--dim)}.lt-why b{color:var(--fg)}
 .lt-ad{margin-top:8px;background:var(--raised);border-radius:8px;padding:8px 12px;display:grid;gap:4px;font-size:14px;line-height:1.45}.lt-ad span{color:var(--dim);margin-right:4px}.lt-ad b{color:var(--fg)}.lt-ad q{color:var(--fg)}
 .hot-pop .hp-f{display:flex;justify-content:flex-end;padding-top:10px;border-top:1px solid var(--line)}
+
+/* ---------- amigo invisible (8/12/2026, la C de las tres capturas + la lista de deseos) ---------- */
+.ai-meta{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}.ai-meta span{background:var(--raised);border-radius:8px;padding:6px 11px;font-size:13.5px;font-weight:600}
+.ai-meta b{color:var(--pri)}
+.ai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px;align-items:start;margin-bottom:16px}
+.ai-grid>div{display:grid;gap:10px;align-content:start}
+#aiBody .card{margin:0}#aiBody>.card{margin-bottom:16px}
+.ai-empty{color:var(--dim);font-size:14px;margin:4px 0}
+.ai-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0 16px;max-width:460px}
+.ai-hid{display:flex;align-items:center;gap:16px;background:var(--raised);border-radius:12px;padding:18px 18px;margin-bottom:10px}
+.ai-hid .grow{flex:1;min-width:0}.ai-dots{font-size:18px;letter-spacing:6px;color:var(--dim);margin-top:6px}
+.ai-newm{display:inline-block;margin-top:8px;background:var(--pri-soft);color:var(--pri);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
+.ai-who{display:flex;align-items:center;gap:12px;margin:2px 0 14px}.ai-who b{font-size:26px;font-weight:800;font-family:var(--display)}
+.ai-who .av{width:42px;height:42px;font-size:15px}
+.ai-sub{font-size:13px;font-weight:700;color:var(--dim);margin:14px 0 6px}
+.ai-wl{margin:0;padding:0 0 0 20px;display:grid;gap:4px;font-size:14.5px;line-height:1.45}
+.ai-lk{color:var(--pri);font-weight:700;font-size:13px;white-space:nowrap}
+.ai-msgs{display:flex;flex-direction:column;gap:7px;max-height:280px;overflow:auto;margin:8px 0 10px;padding:2px 2px}
+.ai-msgs .m{max-width:82%;padding:8px 12px;border-radius:14px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.ai-msgs .m.yo{align-self:flex-end;background:var(--brand-2);color:#fff;border-bottom-right-radius:4px}
+.ai-msgs .m.el{align-self:flex-start;background:var(--raised);border-bottom-left-radius:4px}
+.ai-msgs .t{font-size:11px;opacity:.7;margin-left:8px;white-space:nowrap}
+.ai-send{display:flex;gap:8px}.ai-send input{flex:1;padding:10px 12px;font-size:14.5px}
+.ai-wed{display:grid;gap:8px;margin:12px 0}
+.ai-wr{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+.ai-wr input{padding:10px 12px;font-size:14.5px}
+.ai-x{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--dim)}
+.ai-x:hover{background:var(--raised);color:var(--err)}.ai-x:focus-visible{outline:2px solid var(--pri)}
+.ai-wf{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ai-out{font-size:13px;color:var(--dim);margin:0 4px}
+.ai-av{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ai-av>span{display:inline-flex;align-items:center;gap:7px;background:var(--raised);border-radius:999px;padding:4px 12px 4px 4px;font-size:13.5px;font-weight:600}
+.ai-av .av{width:24px;height:24px;font-size:10px}.ai-av>span.ai-y::after{content:'✓';color:var(--ok,#22c55e);font-weight:800}
+.ai-join .btn.big,.ai-new .btn.big{min-width:200px}
+@media (max-width:560px){.ai-wr{grid-template-columns:1fr auto}.ai-wr input[data-aiw=url]{grid-column:1;grid-row:2}.ai-hid{flex-direction:column;align-items:stretch;text-align:center}}
