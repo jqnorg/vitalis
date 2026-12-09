@@ -349,6 +349,7 @@ V.legal={
       const em=e.target.closest('[data-lge]');if(em){lgEmp=em.dataset.lge===lgEmp&&!lgEdit?'':em.dataset.lge;this.render({});return}
       if(e.target.closest('[data-lgreset]')){lgPais='';lgQue='';lgDoc='';lgEmp='';lgChk=new Set();this.render({});return}
     });
+    lgNacBuild();
     $('#lgBody').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.lgc;if(!k)return;if(e.target.checked)lgChk.add(k);else lgChk.delete(k);lgDone()});
   },
   render(){
@@ -382,9 +383,38 @@ V.legal={
       ${paso3}${paso4}
       ${P&&lgQue&&!doc&&!none&&!lgEdit?`<p class="p-sub bk-hint">${lgQue==='por'?`El comprobante tiene que ser de los últimos ${LG_MESES} meses, a nombre del cliente, con la dirección completa y la fecha a la vista.`:'Tiene que estar vigente, entero y nítido, con la foto y todas las caras.'}</p>`:''}
     </section>`;
-    reopen(body,opened);lgDone();
+    reopen(body,opened);lgDone();lgNacDraw();
   },
 };
 function lgDone(){const el=$('#lgDone');if(!el)return;const n=lgChecks().length,ok=lgChk.size,doc=(lgData(lgPais)?.[lgQue]||[]).find(x=>x[0]===lgDoc),ask=doc&&doc[2]==='ask';
   el.className='lg-done'+(ok>=n?(ask?' ask':' ok'):'');
   el.textContent=ok>=n?(ask?'Todo en orden, pero este documento preguntalo antes de mandarlo.':'✓ Listo: sirve.'):`Te ${n-ok===1?'falta revisar 1 cosa':'faltan revisar '+(n-ok)+' cosas'}.`}
+
+// ---------- nacionalidad restringida (el dueño, 9/12/2026: mandó el procedimiento interno "Clientes con nacionalidad de países restringidos" y pidió sumarlo) ----------
+// Dos niveles: bloqueo total (no se opera) y restricción de fondos (opera solo con declaración de impuestos; no recibe plata desde países de la lista).
+// Va en su tarjeta, debajo del paso a paso: el agente toca (o busca) la nacionalidad y le dice qué hacer. Lo que no está en la lista no tiene restricción.
+const LG_NAC_NO=['Estados Unidos','Canadá','Uruguay','Irán','Irak','Corea del Norte'];
+const LG_NAC_FON=['Bolivia','Cuba','Nicaragua','Haití','Jamaica','Unión Europea (cualquier país)','China','Rusia','Israel','Emiratos Árabes Unidos','Afganistán','Argelia','Bangladés','Bielorrusia','Burundi','Burkina Faso','Camboya','República Centroafricana','Congo (Brazzaville)','República Democrática del Congo','Gabón','Región de Jersón','Libia','Lesoto','Malí','Myanmar (Birmania)','Somalia','Sudán del Sur','Sudán','Siria','Ucrania (Crimea, Donetsk, Lugansk, Zaporiyia)','Islas Vírgenes (EE. UU.)','Yemen','Zimbabue'];
+const LG_NAC_TOP=['Uruguay','Estados Unidos','Canadá','Bolivia','Cuba','Nicaragua','Haití','Jamaica']; // las que le tocan a la mesa, a la vista sin buscar
+const LG_NAC_ALIAS={'Estados Unidos':'usa eeuu ee uu united states norteamericano','Unión Europea (cualquier país)':'europa españa italia francia alemania portugal europeo','Emiratos Árabes Unidos':'dubai eau','Myanmar (Birmania)':'burma','Corea del Norte':'north korea','Bielorrusia':'belarus','Irak':'iraq'};
+let lgNac='',lgNacQ='';
+const lgNacKind=p=>LG_NAC_NO.includes(p)?'no':LG_NAC_FON.includes(p)?'ask':'ok';
+function lgNacList(){const q=norm(lgNacQ).trim();if(!q)return LG_NAC_TOP;return [...LG_NAC_NO,...LG_NAC_FON].filter(p=>norm(p+' '+(LG_NAC_ALIAS[p]||'')).includes(q))}
+function lgNacOps(){const l=lgNacList(),q=lgNacQ.trim();
+  return lgOps([...l.map(p=>[p,p,'',bandera(p)]),['libre',q&&!l.length?'no está en la lista':'otra nacionalidad',q&&!l.length?'':'si no la encontrás buscándola',ico('check')]],k=>k===lgNac,'data-lgn')}
+function lgNacRes(){if(!lgNac)return '';const k=lgNac==='libre'?'ok':lgNacKind(lgNac);
+  if(k==='no')return `<div class="lg-v no"><b>${ico('xx','lg-vi')}No se opera</b><span>Bloqueo total: con nacionalidad de <span class="keep">${esc(lgNac)}</span> no se habilita ninguna operación.</span><span>Avisale a tu team leader.</span></div>`;
+  if(k==='ask')return `<div class="lg-v ask"><b>${ico('quest','lg-vi')}Solo con declaración de impuestos</b><span>Pedile un documento de declaración de impuestos (el impuesto anual de renta o similar) del país donde vive.</span><span>No puede recibir plata desde ningún país de la lista.</span></div>
+    <div class="lg-chk lg-nacl"><span class="bk-sn">Qué pedirle</span><ul><li>Documento de identidad vigente</li><li>Comprobante de residencia fiscal o de pago de impuestos en el país donde vive</li><li>Comprobante de domicilio</li></ul>
+    <p class="lg-mm">Foto del original o PDF: capturas de pantalla no. La licencia de conducir como domicilio, solo si no tiene ninguna cuenta a su nombre.</p></div>`;
+  return `<div class="lg-v ok"><b>${ico('check','lg-vi')}Sin restricción por nacionalidad</b><span>No está en la lista. Igual tiene que pagar impuestos en el país donde vive y no recibir plata desde un país de la lista.</span></div>`}
+function lgNacDraw(){const el=$('#lgNac');if(!el)return;
+  if(!el.firstChild)el.innerHTML=`<section class="card bk-paso lg-paso"><div class="card-h"><h3>Nacionalidad restringida</h3></div>
+    <p class="p-sub bk-hint">¿De qué nacionalidad es el cliente? Tocala o buscala. Si tiene dos, mirá las dos.</p>
+    <input type="search" id="lgNacQ" class="lg-nacq" placeholder="buscar nacionalidad…" autocomplete="off" maxlength="40">
+    <div id="lgNacOps" class="keep"></div><div id="lgNacRes"></div>
+    <p class="lg-mm">Doble nacionalidad y no tiene declaración de impuestos: no puede operar.</p></section>`;
+  $('#lgNacOps').innerHTML=lgNacOps();$('#lgNacRes').innerHTML=lgNacRes()}
+function lgNacBuild(){const el=$('#lgNac');if(!el)return;
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-lgn]');if(!b)return;lgNac=b.dataset.lgn===lgNac?'':b.dataset.lgn;lgNacDraw()});
+  el.addEventListener('input',e=>{if(e.target.id!=='lgNacQ')return;lgNacQ=e.target.value;lgNac='';lgNacDraw()})}

@@ -2441,3 +2441,8 @@ body.dark #toasts .toast[data-key="afk"] .ta .btn:first-child{background:#7c5cf5
 .ai-av .av{width:24px;height:24px;font-size:10px}.ai-av>span.ai-y::after{content:'✓';color:var(--ok,#22c55e);font-weight:800}
 .ai-join .btn.big,.ai-new .btn.big{min-width:200px}
 @media (max-width:560px){.ai-wr{grid-template-columns:1fr auto}.ai-wr input[data-aiw=url]{grid-column:1;grid-row:2}.ai-hid{flex-direction:column;align-items:stretch;text-align:center}}
+
+/* docs: nacionalidad restringida (9/12/2026) */
+#lgNac{margin-top:16px}
+.lg-nacq{width:100%;max-width:420px;min-height:48px;margin:4px 0 12px;padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);font:inherit;font-size:15px}
+.lg-nacl ul{margin:6px 0 0;padding-left:20px;display:grid;gap:4px;font-size:14px}
