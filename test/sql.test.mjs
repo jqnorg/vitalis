@@ -1691,6 +1691,97 @@ ok(!!r.error, 'nadie llama directo a sales_mesa_guard (es de un trigger)');
   ok(!!r.error, 'quien no está en el privado no lo borra');
 }
 
+// ---------- leads exactos: la lista completa de leads de la mesa (el dueño, 9/12/2026) ----------
+{
+  const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Montevideo' });
+  const d1 = day(-1), d0 = day(0);
+  const cl = async (id) => (await db.query('select crm_agent, first_agent, status_group, left_new_at is not null salio, gone_at is not null ido, ros_miss, ros_at is not null ros, reg, country from public.crm_clients where client_id = $1', [id])).rows[0];
+  const put = (u, pass, part, rows) => rpc(u, 'select public.roster_put($1, $2, $3::jsonb) j', [pass, part, JSON.stringify(rows)]);
+  const fin = (u, pass, info) => rpc(u, 'select public.roster_fin($1, $2::jsonb) j', [pass, JSON.stringify(info)]);
+  const row = (id, agent, status, extra = {}) => ({ id, agent, status, reg: d1 + ' 10:00', country: 'Chile', camp: 'Google ES', aff: '108887', ...extra });
+  // lo que Vitalis ya tenía: uno visto sin agente (la pestaña del agente no tiene Sales Rep), uno en Talking, uno en New ahora, uno con venta y uno que se fue de la mesa
+  await rpc(B, 'select public.crm_seen($1::jsonb) j', [JSON.stringify([{ id: '970001', status: 'New', reg: d1 + ' 10:00' }, { id: '970002', status: 'Talking', agent: 'Arlette Ga', reg: d1 + ' 10:05' },
+    { id: '970003', status: 'New', agent: 'Arlette Ga', reg: d0 + ' 09:10' }, { id: '970004', status: 'New', agent: 'Mateo He', reg: d1 + ' 11:00' }, { id: '970008', status: 'New', agent: 'Mateo He', reg: d1 + ' 12:00' }])]);
+  await rpc(B, 'select public.crm_seen($1::jsonb) j', [JSON.stringify([{ id: '970001', gone: 1 }, { id: '970004', gone: 1 }, { id: '970008', gone: 1 }])]);
+  await db.query("update public.crm_clients set first_seen = now() - interval '2 hours' where client_id like '9700__'");
+  r = await as(B, "insert into public.sales (date, client_id, amount, brand) values ($1, '970004', 100, 'Novara Markets')", [d1]);
+  ok(!r.error, `una venta de la mesa (${r.error || ''})`);
+  R = await put(B, 'pase-0001', 0, []);
+  ok(/team leader/.test(String(R.error || '')), 'un agente no manda la lista de leads');
+  R = await put(M, 'x', 0, []);
+  ok(!!R.error, 'una lectura mal armada no entra');
+  // la primera lectura: 970001 ahora es de Alfonso, 970002 pasó a Matías y ya no está en Talking, 970005 nadie lo había visto, 970006 sigue en New (lo trae la pestaña de news), 970007 lo tiene alguien de afuera
+  R = await put(M, 'pase-0001', 0, [row('970001', 'Mateo He', 'No Answer'), row('970002', 'Matias Me', 'Call Again'), row('970005', 'Sofia Ar', 'Not Interested', { reg: d1 + ' 11:30', country: 'Colombia' }),
+    row('970006', 'Arlette Ga', 'New', { reg: d0 + ' 09:00' }), row('970007', 'Lorena Lo', 'NA - DAY2'), row('970009', 'Arlette Ga', '', { reg: d1 + ' 09:00' }), { id: '', agent: 'x' }, row('970010', 'Arlette Ga', 'No Answer', { reg: 'ayer' })]);
+  ok(R.ok, 'el team leader manda una parte');
+  R = await fin(M, 'pase-0001', { parts: 2, from: d1, full: true });
+  ok(R.ok === false && R.why === 'incompleto', 'si falta una parte, la lectura no se toma');
+  ok((await cl('970001')).crm_agent === null && (await db.query('select count(*)::int c from public.crm_roster_in')).rows[0].c === 0, 'y no cambia nada (ni queda guardada)');
+  await put(M, 'pase-0002', 0, [row('970001', 'Mateo He', 'No Answer'), row('970002', 'Matias Me', 'Call Again')]);
+  await put(M, 'pase-0002', 1, [row('970005', 'Sofia Ar', 'Not Interested', { reg: d1 + ' 11:30', country: 'Colombia' }), row('970006', 'Arlette Ga', 'New', { reg: d0 + ' 09:00' }), row('970007', 'Lorena Lo', 'NA - DAY2'),
+    row('970009', 'Arlette Ga', '', { reg: d1 + ' 09:00' }), { id: '', agent: 'x' }, row('970010', 'Arlette Ga', 'No Answer', { reg: 'ayer' })]);
+  R = await fin(M, 'pase-0002', { parts: 2, from: d1, full: true, total: 6, pages: 2, brand: 'Novara Markets' });
+  ok(R.ok && R.n === 6 && R.new === 2 && R.ajenos === 1, `la lectura completa entra (${JSON.stringify(R)})`);
+  let c = await cl('970001');
+  ok(c.crm_agent === 'Mateo He' && c.first_agent === 'Mateo He' && c.ros && !c.ido, 'el que se vio sin agente ahora tiene el del CRM');
+  c = await cl('970002');
+  ok(c.crm_agent === 'Matias Me' && c.salio && c.first_agent === 'Arlette Ga', 'el agente es el que dice el CRM ahora (lo pasaron al team leader), y como ya tiene otro status dejó de ser new; el primero que lo llamó queda');
+  c = await cl('970005');
+  ok(c && c.crm_agent === 'Sofia Ar' && c.status_group === 'new' && c.salio && c.country === 'Colombia' && c.reg === d1 + ' 11:30', 'el lead que nadie vio en New entra como "dejó de ser new"');
+  ok(!(await cl('970006')), 'el que sigue en New no entra por acá: lo trae la pestaña de news, con su aviso');
+  ok(!(await cl('970009')) && !(await cl('970010')), 'sin status o sin fecha de registro, no entra');
+  ok((await cl('970007')).crm_agent === 'Lorena Lo', 'uno de la lista con un agente que no conocemos cuenta para la mesa');
+  c = await cl('970003');
+  ok(!c.ido && c.ros_miss === 0, 'el que está en New ahora no se toca aunque no esté en la lista');
+  ok((await cl('970008')).ros_miss === 1 && !(await cl('970008')).ido && (await cl('970004')).ros_miss === 0, 'el que falta queda marcado una vez (todavía cuenta); el que tiene una venta de la mesa, nunca');
+  r = await as(B, 'select at is not null ok, from_day, since, n, total, pages, problem, full_at is not null full from public.crm_roster_state');
+  ok(r.rows.length === 1 && r.rows[0].ok && r.rows[0].from_day === d1 && r.rows[0].total === 6 && r.rows[0].full && r.rows[0].problem === '' && r.rows[0].n >= 6, `la mesa ve cómo le fue a la lectura (${JSON.stringify(r.rows[0])})`);
+  r = await as(B, 'select * from public.crm_roster_in'); ok(!!r.error || r.rows.length === 0, 'las partes no se leen directo');
+  r = await as(X, 'select * from public.crm_roster_state'); ok(!r.error && r.rows.length === 0, 'otra mesa no ve la lectura');
+  // la segunda lectura sin 970008: ya no es de la mesa. Verlo de nuevo en otra pestaña no lo trae de vuelta; la lista sí
+  const base = [row('970001', 'Mateo He', 'No Answer'), row('970002', 'Matias Me', 'Call Again'), row('970005', 'Sofia Ar', 'Not Interested'), row('970007', 'Lorena Lo', 'NA - DAY2')];
+  await put(M, 'pase-0003', 0, base); R = await fin(M, 'pase-0003', { parts: 1, from: d0 }); // una lectura corta (solo de hoy) no juzga a los de ayer
+  ok(R.ok && (await cl('970008')).ros_miss === 1, 'una lectura de hoy no da por ido a uno de ayer');
+  await put(M, 'pase-0004', 0, base); R = await fin(M, 'pase-0004', { parts: 1, from: d1 });
+  c = await cl('970008');
+  ok(R.ok && R.gone === 1 && c.ido, `a la segunda lectura seguida sin estar, ya no es de la mesa (${JSON.stringify(R)})`);
+  await rpc(M, 'select public.crm_seen($1::jsonb) j', [JSON.stringify([{ id: '970008', ftd: d0 + ' 10:00', agent: 'Lorena Lo' }])]);
+  ok((await cl('970008')).ido, 'que deposite en otra mesa no lo trae de vuelta');
+  await put(M, 'pase-0005', 0, [...base, row('970008', 'Mateo He', 'Call Again', { reg: d1 + ' 12:00' })]); R = await fin(M, 'pase-0005', { parts: 1, from: d1 });
+  c = await cl('970008');
+  ok(R.ok && !c.ido && c.ros_miss === 0 && c.crm_agent === 'Mateo He', 'si vuelve a la lista, vuelve a contar');
+  // una lista sin el filtro de la mesa (clientes de todo el piso) no se toma
+  await put(M, 'pase-0006', 0, [...base, ...Array.from({ length: 8 }, (_, i) => row('9701' + i, 'Otro Ag', 'No Answer'))]); R = await fin(M, 'pase-0006', { parts: 1, from: d1 });
+  ok(R.ok === false && R.why === 'filtro' && !(await cl('97010')), `una lista llena de agentes de afuera perdió el filtro de la mesa (${JSON.stringify(R)})`);
+  r = await as(B, 'select problem, fails, at is not null ok from public.crm_roster_state');
+  ok(r.rows[0].problem === 'filtro' && r.rows[0].fails === 1 && r.rows[0].ok, 'queda anotado el problema, sin perder la última buena');
+  // si de golpe falta más de la mitad, la lista perdió algo: no se da por ido a nadie (salvo que pase tres veces seguidas)
+  await db.query(`insert into public.crm_clients (team_id, brand, client_id, reg, status, status_group, left_new_at, first_seen)
+    select (select team_id from public.profiles where id = $1), 'Novara Markets', '9702' || g, $2, 'New', 'new', now(), now() - interval '3 hours' from generate_series(10, 59) g`, [M, d1 + ' 13:00']);
+  await put(M, 'pase-0007', 0, base); R = await fin(M, 'pase-0007', { parts: 1, from: d1 });
+  ok(R.ok === false && R.why === 'faltan' && (await cl('970210')).ros_miss === 0, `falta más de la mitad: no se toca nada (${JSON.stringify(R)})`);
+  await put(M, 'pase-0008', 0, base); R = await fin(M, 'pase-0008', { parts: 1, from: d1 });
+  ok(R.ok === false && R.why === 'faltan' && (await db.query('select fails from public.crm_roster_state')).rows[0].fails >= 2, 'y no se acepta sola por repetirse');
+  await db.query("delete from public.crm_clients where client_id like '9702__'");
+  // una lectura de hace rato ya no vale; la misma dos veces no hace nada; el que se dio por ido y después tuvo una venta de la mesa, vuelve
+  await put(M, 'pase-0010', 0, base); R = await fin(M, 'pase-0010', { parts: 1, from: d1, at: new Date(Date.now() - 45 * 6e4).toISOString() });
+  ok(R.ok === false && R.why === 'viejo', 'una lectura de hace 45 min no se toma');
+  await db.query("update public.crm_clients set gone_at = now(), ros_miss = 2 where client_id = '970008'");
+  await as(B, "insert into public.sales (date, client_id, amount, brand) values ($1, '970008', 100, 'Novara Markets')", [d1]);
+  await put(M, 'pase-0011', 0, base); R = await fin(M, 'pase-0011', { parts: 1, from: d1, at: new Date().toISOString() });
+  ok(R.ok && !(await cl('970008')).ido, 'el que se había dado por ido y después tuvo una venta de la mesa vuelve a contar');
+  R = await fin(M, 'pase-0011', { parts: 1, from: d1 });
+  ok(R.ok && R.dup && (await db.query('select problem from public.crm_roster_state')).rows[0].problem === '', 'si el cierre llega dos veces, la segunda no hace nada');
+  // la estación: la vista de leads late con sus problemas
+  const ts = new Date().toISOString();
+  R = await rpc(M, 'select public.station_beat($1::jsonb) j', [JSON.stringify([{ vista: 'leads', ok: ts, try: ts, n: 925, total: 4100, problem: 'orden' }])]);
+  r = await as(B, "select n, total, problem from public.station_state where vista = 'leads'");
+  ok(R.n === 1 && r.rows[0].problem === 'orden' && r.rows[0].n === 925, 'la vista de leads de la estación guarda su estado');
+  await rpc(M, "select public.station_beat('[]'::jsonb) j");
+  r = await as(null, "select public.roster_fin('pase-0009', '{}'::jsonb)"); ok(!!r.error, 'sin sesión, nada');
+  await db.query("delete from public.sales where client_id in ('970004', '970008')"); await db.query("delete from public.crm_clients where client_id like '9700__' or client_id like '9701_'"); await db.query('delete from public.crm_roster_state');
+}
+
 // ---------- amigo invisible (el dueño, 8/12/2026) ----------
 {
   const team = (await db.query("select id from public.profiles where role = 'agent' and active and not bot and id <> $1 and team_id = (select team_id from public.profiles where id = $1) order by name limit 3", [B])).rows.map(x => x.id);

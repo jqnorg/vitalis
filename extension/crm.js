@@ -231,7 +231,7 @@
   // la elegida se actualiza cada 10 s y avisa de los new; las demás quedan quietas y solo suman clientes al registro
   let myTab = null, watches = {}, watch = null, watched = false, owner = null, noTableSince = 0;
   // estación (el Chrome del team leader): esta pestaña puede ser la de una vista; la extensión la actualiza a su ritmo, solo en horario
-  const SV = [['news', 'News (New y Talking)', 10], ['trx', 'Transactions', 15]]; // solo news y FTDs (24/11/2026)
+  const SV = [['news', 'News (New y Talking)', 10], ['trx', 'Transactions', 15], ['leads', 'Leads (todos los status)', 0]]; // solo news y FTDs (24/11/2026); leads: la lista entera, para contarlos exacto (9/12/2026)
   let stProb = '';
   const ST_HOURS = { days: [1, 2, 3, 4, 5], from: 9 * 60, to: 17 * 60 + 30 };
   let station = { views: {} }, stView = '', stHoursCfg = null;
@@ -269,8 +269,10 @@
     if (!live()) return false;
     if (m && m.type === 'import-result') { result(m.res); return false; }
     if (m && m.type === 'dock') { if (TOP) { dock = m.d || null; dockDraw(); } return false; } // la mini ficha: lo nuevo de Vitalis
+    if (m && m.type === 'crm-sweep') { reply(sweepStep(m)); return false; } // la pestaña de Leads de la estación: un paso del recorrido (solo lee y pasa de página)
     if (m && m.type === 'crm-refresh') { // pedido de la extensión: refrescar la lista
       if (document.hasFocus() && Date.now() - lastInput < 15000) { reply({ skipped: true }); return false; } // la estás usando: no te la muevo
+      if (sweepingNow()) { reply({ skipped: true }); return false; } // en medio del recorrido de la lista de leads no se actualiza
       // un agente: el botón ⟳ de su CRM, si no "Search" (recarga la lista sin recargar la página), si no "Refresh".
       // El team leader: su CRM se actualiza con "Refresh" (con "Search" no anda): nunca toca "Search". Si no hay ninguno, recarga.
       const btns = [...document.querySelectorAll('button,a,[role=button],input[type=button],input[type=submit]')]
@@ -502,7 +504,7 @@
     root.getElementById('who').addEventListener('change', (e) => { whoSel = e.target.value; render(); });
     root.getElementById('min').addEventListener('click', () => root.querySelector('.box').classList.toggle('min'));
     root.getElementById('wids').addEventListener('click', (e) => { if (e.target.closest('[data-diag]')) diagClients(); });
-    root.getElementById('stids').addEventListener('click', (e) => { if (false) navigator.clipboard.writeText('').then(() => setMsg('Copiado (sin datos de clientes). Mandáselo a quien mantiene Vitalis.', 'ok', 10000), () => setMsg('No pude copiar.', 'err')); });
+    root.getElementById('stids').addEventListener('click', (e) => { if (e.target.closest('[data-pgdiag]')) navigator.clipboard.writeText(pagerDiag()).then(() => setMsg('Copiado (sin datos de clientes). Mandáselo a quien mantiene Vitalis.', 'ok', 10000), () => setMsg('No pude copiar.', 'err')); });
     root.getElementById('msg').addEventListener('click', (e) => { if (e.target.closest('[data-open]')) send({ type: 'open-panel' }); });
     for (const e of document.querySelectorAll('#ftd-crm-button')) e.remove(); // el panel de una copia vieja
     document.documentElement.appendChild(h);
@@ -550,18 +552,24 @@
     $('msg').innerHTML = msg ? msg.html : (sales && !known && !trial ? '<span class="warn">Abrí Vitalis una vez para saber cuáles ya están.</span>' : '');
     // vigilancia: una sola pestaña se actualiza; las demás suman clientes
     // estación: el team leader (o el admin) elige qué vista es esta pestaña; esa ya no hace falta elegirla para actualizarse
-    const stOk = !trial && isLeader() && !!(sales || seen || stView);
+    const stOk = !trial && isLeader() && !!(sales || seen || stView || rosPage);
     $('sStation').hidden = !stOk;
     if (stOk) {
       const other = new Set(Object.entries(station.views || {}).filter(([, c]) => c.tabId !== myTab).map(([k]) => k));
-      const opts = [['', 'No es parte de la estación'], ...SV.map(([k, n, e]) => [k, `${n}, cada ${e < 60 ? e + ' s' : e / 60 + ' min'}${other.has(k) ? ' (ya hay una: la reemplaza)' : ''}`])];
+      const opts = [['', 'No es parte de la estación'], ...SV.map(([k, n, e]) => [k, `${n}${e ? `, cada ${e < 60 ? e + ' s' : e / 60 + ' min'}` : ': se recorre sola'}${other.has(k) ? ' (ya hay una: la reemplaza)' : ''}`])];
       const sel = $('stv'), sig = opts.map((o) => o.join(':')).join('|');
       if (sel.dataset.sig !== sig) { sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${escH(l)}</option>`).join(''); sel.dataset.sig = sig; }
       sel.value = stView;
       const sv = SV.find((x) => x[0] === stView), nv = Object.keys(station.views || {}).length;
       $('stst').innerHTML = stView ? `<span class="on">Estación: la pestaña de ${escH(sv ? sv[1].replace(/ \(.*/, '') : stView)}</span>${stInHours() ? '' : ' · fuera de horario, quieta'}` : `Estación${nv ? ` · ${plural(nv, 'vista', 'vistas')}` : ''}: ¿qué vista es esta pestaña?`;
-      $('stids').className = 'ids' + (stMsg ? ' ' + stMsg[0] : '');
-      $('stids').innerHTML = stMsg ? escH(stMsg[1]) : stView === 'news' ? 'Fijada. Que quede filtrada en New y Talking, con la columna Sales Status y 100 por página.' : stView ? 'Fijada: se actualiza sola y, si la cerrás, vuelve.' : '';
+      const LP = { paginado: 'No encuentro el paginado de la lista.', columnas: 'Le faltan columnas: tiene que tener ID, la fecha de registro, Sales Rep y Sales Status.', orden: 'No está ordenada por fecha de registro: tocá esa columna hasta que quede la más nueva arriba.',
+        tope: 'Son demasiadas páginas: filtrala por tu mesa y poné 100 por página.', filtro: 'No está filtrada por tu mesa.', 'sin-lectura': 'No pude leerla entera tres veces seguidas: fijate que cargue bien y que el paginado ande.' };
+      const lp = stView === 'leads' && !stMsg ? LP[stProb] : '';
+      $('stids').className = 'ids' + (stMsg ? ' ' + stMsg[0] : lp ? ' err' : '');
+      $('stids').innerHTML = stMsg ? escH(stMsg[1]) : lp ? lp + (stProb === 'paginado' || stProb === 'columnas' ? ' <button class="lnk" data-pgdiag>Copiar diagnóstico</button>' : '')
+        : stView === 'leads' ? 'Fijada. Que quede la lista de clientes de tu mesa con todos los status, ordenada por fecha de registro (la más nueva arriba) y 100 por página. Se recorre sola para contar los leads exacto.'
+          + (sweepingNow() ? ' <b>Leyendo…</b>' : swLast && swLast.n ? ` Última lectura: ${plural(swLast.n, 'lead')} en ${plural(swLast.pages || 1, 'página')}.` : '')
+        : stView === 'news' ? 'Fijada. Que quede filtrada en New y Talking, con la columna Sales Status y 100 por página.' : stView ? 'Fijada: se actualiza sola y, si la cerrás, vuelve.' : '';
     }
     $('sWatch').hidden = !(sales || seen) || !!stView;
     if ((sales || seen) && !stView) {
@@ -1104,16 +1112,19 @@
     seen = scanAll(T);
     clients = scanClients(seen);
     const looksFtd = !sales && /bank|transaction/i.test(location.hash + location.pathname) && /transaction id/i.test(document.body ? document.body.innerText : '');
+    rosPage = stView === 'leads' ? rosterOf(T) : null;
     autoWatch(!!(sales || seen));
-    if (watched) report(clients, force);
-    reportLeads(clients);
-    reportSeen(seen);
-    goneCheck(seen);
+    if (stView !== 'leads') { // la pestaña de Leads solo manda la lista entera (roster): miles de filas no pasan una por una
+      if (watched) report(clients, force);
+      reportLeads(clients);
+      reportSeen(seen);
+      goneCheck(seen);
+    }
     if (stView) stReport();
     if (stView === 'news') fullReport(seen);
     callLog();
     dockVis();
-    if (!sales && !seen && !looksFtd) { if (ui) { ui.h.remove(); ui = null; } return; }
+    if (!sales && !seen && !looksFtd && !rosPage) { if (ui) { ui.h.remove(); ui = null; } return; }
     if (!ui) ui = build();
     render();
     autoSales();
@@ -1183,13 +1194,145 @@
   // ---- estación: lo que vio esta pestaña al leer (filas, status de cada una, si hay sesión, el total que dice el CRM) ----
   let stLast = '', stLastAt = 0;
   function stReport() {
-    const trx = stView === 'trx', list = trx ? sales : seen, statuses = {};
-    if (!trx && seen) for (const c of seen) { const k = String(c.status || '').slice(0, 60); if (k) statuses[k] = (statuses[k] || 0) + 1; }
+    const trx = stView === 'trx', lds = stView === 'leads', list = trx ? sales : lds ? (rosPage && rosPage.rows) : seen, statuses = {};
+    if (!trx && !lds && seen) for (const c of seen) { const k = String(c.status || '').slice(0, 60); if (k) statuses[k] = (statuses[k] || 0) + 1; }
     const m = { type: 'station-scan', login: loginPage(), table: !!list, n: list ? list.length : 0, total: pagerTotal(), statuses };
-    const sig = JSON.stringify([m.login, m.table, m.n, m.total, statuses]);
+    if (lds && rosPage) m.cols = !!(rosPage.cols.reg && rosPage.cols.agent && rosPage.cols.status); // sin registro, Sales Rep o Sales Status no se puede contar
+    const sig = JSON.stringify([m.login, m.table, m.n, m.total, statuses, m.cols]);
     if (sig === stLast && Date.now() - stLastAt < 8000) return;
     stLast = sig; stLastAt = Date.now();
-    send(m).then((r) => { const p = (r && r.problem) || ''; if (p !== stProb) { stProb = p; if (ui) render(); } });
+    send(m).then((r) => { const p = (r && r.problem) || '', w = (r && r.sweep) || null; if (p !== stProb || JSON.stringify(w) !== JSON.stringify(swLast)) { stProb = p; swLast = w; if (ui) render(); } });
+  }
+
+  /* ================= leads exactos: la pestaña "Leads" de la estación recorre la lista entera ================= */
+  // (el dueño, 9/12/2026: "que a partir de ahora el conteo de leads sea exacto"). Vitalis solo veía a un cliente mientras estaba en New/Talking:
+  // si después lo pasaban a otro agente o a otra mesa, no se enteraba. La cuenta exacta es la del CRM: la lista de clientes de la mesa con todos
+  // los status, la más nueva arriba. Esta pestaña la recorre página por página cuando la extensión se lo pide (cada 15 min lo de ayer y hoy,
+  // cada 2 h el mes), un paso por vez, solo leyendo y tocando el paginado, y corta cuando llega a los registrados antes de la fecha pedida.
+  // De cada fila sale: ID, país, registro, Sales Rep, campaña, afiliador, y el status solo para saber si sigue en New (no se guarda).
+  let rosPage = null, swLast = null, swStepAt = 0;
+  const sweepingNow = () => !!SWP && Date.now() - swStepAt < 6e4; // en medio de un recorrido (si la extensión dejó de pedir pasos, ya no)
+  const MAXP = 120;
+  const inUse = () => document.hasFocus() && Date.now() - lastInput < 15000; // la estás usando: no te la muevo
+  function rosterOf(T) {
+    let best = null;
+    for (const t of T) {
+      const ix = {}; for (const k in CL) ix[k] = idxOf(t.labels, CL[k]);
+      if (ix.id < 0 || isFtdTable(mapFtd(t.labels))) continue;
+      const g = (c, k) => (ix[k] >= 0 ? c[ix[k]] || '' : ''), rows = [];
+      for (const c of t.rows) {
+        const id = g(c, 'id').trim(); if (!/^[\w-]{2,30}$/.test(id) || !/\d/.test(id)) continue;
+        const r = parseDT(g(c, 'created')), ag = g(c, 'agent').replace(/\s+/g, ' ').trim();
+        let st = canon(g(c, 'status').trim()); if (NOT_SALES.test(st)) st = '';
+        rows.push({ id, country: g(c, 'country').slice(0, 60), reg: r ? r.date + (r.time ? ' ' + r.time : '') : '', agent: NOREP.test(ag) ? '' : ag.slice(0, 80), status: st.slice(0, 60),
+          camp: g(c, 'camp').slice(0, 120), aff: g(c, 'aff').slice(0, 60), desk: g(c, 'desk').slice(0, 80) });
+      }
+      const x = { rows, cols: { reg: ix.created >= 0, agent: ix.agent >= 0, status: ix.status >= 0 && rows.some((r) => r.status) } };
+      if (!best || rows.length > best.rows.length) best = x;
+    }
+    return best;
+  }
+  // ---- el paginado de la lista: botón siguiente, primera, en qué página estamos y si es la última ----
+  // Solo dentro de una caja de paginado que no contenga la lista, y nunca un botón de una fila: acá no se toca nada que no sea pasar de página.
+  const PG_BOX = '.dx-pager,.mat-mdc-paginator,.mat-paginator,mat-paginator,.ant-pagination,.p-paginator,.pagination,[class*=paginat],[class*=pager]';
+  const PG_ROW = 'tr,td,[role=row],[role=gridcell],.dx-row';
+  const vis = (e) => !!e && e.offsetParent !== null && !isMine(e);
+  const pgCls = (b) => (b.className && typeof b.className === 'string' ? b.className : '');
+  const pgLab = (b) => ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + pgCls(b)).toLowerCase(); // etiqueta y clase (el texto, solo si es una flecha)
+  const pgTxt = (b) => (b.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const pgOff = (b) => b.disabled || b.getAttribute('aria-disabled') === 'true' || pgCls(b).split(/\s+/).some((c) => /^(disabled|is-disabled|dx-button-disable|dx-state-disabled)$|[a-z]-disabled$/.test(c));
+  function pager() {
+    const boxes = [...document.querySelectorAll(PG_BOX)].filter((x) => vis(x) && !x.closest(PG_ROW) && !x.querySelector('table,[role=row],[role=grid],.dx-data-row')).slice(0, 10);
+    const btns = boxes.flatMap((x) => [...x.querySelectorAll('button,a,[role=button],li,.dx-navigate-button,.dx-page')]).filter(vis).slice(0, 200);
+    const find = (re, tx) => btns.find((b) => re.test(pgLab(b)) || tx.test(pgTxt(b)));
+    const next = find(/\bnext\b|siguiente|navigation-next|dx-next|-next\b/, /^(next|siguiente|[›>»])$/) || null;
+    const prev = find(/\bprev(ious)?\b|anterior|navigation-previous|dx-prev|-prev\b/, /^(prev|previous|anterior|[‹<«])$/) || null;
+    const one = btns.find((b) => pgTxt(b) === '1' && /dx-page\b|ant-pagination-item|page-item|page-link|p-paginator-page|\bpage\b/.test(pgLab(b))) || null; // el botón de la página 1
+    const first = find(/\bfirst\b|primera|navigation-first|dx-first|-first\b/, /^(first|primera|[⇤])$/) || one;
+    const txt = boxes.map((x) => (x.textContent || '').replace(/\s+/g, ' ')).join(' | ').slice(0, 400);
+    let page = null, pages = null;
+    let m = txt.match(/(?:page|p[aá]g(?:ina)?)\s*(\d+)\s*(?:of|de|\/)\s*(\d+)/i); if (m) { page = +m[1]; pages = +m[2]; }
+    if (page == null) { m = txt.match(/(\d[\d.,]*)\s*[-–]\s*(\d[\d.,]*)\s*(?:of|de)\s*(\d[\d.,]*)/i); if (m) { const a = +m[1].replace(/[.,]/g, ''), b = +m[2].replace(/[.,]/g, ''), n = +m[3].replace(/[.,]/g, ''), sz = b - a + 1; if (sz > 0) { page = Math.ceil(b / sz); pages = Math.ceil(n / sz); } } }
+    if (page == null) { const act = btns.find((b) => /\bactive\b|ant-pagination-item-active|mat-mdc-paginator-page-active|dx-selection|p-highlight/i.test(pgCls(b)) || b.getAttribute('aria-current')); if (act && /^\d+$/.test(pgTxt(act))) page = +pgTxt(act); }
+    const btn = (b) => (b && !pgOff(b) ? b : null);
+    return { ok: !!(next || first || prev || page != null), next: btn(next), first: btn(first), prev, page: page == null && prev && pgOff(prev) ? 1 : page, pages, last: pages != null && page != null && page >= pages, txt };
+  }
+  function pagerDiag() { // solo la forma del paginado (etiquetas y clases; del texto, el largo y los números tapados): ningún dato de clientes
+    const sh = (e, t) => ({ tag: e.tagName.toLowerCase(), cls: pgCls(e).slice(0, 100), aria: (e.getAttribute('aria-label') || '').slice(0, 40), ...(t ? { txt: (e.textContent || '').replace(/\s+/g, ' ').replace(/\d/g, '#').trim().slice(0, 40) } : { len: (e.textContent || '').trim().length }), off: pgOff(e) });
+    const boxes = [...document.querySelectorAll(PG_BOX)].filter((e) => !isMine(e) && !e.closest(PG_ROW)).slice(0, 6);
+    return JSON.stringify({ v: VER, page: (location.pathname + location.hash).replace(/\d/g, '#').slice(0, 80), heads: (tables().sort((a, b) => b.rows.length - a.rows.length)[0] || { labels: [] }).labels.slice(0, 40),
+      boxes: boxes.map((x) => { const grid = !!x.querySelector('table,[role=row],[role=grid],.dx-data-row'); // una caja que tiene la lista adentro: de sus botones, solo la forma
+        return { ...sh(x, false), vis: vis(x), grid, btns: [...x.querySelectorAll('button,a,[role=button],li,.dx-navigate-button,.dx-page,.dx-info')].filter((e) => !e.closest(PG_ROW)).slice(0, 20).map((e) => sh(e, !grid)) }; }) });
+  }
+  const tap = (el) => { // un clic "entero" (apretar y soltar), por si el paginado no escucha el clic solo
+    const o = { bubbles: true, cancelable: true, view: window, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    try { el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o)); el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o)); } catch (e) {}
+    el.click();
+  };
+  const pgSig = (rows) => rows.length + '|' + rows.slice(0, 3).map((r) => r.id).join(',') + '|' + rows.slice(-3).map((r) => r.id).join(',');
+  const dayAdd = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + z(x.getMonth() + 1) + '-' + z(x.getDate()); };
+  // El recorrido va de a un paso por pedido de la extensión (cada 5 a 10 s, solo en horario): acá no hay relojes, porque a una pestaña en segundo
+  // plano Chrome se los frena a uno por minuto. Cada paso: ¿ya cargó la página que pedí? → la leo → toco "siguiente" (o termino).
+  let SWP = null;
+  function sweepStep(m) {
+    if (stView !== 'leads') return { err: 'no' };
+    if (m.start) { if (!/^\d{4}-\d{2}-\d{2}$/.test(m.cutoff || '')) return { err: 'no' };
+      SWP = { cutoff: m.cutoff, full: !!m.full, stop: dayAdd(m.cutoff, -1), out: new Map(), all: new Set(), pages: 0, size: 0, seq: 0, bad: 0, prevReg: '', minDay: '', total: null, wait: null, end: '' }; } // stop: un día de margen, el del borde no se da por ido
+    const S = SWP; if (!S) return { lost: true };
+    const done = (err, diag) => {
+      SWP = null;
+      try { const P = pager(); if (S.pages > 1 && P.first && P.page !== 1 && !inUse()) { refAt = Date.now(); P.first.click(); } } catch (e) {} // queda en la primera página
+      if (!err && !S.out.size) err = 'nada';
+      const from = S.end === 'corte' ? S.cutoff : (S.minDay && S.minDay > S.cutoff ? S.minDay : S.cutoff); // si la lista terminó antes de la fecha pedida, cubre desde su registro más viejo
+      send({ type: 'crm-roster', ok: !err, err: err || '', diag: err ? diag || '' : '', rows: err ? [] : [...S.out.values()], pages: S.pages, total: S.total, from, full: S.full, brand, end: S.end, at: Date.now() });
+      stLast = ''; setTimeout(() => refresh(true), 1500); // el panel y la estación se enteran de cómo terminó
+      return { done: true, err: err || '' };
+    };
+    try {
+      swStepAt = Date.now();
+      if (inUse()) return done('en-uso');
+      const R = rosterOf(tables()); let P = pager();
+      if (!R || !R.rows.length) { if (S.wait && Date.now() - S.wait.since < 5e4) return { busy: true }; return done(loginPage() ? 'login' : S.pages ? 'sin-lectura' : 'sin-tabla'); }
+      if (S.wait) { // ¿ya está la página que pedí? (cambió, y vino entera salvo que sea la última)
+        const sig = pgSig(R.rows), moved = sig !== S.wait.old, whole = R.rows.length >= S.size || P.last || !S.size;
+        if (!moved || !whole) {
+          const age = Date.now() - S.wait.since;
+          if (age > 5e4) return done('sin-lectura');
+          if (!moved && age > 2e4 && !S.wait.tapped && S.wait.page != null && P.page === S.wait.page) { const b = S.wait.dir === 'next' ? P.next : P.first; if (b) { S.wait.tapped = true; refAt = Date.now(); tap(b); } } // el clic solo no alcanzó (y sé que sigo en la misma página)
+          return { busy: true, page: S.pages };
+        }
+        if (S.wait.dir === 'next' && S.wait.page != null && P.page != null && P.page !== S.wait.page + 1) return done('salto'); // se movió solo o de a dos: esta lectura no sirve
+        S.wait = null;
+      } else if (!S.pages) { // el arranque: columnas y primera página
+        if (!R.cols.reg || !R.cols.agent || !R.cols.status) return done('columnas', pagerDiag());
+        if ((P.page != null && P.page > 1) || (P.page == null && P.prev && !pgOff(P.prev))) {
+          if (!P.first) return done('paginado', pagerDiag());
+          S.wait = { old: pgSig(R.rows), page: P.page, dir: 'first', since: Date.now() }; refAt = Date.now(); P.first.click();
+          return { busy: true, page: 0 };
+        }
+      }
+      // leer esta página
+      if (!S.pages) { S.total = pagerTotal(); S.size = R.rows.length; }
+      S.pages++;
+      let older = 0, dated = 0;
+      for (const r of R.rows) {
+        S.all.add(r.id);
+        if (!r.reg) continue; dated++;
+        if (S.prevReg && r.reg > S.prevReg) S.bad++; S.seq++; S.prevReg = r.reg; // ¿la más nueva arriba?
+        const d = r.reg.slice(0, 10);
+        if (d < S.stop) { older++; continue; }
+        S.out.set(r.id, r); if (!S.minDay || d < S.minDay) S.minDay = d;
+      }
+      if (!dated) return done('columnas', pagerDiag());
+      const sorted = S.seq < 5 || S.bad <= Math.max(1, S.seq * 0.03), tot = pagerTotal();
+      if (older === dated && sorted) { S.end = 'corte'; return done(''); } // toda la página es de antes de la fecha: hasta acá
+      if (P.last || (tot != null && S.all.size >= tot)) { S.end = 'fin'; return done(''); } // la última página, confirmada (por "página N de N" o porque ya leí el total que dice el CRM)
+      if (!P.next) return done('paginado', pagerDiag()); // sin "siguiente" y sin poder confirmar que es el final: no se da por leída
+      if (!sorted && (P.pages == null || P.pages > 40)) return done('orden'); // sin ordenar por registro no hay dónde cortar (si son pocas páginas, se lee toda igual)
+      if (S.pages >= MAXP) return done('tope');
+      S.wait = { old: pgSig(R.rows), page: P.page, dir: 'next', since: Date.now() }; refAt = Date.now(); P.next.click();
+      return { busy: true, page: S.pages };
+    } catch (e) { return done('error', String((e && e.message) || e).slice(0, 300)); }
   }
   function pagerTotal() { // el total que dice el CRM debajo de la lista ("Page 1 of 7 (634 items)", "1-100 of 634", "Total: 634")
     const els = [...document.querySelectorAll('.dx-info,.dx-pages,.ant-pagination-total-text,.ant-pagination,[class*=pager],[class*=pagination],[class*=total]')].slice(0, 30);

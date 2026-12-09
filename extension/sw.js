@@ -405,7 +405,7 @@ async function crmSeen(rows) {
   const now = Date.now();
   const cl = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
   await crmQMut((crmQ) => {
-  const q = new Map(crmQ.map((r) => [r.ln ? r.k : seenKey(r), r])); // las llamadas tienen su propia clave
+  const q = new Map(crmQ.map((r) => [r.ln || r.full || r.ros ? r.k : seenKey(r), r])); // las llamadas, la lista completa y las partes de la lista de leads tienen su propia clave
   for (const r of rows.slice(0, 1000)) {
     const id = cl(r.id, 60); if (!id) continue;
     if (/^(omega|gizat|voiso)$/.test(r.ln || '')) { // una llamada: va aparte, cada una con su clave
@@ -439,11 +439,14 @@ async function deliverSeen() {
   try {
     if (await trialCfg()) return await trialDeliver();
     for (let round = 0; round < 10; round++) {
-      const crmQ = await crmQGet(); if (!crmQ.length) return true;
+      let crmQ = await crmQGet();
+      if (crmQ.some((r) => r.ros && Date.now() - (r.at || 0) > SW.old)) { await crmQMut((q) => q.filter((r) => !(r.ros && Date.now() - (r.at || 0) > SW.old))); crmQ = await crmQGet(); } // una lista de leads de hace rato ya no sirve (Vitalis estuvo cerrado)
+      if (!crmQ.length) return true;
       let done = false;
       for (const t of await vitalisTabs()) {
         try {
-          const r = await withTimeout(chrome.tabs.sendMessage(t.id, { type: 'seen', rows: crmQ.slice(0, 500) }), 20000);
+          let nr = 0; const batch = crmQ.filter((r) => !r.ros || ++nr <= 2).slice(0, 500); // las partes de la lista de leads son grandes: de a dos
+          const r = await withTimeout(chrome.tabs.sendMessage(t.id, { type: 'seen', rows: batch }), 20000);
           if (r && !r.noPanel && !r.err) { await seenDone(r.keys || []); done = true; break; }
         } catch (e) {}
       }
@@ -622,7 +625,7 @@ async function focusCrm() { // la pestaña de clientes (la que tiene clientes en
 // Desde ahí la extensión la fija, la actualiza a su ritmo (con un poco de variación) y, si se cierra, la vuelve a abrir.
 // Solo en horario: fuera de hora no toca el CRM. Cada 30 s le cuenta a Vitalis cómo le fue con cada vista (latido).
 // Nuevo rumbo (24/11/2026): Vitalis es solo news y FTDs. La estación son dos pestañas: la lista de news (New y Talking) y la de depósitos.
-const SVIEWS = { news: { n: 'News', every: 10 }, trx: { n: 'Transactions', every: 15 } };
+const SVIEWS = { news: { n: 'News', every: 10 }, trx: { n: 'Transactions', every: 15 }, leads: { n: 'Leads', every: 0 } }; // leads no se actualiza con ⟳: se recorre (stSweepTick)
 const ST_HOURS = { days: [1, 2, 3, 4, 5], from: 9 * 60, to: 17 * 60 + 30 }; // lunes a viernes, 9:00 a 17:30
 async function stGet() { return (await chrome.storage.local.get('station')).station || { views: {} }; }
 const stUpd = (fn) => lock('station', async () => { const s = await stGet(), n = fn(s); if (n && n !== s) await chrome.storage.local.set({ station: n }); return n || s; }); // fn devuelve la nueva (o null si no cambia)
@@ -647,7 +650,7 @@ async function stationSet(tab, view) { // "Esta pestaña es la de…" desde el b
   try { await chrome.tabs.update(tab.id, view ? { pinned: true, autoDiscardable: false } : { pinned: false }); } catch (e) {}
   if (view) {
     if (await getW(tab.id)) await watchStop(tab.id); // si se actualizaba para los news, ahora la maneja la estación
-    await stRun(view, { nextAt: 0, problem: '', noTable: 0 });
+    await stRun(view, { nextAt: 0, problem: '', noTable: 0, ...(view === 'leads' ? { swBusy: 0, swTry: 0, swPrep: 0, swAt: 0, swFullAt: 0, swProb: '', swSoft: 0 } : {}) }); // la de Leads arranca con una lectura del mes
   }
   await stLoop(); stFlushSoon();
   return { ok: true, freed: 0 };
@@ -695,6 +698,7 @@ async function stTick() {
         continue;
       }
       if (tab.discarded) { try { await chrome.tabs.reload(tab.id); } catch (e) {} continue; }
+      if (v === 'leads') { await stSweepTick(tab, r, now); continue; }
       if ((r.nextAt || 0) > now) continue;
       await stRun(v, { lastTry: now, nextAt: now + SVIEWS[v].every * 1000 * (0.7 + Math.random() * 0.6) }); // un poco de variación: no es un reloj exacto
       let res = null; try { res = await withTimeout(chrome.tabs.sendMessage(tab.id, { type: 'crm-refresh' }), 5000); } catch (e) {}
@@ -703,6 +707,60 @@ async function stTick() {
     await stVitalis();
   } finally { stBusy = false; }
 }
+/* ---------- leads exactos: la pestaña de Leads recorre la lista entera (9/12/2026) ----------
+   Cada 15 min, lo registrado ayer y hoy; cada 2 h, el mes (y la primera semana del mes, también el anterior). Antes de recorrer, un ⟳ (o recarga)
+   para que la primera página tenga lo último. Lo hace crm.js en la pestaña (solo lee y toca el paginado) y devuelve todo junto (`crm-roster`);
+   de acá va por partes a Vitalis por la misma cola de los clientes vistos, y la base lo toma solo si llegó completo (roster_put / roster_fin). */
+const SW = { quick: 15 * 6e4, full: 2 * 36e5, retry: 3 * 6e4, hard: 10 * 6e4, long: 30 * 6e4, max: 25 * 6e4, lost: 6e4, part: 400, old: 20 * 6e4 };
+const ymdOf = (ms) => { const d = new Date(ms), z = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
+const SW_SOFT = ['en-uso', 'nada', 'sin-lectura', 'salto', 'sin-tabla', 'login', 'error', '']; // de paso: se prueba de nuevo en un rato
+async function stSweepFail(err, diag) { // el recorrido no sirvió: cuándo se prueba de nuevo y si la vista queda marcada
+  const now = Date.now(), r = (await sess.get('stRuns', {})).leads || {}, soft = SW_SOFT.includes(err), free = err === 'en-uso' || err === 'nada';
+  const n = free ? r.swSoft || 0 : (r.swSoft || 0) + 1; // tres seguidos que no son "la estás usando": se avisa y se espera media hora (no cada 3 min todo el día)
+  await stRun('leads', { swBusy: 0, swSoft: n, swTry: now + (!soft ? SW.hard : n >= 3 ? SW.long : SW.retry),
+    ...(!soft ? { swProb: err, swDiag: String(diag || '').slice(0, 4000) } : n >= 3 ? { swProb: 'sin-lectura' } : {}), ...(err === 'nada' ? { swAt: now, swProb: '' } : {}) });
+  stFlushSoon();
+}
+async function stSweepTick(tab, r, now) {
+  const step = async (m) => { let res = null; try { res = await withTimeout(chrome.tabs.sendMessage(tab.id, { type: 'crm-sweep', ...m }), 5000); } catch (e) {} return res; };
+  if (r.swBusy) { // en medio del recorrido: un paso por vez (una página cada 5 a 10 s), mientras sea horario
+    if (now - r.swBusy > SW.max) return stSweepFail('sin-lectura');
+    if (Math.random() < 0.3) return; // sin ritmo fijo
+    const res = await step({});
+    if (res && (res.busy || res.done)) { if (res.busy) await stRun('leads', { swSeen: now }); return; } // al terminar, la pestaña manda todo junto (crm-roster)
+    if ((res && (res.lost || res.err)) || now - (r.swSeen || r.swBusy) > SW.lost) await stSweepFail('sin-lectura'); // la página se recargó o no contesta
+    return;
+  }
+  if (r.problem === 'login' || tab.status !== 'complete') return;
+  const h = (await chrome.storage.local.get('stationHours')).stationHours || ST_HOURS, d = new Date(now), late = d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre la hora de cierre
+  const dueFull = (!r.swFullAt || now - r.swFullAt > SW.full) && !late, due = dueFull || !r.swAt || now - r.swAt > SW.quick;
+  if (!due || (r.swTry && now < r.swTry)) return;
+  if (!r.swPrep || now - r.swPrep > 6e4) { // primero, lo último del CRM en la primera página
+    await stRun('leads', { swPrep: now, lastTry: now });
+    const res = await (async () => { try { return await withTimeout(chrome.tabs.sendMessage(tab.id, { type: 'crm-refresh' }), 5000); } catch (e) { return null; } })();
+    if (!res) { try { await chrome.tabs.reload(tab.id); } catch (e) {} }
+    return;
+  }
+  if (now - r.swPrep < 8000) return;
+  const cutoff = dueFull ? ymdOf(now - 7 * 864e5).slice(0, 8) + '01' : ymdOf(now - 864e5);
+  await stRun('leads', { swPrep: 0, swTry: now + SW.retry });
+  const res = await step({ start: true, cutoff, full: dueFull });
+  if (res && res.busy) await stRun('leads', { swBusy: now, swSeen: now });
+}
+async function stRoster(tabId, m) { // lo que leyó la pestaña de Leads
+  if (stationOf(tabId) !== 'leads') return { ok: false };
+  const now = Date.now(), err = String(m.err || '').slice(0, 12), cl = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  if (!m.ok || !Array.isArray(m.rows) || !m.rows.length) { await stSweepFail(err, m.diag); return { ok: true }; }
+  const rows = m.rows.slice(0, 30000).map((r) => ({ id: cl(r.id, 60), country: cl(r.country, 60), reg: REG_RE.test(r.reg || '') ? r.reg : '', agent: cl(r.agent, 80), status: cl(r.status, 60), camp: cl(r.camp, 120), aff: cl(r.aff, 60), desk: cl(r.desk, 80) })).filter((r) => r.id && r.reg);
+  const pass = 'p' + now.toString(36) + Math.random().toString(36).slice(2, 8), parts = Math.ceil(rows.length / SW.part), q = [];
+  const fin = { parts, from: /^\d{4}-\d{2}-\d{2}$/.test(m.from || '') ? m.from : ymdOf(now), full: !!m.full, total: m.total == null ? null : +m.total || 0, pages: +m.pages || 0, brand: cl(m.brand, 40), at: new Date(now).toISOString() };
+  for (let i = 0; i < parts; i++) q.push({ ros: 1, k: 'ros|' + pass + '|' + i, pass, part: i, at: now, rows: rows.slice(i * SW.part, (i + 1) * SW.part), fin: i === parts - 1 ? fin : null });
+  if (!q.length) { await stSweepFail('nada'); return { ok: false }; }
+  await crmQMut((old) => [...old.filter((r) => !r.ros), ...q]); // una lectura a la vez: la de antes, si no salió, ya no sirve
+  await stRun('leads', { swBusy: 0, swSoft: 0, swAt: now, swOk: now, swN: rows.length, swPages: fin.pages, swTotal: fin.total, swProb: '', swDiag: '', ...(fin.full ? { swFullAt: now } : {}) });
+  deliverSeen(); stFlushSoon();
+  return { ok: true };
+}
 // lo que vio una pestaña de la estación al leer (lo manda crm.js después de cada lectura)
 async function stScan(tabId, m, url) {
   const v = Object.entries((await stGet()).views).find(([, c]) => c.tabId === tabId);
@@ -710,6 +768,7 @@ async function stScan(tabId, m, url) {
   const [view] = v, now = Date.now(), prev = (await sess.get('stRuns', {}))[view] || {};
   const patch = { n: Math.max(0, +m.n || 0), total: m.total == null ? null : +m.total, statuses: m.statuses || {}, seenAt: now };
   if (m.login) { patch.problem = 'login'; patch.noTable = 0; }
+  else if (m.table && m.cols === false) { patch.problem = 'columnas'; patch.noTable = 0; } // la de Leads sin registro, Sales Rep o Sales Status
   else if (m.table) { patch.problem = ''; patch.lastOk = now; patch.noTable = 0; }
   else if (!prev.noTable) patch.noTable = now; // la lista desaparece un momento al actualizar: recién a los 20 s es un problema
   else if (now - prev.noTable > 2e4) patch.problem = 'sin-tabla';
@@ -722,7 +781,7 @@ async function stScan(tabId, m, url) {
       await alertCard({ k: 'crm:stlogin', kind: 'crm', title: 'La estación quedó sin sesión', id: 'Volvé a entrar al CRM', kw: `La pestaña de ${SVIEWS[view].n} pide entrar de nuevo. Mientras tanto no se leen clientes.`, meta: hm(now), btns: [['crm', 'Ir al CRM', 1], ['close', 'Ok']] }, 'crm', 'La estación quedó sin sesión del CRM', 'Volvé a entrar para que siga leyendo.');
     }
   }
-  return { station: view, problem: patch.problem ?? prev.problem ?? '' };
+  return { station: view, problem: (patch.problem ?? prev.problem ?? '') || (view === 'leads' ? prev.swProb || '' : ''), sweep: view === 'leads' ? { n: prev.swN || 0, pages: prev.swPages || 0, at: prev.swOk || 0 } : undefined };
 }
 // cada 30 s (y cuando algo cambia) le cuento a Vitalis cómo está cada vista; al apagarla, una vez más vacía
 async function stFlush() {
@@ -730,7 +789,9 @@ async function stFlush() {
   if (views.length && !(await stHours())) return false; // fuera de horario no hay nada que contar
   if (!views.length && !(await sess.get('stWasOn', false))) return false; // acá nunca hubo estación
   const runs = await sess.get('stRuns', {}), iso = (ms) => (ms ? new Date(ms).toISOString() : null);
-  const rows = views.map((v) => { const r = runs[v] || {}; return { vista: v, ok: iso(r.lastOk), try: iso(r.lastTry || r.seenAt), n: r.n || 0, total: r.total ?? null, statuses: r.statuses || {}, problem: r.problem || '' }; });
+  const rows = views.map((v) => { const r = runs[v] || {};
+    if (v === 'leads') return { vista: v, ok: iso(r.swOk), try: iso(r.lastTry || r.seenAt), n: r.swN || 0, total: r.swTotal ?? r.total ?? null, statuses: {}, problem: r.problem || r.swProb || '' }; // la última lectura entera
+    return { vista: v, ok: iso(r.lastOk), try: iso(r.lastTry || r.seenAt), n: r.n || 0, total: r.total ?? null, statuses: r.statuses || {}, problem: r.problem || '' }; });
   let sent = false; // a todas las pestañas de Vitalis: lo guarda la del team leader (o admin); las demás lo ignoran
   for (const t of await vitalisTabs()) { try { const r = await withTimeout(chrome.tabs.sendMessage(t.id, { type: 'station', views: rows }), 8000); if (r && r.ok) sent = true; } catch (e) {} }
   if (sent) await sess.set('stWasOn', views.length > 0);
@@ -847,6 +908,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'crm-watch-go') { watchGo().then(() => reply({ ok: true })); return true; }
   if (msg.type === 'crm-current' && msg.id && sender.tab && (stationOf(sender.tab.id) || (watchedTab(sender.tab.id) && ROLE === 'leader'))) { reply({ sent: false, watched: true }); return false; } // las pestañas de la estación y las del team leader no cuentan (no gestiona clientes); la de news del agente sí: abre la ficha desde ahí (como en la prueba, 1.28.0)
   if (msg.type === 'station-set' && sender.tab) { stationSet(sender.tab, String(msg.view || '')).then(reply).catch((e) => reply({ err: String(e && e.message || e) })); return true; }
+  if (msg.type === 'crm-roster' && sender.tab) { stRoster(sender.tab.id, msg).then(reply).catch(() => reply(null)); return true; }
   if (msg.type === 'station-scan' && sender.tab) { stScan(sender.tab.id, msg, sender.tab.url).then(reply).catch(() => reply(null)); return true; }
   if (msg.type === 'station-off') { stationOff().then(reply).catch(() => reply(null)); return true; }
   if (msg.type === 'crm-current' && msg.id) { // el cliente abierto en el CRM: Vitalis lo muestra como cliente actual (en la cola queda solo el último)

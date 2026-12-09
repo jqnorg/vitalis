@@ -664,7 +664,7 @@ async def main():
             await Sc.wait_for_timeout(800)
             ok(await Sc.locator('#ftd-crm-button #stv').is_visible(), 'el team leader elige en el panel qué vista es esta pestaña')
             opts = await Sc.locator('#ftd-crm-button #stv option').all_inner_texts()
-            ok(len(opts) == 3 and any(o.startswith('News') for o in opts) and any(o.startswith('Transactions') for o in opts), f'solo dos vistas: News y Transactions ({opts})')
+            ok(len(opts) == 4 and any(o.startswith('News') for o in opts) and any(o.startswith('Transactions') for o in opts) and any(o.startswith('Leads') for o in opts), f'tres vistas: News, Transactions y Leads ({opts})')
             await Sc.locator('#ftd-crm-button #stv').select_option('news'); await Sc.wait_for_timeout(1800)
             st = await sw.evaluate("chrome.storage.local.get('station').then(s=>s.station)")
             tid = st['views']['news']['tabId']
@@ -726,6 +726,72 @@ async def main():
             eq = await A2.inner_text('#eqStation')
             ok('Perdió el filtro' in eq, f'en Equipo lo dice ({eq[:220]!r})')
             await A2.locator('#eqStation').screenshot(path=OUT / 'x8b_estacion_news.png')
+            # leads exactos (el dueño, 9/12/2026): la pestaña de Leads recorre la lista entera (solo lee y pasa de página) y la base queda como el CRM
+            import datetime as _dt
+            _now = _dt.datetime.now(); _cut = (_now - _dt.timedelta(days=7)).strftime('%Y-%m-01'); _stop = (_dt.datetime.strptime(_cut, '%Y-%m-%d') - _dt.timedelta(days=1)).strftime('%Y-%m-%d')
+            _AG = ['Sofia Ar', 'Mateo He', 'Arlette Ga', 'Dahiana Le', 'Matias Me']; _STS = ['No Answer', 'Call Again', 'Talking', 'NA - DAY2', 'Not Interested']
+            _L = [[str(990100 + i), ['Chile', 'Colombia', 'Mexico'][i % 3], 'Cliente ' + str(i), '108887', 'Google ES', _STS[i % 5], _AG[i % 5], (_now - _dt.timedelta(days=2 * i)).strftime('%d/%m/%Y') + ' 10:%02d' % (59 - i)] for i in range(23)]
+            _exp = [r for r in _L if _dt.datetime.strptime(r[7][:10], '%d/%m/%Y').strftime('%Y-%m-%d') >= _stop]
+            LEADS = ('<!doctype html><meta charset="utf-8"><title>CRM · Clients</title><body style="font:12px system-ui;padding:10px"><button class="refresh-btn" onclick="window.__clicks=(window.__clicks||0)+1;go(1)">⟳</button>'
+              '<div class="dx-datagrid" role="grid"><div class="dx-datagrid-headers"><table class="dx-datagrid-table"><tbody><tr class="dx-row dx-header-row" role="row">'
+              + ''.join(f'<td role="columnheader" aria-colindex="{j+1}">{h}</td>' for j, h in enumerate(['', 'User ID', 'Country', 'Full Name', 'Affiliate', 'User Source', 'Sales Status', 'Sales Rep', 'Registration Time']))
+              + '</tr></tbody></table></div><div class="dx-datagrid-rowsview"><table class="dx-datagrid-table"><tbody id="rows"></tbody></table></div>'
+              '<div class="dx-pager"><div class="dx-pages"><div class="dx-info" id="info"></div><div id="prev" class="dx-navigate-button dx-prev-button" role="button" aria-label="Previous page" style="display:inline-block;width:20px;height:20px">‹</div><span id="nums"></span>'
+              '<div id="next" class="dx-navigate-button dx-next-button" role="button" aria-label="Next page" style="display:inline-block;width:20px;height:20px">›</div></div></div></div>'
+              '<script>const D=' + json.dumps(_L) + ',SZ=10,N=Math.ceil(D.length/SZ);let pg=1;window.__pg=[];'
+              'function draw(){document.getElementById("rows").innerHTML=D.slice((pg-1)*SZ,pg*SZ).map((c,i)=>`<tr class="dx-row dx-data-row" role="row" aria-rowindex="${i+1}">`+[""].concat(c).map((v,j)=>`<td role="gridcell" aria-colindex="${j+1}">${v}</td>`).join("")+"</tr>").join("");'
+              'document.getElementById("info").textContent=`Page ${pg} of ${N} (${D.length} items)`;document.getElementById("prev").classList.toggle("dx-button-disable",pg<=1);document.getElementById("next").classList.toggle("dx-button-disable",pg>=N);'
+              'document.getElementById("nums").innerHTML=Array.from({length:N},(_,i)=>`<div class="dx-page${i+1===pg?" dx-selection":""}" role="button" aria-label="Page ${i+1}" style="display:inline-block;padding:2px 6px">${i+1}</div>`).join("")}'
+              'function go(p){if(p<1||p>N)return;window.__pg.push(p);setTimeout(()=>{pg=p;draw()},400)}'
+              'document.addEventListener("click",e=>{const b=e.target.closest(".dx-navigate-button,.dx-page");if(!b||b.classList.contains("dx-button-disable"))return;go(b.id==="next"?pg+1:b.id==="prev"?pg-1:+b.textContent)});draw()</script></body>')
+            await ctx.route('https://crmnovaramarkets.com/st/leads', lambda r: r.fulfill(status=200, content_type='text/html', body=LEADS))
+            Sl = await ctx.new_page(); await Sl.goto('https://crmnovaramarkets.com/st/leads'); await Sl.wait_for_timeout(2500)
+            await Sl.evaluate("window.__pg=[];window.__clicks=0")
+            await Sl.locator('#ftd-crm-button #stv').select_option('leads'); await A2.bring_to_front(); await A2.wait_for_timeout(1200)  # (con la pestaña a la vista y recién tocada no la mueve: paso a otra)
+            ok('Leads' in await Sl.locator('#ftd-crm-button #stst').inner_text(), 'el team leader marca la pestaña de Leads')
+            for _ in range(60):
+                await A2.wait_for_timeout(1000)
+                run = await sw.evaluate("chrome.storage.session.get('stRuns').then(s=>s.stRuns.leads||{})")
+                if run.get('swOk') or run.get('swProb'): break
+            await A2.wait_for_timeout(4000)
+            pgs = await Sl.evaluate('window.__pg')
+            ok(await Sl.evaluate('window.__clicks||0') >= 1, 'antes de recorrerla, la actualiza (⟳) para tener lo último')
+            ok('todos los status' in (await Sl.locator('#ftd-crm-button #stids').inner_text()).lower() and 'última lectura: 5 leads' in (await Sl.locator('#ftd-crm-button #stids').inner_text()).lower(), 'el panel dice cómo tiene que quedar y cuánto leyó')
+            ok(run.get('swN') == len(_exp) and not run.get('swProb') and run.get('swPages', 0) >= 2, f'recorre la lista página por página y corta al llegar a los de antes del mes ({run.get("swN")} de {len(_exp)}, páginas {run.get("swPages")}, {run.get("swProb")!r}, clics {pgs})')
+            ok(pgs == sorted(pgs[:-1]) + [1] and len(pgs) == len(set(pgs[:-1])) + 1, f'un clic por página, sin saltearse ninguna, y vuelve a la primera ({pgs})')
+            await A2.wait_for_timeout(6000)
+            r = sql("select client_id, crm_agent, country, reg, left_new_at is not null salio, status_group from public.crm_clients where client_id like '9901__' order by client_id")
+            G = {x['client_id']: x for x in r}
+            notnew = [x for x in _exp if x[5] != 'Talking']
+            ok(sorted(x['client_id'] for x in r if x['salio']) == sorted(x[0] for x in notnew) and not G.get('990102', {}).get('salio') and G['990100']['crm_agent'] == 'Sofia Ar' and G['990100']['salio'] and G['990101']['country'] == 'Colombia' and G['990104']['crm_agent'] == 'Matias Me', f'llega a la base por Vitalis: cada lead con el agente que dice el CRM, como "dejó de ser new"; al que sigue en Talking no lo toca ({[(x["client_id"], x["salio"]) for x in r]})')
+            ok(not any(x.get('name') for x in sql("select name from public.crm_clients where client_id like '9901__'")), 'sin nombres de clientes')
+            st = sql("select at is not null ok, from_day, n, total, pages, problem from public.crm_roster_state")
+            ok(len(st) == 1 and st[0]['ok'] and st[0]['from_day'] == _cut and st[0]['total'] == 23 and st[0]['problem'] == '', f'y queda anotada la lectura: desde qué día es exacta ({st})')
+            # un lead que ya no está en la lista (lo pasaron a otra mesa): a la segunda lectura no se cuenta más
+            sql("insert into public.crm_clients (team_id, brand, client_id, reg, status, status_group, crm_agent, left_new_at, first_seen) select team_id, 'Novara Markets', '990199', reg, 'New', 'new', 'Sofia Ar', now(), now() - interval '2 hours' from public.crm_clients where client_id = '990100'")
+            for i in range(2):
+                await sw.evaluate("stRun('leads',{swPrep:Date.now()-9000,swTry:0,swBusy:0,swAt:0,swFullAt:0,swOk:0}).then(()=>stTick())")
+                for _ in range(40):
+                    await A2.wait_for_timeout(1000)
+                    if (await sw.evaluate("chrome.storage.session.get('stRuns').then(s=>s.stRuns.leads||{})")).get('swOk'): break
+                await A2.wait_for_timeout(5000)
+            g = sql("select gone_at is not null ido, ros_miss from public.crm_clients where client_id = '990199'")[0]
+            ok(g['ido'], f'el que falta dos lecturas seguidas ya no es de la mesa ({g})')
+            await A2.evaluate("crmLoad(true)"); await A2.wait_for_timeout(1500)
+            ok(await A2.evaluate("!crm.rows.has(ckey('Novara Markets','990199'))&&crm.rows.has(ckey('Novara Markets','990100'))&&!!crm.ros&&rosOn(todayS())"), 'en Vitalis ese lead ya no cuenta, y desde ese día los leads son de quien los tiene en el CRM')
+            ok(await A2.evaluate("(()=>{const r=crm.rows.get(ckey('Novara Markets','990100'));return convOwner(r)===agentUid('Sofia Ar')&&!!convOwner(r)})()"), 'el lead es del agente que dice el CRM ahora')
+            await A2.evaluate('stSent=0'); await sw.evaluate('stFlush()'); await A2.wait_for_timeout(2500)
+            await A2.evaluate("go('equipo')"); await A2.wait_for_timeout(1500)
+            eq = await A2.inner_text('#eqStation')
+            ok('Leads' in eq and 'Leads exactos desde' in eq, f'en Equipo, la vista de Leads y desde cuándo son exactos ({eq[-260:]!r})')
+            await A2.locator('#eqStation').screenshot(path=OUT / 'x8c_estacion_leads.png')
+            # sin la columna Sales Rep no se puede contar: lo dice
+            await Sl.evaluate("()=>{[...document.querySelectorAll('[role=columnheader]')].find(h=>h.textContent==='Sales Rep').textContent='Otra'}"); await A2.wait_for_timeout(31000)  # (la estación lee como mucho cada 30 s si nadie la actualiza)
+            await Sl.evaluate("go(1)"); await A2.wait_for_timeout(5000)
+            run = await sw.evaluate("chrome.storage.session.get('stRuns').then(s=>s.stRuns.leads||{})")
+            ok(run.get('problem') == 'columnas' and 'faltan columnas' in (await Sl.locator('#ftd-crm-button #stids').inner_text()).lower(), f'sin Sales Rep la vista queda marcada y el panel lo dice ({run.get("problem")!r})')
+            await Sl.close()
+            sql("delete from public.crm_clients where client_id like '9901__'"); sql("delete from public.crm_roster_state"); await A2.evaluate("crm.ros=null")
             # apagarla desde el ícono: las pestañas quedan comunes y la base se vacía
             await A2.evaluate('stSent=0'); await sw.evaluate('stationOff()'); await A2.wait_for_timeout(2500)
             ok(sql("select count(*)::int c from public.station_state")[0]['c'] == 0, 'al apagarla, la base queda sin estación')

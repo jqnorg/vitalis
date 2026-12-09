@@ -5,7 +5,7 @@
    extensión, la conversión por día de registro y el registro de accesos.
    ============================================================ */
 const ARCH='Trade24Seven',isArch=b=>norm(b)===norm(ARCH); // la marca que quedó como archivo
-let crm={ok:null,rows:new Map(),byId:new Map(),at:0,busy:null,rot:[],fullAt:0,seenMs:0,rotMs:0,dBusy:false};
+let crm={ok:null,rows:new Map(),byId:new Map(),at:0,busy:null,rot:[],fullAt:0,seenMs:0,rotMs:0,dBusy:false,ros:null,rosOk:null};
 const CRM_FULL=10*6e4; // la carga entera, cada 10 min; en el medio, solo lo que cambió
 const ckey=(b,id)=>norm(b||DEF_BRAND)+'|'+norm(id);
 // dejó de ser new: desapareció de la lista de news, o se lo vio con otro status (cuál, no se guarda: solo importa que ya no es new)
@@ -20,7 +20,10 @@ const regAt=r=>r.reg?(r.reg.length>10?parseDue(r.reg.slice(0,10)+'T'+r.reg.slice
 const notLead=u=>u&&!isLeadUid(u)?u:null;
 function crmOwner(r){if(r.agent)return notLead(agentUid(r.agent));return notLead(r.firstBy)} // el agente del CRM; si no hay columna, quien lo vio primero
 // la conversión del new es del primero que lo llamó (si lo rotaron antes de llamarlo, del que lo llamó); sin llamar todavía, del agente actual
-function convOwner(r){if(r.firstAgent)return notLead(agentUid(r.firstAgent));return crmOwner(r)}
+// Leads exactos (el dueño, 9/12/2026: "que a partir de ahora el conteo de leads sea exacto"): desde que la estación lee la lista entera de leads
+// de la mesa (`crm_roster_state.since`), el lead es de quien lo tiene en el CRM ahora, como lo cuenta el reporte de la empresa (rosOn).
+const rosOn=d=>!!(crm.ros&&crm.ros.since&&crm.ros.at&&d&&d>=crm.ros.since&&Date.now()-Date.parse(crm.ros.at)<4*864e5); // si la lista dejó de leerse (más de 4 días), vuelve la regla de antes
+function convOwner(r){if(rosOn(regDay(r)))return crmOwner(r);if(r.firstAgent)return notLead(agentUid(r.firstAgent));return crmOwner(r)}
 // de quién es un cliente del registro de new: el del CRM si se lo vio; si no, quien lo anotó (nunca el team leader)
 function leadOwner(l){const r=crmStatusOf(l.id);if(r&&(r.agent||r.firstAgent))return convOwner(r);return notLead(l.uid)}
 const soldIdx=perPass(()=>{const m=new Map();for(const f of [...team].sort(byDate)){const k=ckey(f.brand,f.id);if(!m.has(k))m.set(k,f)}return m}); // la primera venta de cada cliente
@@ -73,13 +76,15 @@ async function crmLoad(force){
       const base=()=>sb.from('crm_clients').select('*').neq('brand',ARCH);
       const ids=[...new Set([...pend,...teamAg].filter(p=>!p.done).map(p=>String(p.id)))].slice(0,300);
       // todo junto: los que están en New o Talking, los registrados del mes y la semana, los de la agenda y las rotaciones de hoy
-      const [act,coh,cohS,ag,rot]=await Promise.all([
+      const [act,coh,cohS,ag,rot,ros]=await Promise.all([
         crmPage(()=>base().eq('status_group','new').is('left_new_at',null).order('client_id')),
-        crmPage(()=>base().gte('reg',from).order('client_id')),
-        crmPage(()=>base().gte('first_seen',fromTs).order('client_id')),
+        crmPage(()=>base().gte('reg',from).is('gone_at',null).order('client_id')), // gone_at: ya no es de la mesa (leads.md)
+        crmPage(()=>base().gte('first_seen',fromTs).is('gone_at',null).order('client_id')),
         ids.length?Q(base().in('client_id',ids)):Promise.resolve([]),
         QO(sb.from('crm_agent_log').select('client_id,brand,old_agent,new_agent,status,seen_at').gte('seen_at',parseYMD(te).toISOString()).order('seen_at').limit(2000)), // las rotaciones de hoy (el reparto de news)
+        rosLoad(),
       ]);
+      void ros;
       const rows=[...act,...coh,...cohS,...ag];crmApply(rows,rot);crm.fullAt=Date.now();
       if(Date.now()-crmSnapAt>12e4){crmSnapAt=Date.now();snapCrm(rows,rot)} // lo guardado para arrancar rápido: como mucho cada 2 min
     }catch(e){if(/crm_clients|PGRST205|42P01|does not exist/.test(String(e&&(e.message||e.code))))crm.ok=false}
@@ -87,11 +92,19 @@ async function crmLoad(force){
   })();
   return crm.busy;
 }
+// cómo le fue a la última lectura de la lista de leads (una fila por mesa; si la base todavía no la tiene, no se pide más)
+async function rosLoad(){
+  if(crm.rosOk===false)return null;
+  crm.rosAt=Date.now();
+  try{const r=await Q(sb.from('crm_roster_state').select('at,full_at,from_day,since,max_reg,n,total,pages,problem,fails,updated_at').limit(1));crm.rosOk=true;crm.ros=(r&&r[0])||null}
+  catch(e){if(/crm_roster_state|PGRST205|42P01|does not exist/.test(String(e&&(e.message||e.code))))crm.rosOk=false}
+  return crm.ros;
+}
 let crmSnapAt=0;
 const tsMax=(L,k)=>{let m=0;for(const r of L){const t=Date.parse(r[k]);if(t>m)m=t}return m};
 const CRM_VIEWS=['home','inicio','clientes','lamesa','equipo','agenda','callman','gerencia'];
 function crmApply(rows,rot){
-  const m=new Map();for(const r of rows){const x=C2X(r);m.set(ckey(x.brand,x.id),x)}
+  const m=new Map();for(const r of rows){if(r.gone_at)continue;const x=C2X(r);m.set(ckey(x.brand,x.id),x)} // gone_at: ya no está en la lista de leads de la mesa (no se cuenta)
   crm.seenMs=tsMax(rows,'last_seen');crm.rotMs=Math.max(tsMax(rot||[],'seen_at'),parseYMD(todayS()).getTime());
   const by=new Map();for(const x of m.values())if(!isArch(x.brand)&&!by.has(norm(x.id)))by.set(norm(x.id),x);
   const was=crm.ok;crm.rows=m;crm.byId=by;crm.rot=rot||[];crm.ok=true;crm.at=Date.now();
@@ -106,6 +119,7 @@ async function crmDelta(){
   if(!crm.ok||!crm.seenMs||Date.now()-crm.fullAt>=CRM_FULL)return crmLoad(true);
   if(crm.busy||crm.dBusy)return;
   crm.dBusy=true;let full=false;
+  if(Date.now()-(crm.rosAt||0)>5*6e4)rosLoad(); // de quién es cada lead depende de esto: que no tarde 10 min en llegarle a la mesa
   try{
     const te=todayS(),from=[te.slice(0,8)+'01',weekStart(te)].sort()[0],fromMs=parseYMD(from).getTime();
     const [rows,rot]=await Promise.all([
@@ -116,6 +130,7 @@ async function crmDelta(){
     const ag=new Set([...pend,...teamAg].filter(p=>!p.done).map(p=>norm(p.id)));
     let n=0;
     for(const r of rows){ // los mismos que trae la carga entera (news, registrados o vistos este mes, los de la agenda) o los que ya estaban
+      if(r.gone_at){const k=ckey(r.brand,r.client_id),o=crm.rows.get(k);if(o){crm.rows.delete(k);if(crm.byId.get(norm(o.id))===o)crm.byId.delete(norm(o.id));n++}continue} // se fue de la mesa
       const x=C2X(r),k=ckey(x.brand,x.id),inSet=r.status_group==='new'||(r.reg||'')>=from||Date.parse(r.first_seen)>=fromMs||ag.has(norm(x.id));
       if(!inSet&&!crm.rows.has(k))continue;
       crm.rows.set(k,x);if(!isArch(x.brand))crm.byId.set(norm(x.id),x);n++;
@@ -187,13 +202,23 @@ async function crmSeenFromExt(rows){
   if(fullR.length){const f=fullR[fullR.length-1],ids=(f.ids||[]).slice(0,2000).map(c=>({id:s(c.id).slice(0,60),brand:s(c.brand).slice(0,40)})).filter(c=>c.id);
     if(ids.length)try{const res=await Q(sb.rpc('crm_full',{ids}));if(res&&res.gone){crmSoon();mesaPing('crm')}}
     catch(e){const m=String(e&&(e.message||e.code));if(/crm_full|PGRST202|42883/.test(m))return {err:'falta actualizar la base'};return {err:errMsg(e)}}}
-  const list=batch.filter(r=>r&&!r.ln&&!r.full&&s(r.id)).map(r=>({id:s(r.id).slice(0,60),brand:s(r.brand).slice(0,40),name:null,country:s(r.country).slice(0,60),status:s(r.status).slice(0,60),
+  // la lista entera de leads (la pestaña Leads de la estación): por partes a roster_put y, con la última, roster_fin. Va después de los clientes
+  // vistos y nunca traba la cola: si una parte falla (la base lenta, sin la base nueva), esa lectura se pierde y la próxima sale en 15 min.
+  const rosR=batch.filter(r=>r&&r.ros).sort((a,b)=>(+a.part||0)-(+b.part||0)).slice(0,3),rosK=new Set(rosR.map(r=>String(r.k||'')));
+  const rosDo=async()=>{for(const x of rosR){
+    try{
+      await Q(sb.rpc('roster_put',{p_pass:String(x.pass||''),p_part:+x.part||0,p_rows:(x.rows||[]).slice(0,500).map(c=>({id:s(c.id).slice(0,60),country:s(c.country).slice(0,60),reg:s(c.reg).slice(0,16),agent:s(c.agent).slice(0,80),status:s(c.status).slice(0,60),camp:s(c.camp).slice(0,120),aff:s(c.aff).slice(0,60),desk:s(c.desk).slice(0,80)}))}));
+      if(x.fin){const res=await Q(sb.rpc('roster_fin',{p_pass:String(x.pass||''),p_info:x.fin}));await rosLoad();if(res&&res.ok&&(res.new||res.changed||res.gone)){crmSoon();mesaPing('crm')}if(cur==='equipo')stDraw()}
+    }catch(e){}
+  }};
+  const list=batch.filter(r=>r&&!r.ln&&!r.full&&!r.ros&&s(r.id)).map(r=>({id:s(r.id).slice(0,60),brand:s(r.brand).slice(0,40),name:null,country:s(r.country).slice(0,60),status:s(r.status).slice(0,60),
     reg:/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(r.reg||'')?r.reg:'',agent:s(r.agent).slice(0,80),camp:s(r.camp).slice(0,120),aff:s(r.aff).slice(0,60),
     call:/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(r.call||'')?r.call:'',note:s(r.note).slice(0,200),
     ftd:/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(r.ftd||'')?r.ftd:'',desk:s(r.desk).slice(0,80),...(r.gone?{gone:1}:{})}));
-  const keys=batch.map(r=>String(r&&r.k||''));
-  if(!list.length)return {keys};
+  const keys=batch.filter(r=>!(r&&r.ros)||rosK.has(String(r.k||''))).map(r=>String(r&&r.k||'')); // las partes de la lista que no entraron en esta tanda quedan en la cola
+  if(!list.length){await rosDo();return {keys}}
   try{const res=await Q(sb.rpc('crm_seen',{rows:list}));crm.ok=true;if(res&&(res.new||res.changed)){crmSoon();mesaPing('crm')}
+    await rosDo();
     return {keys,added:res&&res.new||0}}
   catch(e){const m=String(e&&(e.message||e.code));if(/crm_seen|PGRST202|42883|crm_clients|does not exist/.test(m)){crm.ok=false;crm.at=Date.now();return {err:'falta actualizar la base'}}return {err:errMsg(e)}}
 }

@@ -31,6 +31,7 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 | `docs/claude/prueba.md` | La extensión de prueba (vTL y vAgente) para otras mesas |
 | `docs/claude/velocidad.md` | Arranque, caché, tiempo real, modo quieto, actualización sola |
 | `docs/claude/amigo.md` | Amigo invisible de la mesa: anotarse, lista de deseos, sorteo, mensajes anónimos |
+| `docs/claude/leads.md` | **Leads exactos**: la pestaña Leads de la estación recorre la lista entera del CRM; de quién es cada lead y cuáles ya no son de la mesa |
 
 **Cómo mantenerlo**: cada cambio se anota en el archivo de su parte (qué hace, nombres del código, las palabras del dueño y la fecha), no acá. Acá solo va lo que vale para todo. Este archivo no pasa de 150 renglones; un archivo de `docs/claude/` que pase de ~20 KB se parte en dos y se suma a la tabla.
 
