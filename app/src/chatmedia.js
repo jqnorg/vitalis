@@ -181,8 +181,8 @@ Object.assign(B,{
 });
 // sin la migración de los audios (chat_audios), el micrófono no se muestra; se vuelve a fijar cada 10 min
 // AUD_HIDE: el dueño, 3/12/2026, "no borres la opción, pero por ahora ocultá los audios": el micrófono no se muestra (los audios ya mandados se siguen escuchando).
-// Para volver a mostrarlo, AUD_HIDE=false.
-let AUD_HIDE=true;
+// El 10/12/2026 pidió "que vuelvan los audios": AUD_HIDE=false y el micrófono se ve de nuevo. Para esconderlo otra vez, AUD_HIDE=true.
+let AUD_HIDE=false;
 let audOk=null,audOkAt=0;
 function audCheck(){
   const b=$('#chMic');if(b&&AUD_HIDE)b.hidden=true;
