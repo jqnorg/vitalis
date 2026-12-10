@@ -2463,3 +2463,8 @@ body.dark #toasts .toast[data-key="afk"] .ta .btn:first-child{background:#7c5cf5
 .ps-warn{display:flex;gap:8px;align-items:flex-start;margin:0 0 14px;padding:10px 14px;border-radius:14px;font-size:14px;background:color-mix(in srgb,var(--v-warn) 14%,var(--panel))}
 .ps-warn svg.ic{width:18px;height:18px;flex:none;margin-top:1px;color:var(--v-warn)}
 .ps-foot{margin:14px 2px 0;font-size:13px;color:var(--dim)}
+
+/* comandos de Vitalis (10/12/2026) */
+.bc-r{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.bc-r:first-child{border-top:0}
+.bc-r .grow{display:flex;flex-direction:column;min-width:0}.bc-r small{color:var(--dim);font-size:13px}
+#bcB{width:100%;font:inherit;min-height:160px}

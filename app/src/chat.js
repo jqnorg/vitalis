@@ -219,6 +219,7 @@ function chatEvent(m){
   if(!isBot(m.uid)&&memberName(m.uid)==='—'&&Date.now()-botAsk>6e4){ // alguien que todavía no conozco (la primera venta crea a Vitalis): traigo la lista y sigo
     botAsk=Date.now();Q(sb.from('profiles').select('*').eq('team_id',profile.team_id).order('name')).then(l=>{setMembers(l);chatEvent(m);refresh()}).catch(()=>{});return;
   }
+  if(isBot(m.uid)&&m.reply){if(chatViewing(c.id))markRead(c.id);return} // la respuesta a un comando (/tests): no es un logro ni un anuncio, no avisa a toda la mesa
   if(isBot(m.uid)){cheerEvent(m,c);if(chatViewing(c.id))markRead(c.id);return}
   if(chatViewing(c.id)){markRead(c.id);return}
   if(m.aviso){avisoEvent(m,c);return} // un aviso del team leader o un administrador: llega aunque el chat esté silenciado
@@ -300,7 +301,7 @@ Object.assign(B,{
     catch(e){if(/vitalis_say|PGRST202|42883|does not exist/.test(String(e&&(e.message||e.code))))toast('El comando /vitalis se activa en un rato (falta actualizar la base).','warn');else toast(esc(errMsg(e)),'err');return false}
   },
   async sendMsg(cid,body,reply){
-    try{const row=await Q(sb.from('messages').insert(reply?{chat_id:cid,body,reply_to:reply}:{chat_id:cid,body}).select().single());msgIn(M2X(row));markRead(cid);return true}
+    try{const row=await Q(sb.from('messages').insert(reply?{chat_id:cid,body,reply_to:reply}:{chat_id:cid,body}).select().single());msgIn(M2X(row));markRead(cid);botCmdAfter(row);return true}
     catch(e){toast(esc(errMsg(e)),/^SLOW/.test(String(e.message||''))?'warn':'err');return false}
   },
   async delMsg(id){try{await Q(sb.from('messages').delete().eq('id',id));msgGone(id);return true}catch(e){dbErr(e);return false}},
@@ -397,9 +398,12 @@ V.chat={
     const i=$('#chIn');
     i.addEventListener('keydown',e=>{
       if(this.menKey(e))return;
+      if(botCmdKey(e))return;
+      if(e.key==='Escape'&&$('#chCmd')&&!$('#chCmd').hidden){e.preventDefault();e.stopPropagation();botCmdSug(true);return}
       if(e.key==='Escape'&&chatReply){e.preventDefault();e.stopPropagation();this.reply(null);return}
       if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();this.send()}});
-    i.addEventListener('input',()=>{if(chatCur)chatDrafts[chatCur]=i.value;growIn(i);this.men()});
+    i.addEventListener('input',()=>{if(chatCur)chatDrafts[chatCur]=i.value;growIn(i);this.men();botCmdSug()});
+    i.addEventListener('blur',()=>setTimeout(()=>botCmdSug(true),150));
     i.addEventListener('click',()=>this.men());
     i.addEventListener('blur',()=>setTimeout(()=>this.men(true),150));
     $('#chMen').addEventListener('mousedown',e=>{const b=e.target.closest('[data-men]');if(!b)return;e.preventDefault();this.menPut(b.dataset.men)});
@@ -456,6 +460,7 @@ V.chat={
     setTimeout(()=>{const i=$('#chIn');if(i&&!matchMedia('(pointer:coarse)').matches)i.focus()},0);
   },
   async send(){
+    botCmdSug(true);
     const i=$('#chIn'),v=i.value.trim(),cid=chatCur,att=chatAtt,rep=chatReply&&chatReply.chat===cid?chatReply._id:null;if((!v&&!att)||!cid)return;
     if(!att&&/^\/vitalis\b/i.test(v)){ // mandar por Vitalis (solo admin / team leader); "/vitalis encuesta …" la arma cualquiera
       const txt=v.replace(/^\/vitalis\b\s*/i,'').trim();

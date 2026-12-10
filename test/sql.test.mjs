@@ -1308,6 +1308,37 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   await db.query("delete from public.messages where user_id = (select id from public.profiles where bot limit 1) and body in ('Mensaje de un agente','Hola desde el admin','A un grupo')");
 }
 
+// ---------- comandos de Vitalis (10/12/2026): los configura solo el admin; cualquiera escribe /tests y Vitalis contesta ahí ----------
+{
+  let r = await as(B, "select public.bot_cmd_set('tests', 'x', 'hola') j"); // B es agente
+  ok(!!r.error && /Solo el administrador/.test(r.error), `un agente no crea comandos (${r.error})`);
+  r = await as(C, "select public.bot_cmd_set('tests', 'x', 'hola') j"); // C es team leader
+  ok(!!r.error && /Solo el administrador/.test(r.error), 'el team leader tampoco');
+  r = await as(B, "insert into public.bot_commands (team_id, cmd, body) values (public.my_team(), 'x1', 'hola')");
+  ok(!!r.error, 'ni escribiendo directo en la tabla');
+  let R = await rpc(A, "select public.bot_cmd_set('/Tests', 'las cuentas de prueba', 'Cuenta 1: demo') j");
+  ok(!R.error && R.cmd === 'tests', `el admin lo crea, y queda en minúscula sin la barra (${JSON.stringify(R)})`);
+  R = await rpc(A, "select public.bot_cmd_set('vitalis', '', 'x') j"); ok(!!R.error && /ya existe/.test(R.error), '/vitalis está reservado');
+  R = await rpc(A, "select public.bot_cmd_set('dos palabras', '', 'x') j"); ok(!!R.error, 'el comando es una sola palabra');
+  R = await rpc(A, "select public.bot_cmd_set('otro', '', '/tests') j"); ok(!!R.error, 'la respuesta no puede ser otro comando');
+  r = await as(B, 'select cmd, about from public.bot_commands'); ok(!r.error && r.rows.length === 1 && r.rows[0].cmd === 'tests', 'la mesa lo lee');
+  r = await as(null, 'select cmd from public.bot_commands'); ok(!!r.error, 'sin sesión no se lee');
+  const bot = (await db.query('select id from public.profiles where bot limit 1')).rows[0].id;
+  r = await as(B, `insert into public.messages (chat_id, body) values ('${TC}', '/TESTS') returning id`);
+  let m = (await db.query('select body, reply_to, chat_id, created_at > (select created_at from public.messages where id = $2) later from public.messages where user_id = $1 order by created_at desc limit 1', [bot, r.rows[0].id])).rows[0];
+  ok(!r.error && m.body === 'Cuenta 1: demo' && m.reply_to === r.rows[0].id && m.chat_id === TC && m.later, `un agente escribe /TESTS y Vitalis le contesta ahí, después de su mensaje (${JSON.stringify(m)})`);
+  const n0 = (await db.query('select count(*)::int c from public.messages where user_id = $1', [bot])).rows[0].c;
+  await as(B, `insert into public.messages (chat_id, body) values ('${TC}', '/noexiste')`); await as(B, `insert into public.messages (chat_id, body) values ('${TC}', 'hola /tests')`);
+  ok((await db.query('select count(*)::int c from public.messages where user_id = $1', [bot])).rows[0].c === n0, 'un comando que no existe o un mensaje común no hacen nada');
+  for (let i = 0; i < 8; i++) await as(A, `insert into public.messages (chat_id, body) values ('${TC}', '/tests')`);
+  ok((await db.query('select count(*)::int c from public.messages where user_id = $1 and reply_to is not null', [bot])).rows[0].c === 6, 'no llena el chat: hasta 6 respuestas en 30 segundos');
+  R = await rpc(A, "select public.bot_cmd_set('pruebas', 'otro nombre', 'Cuenta 1: demo', 'tests') j");
+  ok(!R.error && (await db.query('select cmd from public.bot_commands')).rows.map((x) => x.cmd).join() === 'pruebas', 'cambiarle el nombre no deja el viejo');
+  r = await as(B, "select public.bot_cmd_del('pruebas') j"); ok(!!r.error, 'un agente no borra');
+  R = await rpc(A, "select public.bot_cmd_del('pruebas') j"); ok(!R.error && (await db.query('select count(*)::int c from public.bot_commands')).rows[0].c === 0, 'el admin lo borra');
+  await db.query("delete from public.messages where body ~* '^/(tests|noexiste)$' or body in ('hola /tests', 'Cuenta 1: demo')");
+}
+
 // ---------- el cierre del día: day_close lo manda Vitalis al privado de cada team leader y admin, una vez por día ----------
 {
   const bot = (await db.query('select id from public.profiles where bot limit 1')).rows[0].id;
