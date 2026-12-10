@@ -151,7 +151,7 @@ async def main():
             ok(await A.evaluate('cur') == 'inicio', 'tocar el mes lleva a tu mes')
             ok((await A.inner_text('#navRend .nm')).strip() == 'yo' and (await A.inner_text('#navMesa .nm')).strip() == 'la mesa', 'la fila de arriba: yo (mis números) y la mesa')
             ok(await A.locator('#navPanel').count() == 0 and await A.locator('#v-cliente').count() == 0 and (await A.inner_text('#navAgenda .nm')).strip() == 'agenda', 'sin "Manager (agente)" ni sección Cliente: la agenda tiene su botón (el dueño, 26/11/2026)')
-            tabs = {'home': ['home'], 'agenda': ['agenda'], 'tareas': ['tareas'], 'chat': ['chat', 'social'], 'rend': ['inicio', 'historial'], 'turnos': ['turnos'], 'sueldo': ['sueldo'], 'banking': ['banking', 'bkprocs', 'bkbancos'], 'mesa': ['lamesa', 'equipo', 'gerencia', 'ventas', 'clientes', 'filtros', 'radar'], 'legal': ['legal'], 'cuest': ['cuest']}
+            tabs = {'home': ['home'], 'agenda': ['agenda'], 'tareas': ['tareas'], 'chat': ['chat', 'social'], 'rend': ['inicio', 'historial'], 'turnos': ['turnos'], 'sueldo': ['sueldo'], 'banking': ['banking', 'bkprocs', 'bkbancos'], 'mesa': ['lamesa', 'piso', 'equipo', 'gerencia', 'ventas', 'clientes', 'filtros', 'radar'], 'legal': ['legal'], 'cuest': ['cuest']}
             i = 0
             for g, vs in tabs.items():
                 await A.click(f'#nav [data-g={g}]'); await A.wait_for_timeout(400)
@@ -305,6 +305,13 @@ async def main():
             ok(sql("select count(*)::int c from public.profiles where name in ('Dayana Se','Julieta Tr')")[0]['c'] == 0, 'y no se crean como desvinculados')
             ok(sql("select count(*)::int c from public.sales where client_id in ('88010','88011')")[0]['c'] == 0 and sql("select (select name from public.profiles where id=user_id) who from public.sales where client_id='88012'")[0]['who'] == 'Sofía Ar', 'la de Sofía entra a la mesa; las del piso no')
             ok(await D.evaluate("(async()=>{const v=(await (await fetch('version.txt?t=1')).text()).trim();return BUILD.length===12&&v===BUILD&&!newBuild})()"), 'la página sabe su versión y es la publicada (si cambia, se actualiza sola)')
+            # el piso contra la mesa (10/12/2026): tres respuestas, para toda la mesa
+            await D.evaluate("psP='mes';go('piso')"); await D.wait_for_timeout(500); pt = LowStr(await D.inner_text('#psBody'))
+            ok(await D.locator('#psBody .ps-three > .card').count() == 3 and '100414 · lusida phianzaduria en chile' in pt and 'el piso 2' in pt and 'no cuentan para la mesa' in pt and 'pocas ventas del piso (2)' in pt, f'el piso: qué vende, a qué hora y en qué nos diferenciamos; avisa que son pocas ({pt[:160]!r})')
+            ok('el piso vende más de 10 a 12 h' in pt, 'la hora fuerte del piso')
+            await D.click('#psBody [data-psp=sem]'); await D.wait_for_timeout(200)
+            ok(await D.locator('#psBody [data-psp=sem].on').count() == 1 and await D.locator('#psBody .ps-three > .card').count() == 3, 'el piso: esta semana')
+            await D.click('#psBody [data-psp=mes]'); await D.screenshot(path=OUT / 'p1_piso.png', full_page=True); await D.evaluate("go('lamesa');go('home')")
             ok(await D.evaluate("floor.length") == 2 and await D.evaluate("hotCamps().some(h=>h.n===3&&h.piso===2&&h.mesa===1)"), 'la campaña está caliente con el piso: 3 FTDs hoy, 2 de otras mesas')
             # 🔥 qué campaña conviene filtrar y por qué (el dueño, 6/12/2026: "C pero que solo diga 🔥"; 7/12/2026: "que no te diga cuántos clientes tenés. Solamente que te diga qué campaña se podría filtrar y por qué")
             curA, curD = await A.evaluate("cur"), await D.evaluate("cur")
@@ -941,6 +948,9 @@ async def main():
             ok(await E.locator('#subnav [data-tab=clientes]').count() == 0 and await E.locator('#subnav [data-tab=equipo]').count() == 0 and await E.locator('#subnav [data-tab=ventas]').count() == 1 and await E.evaluate('cur') == 'lamesa', 'un agente no tiene equipo, gerencia ni clientes en la mesa: entra por ventas')
             await E.evaluate("go('clientes')"); await E.wait_for_timeout(300)
             ok(await E.evaluate("cur") == 'lamesa', 'y si la pide, va a la mesa')
+            await E.evaluate("go('piso')"); await E.wait_for_timeout(400)
+            ok(await E.evaluate("cur") == 'piso' and await E.locator('#subnav [data-tab=piso]').count() == 1 and 'no cuentan para la mesa' in LowStr(await E.inner_text('#psBody')), 'el agente también ve la solapa el piso (toda la mesa)')
+            await E.evaluate("go('lamesa')"); await E.wait_for_timeout(200)
             await D.evaluate("modals.slice().forEach(m=>m.close());goGroup('analisis')"); await D.wait_for_timeout(300)
             ok(await D.locator('#subnav [data-tab=clientes]').count() == 1, 'el team leader tiene la solapa Clientes')
             await D.click('#subnav [data-tab=clientes]'); await D.wait_for_timeout(600)

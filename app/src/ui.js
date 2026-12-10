@@ -132,7 +132,7 @@ function colChart(el,data,o={}){
 }
 
 /* ---------- navegación ---------- */
-const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','cuest','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar','amigo'];
+const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','cuest','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar','amigo','piso'];
 let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
@@ -145,7 +145,7 @@ const GROUPS=[
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},
   {g:'amigo',views:['amigo']}, // amigo invisible (8/12/2026): aparece en diciembre (amigo.js, aiVisible)
   {g:'rend',views:['inicio','historial','analisis'],tabs:['tu mes','historial','análisis']}, // rendimiento → mis números (el team leader: "por agente", sin "tu mes")
-  {g:'mesa',views:['lamesa','equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','equipo','gerencia','ventas','clientes','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; equipo, gerencia y clientes son de team leader y admin)
+  {g:'mesa',views:['lamesa','piso','equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','el piso','equipo','gerencia','ventas','clientes','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; equipo, gerencia y clientes son de team leader y admin)
   {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el cliente?','procesadores','bancos'],def:'banking'},
   {g:'legal',views:['legal']}, // docs (antes "legalizar"): legalizar la cuenta, qué POI y POR sirven (1/12/2026)
   {g:'kb',views:['kb']},

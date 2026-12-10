@@ -2446,3 +2446,20 @@ body.dark #toasts .toast[data-key="afk"] .ta .btn:first-child{background:#7c5cf5
 #lgNac{margin-top:16px}
 .lg-nacq{width:100%;max-width:420px;min-height:48px;margin:4px 0 12px;padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);font:inherit;font-size:15px}
 .lg-nacl ul{margin:6px 0 0;padding-left:20px;display:grid;gap:4px;font-size:14px}
+
+/* el piso contra la mesa (10/12/2026) */
+.ps-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+@media(max-width:1100px){.ps-three{grid-template-columns:1fr}}
+.ps-say{font-size:16px;font-weight:650;line-height:1.35;margin:0 0 10px}
+.ps-row{display:flex;align-items:center;gap:8px;font-size:14px;padding:8px 0;border-top:1px solid var(--line)}
+.ps-row .dim{color:var(--dim)}
+.ps-tag{flex:none;font-size:12px;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--vio,#7c5cf5) 18%,transparent);white-space:nowrap}
+.ps-tag.p{background:color-mix(in srgb,var(--dim) 20%,transparent)}
+.ps-bars{display:grid;gap:10px;margin:6px 0 10px}
+.ps-b{display:flex;align-items:center;gap:10px;font-size:13px}.ps-b>.dim{width:68px;color:var(--dim)}.ps-b .grow{display:grid;gap:3px}
+.ps-b i,.ps-leg i{display:block;height:10px;min-width:2px;border-radius:6px;background:var(--vio,#7c5cf5)}.ps-b i.p,.ps-leg i.p{background:var(--dim)}
+.ps-pc{flex:none;font-size:12px;color:var(--dim);min-width:74px;text-align:right}
+.ps-leg{display:flex;gap:14px;font-size:13px;color:var(--dim)}.ps-leg span{display:inline-flex;align-items:center;gap:6px}.ps-leg i{width:10px;border-radius:3px}
+.ps-warn{display:flex;gap:8px;align-items:flex-start;margin:0 0 14px;padding:10px 14px;border-radius:14px;font-size:14px;background:color-mix(in srgb,var(--v-warn) 14%,var(--panel))}
+.ps-warn svg.ic{width:18px;height:18px;flex:none;margin-top:1px;color:var(--v-warn)}
+.ps-foot{margin:14px 2px 0;font-size:13px;color:var(--dim)}

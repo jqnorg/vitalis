@@ -674,6 +674,7 @@ function ayuda(){
     <dt>De quién es cada new</dt><dd>Del Sales Rep que se ve en el CRM. Si lo rotan dentro de la mesa, cambia solo. La conversión es del primero que lo llamó.</dd>
     <dt>Velocidad al new</dt><dd>Del registro a la primera llamada (el primer toque en Omega, Gizat o Voiso, o el paso a Talking). Se ve en el Manager, en Equipo y en el cierre del día.</dd></dl>
   <h4>La mesa</h4><dl>
+    <dt>El piso</dt><dd>En <b>la mesa → el piso</b>: qué vende el resto del piso, a qué hora y en qué se diferencia de la mesa. El piso son los depósitos de vendedores que no están en tu mesa: no cuentan para la mesa.</dd>
     <dt>Una página</dt><dd>En <b>rendimiento → la mesa</b> (tecla 7): elegís el período (hoy, ayer, la semana o el mes; ‹ › para ir para atrás), cómo verlo (por agente, campaña, afiliador o país) y el país. Cada número se compara con su "antes": el día con los 10 días de trabajo anteriores, la semana con la anterior y el mes con el anterior.</dd>
     <dt>Campañas</dt><dd>Por campaña: news, cuántos depositaron, en qué quedaron, los FTDs de la mesa y los del piso (las otras mesas) y el mínimo del anuncio. Tocá una para ver el anuncio y sus news, y cargarlo o pedir el cambio. Las que llevan 2 FTDs o más hoy salen en el 🔥 de arriba.</dd></dl>
   <h4>RMO (tu ritmo del día)</h4><dl>
