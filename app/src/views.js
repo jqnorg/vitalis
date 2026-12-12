@@ -354,6 +354,8 @@ V.sueldo={
     $('#suEx').addEventListener('change',e=>{
       if(e.target.id==='suFlP'){const v=e.target.value.trim(),n=v?parseNum(v):0;if(v&&!(n>=0))return toast('Ese descuento no es un número.','err');this.saveEx({descFalta:n||0})}
       if(e.target.id==='suFlJu')this.saveEx({faltaJust:e.target.checked});
+      if(e.target.id==='suHx'){const v=e.target.value.trim(),n=v?parseNum(v):0;if(v&&!(n>=0&&n<=300))return toast('Poné las horas extras del mes en números (por ejemplo 4 o 2,5).','err');const h={...(cfg.hsExtra||{})};if(n>0)h[suYm]=Math.round(n*100)/100;else delete h[suYm];this.saveEx({hsExtra:h},n>0?'Horas extras guardadas.':'')}
+      if(e.target.id==='suHxV'){const v=e.target.value.trim(),n=v?parseNum(v):0;if(v&&!(n>=0))return toast('Ese valor de la hora no es un número.','err');this.saveEx({horaVal:n||0})}
     });
     $('#suMes').addEventListener('change',e=>{suYm=e.target.value;this.render({})});
     const step=d=>{const o=[...$('#suMes').options].map(x=>x.value),i=o.indexOf(suYm);const j=i-d;if(j>=0&&j<o.length){suYm=o[j];this.render({})}};
@@ -395,8 +397,9 @@ V.sueldo={
       rw('Variable',`${money(s.usd)} USD`,'tot hl')+
       (EX.usd?rw('+ Premios',`${money(EX.usd)} USD`):'')+(EX.uyu?rw('+ Premios',`${pesos(EX.uyu)} UYU`):'')+
       (EX.desc?rw(`− ${plural(EX.nDesc,'falta')} (× ${pesos(EX.porFalta)})`,`${pesos(EX.desc)} UYU`):'')+
-      rw('Total nominal',`${pesos(cfg.base-EX.desc+EX.uyu)} + ${money(s.usd+EX.usd)} USD`)+
-      (cfg.tc>0?rw('≈ en pesos',`${pesos(cfg.base-EX.desc+EX.uyu+(s.usd+EX.usd)*cfg.tc)} UYU`):'')+
+      (EX.hx?rw(`+ Horas extras (${nf(EX.hx,2).replace(/,00$/,'').replace(/(,\d)0$/,'$1')} h × 2,5)`,`${pesos(EX.hxUyu)} UYU`):'')+
+      rw('Total nominal',`${pesos(cfg.base-EX.desc+EX.uyu+EX.hxUyu)} + ${money(s.usd+EX.usd)} USD`)+
+      (cfg.tc>0?rw('≈ en pesos',`${pesos(cfg.base-EX.desc+EX.uyu+EX.hxUyu+(s.usd+EX.usd)*cfg.tc)} UYU`):'')+
       `</div>`+(s.monto?`<div class="note">${money(s.monto)} USD depositados por tus FTDs</div>`:'');
     $('#suLiqSub').textContent=P?(cfg.comRecibo?'Comisiones en el recibo':'Comisiones aparte'):'';
     $('#suLiq').innerHTML=!P?`<div class="p-empty">Falta el dólar BROU compra.<br><button type="button" class="btn sm wr" style="margin-top:8px" data-act="focusTc">Cargar dólar</button></div>`:
@@ -413,7 +416,7 @@ V.sueldo={
         <div class="rows" style="margin-top:10px">${rw(`Nominal de ${plural(A.hechos,'mes','meses')}`,pesos(A.sum))}${rw('Aguinaldo hasta ahora (÷ 12)',`${pesos(A.nominal)} UYU`,'tot hl')}${A.neto>0?rw('Líquido ≈',`${pesos(A.neto)} UYU`,'tot hl big'):''}
         ${A.fut&&A.hechos?rw(`Si seguís así hasta ${mesN(A.meses[5])}`,`${pesos(A.proy)} UYU · líquido ≈ ${pesos(A.proyNeto)}`):''}</div>
         <div class="frow wr" style="margin-top:10px"><label class="fld"><span>Trabajás desde</span><select id="suIng"${readOnly?' disabled':''}><option value="">Antes de ${esc(mesN(A.meses[0]))}</option>${A.meses.map(ym=>`<option value="${ym}"${cfg.ingreso===ym?' selected':''}>${esc(mLong(ym))}</option>`).join('')}</select></label></div>
-        <div class="note">Estimación: el aguinaldo es la suma de lo nominal del semestre dividido 12. Entra el fijo menos las faltas, los premios en pesos${cfg.comRecibo?' y las comisiones (van en el recibo, al dólar de hoy)':'; las comisiones van aparte, así que no entran'}. La retención se calcula como si se sumara al recibo de este mes.</div>`;
+        <div class="note">Estimación: el aguinaldo es la suma de lo nominal del semestre dividido 12. Entra el fijo menos las faltas, las horas extras, los premios en pesos${cfg.comRecibo?' y las comisiones (van en el recibo, al dólar de hoy)':'; las comisiones van aparte, así que no entran'}. La retención se calcula como si se sumara al recibo de este mes.</div>`;
     }
     // bonos
     $('#suBonoSub').textContent=s.next?`Faltan ${s.next[0]-s.n} para ${s.next[1]} USD`:s.n?'Bono máximo 🧉':'';
@@ -430,8 +433,8 @@ V.sueldo={
   },
   extras(ym){ // premios y faltas del mes elegido (solo se redibuja si cambió algo, para no borrar lo que estás escribiendo)
     const ex=extrasMes(ym),ro=readOnly,auto=Math.round((+cfg.base||0)/30),te=todayS();
-    const sig=JSON.stringify([ym,ex.pr,ex.fl,cfg.descFalta,cfg.faltaJust,cfg.base,ro]);const box=$('#suEx');if(box.dataset.sig===sig)return;box.dataset.sig=sig;
-    $('#suExSub').textContent=[ex.usd?`+ ${money(ex.usd)} USD`:'',ex.uyu?`+ ${pesos(ex.uyu)} UYU`:'',ex.desc?`− ${pesos(ex.desc)} UYU`:''].filter(Boolean).join(' · ');
+    const sig=JSON.stringify([ym,ex.pr,ex.fl,cfg.descFalta,cfg.faltaJust,cfg.base,ro,ex.hx,cfg.horaVal,cfg.jornada]);const hAuto=Math.round((+cfg.base||0)/30/(jorMs()/36e5));const box=$('#suEx');if(box.dataset.sig===sig)return;box.dataset.sig=sig;
+    $('#suExSub').textContent=[ex.usd?`+ ${money(ex.usd)} USD`:'',ex.uyu?`+ ${pesos(ex.uyu)} UYU`:'',ex.desc?`− ${pesos(ex.desc)} UYU`:'',ex.hxUyu?`+ ${pesos(ex.hxUyu)} UYU de horas extras`:''].filter(Boolean).join(' · ');
     const end=ym===te.slice(0,7)?te:addDays(ym+'-01',new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()-1);
     box.innerHTML=`<div class="g2 ex2">
       <div><div class="ex-h">Premios</div>
@@ -442,7 +445,11 @@ V.sueldo={
         ${ex.fl.length?`<div class="exl">${ex.fl.map(x=>`<div class="exi"><span>${DIA[parseYMD(x.d).getDay()]} ${dm(x.d)} · ${x.j?'justificada':'sin justificar'}</span><b>${cfg.faltaJust!==false||!x.j?'− '+pesos(ex.porFalta):'no descuenta'}</b>${ro?'':`<button type="button" class="ib del" data-fl="${x.d}" aria-label="Quitar falta">✕</button>`}</div>`).join('')}</div>`:'<p class="p-sub">Sin faltas este mes.</p>'}
         ${ro?'':`<div class="frow wr exf"><input type="date" id="suFlD" min="${ym}-01" max="${end}" aria-label="Fecha de la falta"><select id="suFlJ" aria-label="Tipo de falta"><option value="0">Sin justificar</option><option value="1">Justificada</option></select><button type="button" class="btn sm" id="suFlAdd">Sumar falta</button></div>
         <div class="frow wr exs"><label class="fld"><span>Descuento por falta (UYU)</span><input id="suFlP" inputmode="decimal" placeholder="${nf(auto,0)}" value="${+cfg.descFalta>0?nf(+cfg.descFalta,0):''}" class="exm"></label><label class="tog"><input type="checkbox" id="suFlJu"${cfg.faltaJust!==false?' checked':''}>Las justificadas también descuentan</label></div>`}
-        <p class="note">Si no ponés el descuento, cada falta descuenta el fijo ÷ 30 (${pesos(auto)} UYU). También se cargan en Ajustes → Días de trabajo.</p></div></div>`;
+        <p class="note">Si no ponés el descuento, cada falta descuenta el fijo ÷ 30 (${pesos(auto)} UYU). También se cargan en Ajustes → Días de trabajo.</p></div>
+      <div><div class="ex-h">Horas extras</div>
+        ${ex.hx?`<div class="exl"><div class="exi"><span>${nf(ex.hx,2).replace(/,00$/,'').replace(/(,\d)0$/,'$1')} h × ${pesos(Math.round(horaComun()))} × 2,5</span><b>+ ${pesos(ex.hxUyu)} UYU</b></div></div>`:'<p class="p-sub">Sin horas extras este mes.</p>'}
+        ${ro?'':`<div class="frow wr exs"><label class="fld"><span>Horas extras del mes</span><input id="suHx" inputmode="decimal" placeholder="0" value="${ex.hx?nf(ex.hx,2).replace(/,00$/,'').replace(/(,\d)0$/,'$1'):''}" class="exm"></label><label class="fld"><span>Tu hora común (UYU)</span><input id="suHxV" inputmode="decimal" placeholder="${nf(hAuto,0)}" value="${+cfg.horaVal>0?nf(+cfg.horaVal,0):''}" class="exm"></label></div>`}
+        <p class="note">Cada hora extra se paga 2,5 veces la hora común y va en el recibo. Si no ponés tu hora común, es el fijo ÷ 30 ÷ las horas de tu jornada (${pesos(hAuto)} UYU).</p></div></div>`;
   },
   async saveEx(ch,msg){if(!noRO())return;cfg={...cfg,...ch};this.render({});if(await B.saveCfg()&&msg)toast(msg)},
   sim(){

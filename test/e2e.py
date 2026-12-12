@@ -823,6 +823,14 @@ async def main():
             ok('+ Premios' in nom and '50 USD' in nom, 'el premio suma en el nominal')
             t1 = await A.evaluate('sueldoPesos(calc(ymNow())).total')
             ok(t1 is not None and t0 is not None and t1 > t0, f'y sube el total ({t0} → {t1})')
+            # horas extras (12/12/2026): se cargan a mano por mes, a 2,5 veces la hora común, en el recibo
+            n0 = await A.evaluate('sueldoPesos(calc(ymNow())).N'); hc = await A.evaluate('horaComun()')
+            await A.fill('#suHx', '4'); await A.locator('#suHx').blur(); await A.wait_for_timeout(900)
+            n1 = await A.evaluate('sueldoPesos(calc(ymNow())).N'); nom = LowStr(await A.inner_text('#suNom'))
+            ok(abs((n1 - n0) - round(4 * hc * 2.5)) <= 1 and '+ horas extras (4 h × 2,5)' in nom, f'4 horas extras suman 4 × la hora común × 2,5 al nominal gravado ({n0} → {n1}, hora {hc:.0f})')
+            ok(await A.evaluate('nominalMes(ymNow()).n - (extrasMes(ymNow()).hxUyu)') > 0 and await A.evaluate('cfg.hsExtra[ymNow()]') == 4, 'quedan guardadas en el mes y entran al aguinaldo')
+            await A.fill('#suHx', ''); await A.locator('#suHx').blur(); await A.wait_for_timeout(700)
+            ok(await A.evaluate('sueldoPesos(calc(ymNow())).N') == n0 and await A.evaluate('extrasMes(ymNow()).hx') == 0, 'borrando el número, se van')
             d = await A.evaluate("(()=>{for(let i=0;i<31;i++){const d=addDays(todayS(),-i);if(d.slice(0,7)!==ymNow())break;if(!faltaErr(d))return d}return null})()")
             if d:
                 await A.fill('#suFlD', d); await A.select_option('#suFlJ', '0'); await A.click('#suFlAdd'); await A.wait_for_timeout(900)

@@ -623,18 +623,23 @@ function liquido(N){
   const irpf=Math.max(0,bruto-ded*tasaDed);
   return {N,rF,jub,fon,frl,aportes,base,bruto,ded,tasaDed,irpf,neto:N-aportes-irpf};
 }
-// premios y faltas del mes: los premios van como las comisiones (en el recibo o aparte); cada falta descuenta del fijo
+// horas extras (el dueño, 12/12/2026: "en sueldo, agregá las horas extras"; las carga a mano por mes, se pagan a 2,5 veces la hora común y van
+// en el recibo): cfg.hsExtra = {'AAAA-MM': horas}; la hora común es el fijo ÷ 30 ÷ las horas de la jornada, o la que se ponga en cfg.horaVal (UYU)
+const HX_MULT=2.5;
+const horaComun=()=>+cfg.horaVal>0?+cfg.horaVal:(+cfg.base||0)/30/(jorMs()/36e5);
+// premios, faltas y horas extras del mes: los premios van como las comisiones (en el recibo o aparte); cada falta descuenta del fijo
 function extrasMes(ym){
   const pr=(cfg.premios||[]).filter(p=>p.ym===ym);
   const usd=pr.filter(p=>p.cur!=='UYU').reduce((a,p)=>a+(+p.m||0),0),uyu=pr.filter(p=>p.cur==='UYU').reduce((a,p)=>a+(+p.m||0),0);
   const fl=(cfg.faltas||[]).filter(x=>x.d.slice(0,7)===ym),cuentan=fl.filter(x=>cfg.faltaJust!==false||!x.j);
   const porFalta=+cfg.descFalta>0?+cfg.descFalta:Math.round((+cfg.base||0)/30);
-  return {pr,usd,uyu,fl,nDesc:cuentan.length,porFalta,desc:Math.min(+cfg.base||0,cuentan.length*porFalta)};
+  const hx=Math.max(0,+((cfg.hsExtra||{})[ym])||0),hxUyu=Math.round(hx*horaComun()*HX_MULT);
+  return {pr,usd,uyu,fl,nDesc:cuentan.length,porFalta,desc:Math.min(+cfg.base||0,cuentan.length*porFalta),hx,hxUyu};
 }
 function sueldoPesos(s){ // null si falta el dólar y hay dólares que van en el recibo
   const tc=+cfg.tc||0,ex=extrasMes(s.ym||ymNow()),fijo=Math.max(0,(+cfg.base||0)-ex.desc);
-  if(cfg.comRecibo){const usd=s.usd+ex.usd;if(usd>0&&!(tc>0))return null;const L=liquido(fijo+usd*tc+ex.uyu);return {...L,tc,ex,fijo,usdAparte:0,uyuAparte:0,total:L.neto}}
-  const L=liquido(fijo),usdA=s.usd+ex.usd;
+  if(cfg.comRecibo){const usd=s.usd+ex.usd;if(usd>0&&!(tc>0))return null;const L=liquido(fijo+ex.hxUyu+usd*tc+ex.uyu);return {...L,tc,ex,fijo,usdAparte:0,uyuAparte:0,total:L.neto}}
+  const L=liquido(fijo+ex.hxUyu),usdA=s.usd+ex.usd; // las horas extras van siempre en el recibo
   return {...L,tc,ex,fijo,usdAparte:usdA,uyuAparte:ex.uyu,total:usdA>0?(tc>0?L.neto+usdA*tc+ex.uyu:null):L.neto+ex.uyu};
 }
 /* aguinaldo (Uruguay, lo pidió el dueño el 25/11/2026): la suma de lo nominal del semestre dividido 12, en dos medios:
@@ -647,7 +652,7 @@ function aguiPeriodo(d=new Date()){
 }
 function nominalMes(ym){
   const s=calc(ym),ex=extrasMes(ym),fijo=Math.max(0,(+cfg.base||0)-ex.desc),tc=+cfg.tc||0,usd=cfg.comRecibo?s.usd+ex.usd:0;
-  return {ym,fijo,usd,uyu:ex.uyu,n:fijo+ex.uyu+(tc>0?usd*tc:0),sinTc:usd>0&&!(tc>0),ftd:s.n};
+  return {ym,fijo,usd,uyu:ex.uyu,n:fijo+ex.hxUyu+ex.uyu+(tc>0?usd*tc:0),sinTc:usd>0&&!(tc>0),ftd:s.n};
 }
 function aguinaldo(){
   const P=aguiPeriodo(),now=ymNow(),desde=cfg.ingreso||'';
