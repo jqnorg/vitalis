@@ -305,6 +305,14 @@ async def main():
             ok(sql("select count(*)::int c from public.profiles where name in ('Dayana Se','Julieta Tr')")[0]['c'] == 0, 'y no se crean como desvinculados')
             ok(sql("select count(*)::int c from public.sales where client_id in ('88010','88011')")[0]['c'] == 0 and sql("select (select name from public.profiles where id=user_id) who from public.sales where client_id='88012'")[0]['who'] == 'Sofía Ar', 'la de Sofía entra a la mesa; las del piso no')
             ok(await D.evaluate("(async()=>{const v=(await (await fetch('version.txt?t=1')).text()).trim();return BUILD.length===12&&v===BUILD&&!newBuild})()"), 'la página sabe su versión y es la publicada (si cambia, se actualiza sola)')
+            # la cuota de salida (12/12/2026): quién dejó de ser new llega con una consulta liviana (crmLive), sin bajar todos los clientes otra vez
+            sql("insert into public.crm_clients (team_id, brand, client_id, country, reg, status, status_group) select team_id, 'Novara Markets', '7700991', 'Chile', to_char(now(),'YYYY-MM-DD HH24:MI'), 'New', 'new' from public.profiles where name='Dahiana Le'")
+            await D.evaluate("crmLoad(true)"); await D.wait_for_timeout(900)
+            f0 = await D.evaluate("crm.fullAt"); ok(await D.evaluate("(crm.byId.get('7700991')||{}).grp") == 'new', 'el new entra con la carga entera')
+            sql("update public.crm_clients set left_new_at = now() where client_id='7700991'")
+            await D.evaluate("crm.liveAt=0;crm.at=0;crmLoad()"); await D.wait_for_timeout(900)
+            ok(await D.evaluate("(crm.byId.get('7700991')||{}).grp") == 'gone' and await D.evaluate("crm.fullAt") == f0, 'dejó de ser new: se entera sin otra carga entera')
+            sql("delete from public.crm_clients where client_id='7700991'"); await D.evaluate("crmLoad(true)"); await D.wait_for_timeout(500)
             # el piso contra la mesa (10/12/2026): tres respuestas, para toda la mesa
             await D.evaluate("psP='mes';go('piso')"); await D.wait_for_timeout(500); pt = LowStr(await D.inner_text('#psBody'))
             ok(await D.locator('#psBody .ps-three > .card').count() == 3 and '100414 · lusida phianzaduria en chile' in pt and 'el piso 2' in pt and 'no cuentan para la mesa' in pt and 'pocas ventas del piso (2)' in pt, f'el piso: qué vende, a qué hora y en qué nos diferenciamos; avisa que son pocas ({pt[:160]!r})')

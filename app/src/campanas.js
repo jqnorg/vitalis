@@ -17,10 +17,10 @@ let cmp={key:'',rows:[],info:[],busy:null,at:0,pais:'',aff:'',q:'',open:false};
 async function campLoad(from,to,force){
   const key=from+'|'+to;
   if(cmp.busy)return cmp.busy;
-  if(!force&&cmp.key===key&&Date.now()-cmp.at<60e3)return;
+  if(!force&&cmp.key===key&&Date.now()-cmp.at<10*6e4)return; // 12/12/2026 (cuota de salida): con Gerencia abierta bajaba el período entero cada minuto
   cmp.busy=(async()=>{
     try{
-      const base=()=>{let q=sb.from('crm_clients').select('*').neq('brand',ARCH);if(from>'0000')q=q.gte('reg',from);if(to<'9999')q=q.lte('reg',to+' 23:59');return q.order('client_id')};
+      const base=()=>{let q=sb.from('crm_clients').select(CRM_COLS).neq('brand',ARCH);if(from>'0000')q=q.gte('reg',from);if(to<'9999')q=q.lte('reg',to+' 23:59');return q.order('client_id')};
       const [rows,info]=await Promise.all([crmPage(base,30000),ficOk===false?Promise.resolve([]):QO(sb.from('campaign_info').select('*'))]);
       Object.assign(cmp,{key,rows:rows.map(C2X),info,at:Date.now()});
     }catch(e){}finally{cmp.busy=null}

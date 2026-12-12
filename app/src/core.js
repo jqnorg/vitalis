@@ -389,6 +389,7 @@ async function loadAll(first){
 }
 // tiempo real: si el canal se cae, me pongo al día enseguida y sondeo cada 5 s hasta que vuelva
 let rtOk=false,rtGen=0,rtWd=null,rtEver=false,lastCatch=0,catching=null,rtFails=0,rtCatchAt=0,rtWdGen=0;
+let floorAt=0,salesAt=0;
 let liveData=false; // ya llegó lo de la base (no solo lo guardado en la compu): recién ahí se corrige el turno solo (autoEntrada, autoVuelta)
 async function catchUp(force){
   if(!ready||!sb)return;
@@ -399,9 +400,12 @@ async function catchUp(force){
   // llamadas del día) se vuelve a pedir entero solo cada 30 min; en cada vuelta, lo que no llega en vivo (pings recientes, chat nuevo, CRM,
   // piso) y los cambios de status de hoy desde el último. Forzado (al volver, al despertar, sin canal): todo.
   const full=!!force||Date.now()-slowAt>(rtOk?30*6e4:6e4)||callsDay!==todayS();if(full)slowAt=Date.now(); // sin tiempo real, la completa como mucho cada minuto (8/12/2026)
-  const jobs=[socialPoll(),chatPoll(full),crmLoad(),floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}})];
-  if(full)jobs.push(salesFetch().then(ch=>{if(ch)refresh()}));
-  if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsFetch().then(x=>{if(x){const n=calls.length;callsApply(x);if(calls.length!==n)refresh()}}),...(dedOk===false?[]:[dedFetch().then(x=>{if(x!==undefined){dedApply(x);if(x)refresh()}})]),...(aiDue()?[aiLoad()]:[]));
+  // 12/12/2026 (la cuota de salida de Supabase): el piso y las ventas de dos meses no se bajan en cada vuelta. Las ventas llegan en vivo; enteras,
+  // como mucho cada 10 min. El piso, cada 10 min. Sin tiempo real, como antes (en cada vuelta completa).
+  const jobs=[socialPoll(),chatPoll(full),crmLoad()];
+  if((full&&!rtOk)||Date.now()-floorAt>9*6e4){floorAt=Date.now();jobs.push(floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}}))}
+  if(full&&(!rtOk||Date.now()-salesAt>9*6e4)){salesAt=Date.now();jobs.push(salesFetch().then(ch=>{if(ch)refresh()}))}
+  if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsCatch().then(ch=>{if(ch)refresh()}),...(dedOk===false?[]:[dedFetch().then(x=>{if(x!==undefined){dedApply(x);if(x)refresh()}})]),...(aiDue()?[aiLoad()]:[]));
   else jobs.push(stLogDelta());
   catching=Promise.all(jobs).catch(()=>{}).finally(()=>{catching=null;if(catchAgain){catchAgain=false;setTimeout(()=>catchUp(true),0)}});
   return catching;
@@ -522,7 +526,7 @@ function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde o
   if(isLeader())for(const t of ['agenda','shifts','adjustments'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},p=>mesaLive(t,p));
   chan.subscribe(st=>{
       if(gen!==rtGen)return;
-      if(st==='SUBSCRIBED'){clearTimeout(rtWd);rtFails=0;rtWdGen=0;const again=rtEver;rtOk=true;rtEver=true;if(again)catchOrWait();return}
+      if(st==='SUBSCRIBED'){clearTimeout(rtWd);rtFails=0;rtWdGen=0;const again=rtEver;rtOk=true;rtEver=true;if(again){salesAt=floorAt=0;callsFullAt=0;catchOrWait()}return} // volvió el canal: lo que pasó en el hueco se pide entero
       // CHANNEL_ERROR, TIMED_OUT, CLOSED: me pongo al día (como mucho una vez por minuto) y, si no vuelve solo, me vuelvo a suscribir cada vez
       // más espaciado (12 s, 24 s, 48 s… hasta 5 min, con un poco de azar). 8/12/2026: con el tiempo real caído, las 13 compus se volvían a
       // suscribir cada 12 s y se ponían al día enteras cada 10 s: la base no daba abasto y Vitalis quedó "sin conexión".

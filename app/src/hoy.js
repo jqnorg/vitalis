@@ -24,7 +24,24 @@ async function stLogDelta(){
     if(n){stLog.sort((a,b)=>a.at-b.at);refresh()}
   }catch(e){}
 }
-function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;calls=x.day===todayS()?x.rows.map(C2C):[];stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}));autoEntrada()}
+// en la puesta al día (12/12/2026, la cuota de salida de Supabase): las llamadas llegan en vivo, así que acá solo las que no tengo (por id);
+// el día entero de toda la mesa (hasta 1 MB) se vuelve a pedir como mucho cada 30 min, o si cambió el día
+let callsFullAt=0;
+async function callsCatch(){
+  const day=todayS();
+  if(!rtOk||!callsOk||callsDay!==day||Date.now()-callsFullAt>25*6e4){ // sin tiempo real no llegan las duraciones que el CRM le pega a un toque: el día entero, como antes
+   const x=await callsFetch();if(!x)return false;const n=calls.length;callsApply(x);return calls.length!==n}
+  stLogDelta(); // los cambios de status de hoy desde el último (para saber qué llamadas fueron conversación)
+  let max=0;const have=new Set();for(const c of calls)if(c.cid){have.add(c.cid);if(c.cid>max)max=c.cid}
+  if(!max){callsFullAt=0;return callsCatch()}
+  try{const rows=await Q(sb.from('calls').select('id,user_id,client_id,brand,line,at,dur,res').gt('id',max).gte('at',parseYMD(day).toISOString()).order('id').limit(1000));
+    if(rows.length>=1000){callsFullAt=0;return callsCatch()}
+    let n=0;for(const r of rows)if(!have.has(r.id)&&callAdd(C2C(r)))n++;
+    if(n){calls.sort((a,b)=>a.at-b.at);autoEntrada()}
+    return n>0}
+  catch(e){return false}
+}
+function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;callsFullAt=Date.now();calls=x.day===todayS()?x.rows.map(C2C):[];stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}));autoEntrada()}
 const sameCall=(a,b)=>a.uid===b.uid&&norm(a.id)===norm(b.id)&&a.line===b.line&&Math.abs(a.at-b.at)<30e3;
 function callAdd(c){
   if(c.dur!=null){ // lo que dice el CRM: va al toque más cercano (±3 min) o entra solo

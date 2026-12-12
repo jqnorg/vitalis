@@ -51,6 +51,8 @@ function filters(u, params) {
     if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) continue;
     const li = v.match(/^in\.\((.*)\)$/);
     if (li) { params.push(li[1].split(',').map((x) => decodeURIComponent(x).replace(/^"|"$/g, ''))); w.push(`${ident(k)}::text = any($${params.length}::text[])`); continue; }
+    if (v === 'is.null') { w.push(`${ident(k)} is null`); continue; }
+    if (v === 'not.is.null') { w.push(`${ident(k)} is not null`); continue; }
     const m = v.match(/^(eq|neq|gt|gte|lt|lte)\.(.*)$/);
     if (!m) continue;
     const op = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' }[m[1]];

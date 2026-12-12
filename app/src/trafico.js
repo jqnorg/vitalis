@@ -21,12 +21,12 @@ async function trFetch(key,from,to,force,ttl){
   const c=trC[key]||(trC[key]={rows:[],at:0,busy:null,ok:false});if(c.busy)return c.busy;
   if(!force&&c.ok&&(Date.now()-c.at<ttl||quieto()))return; // quieta: con lo que ya tiene
   c.busy=(async()=>{try{
-    const base=()=>sb.from('crm_clients').select('*').neq('brand',ARCH).gte('reg',from).lte('reg',to+' 23:59').order('client_id');
+    const base=()=>sb.from('crm_clients').select(CRM_COLS).neq('brand',ARCH).gte('reg',from).lte('reg',to+' 23:59').order('client_id');
     const rows=await crmPage(base,30000);Object.assign(c,{rows:rows.map(C2X),at:Date.now(),ok:true});
   }catch(e){}finally{c.busy=null}})();
   return c.busy;
 }
-const trLoad=(d,force)=>trFetch(d,d,d,force,d===todayS()?60e3:5*6e4);
+const trLoad=(d,force)=>trFetch(d,d,d,force,5*6e4); // hoy también cada 5 min (12/12/2026, cuota de salida: era cada minuto)
 const trBaseLoad=(d,force)=>{const B=trBaseDays(d);return B.length?trFetch('b:'+d,B[B.length-1],B[0],force,30*6e4):Promise.resolve()};
 const trOk=d=>!!(trC[d]&&trC[d].ok)&&(!trBaseDays(d).length||!!(trC['b:'+d]&&trC['b:'+d].ok));
 let trInfoP=null;

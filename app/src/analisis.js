@@ -20,7 +20,7 @@ async function anLoad(w,force){
   c.tried=Date.now();
   c.busy=(async()=>{try{
     const to=addDays(w,6);
-    const base=()=>sb.from('crm_clients').select('*').neq('brand',ARCH).gte('reg',w).lte('reg',to+' 23:59').order('client_id');
+    const base=()=>sb.from('crm_clients').select(CRM_COLS).neq('brand',ARCH).gte('reg',w).lte('reg',to+' 23:59').order('client_id');
     const [rows,rmo]=await Promise.all([crmPage(base,30000),rmoLoad(w,to)]);
     Object.assign(c,{rows:rows.map(C2X),rmo:rmo||[],at:Date.now(),ok:true});
   }catch(e){}finally{c.busy=null}})();

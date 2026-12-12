@@ -6,7 +6,11 @@
    ============================================================ */
 const ARCH='Trade24Seven',isArch=b=>norm(b)===norm(ARCH); // la marca que quedó como archivo
 let crm={ok:null,rows:new Map(),byId:new Map(),at:0,busy:null,rot:[],fullAt:0,seenMs:0,rotMs:0,dBusy:false,ros:null,rosOk:null};
-const CRM_FULL=10*6e4; // la carga entera, cada 10 min; en el medio, solo lo que cambió
+// 12/12/2026 (el dueño: "I have exceeded egress quota"): la carga entera pesaba ~1 MB dos veces y cada Vitalis la pedía cada 10 min (más de 1 GB
+// por día entre todos). Ahora: la entera cada 3 h; cada 10 min solo cuáles siguen en New/Talking (`crmLive`, liviana); en el medio, lo que cambió.
+const CRM_FULL=3*36e5,CRM_LIVE=9*6e4;
+// solo las columnas que usa C2X (sin nombre, ni las de la lectura de leads)
+const CRM_COLS='brand,client_id,country,reg,status,status_group,crm_agent,camp,aff,last_call,note,ftd_at,desk,first_agent,first_seen,first_seen_by,last_seen,status_since,left_new_at,gone_at';
 const ckey=(b,id)=>norm(b||DEF_BRAND)+'|'+norm(id);
 // dejó de ser new: desapareció de la lista de news, o se lo vio con otro status (cuál, no se guarda: solo importa que ya no es new)
 const gone=r=>!!r.left_new_at&&r.status_group==='new';
@@ -68,24 +72,25 @@ async function crmLoad(force){
   if(!ready||!sb)return;
   if(crm.busy)return crm.busy;
   if(!force&&Date.now()-crm.at<20e3)return;
-  if(!force&&crm.ok&&crm.seenMs&&Date.now()-crm.fullAt<CRM_FULL)return crmDelta(); // en el medio, solo lo que cambió (liviano)
+  if(!force&&crm.ok&&crm.seenMs&&Date.now()-crm.fullAt<CRM_FULL){if(Date.now()-(crm.liveAt||0)>=CRM_LIVE)crmLive();return crmDelta()} // en el medio, solo lo que cambió (liviano)
   kwLoad(force);
   crm.busy=(async()=>{
     try{
       const te=todayS(),from=[te.slice(0,8)+'01',weekStart(te)].sort()[0],fromTs=parseYMD(from).toISOString();
-      const base=()=>sb.from('crm_clients').select('*').neq('brand',ARCH);
+      const base=()=>sb.from('crm_clients').select(CRM_COLS).neq('brand',ARCH);
       const ids=[...new Set([...pend,...teamAg].filter(p=>!p.done).map(p=>String(p.id)))].slice(0,300);
       // todo junto: los que están en New o Talking, los registrados del mes y la semana, los de la agenda y las rotaciones de hoy
-      const [act,coh,cohS,ag,rot,ros]=await Promise.all([
+      const [act,coh,cohS,cohN,ag,rot,ros]=await Promise.all([
         crmPage(()=>base().eq('status_group','new').is('left_new_at',null).order('client_id')),
         crmPage(()=>base().gte('reg',from).is('gone_at',null).order('client_id')), // gone_at: ya no es de la mesa (leads.md)
-        crmPage(()=>base().gte('first_seen',fromTs).is('gone_at',null).order('client_id')),
+        crmPage(()=>base().gte('first_seen',fromTs).lt('reg',from).is('gone_at',null).order('client_id')), // vistos este mes pero registrados antes (los registrados este mes ya vienen arriba: no se bajan dos veces)
+        crmPage(()=>base().gte('first_seen',fromTs).is('reg',null).is('gone_at',null).order('client_id')), // y los que no traen registro
         ids.length?Q(base().in('client_id',ids)):Promise.resolve([]),
         QO(sb.from('crm_agent_log').select('client_id,brand,old_agent,new_agent,status,seen_at').gte('seen_at',parseYMD(te).toISOString()).order('seen_at').limit(2000)), // las rotaciones de hoy (el reparto de news)
         rosLoad(),
       ]);
       void ros;
-      const rows=[...act,...coh,...cohS,...ag];crmApply(rows,rot);crm.fullAt=Date.now();
+      const rows=[...act,...coh,...cohS,...cohN,...ag];crmApply(rows,rot);crm.fullAt=crm.liveAt=Date.now();
       if(Date.now()-crmSnapAt>12e4){crmSnapAt=Date.now();snapCrm(rows,rot)} // lo guardado para arrancar rápido: como mucho cada 2 min
     }catch(e){if(/crm_clients|PGRST205|42P01|does not exist/.test(String(e&&(e.message||e.code))))crm.ok=false}
     finally{crm.busy=null}
@@ -111,9 +116,20 @@ function crmApply(rows,rot){
   newCheck();
   if(ready&&(!was||CRM_VIEWS.includes(cur)))refresh();
 }
+// cuáles siguen en New o Talking (solo marca e ID): el que yo tengo como new y ya no está, dejó de ser new. Reemplaza a la carga entera de cada
+// 10 min para eso (un cliente que sale de la lista de news no cambia `last_seen`, así que `crmDelta` no lo ve).
+async function crmLive(){
+  if(!ready||!sb||crm.lBusy||!crm.ok)return;crm.lBusy=true;crm.liveAt=Date.now();kwLoad();
+  const mine=new Set();for(const [k,x] of crm.rows)if(x.grp==='new'&&!x.left)mine.add(k); // solo los que ya tenía como new antes de preguntar: el que entra mientras tanto no se toca
+  try{const t0=Date.now(),act=await crmPage(()=>sb.from('crm_clients').select('brand,client_id').neq('brand',ARCH).eq('status_group','new').is('left_new_at',null).order('client_id'));
+    const keep=new Set(act.map(r=>ckey(r.brand,r.client_id)));let n=0;
+    for(const [k,x] of crm.rows)if(mine.has(k)&&x.grp==='new'&&!x.left&&!keep.has(k)){x.left=new Date(t0).toISOString();x.grp='gone';x.status='Dejó de ser new';n++} // el recién visto puede no haber llegado a la consulta
+    if(n&&ready&&CRM_VIEWS.includes(cur))refresh();
+  }catch(e){crm.liveAt=0}finally{crm.lBusy=false}
+}
 let crmT=null;const crmSoon=(ms=1500)=>{clearTimeout(crmT);crmT=setTimeout(()=>crmDelta(),ms)};
 /* Solo lo que cambió desde la última vez (last_seen): la estación lee el CRM cada pocos segundos y antes cada lectura recargaba
-   todos los clientes en cada Vitalis abierto. Cada 10 min, la carga entera. */
+   todos los clientes en cada Vitalis abierto. Cada 3 h, la carga entera; cada 9 min, quiénes siguen en New o Talking (`crmLive`). */
 async function crmDelta(){
   if(!ready||!sb)return;
   if(!crm.ok||!crm.seenMs||Date.now()-crm.fullAt>=CRM_FULL)return crmLoad(true);
@@ -123,7 +139,7 @@ async function crmDelta(){
   try{
     const te=todayS(),from=[te.slice(0,8)+'01',weekStart(te)].sort()[0],fromMs=parseYMD(from).getTime();
     const [rows,rot]=await Promise.all([
-      Q(sb.from('crm_clients').select('*').neq('brand',ARCH).gt('last_seen',new Date(crm.seenMs-3000).toISOString()).order('last_seen').limit(1000)),
+      Q(sb.from('crm_clients').select(CRM_COLS).neq('brand',ARCH).gt('last_seen',new Date(crm.seenMs-3000).toISOString()).order('last_seen').limit(1000)),
       QO(sb.from('crm_agent_log').select('client_id,brand,old_agent,new_agent,status,seen_at').gt('seen_at',new Date(Math.max(crm.rotMs,parseYMD(te).getTime())).toISOString()).order('seen_at').limit(500)),
     ]);
     if(rows.length>=1000){full=true;return}
@@ -176,7 +192,7 @@ async function newPoll(){
   if(!ready||!sb||!profile||isLeadUid(me)||newBusy||crm.ok===false||Date.now()-newAt<25e3)return;
   newBusy=true;newAt=Date.now();
   try{
-    const rows=await Q(sb.from('crm_clients').select('*').neq('brand',ARCH).eq('status_group','new').gte('first_seen',new Date(Date.now()-NEW_FRESH).toISOString()).limit(200));
+    const rows=await Q(sb.from('crm_clients').select(CRM_COLS).neq('brand',ARCH).eq('status_group','new').gte('first_seen',new Date(Date.now()-NEW_FRESH).toISOString()).limit(200));
     let n=0;for(const r of rows){const x=C2X(r),k=ckey(x.brand,x.id);if(!crm.rows.has(k))n++;crm.rows.set(k,x);if(!crm.byId.has(norm(x.id)))crm.byId.set(norm(x.id),x)}
     newCheck();if(n&&cur==='home')refresh();
   }catch(e){}finally{newBusy=false}
