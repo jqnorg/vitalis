@@ -346,6 +346,12 @@ V.sueldo={
       if(t.closest('#suPrAdd')){const c=$('#suPrC').value.trim(),m=parseNum($('#suPrM').value),cur=$('#suPrU').value;
         if(!(m>0))return toast('Poné el monto del premio.','err');
         return this.saveEx({premios:[...(cfg.premios||[]),{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ym:suYm,c:c||'Premio',m:Math.round(m*100)/100,cur}]},`Premio sumado: ${cur==='UYU'?pesos(m)+' UYU':money(m)+' USD'}.`)}
+      if(t.closest('#suHxAdd')){const d=$('#suHxD').value,h=parseNum($('#suHxH').value);
+        if(!d||d.slice(0,7)!==suYm)return toast('Elegí el día de las horas extras.','err');
+        if(!(h>0&&h<=24))return toast('Poné cuántas horas trabajaste ese día (por ejemplo 4 o 2,5).','err');
+        if((cfg.hsExtraD||[]).some(x=>x.d===d))return toast('Ese día ya tiene horas extras: quitalas y cargalas de nuevo.','err');
+        const x=hxDia({d,h});return this.saveEx({hsExtraD:[...(cfg.hsExtraD||[]),{d,h:Math.round(h*100)/100}]},`Horas extras sumadas: ${pesos(x.uyu)} UYU.`)}
+      const hx=t.closest('[data-hx]');if(hx){if(hx.dataset.hx==='old'){const o={...(cfg.hsExtra||{})};delete o[suYm];return this.saveEx({hsExtra:o},'Horas extras quitadas.')}return this.saveEx({hsExtraD:(cfg.hsExtraD||[]).filter(x=>x.d!==hx.dataset.hx)},'Horas extras quitadas.')}
       const pr=t.closest('[data-prm]');if(pr)return this.saveEx({premios:(cfg.premios||[]).filter(p=>p.id!==pr.dataset.prm)},'Premio quitado.');
       if(t.closest('#suFlAdd')){const d=$('#suFlD').value,er=faltaErr(d);if(er)return toast(esc(er),'err');
         return this.saveEx({faltas:[...(cfg.faltas||[]),{d,j:$('#suFlJ').value==='1'}].sort((a,b)=>a.d<b.d?-1:1)},`Falta del ${dm(d)} cargada.`)}
@@ -354,7 +360,6 @@ V.sueldo={
     $('#suEx').addEventListener('change',e=>{
       if(e.target.id==='suFlP'){const v=e.target.value.trim(),n=v?parseNum(v):0;if(v&&!(n>=0))return toast('Ese descuento no es un número.','err');this.saveEx({descFalta:n||0})}
       if(e.target.id==='suFlJu')this.saveEx({faltaJust:e.target.checked});
-      if(e.target.id==='suHx'){const v=e.target.value.trim(),n=v?parseNum(v):0;if(v&&!(n>=0&&n<=300))return toast('Poné las horas extras del mes en números (por ejemplo 4 o 2,5).','err');const h={...(cfg.hsExtra||{})};if(n>0)h[suYm]=Math.round(n*100)/100;else delete h[suYm];this.saveEx({hsExtra:h},n>0?'Horas extras guardadas.':'')}
       if(e.target.id==='suHxV'){const v=e.target.value.trim(),n=v?parseNum(v):0;if(v&&!(n>=0))return toast('Ese valor de la hora no es un número.','err');this.saveEx({horaVal:n||0})}
     });
     $('#suMes').addEventListener('change',e=>{suYm=e.target.value;this.render({})});
@@ -397,7 +402,7 @@ V.sueldo={
       rw('Variable',`${money(s.usd)} USD`,'tot hl')+
       (EX.usd?rw('+ Premios',`${money(EX.usd)} USD`):'')+(EX.uyu?rw('+ Premios',`${pesos(EX.uyu)} UYU`):'')+
       (EX.desc?rw(`− ${plural(EX.nDesc,'falta')} (× ${pesos(EX.porFalta)})`,`${pesos(EX.desc)} UYU`):'')+
-      (EX.hx?rw(`+ Horas extras (${nf(EX.hx,2).replace(/,00$/,'').replace(/(,\d)0$/,'$1')} h × 2,5)`,`${pesos(EX.hxUyu)} UYU`):'')+
+      (EX.hx?rw(`+ Horas extras (${nf(EX.hx,2).replace(/,00$/,'').replace(/(,\d)0$/,'$1')} h)`,`${pesos(EX.hxUyu)} UYU`):'')+
       rw('Total nominal',`${pesos(cfg.base-EX.desc+EX.uyu+EX.hxUyu)} + ${money(s.usd+EX.usd)} USD`)+
       (cfg.tc>0?rw('≈ en pesos',`${pesos(cfg.base-EX.desc+EX.uyu+EX.hxUyu+(s.usd+EX.usd)*cfg.tc)} UYU`):'')+
       `</div>`+(s.monto?`<div class="note">${money(s.monto)} USD depositados por tus FTDs</div>`:'');
@@ -433,7 +438,7 @@ V.sueldo={
   },
   extras(ym){ // premios y faltas del mes elegido (solo se redibuja si cambió algo, para no borrar lo que estás escribiendo)
     const ex=extrasMes(ym),ro=readOnly,auto=Math.round((+cfg.base||0)/30),te=todayS();
-    const sig=JSON.stringify([ym,ex.pr,ex.fl,cfg.descFalta,cfg.faltaJust,cfg.base,ro,ex.hx,cfg.horaVal,cfg.jornada]);const hAuto=Math.round((+cfg.base||0)/30/(jorMs()/36e5));const box=$('#suEx');if(box.dataset.sig===sig)return;box.dataset.sig=sig;
+    const sig=JSON.stringify([ym,ex.pr,ex.fl,cfg.descFalta,cfg.faltaJust,cfg.base,ro,ex.hxD,ex.hxOld,cfg.horaVal,cfg.jornada]);const hTxt=h=>nf(h,2).replace(/,00$/,'').replace(/(,\d)0$/,'$1');const hAuto=Math.round((+cfg.base||0)/30/(jorMs()/36e5));const box=$('#suEx');if(box.dataset.sig===sig)return;box.dataset.sig=sig;
     $('#suExSub').textContent=[ex.usd?`+ ${money(ex.usd)} USD`:'',ex.uyu?`+ ${pesos(ex.uyu)} UYU`:'',ex.desc?`− ${pesos(ex.desc)} UYU`:'',ex.hxUyu?`+ ${pesos(ex.hxUyu)} UYU de horas extras`:''].filter(Boolean).join(' · ');
     const end=ym===te.slice(0,7)?te:addDays(ym+'-01',new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()-1);
     box.innerHTML=`<div class="g2 ex2">
@@ -447,9 +452,10 @@ V.sueldo={
         <div class="frow wr exs"><label class="fld"><span>Descuento por falta (UYU)</span><input id="suFlP" inputmode="decimal" placeholder="${nf(auto,0)}" value="${+cfg.descFalta>0?nf(+cfg.descFalta,0):''}" class="exm"></label><label class="tog"><input type="checkbox" id="suFlJu"${cfg.faltaJust!==false?' checked':''}>Las justificadas también descuentan</label></div>`}
         <p class="note">Si no ponés el descuento, cada falta descuenta el fijo ÷ 30 (${pesos(auto)} UYU). También se cargan en Ajustes → Días de trabajo.</p></div>
       <div><div class="ex-h">Horas extras</div>
-        ${ex.hx?`<div class="exl"><div class="exi"><span>${nf(ex.hx,2).replace(/,00$/,'').replace(/(,\d)0$/,'$1')} h × ${pesos(Math.round(horaComun()))} × 2,5</span><b>+ ${pesos(ex.hxUyu)} UYU</b></div></div>`:'<p class="p-sub">Sin horas extras este mes.</p>'}
-        ${ro?'':`<div class="frow wr exs"><label class="fld"><span>Horas extras del mes</span><input id="suHx" inputmode="decimal" placeholder="0" value="${ex.hx?nf(ex.hx,2).replace(/,00$/,'').replace(/(,\d)0$/,'$1'):''}" class="exm"></label><label class="fld"><span>Tu hora común (UYU)</span><input id="suHxV" inputmode="decimal" placeholder="${nf(hAuto,0)}" value="${+cfg.horaVal>0?nf(+cfg.horaVal,0):''}" class="exm"></label></div>`}
-        <p class="note">Cada hora extra se paga 2,5 veces la hora común y va en el recibo. Si no ponés tu hora común, es el fijo ÷ 30 ÷ las horas de tu jornada (${pesos(hAuto)} UYU).</p></div></div>`;
+        ${ex.hxD.length||ex.hxOld?`<div class="exl">${ex.hxD.map(x=>`<div class="exi"><span>${DIA[parseYMD(x.d).getDay()]} ${dm(x.d)} · ${hTxt(x.h)} h${x.h25?` (${hTxt(x.h2)} al doble y ${hTxt(x.h25)} a 2,5)`:' al doble'}</span><b>+ ${pesos(x.uyu)} UYU</b>${ro?'':`<button type="button" class="ib del" data-hx="${x.d}" aria-label="Quitar horas extras">✕</button>`}</div>`).join('')}${ex.hxOld?`<div class="exi"><span>${hTxt(ex.hxOld)} h del mes, a 2,5</span><b>+ ${pesos(Math.round(ex.hxOld*horaComun()*2.5))} UYU</b>${ro?'':`<button type="button" class="ib del" data-hx="old" aria-label="Quitar horas extras">✕</button>`}</div>`:''}</div>`:'<p class="p-sub">Sin horas extras este mes.</p>'}
+        ${ro?'':`<div class="frow wr exf"><input type="date" id="suHxD" min="${ym}-01" max="${end}" aria-label="Día de las horas extras"><input id="suHxH" inputmode="decimal" placeholder="Horas" aria-label="Horas trabajadas ese día" class="exm"><button type="button" class="btn sm" id="suHxAdd">Sumar horas</button></div>
+        <div class="frow wr exs"><label class="fld"><span>Tu hora común (UYU)</span><input id="suHxV" inputmode="decimal" placeholder="${nf(hAuto,0)}" value="${+cfg.horaVal>0?nf(+cfg.horaVal,0):''}" class="exm"></label></div>`}
+        <p class="note">Según la ley uruguaya: en fin de semana o feriado, lo que trabajás hasta completar tu jornada (${hTxt(jorMs()/36e5)} h) se paga el doble y lo que pasa de ahí, 2,5 veces. Menos de 30 minutos cuenta media hora; más, una hora. Van en el recibo. Si no ponés tu hora común, es el fijo ÷ 30 ÷ las horas de tu jornada (${pesos(hAuto)} UYU).</p></div></div></div>`;
   },
   async saveEx(ch,msg){if(!noRO())return;cfg={...cfg,...ch};this.render({});if(await B.saveCfg()&&msg)toast(msg)},
   sim(){

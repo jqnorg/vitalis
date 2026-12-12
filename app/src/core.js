@@ -623,18 +623,29 @@ function liquido(N){
   const irpf=Math.max(0,bruto-ded*tasaDed);
   return {N,rF,jub,fon,frl,aportes,base,bruto,ded,tasaDed,irpf,neto:N-aportes-irpf};
 }
-// horas extras (el dueño, 12/12/2026: "en sueldo, agregá las horas extras"; las carga a mano por mes, se pagan a 2,5 veces la hora común y van
-// en el recibo): cfg.hsExtra = {'AAAA-MM': horas}; la hora común es el fijo ÷ 30 ÷ las horas de la jornada, o la que se ponga en cfg.horaVal (UYU)
+// horas extras (el dueño, 12/12/2026: "en sueldo, agregá las horas extras", a mano y en el recibo; después: "hacelo según la ley uruguaya").
+// Ley 15.996 y decreto 550/989, como lo explica el Ministerio de Trabajo: en un día de descanso o feriado, lo trabajado hasta completar la jornada
+// lleva 100% de recargo (el doble) y lo que pasa de la jornada, 150% (2,5 veces); en un día hábil, todo al doble. Las fracciones de menos de
+// 30 min cuentan media hora y las mayores, una hora. Se cargan por día: cfg.hsExtraD = [{d:'AAAA-MM-DD',h:horas}].
+// La ley no fija cómo sacar la hora común de quien cobra por mes: acá, el fijo ÷ 30 ÷ las horas de la jornada (el criterio de la Suprema Corte
+// para el mensual), o la que se ponga en cfg.horaVal (UYU). cfg.hsExtra ({'AAAA-MM': horas}, lo primero que hubo) se sigue contando a 2,5.
 const HX_MULT=2.5;
 const horaComun=()=>+cfg.horaVal>0?+cfg.horaVal:(+cfg.base||0)/30/(jorMs()/36e5);
+const hxRound=h=>{const e=Math.floor(h+1e-9),f=h-e;return f<1e-9?e:f<0.5-1e-9?e+0.5:f<0.5+1e-9?e+0.5:e+1}; // menos de 30 min = media hora; más = una hora
+function hxDia(x){ // {d,h} → horas al doble y a 2,5 según la ley
+  const h=hxRound(Math.max(0,+x.h||0)),J=jorMs()/36e5,desc=!(cfg.laborables||DEF.laborables).includes(parseYMD(x.d).getDay())||!!feriado(x.d);
+  const h2=desc?Math.min(h,J):h,h25=desc?Math.max(0,h-J):0;
+  return {d:x.d,h,desc,h2,h25,uyu:Math.round((h2*2+h25*2.5)*horaComun())};
+}
 // premios, faltas y horas extras del mes: los premios van como las comisiones (en el recibo o aparte); cada falta descuenta del fijo
 function extrasMes(ym){
   const pr=(cfg.premios||[]).filter(p=>p.ym===ym);
   const usd=pr.filter(p=>p.cur!=='UYU').reduce((a,p)=>a+(+p.m||0),0),uyu=pr.filter(p=>p.cur==='UYU').reduce((a,p)=>a+(+p.m||0),0);
   const fl=(cfg.faltas||[]).filter(x=>x.d.slice(0,7)===ym),cuentan=fl.filter(x=>cfg.faltaJust!==false||!x.j);
   const porFalta=+cfg.descFalta>0?+cfg.descFalta:Math.round((+cfg.base||0)/30);
-  const hx=Math.max(0,+((cfg.hsExtra||{})[ym])||0),hxUyu=Math.round(hx*horaComun()*HX_MULT);
-  return {pr,usd,uyu,fl,nDesc:cuentan.length,porFalta,desc:Math.min(+cfg.base||0,cuentan.length*porFalta),hx,hxUyu};
+  const hxOld=Math.max(0,+((cfg.hsExtra||{})[ym])||0),hxD=(cfg.hsExtraD||[]).filter(x=>x.d.slice(0,7)===ym).sort((a,b)=>a.d<b.d?-1:1).map(hxDia);
+  const hx=hxOld+hxD.reduce((a,x)=>a+x.h,0),hxUyu=Math.round(hxOld*horaComun()*HX_MULT)+hxD.reduce((a,x)=>a+x.uyu,0);
+  return {pr,usd,uyu,fl,nDesc:cuentan.length,porFalta,desc:Math.min(+cfg.base||0,cuentan.length*porFalta),hx,hxUyu,hxD,hxOld};
 }
 function sueldoPesos(s){ // null si falta el dólar y hay dólares que van en el recibo
   const tc=+cfg.tc||0,ex=extrasMes(s.ym||ymNow()),fijo=Math.max(0,(+cfg.base||0)-ex.desc);
