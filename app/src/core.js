@@ -634,7 +634,9 @@ const horaComun=()=>+cfg.horaVal>0?+cfg.horaVal:(+cfg.base||0)/30/(jorMs()/36e5)
 const hxRound=h=>{const e=Math.floor(h+1e-9),f=h-e;return f<1e-9?e:f<0.5-1e-9?e+0.5:f<0.5+1e-9?e+0.5:e+1}; // menos de 30 min = media hora; más = una hora
 function hxDia(x){ // {d,h} → horas al doble y a 2,5 según la ley
   const h=hxRound(Math.max(0,+x.h||0)),J=jorMs()/36e5,desc=!(cfg.laborables||DEF.laborables).includes(parseYMD(x.d).getDay())||!!feriado(x.d);
-  const h2=desc?Math.min(h,J):h,h25=desc?Math.max(0,h-J):0;
+  // "Son 2.5x. Acabamos de verificarlo" (el dueño, 12/12/2026, después de pedirlo según la ley): la empresa paga todas las horas del fin de semana
+  // o feriado a 2,5 (más que el mínimo legal, que sería el doble hasta completar la jornada). En un día hábil, el doble.
+  void J;const h2=desc?0:h,h25=desc?h:0;
   return {d:x.d,h,desc,h2,h25,uyu:Math.round((h2*2+h25*2.5)*horaComun())};
 }
 // premios, faltas y horas extras del mes: los premios van como las comisiones (en el recibo o aparte); cada falta descuenta del fijo
