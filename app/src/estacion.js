@@ -7,7 +7,8 @@ const stName=v=>(ST_VIEWS.find(x=>x[0]===v)||[0,v])[1];
 const ST_HOURS={days:[1,2,3,4,5],from:9*60,to:17*60+30}; // lunes a viernes, 9:00 a 17:30 (igual que la extensión)
 const ST_QUIET=3*6e4; // sin latido en horario: la estación se calló
 let stRows=[],stAt=0,stSent=0,stOkErr=0,stLoaded=false;
-const stInHours=(d=new Date())=>{const m=d.getHours()*60+d.getMinutes();return ST_HOURS.days.includes(d.getDay())&&m>=ST_HOURS.from&&m<ST_HOURS.to};
+const stInHours=(d=new Date())=>{const m=d.getHours()*60+d.getMinutes();return (ST_HOURS.days.includes(d.getDay())||stWorkDay===d.toDateString())&&m>=ST_HOURS.from&&m<ST_HOURS.to};
+let stWorkDay=''; // "Hoy trabajo" en la extensión (12/12/2026): si la estación late un sábado o domingo, ese día cuenta como hábil
 const stAgo=ms=>{const s=Math.round((Date.now()-ms)/1e3);return s<45?'recién':s<3600?`hace ${Math.max(1,Math.round(s/60))} min`:s<86400?`hace ${Math.round(s/3600)} h`:`hace ${Math.round(s/86400)} días`};
 const lc1=t=>t.charAt(0).toLowerCase()+t.slice(1); // "Sin sesión del CRM" → "sin sesión del CRM"
 const stEvery=v=>(ST_VIEWS.find(x=>x[0]===v)||[0,0,30])[2];
@@ -16,13 +17,14 @@ const ST_LEADS={paginado:'No encuentra el paginado de la lista',orden:'No está 
 const stBeatAt=()=>Math.max(0,...stRows.map(r=>Date.parse(r.updated_at)||0));
 // la lista del CRM tiene más filas que las que se ven (varias páginas): se pueden perder clientes o depósitos (1/12/2026, el dueño: "que avise")
 const stPaged=r=>r.vista!=='leads'&&r.total!=null&&+r.n>0&&+r.total>+r.n; // la de leads se recorre página por página
+const stWorkSee=()=>{const b=stBeatAt();if(b&&Date.now()-b<ST_QUIET)stWorkDay=new Date().toDateString()};
 const stQuiet=()=>stRows.length&&stInHours()&&Date.now()-stBeatAt()>ST_QUIET;
 
 async function stLoad(force){
   if(!ready||!isLeader())return;
   if(!force&&Date.now()-stAt<50e3)return;
   stAt=Date.now();
-  try{stRows=await Q(sb.from('station_state').select('vista,last_ok,last_try,n,total,off_pct,problem,updated_at'))||[];stLoaded=true}catch(e){}
+  try{stRows=await Q(sb.from('station_state').select('vista,last_ok,last_try,n,total,off_pct,problem,updated_at'))||[];stLoaded=true;stWorkSee()}catch(e){}
 }
 // lo que manda la extensión de esta compu (si es la estación): a la base, como mucho cada 20 s
 async function stationFromExt(views){

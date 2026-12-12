@@ -213,7 +213,7 @@
   let known = null, queued = new Set();
   const qset = (q) => new Set((q || []).map((x) => norm(x.brand) + '|' + norm(x.id)));
   const prep = () => { if (known && !known.idSet) { known.idSet = new Set(known.ids || []); known.txSet = new Set(known.txs || []); } };
-  chrome.storage.local.get(['known', 'importQ', 'watches', 'station', 'stationHours']).then((s) => { known = s.known || null; queued = qset(s.importQ); setWatch(s.watches); setStation(s.station); stHoursCfg = s.stationHours || null; refresh(); }).catch(() => {});
+  chrome.storage.local.get(['known', 'importQ', 'watches', 'station', 'stationHours', 'workDay']).then((s) => { known = s.known || null; queued = qset(s.importQ); setWatch(s.watches); setStation(s.station); stHoursCfg = s.stationHours || null; workDay = s.workDay || ''; refresh(); }).catch(() => {});
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== 'local') return;
     if (ch.known) known = ch.known.newValue || null;
@@ -221,7 +221,8 @@
     if (ch.watches) setWatch(ch.watches.newValue);
     if (ch.station) setStation(ch.station.newValue);
     if (ch.stationHours) stHoursCfg = ch.stationHours.newValue || null;
-    if (ch.known || ch.importQ || ch.watches || ch.station || ch.stationHours) refresh();
+    if (ch.workDay) workDay = ch.workDay.newValue || '';
+    if (ch.known || ch.importQ || ch.watches || ch.station || ch.stationHours || ch.workDay) refresh();
     if (ch.dockMin && TOP) { dMin = !!ch.dockMin.newValue; dockDraw(); } // minimizada en una pestaña, minimizada en todas
   });
   const isKnown = (s) => { if (!known) return false; prep(); const b = norm(s.brand); return (s.tx && known.txSet.has(b + '|' + s.tx)) || known.idSet.has(b + '|' + norm(s.id)); };
@@ -234,9 +235,14 @@
   const SV = [['news', 'News (New y Talking)', 10], ['trx', 'Transactions', 15], ['leads', 'Leads (todos los status)', 0]]; // solo news y FTDs (24/11/2026); leads: la lista entera, para contarlos exacto (9/12/2026)
   let stProb = '';
   const ST_HOURS = { days: [1, 2, 3, 4, 5], from: 9 * 60, to: 17 * 60 + 30 };
-  let station = { views: {} }, stView = '', stHoursCfg = null;
+  let station = { views: {} }, stView = '', stHoursCfg = null, workDay = '';
+  const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   function setStation(s) { station = s || { views: {} }; stView = myTab == null ? '' : (Object.entries(station.views || {}).find(([, c]) => c.tabId === myTab) || [''])[0]; }
-  const stInHours = () => { const h = stHoursCfg || ST_HOURS, d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return h.days.includes(d.getDay()) && m >= h.from && m < h.to; };
+  const stInHours = () => { const h = stHoursCfg || ST_HOURS, d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return (h.days.includes(d.getDay()) || workDay === dayKey(d)) && m >= h.from && m < h.to; };
+  // sábado o domingo, en el horario de siempre: se ofrece "Hoy trabajo" (vale solo hoy, en este Chrome)
+  const stOffDay = () => { const h = stHoursCfg || ST_HOURS, d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return !h.days.includes(d.getDay()) && workDay !== dayKey(d) && m >= h.from && m < h.to; };
+  const WORK_BTN = ' <button class="lnk" data-work>Hoy trabajo</button>';
+  const workClick = (e) => { if (e.target.closest('[data-work]')) chrome.storage.local.set({ workDay: dayKey() }).catch(() => {}); };
   // modo prueba (vTL / vAgente): la extensión sola, sin Vitalis. Solo lee: news, llamadas y la info de la campaña. Sin ventas, snippets ni estación.
   let trial = null; // {role, joined, name, desk, code}
   const who = () => send({ type: 'whoami' }).then((r) => { myTab = r && r.tabId; trial = (r && r.trial) || null; setWatch(watches); setStation(station); refresh(); });
@@ -495,6 +501,7 @@
       <div class="sec" id="sStation" hidden><div class="st" id="stst"></div><select id="stv" aria-label="Qué vista de la estación es esta pestaña"></select><div class="ids" id="stids"></div></div></div>`;
     root.getElementById('go').addEventListener('click', () => (ui.diag ? diagnostic() : sendSales(false)));
     root.getElementById('wbtn').addEventListener('click', () => watchBtn());
+    root.getElementById('wst').addEventListener('click', workClick); root.getElementById('stst').addEventListener('click', workClick);
     root.getElementById('stv').addEventListener('change', async (e) => { // estación: qué vista es esta pestaña
       const v = e.target.value, r = await send({ type: 'station-set', view: v });
       stMsg = !r || r.err ? ['err', (r && r.err) || 'La extensión se actualizó: recargá la página.'] : ['ok', (v ? 'Listo: la fijé y se actualiza sola, solo en horario. Si la cerrás, vuelve.' : 'Ya no es parte de la estación.')
@@ -561,7 +568,7 @@
       if (sel.dataset.sig !== sig) { sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${escH(l)}</option>`).join(''); sel.dataset.sig = sig; }
       sel.value = stView;
       const sv = SV.find((x) => x[0] === stView), nv = Object.keys(station.views || {}).length;
-      $('stst').innerHTML = stView ? `<span class="on">Estación: la pestaña de ${escH(sv ? sv[1].replace(/ \(.*/, '') : stView)}</span>${stInHours() ? '' : ' · fuera de horario, quieta'}` : `Estación${nv ? ` · ${plural(nv, 'vista', 'vistas')}` : ''}: ¿qué vista es esta pestaña?`;
+      $('stst').innerHTML = stView ? `<span class="on">Estación: la pestaña de ${escH(sv ? sv[1].replace(/ \(.*/, '') : stView)}</span>${stInHours() ? '' : stOffDay() ? ' · hoy no es día hábil, quieta. ¿Te tocó trabajar?' + WORK_BTN : ' · fuera de horario, quieta'}` : `Estación${nv ? ` · ${plural(nv, 'vista', 'vistas')}` : ''}: ¿qué vista es esta pestaña?`;
       const LP = { paginado: 'No encuentro el paginado de la lista.', columnas: 'Le faltan columnas: tiene que tener ID, la fecha de registro, Sales Rep y Sales Status.', orden: 'No está ordenada por fecha de registro: tocá esa columna hasta que quede la más nueva arriba.',
         tope: 'Son demasiadas páginas: filtrala por tu mesa y poné 100 por página.', filtro: 'No está filtrada por tu mesa.', 'sin-lectura': 'No pude leerla entera tres veces seguidas: fijate que cargue bien y que el paginado ande.' };
       const lp = stView === 'leads' && !stMsg ? LP[stProb] : '';
@@ -577,7 +584,7 @@
       if (clients && !sales) head.push(`${n} en new`);
       const tot = seen && seen.length ? ` · ${plural(seen.length, 'cliente')} a la vista` : '';
       if (watched) {
-        $('wst').innerHTML = `<span class="on">${stInHours() ? 'Esta pestaña se actualiza sola cada 10 s' : 'Fuera de horario: esta pestaña no se actualiza (vuelve a las 9)'}</span>${multiWatch() && nWatch() > 1 ? ` · ${nWatch()} pestañas en total` : ''}${clients ? ' · ' + plural(n, 'cliente') + ' en new' : ''}${watch && watch.lastRefresh ? ' · ' + new Date(watch.lastRefresh).toTimeString().slice(0, 8) : ''}`;
+        $('wst').innerHTML = `<span class="on">${stInHours() ? 'Esta pestaña se actualiza sola cada 10 s' : stOffDay() ? 'Hoy no es día hábil: esta pestaña no se actualiza.' : 'Fuera de horario: esta pestaña no se actualiza (vuelve a las 9)'}</span>${stOffDay() ? ' ¿Te tocó trabajar?' + WORK_BTN : ''}${multiWatch() && nWatch() > 1 ? ` · ${nWatch()} pestañas en total` : ''}${clients ? ' · ' + plural(n, 'cliente') + ' en new' : ''}${watch && watch.lastRefresh ? ' · ' + new Date(watch.lastRefresh).toTimeString().slice(0, 8) : ''}`;
         b.textContent = 'Dejar de actualizar'; b.className = 'go alt';
       } else if (owner && multiWatch()) {
         $('wst').innerHTML = `Se ${nWatch() === 1 ? 'actualiza otra pestaña' : `actualizan ${nWatch()} pestañas`}. Esta suma clientes al registro${tot}.`;

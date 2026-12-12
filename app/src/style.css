@@ -1,5 +1,6 @@
-@font-face{font-family:"Plus Jakarta Sans";src:url(fonts/pjs.woff2) format("woff2-variations");font-weight:200 800;font-display:swap}
-@font-face{font-family:"Plus Jakarta Sans";src:url(fonts/pjs-ext.woff2) format("woff2-variations");font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0}
+/* la letra: Instrument Sans (12/12/2026; antes Plus Jakarta Sans) */
+@font-face{font-family:"Instrument Sans";src:url(fonts/isans.woff2) format("woff2-variations");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(fonts/isans-ext.woff2) format("woff2-variations");font-weight:400 700;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0}
 @font-face{font-family:"Geist Mono";src:url(fonts/geistmono.woff2) format("woff2-variations");font-weight:100 900;font-display:swap}
 
 /* ---------- tokens: estilo Claro (blanco, gris suave, verde profundo) ---------- */
@@ -15,8 +16,8 @@
   --hero:#111114;--hero-2:#1d1d22;--hero-ink:#fff;--hero-dim:rgba(255,255,255,.65);
   --glow:rgba(109,79,240,.10);
   --r:24px;--r-sm:14px;--sh:0 1px 2px rgba(17,17,20,.04),0 10px 28px -14px rgba(17,17,20,.14);
-  --display:"Plus Jakarta Sans",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  --ui:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  --display:"Instrument Sans",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --ui:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body.dark{color-scheme:dark; /* noche = el azul noche de Hack The Box (3/12/2026; antes negro #000 con tarjetas #141416) */
   --bg:#101927;--panel:#1a2332;--raised:#242f40;--fg:#f4f4f4;--dim:#8799b5;--line:#2a3547;--soft:#242f40;
   --pri:#a78bfa;--pri-h:#c4b5fd;--pri-ink:#14102a;--pri-soft:#2a2550;--brand:#a78bfa;--brand-2:#7c5cf5;--vio:#7c5cf5;--dim2:#526177;
@@ -1625,7 +1626,7 @@ details.bk-hist>summary{list-style:none;cursor:pointer;display:flex;align-items:
 
 
 /* =========== REVOLUT (27/11/2026, el dueño: "la estética Revolut me fascina"): fondo gris muy suave, tarjetas blancas sin borde con esquinas de 24 px y sombra apenas;
-   Plus Jakarta Sans para el texto (bold en títulos), Geist Mono solo en números, IDs, horas y montos (`.num`, y lo que lista `mono` abajo);
+   Instrument Sans para el texto (desde el 12/12/2026) (bold en títulos), Geist Mono solo en números, IDs, horas y montos (`.num`, y lo que lista `mono` abajo);
    todo en minúscula salvo las siglas (lo hace `lowerize` en ui.js, no el CSS); botones en pastilla (999 px), el principal en el color del texto;
    el morado queda para la marca, los links, las marcas del menú y el botón del new; sin mayúsculas ni etiquetas espaciadas; sin halo.
    Noche es la misma capa con el fondo negro. La capa anterior ("NOCHE") se reemplazó entera. =========== */
@@ -2468,3 +2469,29 @@ body.dark #toasts .toast[data-key="afk"] .ta .btn:first-child{background:#7c5cf5
 .bc-r{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.bc-r:first-child{border-top:0}
 .bc-r .grow{display:flex;flex-direction:column;min-width:0}.bc-r small{color:var(--dim);font-size:13px}
 #bcB{width:100%;font:inherit;min-height:160px}
+
+/* ============ GRANDE Y CON AIRE (12/12/2026) ============
+   El dueño: "quiero que mejores la estética. Encuentres una mejor fuente, un mejor UI. Manteniendo la base." Entre tres capturas (A Geist, técnica
+   y plana · B Instrument Sans, grande y con aire · C Space Grotesk con brillo) eligió la B. Se mantiene el azul noche y el morado del logo;
+   cambian la letra (Instrument Sans, más ancha y amable), las tarjetas (muy redondeadas, con sombra y más aire), los botones (en pastilla)
+   y el tamaño de títulos y números. Va al final: gana sobre la capa de Hack The Box. */
+body.dark{--r:20px;--r-sm:14px;font-size:15.5px}
+body.dark .vh h1{font-weight:700!important;font-size:40px!important;letter-spacing:-.04em!important}
+body.dark .card h3{font-weight:650!important;font-size:20px!important}
+body.dark .card{padding:24px 26px;background:#1c2739!important;border:0!important;border-radius:22px!important;box-shadow:0 10px 30px rgba(0,0,0,.22)!important}
+body.dark .btn,body.dark .pill,body.dark .chip,body.dark .seg,body.dark .seg button{border-radius:999px!important} /* !important: la capa de Hack The Box fija 6 px con selectores más largos */
+body.dark .btn:not(.sm):not(.ib){padding-left:18px;padding-right:18px;min-height:42px}
+body.dark .btn.pri{box-shadow:0 8px 22px rgba(124,92,245,.4)!important}
+body.dark .kpi .v,body.dark .rw.big .v{font-weight:700!important}
+body.dark .rw.big .v{font-size:30px!important}
+body.dark .rw{padding-top:13px;padding-bottom:13px}
+/* lo que no es .card ni .btn y quedaba cuadrado: las solapas, los botones de la barra, el chat, las acciones de home, el menú */
+body.dark .tb,body.dark #subnav,body.dark #subnav button,body.dark .hm-sel,body.dark .hm-sel button{border-radius:999px!important}
+body.dark .ch-main,body.dark .ch-side,body.dark .ch-list-w{border-radius:22px!important}
+body.dark .ch-it{border-radius:16px!important}
+body.dark #chIn,body.dark input:not([type=checkbox]):not([type=radio]):not([type=range]),body.dark select,body.dark textarea{border-radius:14px!important}
+body.dark .act i{border-radius:18px!important}
+body.dark .sd-c,body.dark #sMe,body.dark #nav .nv,body.dark .mbox{border-radius:18px!important}
+@media (max-width:900px){body.dark .card{padding:18px 16px;border-radius:18px!important}body.dark .vh h1{font-size:32px!important}}
+body.dark .tl .seg{border-radius:0!important}
+body.dark .step input{border-radius:0!important}

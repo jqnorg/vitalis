@@ -42,7 +42,7 @@ html=f'''<!DOCTYPE html>
 <link rel="icon" href="{fav}">
 <link rel="preconnect" href="{cfg['url']}" crossorigin>
 <link rel="preload" href="{SUPA}" as="script">
-<link rel="preload" href="fonts/pjs.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/isans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 {CSS}</style>
 </head>

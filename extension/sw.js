@@ -630,9 +630,12 @@ const ST_HOURS = { days: [1, 2, 3, 4, 5], from: 9 * 60, to: 17 * 60 + 30 }; // l
 async function stGet() { return (await chrome.storage.local.get('station')).station || { views: {} }; }
 const stUpd = (fn) => lock('station', async () => { const s = await stGet(), n = fn(s); if (n && n !== s) await chrome.storage.local.set({ station: n }); return n || s; }); // fn devuelve la nueva (o null si no cambia)
 const stRun = (v, patch) => lock('stRuns', async () => { const all = await sess.get('stRuns', {}); all[v] = { ...(all[v] || {}), ...patch }; await sess.set('stRuns', all); return all[v]; });
+// "Hoy trabajo" (12/12/2026): un sábado o domingo que a alguien le toca trabajar, lo marca en el panel del CRM (workDay = la fecha de hoy,
+// en este Chrome). Vale solo ese día y en el mismo horario de siempre (9:00–17:30); al otro día ya no cuenta.
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 async function stHours() {
-  const h = (await chrome.storage.local.get('stationHours')).stationHours || ST_HOURS, d = new Date(), m = d.getHours() * 60 + d.getMinutes();
-  return h.days.includes(d.getDay()) && m >= h.from && m < h.to;
+  const s = await chrome.storage.local.get(['stationHours', 'workDay']), h = s.stationHours || ST_HOURS, d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+  return (h.days.includes(d.getDay()) || s.workDay === dayKey(d)) && m >= h.from && m < h.to;
 }
 let stCache = { views: {} }; chrome.storage.local.get('station').then((s) => { stCache = s.station || { views: {} }; }); chrome.storage.onChanged.addListener((ch) => { if (ch.station) stCache = ch.station.newValue || { views: {} }; });
 const stationOf = (tabId) => (Object.entries(stCache.views || {}).find(([, c]) => c.tabId === tabId) || [null])[0];
