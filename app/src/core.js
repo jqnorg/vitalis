@@ -661,7 +661,10 @@ function sueldoPesos(s){ // null si falta el dólar y hay dólares que van en el
 function aguiPeriodo(d=new Date()){
   const m=d.getMonth(),y=d.getFullYear();
   if(m>=5&&m<=10)return {pago:'diciembre',pagoYm:`${y}-12`,meses:[6,7,8,9,10,11].map(k=>`${y}-${z(k)}`)};
-  const ye=m===11?y+1:y;return {pago:'junio',pagoYm:`${ye}-06`,meses:[`${ye-1}-12`,...[1,2,3,4,5].map(k=>`${ye}-${z(k)}`)]};
+  // diciembre: el que se cobra este mes (junio a noviembre) se sigue mostrando todo diciembre (el dueño, 12/12/2026: "seguí mostrando el aguinaldo
+  // a cobrar en diciembre": el 1º de diciembre saltaba al de junio, antes de cobrarlo). El de junio (diciembre a mayo) aparece desde enero.
+  if(m===11)return {pago:'diciembre',pagoYm:`${y}-12`,meses:[6,7,8,9,10,11].map(k=>`${y}-${z(k)}`)};
+  return {pago:'junio',pagoYm:`${y}-06`,meses:[`${y-1}-12`,...[1,2,3,4,5].map(k=>`${y}-${z(k)}`)]};
 }
 function nominalMes(ym){
   const s=calc(ym),ex=extrasMes(ym),fijo=Math.max(0,(+cfg.base||0)-ex.desc),tc=+cfg.tc||0,usd=cfg.comRecibo?s.usd+ex.usd:0;
@@ -672,9 +675,14 @@ function aguinaldo(){
   const rows=P.meses.map(ym=>({...nominalMes(ym),futuro:ym>now,antes:!!desde&&ym<desde}));
   const hechos=rows.filter(r=>!r.futuro&&!r.antes),sum=hechos.reduce((a,r)=>a+r.n,0),prom=hechos.length?sum/hechos.length:0;
   const fut=rows.filter(r=>r.futuro).length,proy=sum+fut*prom;
-  // la retención: el aguinaldo se suma al recibo del mes en que se paga (aportes e IRPF sobre el total); lo que se estima es la diferencia
-  const base=nominalMes(now).n,liq=N=>N>0?liquido(base+N).neto-liquido(base).neto:0;
-  return {...P,rows,sum,nominal:sum/12,neto:liq(sum/12),proy:proy/12,proyNeto:liq(proy/12),hechos:hechos.length,fut,sinTc:rows.some(r=>!r.futuro&&!r.antes&&r.sinTc)};
+  // Lo que se descuenta al cobrarlo (12/12/2026, el dueño: "verificá los cálculos… hay algo que no está bien"): solo los aportes —jubilatorio 15%,
+  // FONASA con tu tasa y FRL 0,1%—. El IRPF del aguinaldo no se calcula en el mes en que se paga: se grava aparte, a la tasa más alta de tu
+  // escala (DGI), y se adelanta con el 6% de los meses en que pasás 10 BPC o se cobra en el ajuste anual de diciembre. Antes se sumaba al recibo
+  // del mes (`liquido(base+N)-liquido(base)`), que le restaba IRPF de más y podía subirle el FONASA.
+  const bpc=cfg.bpc||DEF.bpc,ref=prom||nominalMes(now).n,rF=liquido(ref).rF,tAp=.15+rF+.001;
+  let tasa=0;for(const [lim,t] of IRPF_ESCALA){tasa=t;if(ref<=lim*bpc)break}
+  const liq=N=>N>0?N*(1-tAp):0;
+  return {...P,rows,sum,nominal:sum/12,neto:liq(sum/12),aportes:sum/12*tAp,rF,tasa,irpf:sum/12*tasa,prom,proy:proy/12,proyNeto:liq(proy/12),hechos:hechos.length,fut,sinTc:rows.some(r=>!r.futuro&&!r.antes&&r.sinTc)};
 }
 function faltaErr(d){ // por qué no se puede cargar una falta ese día (o null)
   if(!d)return 'Elegí la fecha de la falta.';

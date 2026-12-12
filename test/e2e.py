@@ -823,6 +823,11 @@ async def main():
             ok('+ Premios' in nom and '50 USD' in nom, 'el premio suma en el nominal')
             t1 = await A.evaluate('sueldoPesos(calc(ymNow())).total')
             ok(t1 is not None and t0 is not None and t1 > t0, f'y sube el total ({t0} → {t1})')
+            # aguinaldo (12/12/2026): en diciembre se sigue mostrando el de diciembre; al cobrarlo se descuentan solo los aportes
+            ok(await A.evaluate("(()=>{const d=aguiPeriodo(new Date(2026,11,12)),e=aguiPeriodo(new Date(2027,0,5)),j=aguiPeriodo(new Date(2026,5,3));return d.pago==='diciembre'&&d.meses[0]==='2026-06'&&d.meses[5]==='2026-11'&&e.pago==='junio'&&e.meses[0]==='2026-12'&&e.meses[5]==='2027-05'&&j.pago==='diciembre'&&j.meses[0]==='2026-06'})()"), 'el aguinaldo de diciembre se muestra todo diciembre; el de junio, desde enero')
+            ag = await A.evaluate("(()=>{const a=aguinaldo();return [a.nominal,a.neto,a.rF,a.aportes,a.sum]})()")
+            ok(ag[0] > 0 and abs(ag[1] - ag[0] * (1 - 0.15 - ag[2] - 0.001)) < 1 and abs(ag[0] - ag[4] / 12) < 1 and abs(ag[0] - ag[1] - ag[3]) < 1, f'aguinaldo: la suma del semestre ÷ 12 y, al cobrarlo, solo los aportes ({ag})')
+            ok('aportes (jubilatorio 15%' in LowStr(await A.inner_text('#suAgui')), 'y la tarjeta muestra los aportes')
             # horas extras (12/12/2026, "hacelo según la ley uruguaya"): por día; en fin de semana o feriado, todas a 2,5 ("son 2.5x, acabamos de verificarlo")
             n0 = await A.evaluate('sueldoPesos(calc(ymNow())).N'); hc = await A.evaluate('horaComun()'); J = await A.evaluate('jorMs()/36e5')
             sab = await A.evaluate("(()=>{for(let i=1;i<28;i++){const d=ymNow()+'-'+String(i).padStart(2,'0');if(parseYMD(d).getDay()===6&&d<=todayS()&&!feriado(d))return d}return null})()")
