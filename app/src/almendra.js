@@ -104,7 +104,7 @@ function almFicha(x){
     ${i&&(i.min_amount||i.ad_text)?`<p class="al-ad">${i.min_amount?`mínimo <b class="keep">${esc(i.min_amount)}</b>`:''}${i.min_amount&&i.ad_text?' · ':''}${i.ad_text?`qué ve: <span class="keep">"${esc(clip(i.ad_text,140))}"</span>`:''}</p>`:'<p class="al-ad dim">sin el anuncio cargado</p>'}`;
 }
 function almDraw(){
-  if(!almApi)return;const S=almS,box=almApi.q('#alBody'),lab=almApi.q('#alR'),bt=almApi.q('#alF .btn');if(!box)return;if(bt)bt.disabled=!!S.busy;
+  if(!almApi)return;const S=almS,box=almApi.q('#alBody'),lab=almApi.q('#alR'),bt=almApi.q('#alF .btn');if(!box)return;if(bt)bt.classList.toggle('busy',!!S.busy); // sin disabled: el foco se iría de la ventana y Escape no la cerraría
   if(lab)lab.textContent=S.R?almLab(S.R):'';
   if(S.busy&&!S.items.length){box.innerHTML='<div class="p-empty">Almendra está mirando los números…</div>';return}
   if(!S.items.length){box.innerHTML=`<div class="p-empty">${S.err||'Sin campañas con news o FTDs de la mesa en estas fechas. Probá con más días.'}</div>`;return}

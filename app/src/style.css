@@ -309,7 +309,7 @@ body.dark .rw.hl .v{color:var(--pri-h)}
 .al-ic{width:30px;height:30px;border-radius:9px;flex:none}.al-ic.lg{width:46px;height:46px;border-radius:13px}
 .al-t{display:flex;align-items:center;gap:12px}.al-t>span{display:flex;flex-direction:column;line-height:1.2}.al-t b{font-size:21px}.al-t small{font-size:13.5px;color:var(--dim);font-weight:500}
 .mbox.wide.al-box{max-width:1180px}
-.al-q{padding-left:18px}.al-q .al-r{flex:none;background:var(--pri-soft);color:var(--pri);border:0;font-weight:700;cursor:default}
+.al-q{padding-left:18px}.al-q .btn.busy{opacity:.6}.al-q .al-r{flex:none;background:var(--pri-soft);color:var(--pri);border:0;font-weight:700;cursor:default}
 .al-g{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:6px}
 .al-ch{background:var(--soft);border-radius:18px;padding:10px 8px 4px}
 .al-svg{width:100%;height:auto;display:block}
