@@ -76,7 +76,7 @@ async function almDiaLoad(){ // una vez por día por persona (lo de la IA queda 
     if(c.ia||Date.now()-(c.at||0)<30*6e4){almDiaCard();return}
   }
   almD={d:te,r:L,ia:false,busy:true};almDiaCard();local.set(K,{d:te,r:L,ia:false,at:Date.now()}); // el intento queda: no se vuelve a pedir con cada dibujo
-  let r=null;try{const j=await fnPost('filtros-ia',{modo:'dia',hoy:te,datos:X.D},14000);if(j&&typeof j.saludo==='string'&&typeof j.mesa==='string')r=j}catch(e){}
+  let r=null;try{const j=await fnPost('filtros-ia',{modo:'dia',hoy:te,datos:X.D},14000);if(j&&typeof j.saludo==='string'&&typeof j.mesa==='string'){r=j;for(const k of ['saludo','mesa','atacar','lates'])if(typeof r[k]==='string')r[k]=almProlijo(r[k])}}catch(e){}
   const s=v=>clip(String(v||'').replace(/\s+/g,' ').trim(),320);
   if(r){almD.r={saludo:s(r.saludo)||almD.r.saludo,mesa:s(r.mesa)||almD.r.mesa,atacar:s(r.atacar)||almD.r.atacar,lates:s(r.lates)};almD.ia=true;local.set(K,{d:te,r:almD.r,ia:true,at:Date.now()})}
   almD.busy=false;almDiaCard();
@@ -86,7 +86,7 @@ function almDiaCard(){
   const el=$('#iAlm');if(!el)return;
   if(!ready||cur!=='home'||!almD.r){el.hidden=true;return}
   const r=almD.r,A=almAvisos(),lt=r.lates?A.find(a=>a.t==='lates'):null,av=A.filter(a=>a!==lt); // los lates de arriba no se repiten abajo
-  const blk=(h,t)=>t?`<div class="ad-b"><h4>${h}</h4><p>${almMd(t)}</p></div>`:'';
+  const blk=(h,t)=>t?`<div class="ad-b"><h4>${h}</h4><p>${almMd(almProlijo(t))}</p></div>`:'';
   el.hidden=false;
   el.innerHTML=`<div class="ad-h"><svg class="al-ic lg"><use href="#i-almendra"/></svg><span><b>Almendra</b><small>tu resumen de hoy${almD.ia?'':' (sin IA)'}</small></span><span class="grow"></span><button type="button" class="btn ad-q" data-act="almendra">preguntale</button></div>
     <div class="ad-s">${blk('cómo viene la mesa',r.mesa)}${blk('atacá primero',r.atacar)}${blk('lates para buscar',r.lates)}</div>
@@ -132,7 +132,7 @@ async function almCierreCheck(force){
   almCierreBusy=true;
   try{
     const D=almCierreDatos();let t='';
-    try{const j=await fnPost('filtros-ia',{modo:'cierre',hoy:te,datos:D},14000);if(j&&typeof j.texto==='string')t=clip(j.texto.trim(),1300)}catch(e){}
+    try{const j=await fnPost('filtros-ia',{modo:'cierre',hoy:te,datos:D},14000);if(j&&typeof j.texto==='string')t=almProlijo(clip(j.texto.trim(),1300)).replace(/\*\*/g,'')}catch(e){}
     const txt=`almendra · cierre del ${D.dia}\n\n${t||almCierreLocal(D)}`;
     const r=await Q(sb.rpc('almendra_cierre_send',{d:te,txt}));local.set('almCierre',te);
     if(r&&!r.dup)toast('Almendra mandó el cierre del día a Toda la mesa.','ok');

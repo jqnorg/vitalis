@@ -53,14 +53,30 @@ function almSola(q){
   return {texto:t,columnas:[al,bl,'diferencia'],filas:[{dato:'FTDs',valores:[String(a.ftds),String(b.ftds),dif(a.ftds,b.ftds)]},{dato:'lates',valores:[String(a.lates),String(b.lates),dif(a.lates,b.lates)]}]};
 }
 const almMd=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'); // lo único que se toma del texto de Almendra: la negrita
+// lo que escribe Almendra vuelve con mayúscula en los nombres propios (países, gente de la mesa, marcas) y en las siglas (FTDs, KYC):
+// la IA a veces lo pasa todo a minúscula (el dueño, 14/12/2026: "hay mucha información que quedó fea")
+let almNomRe=null,almNomSig='';
+function almNombres(){
+  const sig=(members||[]).length+'|'+(typeof teamInfo!=='undefined'&&teamInfo?teamInfo.name:'');if(almNomRe&&sig===almNomSig)return almNomRe;
+  const S=new Map(),add=x=>{x=String(x||'').trim();if(x.length<3||!/\p{Lu}/u.test(x))return;S.set(x.toLowerCase(),x);const d=x.normalize('NFD').replace(/[\u0300-\u036f]/g,'');S.set(d.toLowerCase(),x)};
+  try{(typeof PAISES!=='undefined'?PAISES:[]).forEach(add);['Brasil','Argentina','Uruguay','Ecuador','Venezuela','Bolivia','Paraguay','Honduras','Nicaragua','El Salvador','República Dominicana','Novara','Omega','Gizat','Voiso','Vitalis','Almendra','Team Matías'].forEach(add);
+    for(const m of members||[]){add(m.name);const f=String(m.name||'').split(' ')[0];if(f.length>=4)add(f)}}catch(e){}
+  const k=[...S.keys()].sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  almNomRe=k.length?{re:new RegExp('(?<![\\p{L}\\p{N}])('+k.join('|')+')(?![\\p{L}\\p{N}])','giu'),S}:null;almNomSig=sig;return almNomRe;
+}
+function almProlijo(t){
+  t=String(t??'').replace(/(?<![\p{L}])ftd(s?)(?![\p{L}])/giu,(m,s)=>'FTD'+(s?'s':'')).replace(/(?<![\p{L}])(kyc|usd|crm)(?![\p{L}])/giu,m=>m.toUpperCase());
+  const N=almNombres();return N?t.replace(N.re,m=>N.S.get(m.toLowerCase())||m):t;
+}
+const almCel=v=>almProlijo(String(v??'').replace(/\*\*/g,'').trim()); // en la tabla, el valor solo: sin asteriscos
 function almCharlaHTML(C){
   if(C.busy&&!C.r)return `<div class="al-ch"><div class="al-me">${esc(C.q)}</div><div class="p-empty">Almendra está pensando…</div></div>`;
   const r=C.r||{},cols=(r.columnas||[]).slice(0,4),fil=(r.filas||[]).slice(0,10);
-  const dv=v=>{const s=String(v??'');return `<span class="${/^\+\d/.test(s)?'up':/^[-−]\d/.test(s)?'dn':''}">${esc(s)}</span>`};
+  const dv=v=>{const s=almCel(v);return `<span class="${/^\+\d/.test(s)?'up':/^[-−]\d/.test(s)?'dn':''}">${esc(s)}</span>`};
   return `<div class="al-ch"><div class="al-me">${esc(C.q)}</div>
     <div class="al-say"><svg class="al-ic"><use href="#i-almendra"/></svg><p>${almMd(r.texto||'')}</p></div>
-    ${cols.length&&fil.length?`<div class="al-tb" style="grid-template-columns:auto repeat(${cols.length},minmax(70px,max-content))"><span></span>${cols.map(c=>`<span class="h">${esc(c)}</span>`).join('')}
-      ${fil.map(f=>`<b>${esc(f.dato)}</b>${cols.map((_,i)=>dv((f.valores||[])[i])).join('')}`).join('')}</div>`:''}
+    ${cols.length&&fil.length?`<div class="al-tb" style="grid-template-columns:auto repeat(${cols.length},minmax(70px,max-content))"><span></span>${cols.map(c=>`<span class="h">${esc(almCel(c))}</span>`).join('')}
+      ${fil.map(f=>`<b>${esc(almCel(f.dato))}</b>${cols.map((_,i)=>dv((f.valores||[])[i])).join('')}`).join('')}</div>`:''}
     <p class="p-sub al-foot">${C.ia?'lo dice Almendra con los números de Vitalis':'Almendra no está conectada: lo armó Vitalis con los números'}</p></div>
     <div class="al-ej">${ALM_EJ.map(x=>`<button type="button" class="chip" data-alq="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
 }
@@ -71,7 +87,7 @@ async function almCharla(q){
   if(hit&&Date.now()-hit.at<5*6e4){S.ch={q,r:hit.r,ia:true};almDraw();return}
   let r=null;
   try{const j=await fnPost('filtros-ia',{modo:'charla',q:qa,hoy:todayS(),datos:almDatos()},14000);
-    if(j&&typeof j.texto==='string'&&j.texto.trim())r={texto:clip(j.texto.trim(),700),columnas:Array.isArray(j.columnas)?j.columnas.map(String):[],filas:Array.isArray(j.filas)?j.filas:[]}}catch(e){}
+    if(j&&typeof j.texto==='string'&&j.texto.trim())r={texto:almProlijo(clip(j.texto.trim(),700)),columnas:Array.isArray(j.columnas)?j.columnas.map(String):[],filas:Array.isArray(j.filas)?j.filas:[]}}catch(e){}
   if(seq!==S.seq)return;
   if(r)almChCache.set(k,{at:Date.now(),r});
   S.ch={q,r:r||almSola(q),ia:!!r};almDraw();
