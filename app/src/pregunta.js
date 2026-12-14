@@ -1,5 +1,6 @@
 /* ============================================================
-   Preguntale a vitalis (el dueño, 14/12/2026: "una IA a la que preguntarle qué filtrar"; eligió la opción A).
+   Almendra, la IA de Vitalis (el dueño, 14/12/2026: "quiero que la IA sea una entidad dentro del sistema. Que se llame Almendra,
+   que tenga un ícono de almendra"). Preguntale a almendra (el dueño, 14/12/2026: "una IA a la que preguntarle qué filtrar"; eligió la opción A).
    Arriba de Ventas: escribís "mis lates de este mes" y Vitalis pone los filtros. Pregunta a la función filtros-ia
    (Claude Haiku 5.5) y, si no hay clave o no responde, lee la pregunta él solo (preLocal: palabras clave).
    A la función va la pregunta y las listas de marcas, afiliadores, campañas, países y nombres de la mesa: nunca clientes.
@@ -65,8 +66,8 @@ async function preAsk(q){
   if(!f)f=preLocal(q,O);
   preBusy=false;$('#preF').classList.remove('busy');
   const {F,who}=preAplicar(f,O),txt=preDice(F,who);
-  if(!txt){out.hidden=false;out.innerHTML=`no entendí qué filtrar. probá con algo como <b>${esc(PRE_EJ[0])}</b>.`;return}
-  out.hidden=false;out.innerHTML=`<b>entendí:</b> ${esc(txt)}${ia?'':' <span class="p-sub">(sin IA)</span>'}`;
+  if(!txt){out.hidden=false;out.innerHTML=`almendra no entendió qué filtrar. probá con algo como <b>${esc(PRE_EJ[0])}</b>.`;return}
+  out.hidden=false;out.innerHTML=`<b>almendra entendió:</b> ${esc(txt)}${ia?'':' <span class="p-sub">(sin IA)</span>'}`;
   V.ventas.render(who?{f:F,who}:{f:F});
 }
 function preBuild(){

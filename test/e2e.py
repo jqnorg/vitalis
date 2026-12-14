@@ -231,7 +231,7 @@ async def main():
             await A.evaluate("go('ventas',{who:'me',f:{desde:'2026-11',hasta:'2026-11'}})"); await A.wait_for_timeout(400)
             ok(await A.input_value('#pPer') in ('m:2026-11', 'mes') and await A.input_value('#pFilters [data-f=hasta]') == '2026-11-30', 'un mes (desde Equipo) sigue andando') # el último día del mes, "este mes" es el mismo rango
             await A.click('#pClear'); await A.wait_for_timeout(300)
-            # preguntale a vitalis (pregunta.js): sin clave, lee la pregunta él solo
+            # preguntale a almendra (pregunta.js): sin clave, lee la pregunta él solo
             await A.fill('#preQ', '¿mis lates de noviembre?'); await A.click('#preF .btn'); await A.wait_for_timeout(500)
             F = await A.evaluate('({f:pF,who:pWho})')
             ok(F['who'] == 'me' and F['f'].get('late') == 'si' and F['f'].get('desde') == '2026-11', f'sin IA: mis lates de noviembre ({F})')
