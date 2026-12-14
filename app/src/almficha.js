@@ -47,7 +47,7 @@ function almFichaVer(info,id){ // lo que Almendra tiene para decir de este clien
   if(!pagó&&/pending|failed|fail|declin/i.test(st))out.push({k:'bank',t:`está en "${st}": mirá en banking cómo paga ${paisOf((info.country||'').trim())||'su país'} y si hay fallas.`});
   return out;
 }
-function almFicha(cl){
+function almFichaCrm(cl){
   if(!cl||!cl.info||!ready||tlView()||typeof extSocial!=='function')return;
   const L=almFichaVer(cl.info,cl.id);if(!L.length)return;
   const te=todayS(),K='almFi.'+me,h=local.get(K,{d:'',k:[]}),ks=h.d===te?h.k:[],sig=cl.id+':'+L.map(x=>x.k).join(',');
@@ -56,4 +56,4 @@ function almFicha(cl){
   const txt=L.map(x=>x.t).join(' ');
   extSocial({k:'alm:cl:'+String(cl.id).slice(0,40),lvl:'imp',title:'Almendra',id:`cliente ${cl.id}`,kw:clip(txt,200),meta:clip(tip,80),btns:[['open','Ver en Vitalis'],['close','Ok',1]]});
 }
-let almFiT=null;const almFichaSoon=()=>{clearTimeout(almFiT);almFiT=setTimeout(()=>{try{almFicha(curCl)}catch(e){}},1500)};
+let almFiT=null;const almFichaSoon=()=>{clearTimeout(almFiT);almFiT=setTimeout(()=>{try{almFichaCrm(curCl)}catch(e){}},1500)};
