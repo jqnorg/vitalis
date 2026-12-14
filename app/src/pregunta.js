@@ -6,7 +6,7 @@
    A la función va la pregunta y las listas de marcas, afiliadores, campañas, países y nombres de la mesa: nunca clientes.
    Lo que vuelve se revisa contra esas listas (preAplicar): un valor que no existe se descarta.
    ============================================================ */
-let preBusy=false,preLast=0;
+let preBusy=false,preLast=0,preSeq=0;
 const PRE_EJ=['mis lates de este mes','la mesa hoy','lates de la semana pasada'];
 const PRE_MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function preOpc(){ // lo que se puede elegir en Ventas, de las ventas que ve cada uno
@@ -19,7 +19,9 @@ const preBest=(t,vals)=>vals.filter(v=>preHas(t,v)).sort((a,b)=>b.length-a.lengt
 function preLocal(q,O){ // sin IA: las palabras que se repiten
   const t=' '+norm(q).replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ')+' ',has=r=>r.test(t);
   const f={periodo:'',desde:'',hasta:'',marca:'',afiliador:'',campana:'',pais:'',tipo:'',quien:''};
-  if(has(/ semana pasada | la otra semana /))f.periodo='semp';
+  const mi=PRE_MES.findIndex(m=>t.includes(' '+m+' '));
+  if(mi>=0){const te=todayS();let y=+te.slice(0,4);if(mi+1>+te.slice(5,7))y--;f.periodo='fechas';f.desde=f.hasta=`${y}-${z(mi+1)}`}
+  else if(has(/ semana pasada | la otra semana /))f.periodo='semp';
   else if(has(/ mes pasado | el otro mes /))f.periodo='mesp';
   else if(has(/ (ultimos )?30 dias /))f.periodo='d30';
   else if(has(/ (ultimos )?7 dias /))f.periodo='d7';
@@ -27,7 +29,6 @@ function preLocal(q,O){ // sin IA: las palabras que se repiten
   else if(has(/ ayer /))f.periodo='ayer';
   else if(has(/ (esta )?semana /))f.periodo='sem';
   else if(has(/ (este )?mes /))f.periodo='mes';
-  else{const i=PRE_MES.findIndex(m=>t.includes(' '+m+' '));if(i>=0){const te=todayS();let y=+te.slice(0,4);if(i+1>+te.slice(5,7))y--;f.periodo='fechas';f.desde=f.hasta=`${y}-${z(i+1)}`}}
   if(has(/ lates? /))f.tipo='late';else if(has(/ news? /))f.tipo='new';
   if(has(/ (mis|mio|mia|mios|mias|yo) /))f.quien='me';else if(has(/ (mesa|todos|todas|equipo) /))f.quien='all';
   const g=preBest(t,O.gente.map(m=>m.name));if(g)f.quien=g;
@@ -39,7 +40,8 @@ function preLocal(q,O){ // sin IA: las palabras que se repiten
 function preAplicar(f,O){ // de lo que vuelve al filtro de Ventas, solo con valores que existen
   const pick=(v,vals)=>{if(!v)return undefined;const n=norm(String(v).trim());return vals.find(x=>norm(x)===n)};
   const F={},per=String(f&&f.periodo||'');
-  if(per==='fechas'){const ok=v=>/^\d{4}-\d{2}(-\d{2})?$/.test(v||'')?v:undefined;F.desde=ok(f.desde);F.hasta=ok(f.hasta)||F.desde;if(!F.desde)F.hasta=undefined}
+  if(per==='fechas'){const ok=v=>/^\d{4}-\d{2}(-\d{2})?$/.test(v||'')?v:undefined;F.desde=ok(f.desde);F.hasta=ok(f.hasta)||(F.desde&&F.desde.length===7?F.desde:F.desde&&todayS()); // "desde el 3": hasta hoy
+    if(!F.desde)F.hasta=undefined;else if(fRange(F).a>fRange(F).b)[F.desde,F.hasta]=[F.hasta,F.desde]}
   else if(per){const r=presetRange(per);if(r){F.desde=r[0];F.hasta=r[1]}}
   F.marca=pick(f.marca,O.marcas);F.aff=pick(f.afiliador,O.afs);F.camp=pick(f.campana,O.camps);F.pais=pick(f.pais,O.paises);
   F.late=f.tipo==='late'?'si':f.tipo==='new'?'no':undefined;
@@ -48,8 +50,8 @@ function preAplicar(f,O){ // de lo que vuelve al filtro de Ventas, solo con valo
   const who=qn==='me'?'me':qn==='all'?'all':p?p.id:undefined;
   return {F,who};
 }
-function preDice(F,who){ // "entendí: …" en palabras simples
-  const per=PRESETS.find(([k])=>{const r=presetRange(k);return r&&r[0]===F.desde&&r[1]===F.hasta});
+function preDice(F,who){ // "entendió: …" en palabras simples (si no dijo de quién, de quién se está viendo)
+  if(!who)who=pWho;const per=PRESETS.find(([k])=>{const r=presetRange(k);return r&&r[0]===F.desde&&r[1]===F.hasta});
   const p=[who==='me'?'tus ventas':who==='all'?'toda la mesa':who?memberName(who):'',
     F.late==='si'?'lates':F.late==='no'?'new':'',F.pais||'',F.camp?'campaña '+F.camp:'',F.aff?'afiliador '+F.aff:'',F.marca||'',
     per?per[1]:F.desde?(F.desde===F.hasta?(F.desde.length===7?mLabel(F.desde):F.desde):`${F.desde} a ${F.hasta}`):''].filter(Boolean);
@@ -57,17 +59,19 @@ function preDice(F,who){ // "entendí: …" en palabras simples
 }
 async function preAsk(q){
   q=String(q||'').replace(/\s+/g,' ').trim().slice(0,200);if(q.length<2||preBusy)return;
-  const O=preOpc(),out=$('#preOut');let f=null,ia=false;
-  preBusy=true;$('#preF').classList.add('busy');
-  if(Date.now()-preLast>2500){ // como mucho una pregunta a la IA cada 2,5 s por persona
-    preLast=Date.now();
-    try{const j=await fnPost('filtros-ia',{q,hoy:todayS(),opc:{marcas:O.marcas,afs:O.afs,camps:O.camps,paises:O.paises,gente:O.gente.map(m=>m.name)}});if(j&&j.f){f=j.f;ia=true}}catch(e){}
+  const O=preOpc(),out=$('#preOut'),fm=$('#preF'),seq=++preSeq,antes=JSON.stringify([pF,pWho]);let f=null,ia=false;
+  const qa=q.replace(/\d{4,}/g,' ').replace(/\s+/g,' ').trim(); // un ID de cliente no sale de Vitalis
+  if(qa.length>=2&&Date.now()-preLast>2500){ // como mucho una pregunta a la IA cada 2,5 s por persona
+    preLast=Date.now();preBusy=true;fm.classList.add('busy');$$('input,button',fm).forEach(x=>x.disabled=true);
+    out.hidden=false;out.textContent='Almendra está pensando…';
+    try{const j=await fnPost('filtros-ia',{q:qa,hoy:todayS(),opc:{marcas:O.marcas,afs:O.afs,camps:O.camps,paises:O.paises,gente:O.gente.map(m=>m.name)}});if(j&&j.f){f=j.f;ia=true}}catch(e){}
+    preBusy=false;fm.classList.remove('busy');$$('input,button',fm).forEach(x=>x.disabled=false);
   }
+  if(seq!==preSeq||JSON.stringify([pF,pWho])!==antes){if(seq===preSeq)out.hidden=true;return} // cambió algo a mano mientras pensaba
   if(!f)f=preLocal(q,O);
-  preBusy=false;$('#preF').classList.remove('busy');
   const {F,who}=preAplicar(f,O),txt=preDice(F,who);
-  if(!txt){out.hidden=false;out.innerHTML=`almendra no entendió qué filtrar. probá con algo como <b>${esc(PRE_EJ[0])}</b>.`;return}
-  out.hidden=false;out.innerHTML=`<b>almendra entendió:</b> ${esc(txt)}${ia?'':' <span class="p-sub">(sin IA)</span>'}`;
+  if(!txt){out.hidden=false;out.innerHTML=`Almendra no entendió qué filtrar. probá con algo como <b>${esc(PRE_EJ[0])}</b>.`;return}
+  out.hidden=false;out.innerHTML=`<b>Almendra entendió:</b> ${esc(txt)}${ia?'':' <span class="p-sub">(sin IA)</span>'}`;
   V.ventas.render(who?{f:F,who}:{f:F});
 }
 function preBuild(){

@@ -296,12 +296,12 @@ body.dark .rw.hl .v{color:var(--pri-h)}
 
 /* filtros */
 /* preguntale a almendra (pregunta.js, 14/12/2026) */
-.pre{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 18px;box-shadow:var(--sh);margin-bottom:10px}
+.pre{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 8px;box-shadow:var(--sh);margin-bottom:10px}
 .pre:focus-within{border-color:var(--pri)}
-.pre>svg{width:22px;height:22px;fill:none;stroke:var(--pri);stroke-width:2;stroke-linecap:round}
+.pre>svg{width:34px;height:34px;border-radius:10px}
 .pre input{flex:1;min-width:0;border:0;background:none;box-shadow:none;outline:0;font-size:16px;padding:8px 0;color:var(--fg)}
 .pre .btn{border-radius:999px;padding:9px 22px;font-size:15px}
-.pre.busy{opacity:.65;pointer-events:none}
+.pre.busy input{color:var(--dim)}
 .pre-ej{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px 6px}
 .pre-out{margin:-2px 0 14px 6px}
 .p-filters{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-end;margin-bottom:16px}

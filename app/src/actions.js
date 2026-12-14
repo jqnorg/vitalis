@@ -668,7 +668,8 @@ function ayuda(){
     <dt>New y late</dt><dd>New: se registró y depositó el mismo día. Late: el registro es de un día anterior al FTD.</dd>
     <dt>Fechas</dt><dd>En <b>Período</b>: hoy, ayer, la semana, el mes o un mes entero. O días exactos en Desde y Hasta. Con un rango de hasta dos meses, el gráfico va por día.</dd>
     <dt>Filtros</dt><dd>Campaña y afiliador exactos. País sin importar tildes. Tocar un ranking filtra; otro toque lo saca.</dd>
-    <dt>Duplicados</dt><dd>Mismo ID y misma marca en la mesa: avisa antes de guardar.</dd></dl>
+    <dt>Duplicados</dt><dd>Mismo ID y misma marca en la mesa: avisa antes de guardar.</dd>
+    <dt>Preguntale a Almendra</dt><dd>Arriba de todo escribís lo que querés ver, por ejemplo <b>mis lates de noviembre</b> o <b>news de Chile esta semana</b>, y Almendra pone los filtros. Abajo dice qué entendió.</dd></dl>
   <h4>News y clientes</h4><dl>
     <dt>Solo news y FTDs</dt><dd>Vitalis mira dos cosas del CRM: los <b>news</b> (New y Talking) y los <b>depósitos</b>. Nada de otros status: cuando un new deja de ser New (se lo llamó y siguió su camino en el CRM), Vitalis lo sabe y ya no lo cuenta como new. Un new es new una sola vez.</dd>
     <dt>De quién es cada new</dt><dd>Del Sales Rep que se ve en el CRM. Si lo rotan dentro de la mesa, cambia solo. La conversión es del primero que lo llamó.</dd>
