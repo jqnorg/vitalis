@@ -38,7 +38,7 @@ async function almLoad(R,force){
   for(const k of Object.keys(trC))if(k.startsWith('al:')&&k!==R.key&&k!==R.bkey&&!trC[k].busy)delete trC[k]; // solo el rango de ahora (cada uno pesa)
  await Promise.all([trFetch(R.key,R.from,R.to,force,60e3),trFetch(R.bkey,R.bfrom,R.bto,force,30*6e4),trInfoLoad()])}
 const almOk=R=>!!(trC[R.key]&&trC[R.key].ok&&trC[R.bkey]&&trC[R.bkey].ok);
-function almCalc(R){ // las campañas del rango con sus números, de la que más vende a la que menos
+function almCalc(R,Q){ // las campañas del rango con sus números, de la que más vende a la que menos (Q: el país y el orden que pidió la pregunta)
   const inR=d=>d>=R.from&&d<=R.to,inB=d=>d>=R.bfrom&&d<=R.bto,[kf,lf]=TR_K.camp,K=LM_FK.camp;
   const G=trGroup(((trC[R.key]||{}).rows||[]).filter(r=>inR(regDay(r))&&trMine(r)),kf,lf);
   const B=trGroup(((trC[R.bkey]||{}).rows||[]).filter(r=>inB(regDay(r))&&trMine(r)),kf,lf);
@@ -58,7 +58,23 @@ function almCalc(R){ // las campañas del rango con sus números, de la que más
     x.score=x.ftds*2+x.piso+x.dep*2+x.lt+(x.rate!=null&&x.brate!=null&&x.rate>x.brate?2:0);
     if(x.news>=TR_MIN||x.ftds+x.piso>=2)L.push(x);
   }
-  return L.sort((a,b)=>b.score-a.score||b.news-a.news).slice(0,ALM_MAX);
+  const M=Q&&Q.pais?L.filter(x=>norm(x.pais)===norm(Q.pais)):L;
+  M.sort((a,b)=>b.score-a.score||b.news-a.news);if(Q&&Q.por)M.sort(ALM_POR[Q.por].cmp);
+  return M.slice(0,Q&&Q.all?40:ALM_MAX);
+}
+// lo que pide la pregunta (el dueño, 14/12/2026: "cual es la campaña con mas conversión de méxico" mostraba todas): el país y por qué ordenar
+const ALM_POR={
+  conv:{re:/conver|convierte|deposita|de cada 10/,cmp:(a,b)=>(b.news>=TR_MIN)-(a.news>=TR_MIN)||(b.rate??-1)-(a.rate??-1)||b.ftds-a.ftds,txt:x=>x.news?`${de10t(x.rate)} de cada 10 news depositan (${x.dep} de ${x.news})`:'sin news en estas fechas'},
+  late:{re:/late/,cmp:(a,b)=>b.lt-a.lt||b.ftds-a.ftds,txt:x=>`${plural(x.lt,'late')} de ${plural(x.ftds,'FTD')}`},
+  news:{re:/\bnews\b|registr|trafico|leads?\b/,cmp:(a,b)=>b.news-a.news,txt:x=>plural(x.news,'news','news')},
+  ftds:{re:/ftd|vend|venta|deposito|sac/,cmp:(a,b)=>b.ftds+b.piso-a.ftds-a.piso||b.ftds-a.ftds,txt:x=>`${plural(x.ftds,'FTD')} de la mesa${x.piso?` y ${x.piso} del piso`:''}`},
+};
+function almQue(q){
+  const n=' '+norm(q||'')+' ';let pais='';
+  for(const p of (typeof PAISES!=='undefined'?PAISES:[]))if(n.includes(' '+norm(p)+' ')||n.includes(' '+norm(p)+'?')){pais=p;break}
+  const sup=/\b(mas|mejor|peor|menos|mayor|top)\b/.test(n);let por='';
+  if(sup)for(const k of ['conv','late','news','ftds'])if(ALM_POR[k].re.test(n)){por=k;break}
+  return {pais,por};
 }
 const de10=v=>v==null?null:Math.round(v*100)/10;
 const de10t=v=>v==null?'—':nf(de10(v),de10(v)%1?1:0);
@@ -105,12 +121,14 @@ function almFicha(x){
 }
 function almDraw(){
   if(!almApi)return;const S=almS,box=almApi.q('#alBody'),lab=almApi.q('#alR'),bt=almApi.q('#alF .btn');if(!box)return;if(bt)bt.classList.toggle('busy',!!S.busy); // sin disabled: el foco se iría de la ventana y Escape no la cerraría
-  if(lab){lab.textContent=S.R&&!S.ch?almLab(S.R):'';lab.hidden=!!S.ch}
+  if(lab){lab.textContent=S.R&&!S.ch?almLab(S.R)+(S.Q&&S.Q.pais?' · '+S.Q.pais:''):'';lab.hidden=!!S.ch}
   if(S.ch){box.innerHTML=almCharlaHTML(S.ch);return} // una pregunta que no es de campañas: Almendra contesta (almcharla.js)
   if(S.busy&&!S.items.length){box.innerHTML='<div class="p-empty">Almendra está mirando los números…</div>';return}
-  if(!S.items.length){box.innerHTML=`<div class="p-empty">${S.err||'Sin campañas con news o FTDs de la mesa en estas fechas. Probá con más días.'}</div>`;return}
+  if(!S.items.length){box.innerHTML=`<div class="p-empty">${S.err||`Sin campañas${S.Q&&S.Q.pais?' de '+esc(S.Q.pais):''} con news o FTDs de la mesa en estas fechas. Probá con más días.`}</div>`;return}
   const sel=Math.min(S.sel,S.items.length-1),x=S.items[sel];
-  box.innerHTML=`<div class="al-g"><div class="al-l"><div class="al-ch">${almChart(S.items,sel)}</div>
+  const P=S.Q&&S.Q.por?ALM_POR[S.Q.por]:null,top=S.items[0]; // la respuesta corta arriba: la que pidió y su número
+  const ans=P&&top?`<div class="al-say al-ans"><svg class="al-ic"><use href="#i-almendra"/></svg><p><b class="keep">${esc(almName(top))}</b>: ${esc(P.txt(top))}.${S.items.length>1?` le sigue <b class="keep">${esc(almName(S.items[1]))}</b> (${esc(P.txt(S.items[1]))}).`:''}</p></div>`:'';
+  box.innerHTML=ans+`<div class="al-g"><div class="al-l"><div class="al-ch">${almChart(S.items,sel)}</div>
       <p class="p-sub al-cap">cada círculo es una campaña · más grande = más lates · tocá uno</p>
       <ol class="al-li">${S.items.map((y,i)=>`<li data-ali="${i}" class="${i===sel?'on':''}" tabindex="0"><span class="al-n al-${y.v}">${i+1}</span><span><b class="keep">${esc(almName(y))}</b><span class="dim"> — ${esc(y.corto)}</span></span></li>`).join('')}</ol></div>
     <div class="al-f al-f-${x.v}">${almFicha(x)}</div></div>
@@ -122,9 +140,10 @@ async function almAsk(q){
   S.ch=null;S.R=(S.q&&almFechas(S.q))||S.R||almRange();S.busy=true;S.err='';S.items=[];S.sel=0;S.ia=false;almDraw();
   const R=S.R;await almLoad(R);if(seq!==S.seq)return;
   if(!almOk(R)){S.busy=false;S.err='No pude traer los news del CRM. Probá de nuevo en un rato.';almDraw();return}
-  let L=almCalc(R).map(x=>Object.assign(x,almLocal(x)));S.items=L;almDraw();
+  const Q=almQue(S.q);S.Q=Q;
+  let L=almCalc(R,Q).map(x=>Object.assign(x,almLocal(x)));S.items=L;almDraw();
   const ck=R.key+'|'+L.map(x=>x.k+':'+x.news+':'+x.ftds+':'+x.piso).join(','),hit=almCache.get(ck);
-  if(hit&&Date.now()-hit.at<10*6e4){const sel=(S.items[S.sel]||{}).k;S.items=hit.items.map(h=>Object.assign(L.find(x=>x.k===h.k)||{},h)).filter(x=>x.k);S.ia=true;S.sel=Math.max(0,S.items.findIndex(x=>x.k===sel));S.busy=false;almDraw();return}
+  if(hit&&Date.now()-hit.at<10*6e4){const sel=(S.items[S.sel]||{}).k;S.items=hit.items.map(h=>Object.assign(L.find(x=>x.k===h.k)||{},h)).filter(x=>x.k);S.ia=true;S.sel=Math.max(0,S.items.findIndex(x=>x.k===sel));if(Q.por){S.items.sort(ALM_POR[Q.por].cmp);S.sel=0}S.busy=false;almDraw();return}
   if(L.length){
     try{
       const filas=L.map(x=>({campana:campTxt(x.aff,x.camp,x.pais),pais:x.pais,news:x.news,dep_de_10:de10(x.rate),antes_de_10:de10(x.brate),ftds_mesa:x.ftds,ftds_piso:x.piso,lates:x.lt,ftds_antes:x.antes,hora:x.hora!=null?`${x.hora} a ${(x.hora+2)%24} h (hora de Uruguay)`:''}));
@@ -139,7 +158,7 @@ async function almAsk(q){
       }
     }catch(e){}
   }
-  if(seq!==S.seq)return;S.busy=false;almDraw();
+  if(seq!==S.seq)return;if(Q.por){const o=ALM_POR[Q.por].cmp;S.items.sort(o);S.sel=0}S.busy=false;almDraw(); // si preguntó "la que más…", ese orden manda
 }
 function almendra(){ // la ventana de Almendra (menú, arriba de agenda)
   if(almApi)return;
