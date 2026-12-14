@@ -25,11 +25,11 @@ description: Usar al terminar cualquier cambio de Vitalis (app, extensión o bas
 4. **Mirar** las capturas de `test/shots/` que tienen que ver con el cambio (con Read). Lo que se ve raro, se arregla.
 5. **Revisor**: si el cambio toca más de un archivo o la base, pasarle al agente `revisor` el diff (`git diff`) y para qué era el cambio. Arreglar lo que encuentre o decir por qué no.
 6. **Documentar** en `docs/claude/<parte>.md`: qué hace, los nombres del código, las palabras del dueño y la fecha. Si es una parte nueva, sumarla a la tabla de `CLAUDE.md`.
-7. **Commit** solo de lo que es del cambio. Nunca: PNG sueltos, `AUDITORIA.md`, `test/mock_*.html`, `test/fonts_cmp/`, `*.whl`, `test/package-lock.json`. El mensaje en español, con las líneas de atribución que pida la sesión. `git push origin main`.
+7. **Commit** solo de lo que es del cambio. Nunca: PNG sueltos, `AUDITORIA.md`, `test/mock_*.html`, `test/fonts_cmp/`, `*.whl`. `test/package-lock.json` sí va (lo usa `npm ci` en el CI, `.github/workflows/pruebas.yml`): si `npm install` lo cambió, se commitea. El mensaje en español, con las líneas de atribución que pida la sesión. `git push origin main`.
 8. **Publicación**: esperar a Cloudflare.
    ```bash
    gh api repos/jqnorg/vitalis/commits/<sha>/check-runs --jq '.check_runs[] | "\(.name) \(.status) \(.conclusion)"'
    ```
-   Hasta `Workers Builds: vitalis completed success`. Si falla, leer el error y arreglarlo enseguida.
+   Hasta `Workers Builds: vitalis completed success` y `pruebas completed success` (el CI de `.github/workflows/pruebas.yml`: `sql.test.mjs` y que `site/` sea lo del build). Si algo falla, leer el error y arreglarlo enseguida: el sitio ya está publicado igual, el CI no lo frena.
 9. **Base real**: si cambió `supabase/vitalis.sql`, seguir la skill `migracion-supabase`.
 10. **Avisarle al dueño** en dos o tres renglones, en rioplatense: qué cambia para la mesa y si falta algo de su lado (por ejemplo, pegar una migración). Sin contar los pasos.

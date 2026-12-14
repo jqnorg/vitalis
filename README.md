@@ -62,7 +62,7 @@ El dueño (perfil `global`, rol admin) y los directores figuran en la lista de t
 ## Pruebas
 
 ```bash
-cd test && npm install
+cd test && npm ci
 node sql.test.mjs          # permisos, PIN y RLS
 node server.mjs 54321      # Supabase de prueba en http://localhost:54321 (sirve site/)
 python3 e2e.py             # la app entera con Chrome headless (capturas en test/shots/)

@@ -64,8 +64,9 @@ Noche es el tema de todos: el azul noche de Hack The Box (fondo `#101927`, tarje
 Todo esto, paso por paso, en la skill `subir-cambio`; la base, en `migracion-supabase`; un error que reporta el dueño, en `arreglar-error`. **Antes de subir un cambio que toca más de un archivo o la base, pasale el diff al agente `revisor`** (`.claude/agents/revisor.md`: solo lee y devuelve lo que encontró).
 
 ## Pruebas
-- `cd test && npm install && node sql.test.mjs` — permisos/RLS con Postgres local (PGlite). Tienen que pasar todas.
+- `cd test && npm ci && node sql.test.mjs` — permisos/RLS con Postgres local (PGlite). Tienen que pasar todas.
 - `node test/server.mjs 54321` — Supabase de prueba (PostgREST + RPC + auth mínimos sobre PGlite, con el mismo SQL) que además sirve `site/`. Todos entran con PIN 0000.
 - `cd test && python3 e2e.py` (app entera) y `python3 e2e_ext.py` (extensión) con Playwright + Chrome headless. Mirar las capturas de `test/shots/` después de cambios visuales. **`e2e.py` vive el lunes 30/11/2026** (`FAKE_AT`: los datos de ejemplo son de noviembre; el reloj del navegador con `clock.set_system_time` y el del servidor —y el de PGlite— con `VITALIS_FAKE_AT` en `server.mjs`; sigue corriendo desde ahí). Las de la extensión van con la hora real (el service worker no se puede engañar).
 - `cd test && python3 e2e_trial.py` — la extensión de prueba (vTL y vAgente) sola contra la base de prueba.
+- En cada push, GitHub Actions corre `sql.test.mjs` y arma `site/` para comprobar que es lo del build (`.github/workflows/pruebas.yml`, auditoría 14/12/2026); `e2e.py` queda a mano.
 - La red del entorno no llega a `*.supabase.co`: no se puede probar contra la base real.
