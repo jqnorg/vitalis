@@ -85,7 +85,7 @@ async function almDiaLoad(){ // una vez por día por persona (lo de la IA queda 
 function almDiaCard(){
   const el=$('#iAlm');if(!el)return;
   if(!ready||cur!=='home'||!almD.r){el.hidden=true;return}
-  const r=almD.r,lt=r.lates?almAvisos().find(a=>a.t==='lates'):null,av=almAvisos().filter(a=>a!==lt); // los lates de arriba no se repiten abajo
+  const r=almD.r,A=almAvisos(),lt=r.lates?A.find(a=>a.t==='lates'):null,av=A.filter(a=>a!==lt); // los lates de arriba no se repiten abajo
   const blk=(h,t)=>t?`<div class="ad-b"><h4>${h}</h4><p>${almMd(t)}</p></div>`:'';
   el.hidden=false;
   el.innerHTML=`<div class="ad-h"><svg class="al-ic lg"><use href="#i-almendra"/></svg><span><b>Almendra</b><small>tu resumen de hoy${almD.ia?'':' (sin IA)'}</small></span><span class="grow"></span><button type="button" class="btn ad-q" data-act="almendra">preguntale</button></div>
