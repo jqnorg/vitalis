@@ -918,6 +918,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     (async () => {
       if (await trialCfg()) { await trialCurrent(String(msg.id).slice(0, 60), String(msg.name || '').slice(0, 120)); await chrome.storage.local.set({ curLast: { id: String(msg.id).slice(0, 60), sent: true, at: Date.now() } }); return true; }
       const i = msg.info && typeof msg.info === 'object' ? Object.fromEntries(['aff', 'camp', 'country'].filter((k) => msg.info[k]).map((k) => [k, String(msg.info[k]).slice(0, 80)])) : {};
+      if (msg.info && typeof msg.info === 'object') { // Almendra: status, KYC y depósito de la ficha, y las llamadas de Communications (fecha, línea, segundos, motivo; sin nombres)
+        for (const k of ['st', 'kyc', 'dep']) if (msg.info[k]) i[k] = String(msg.info[k]).slice(0, 60);
+        if (Array.isArray(msg.info.cm)) i.cm = msg.info.cm.slice(-80).filter(Array.isArray).map((v) => [String(v[0] || '').slice(0, 16), String(v[1] || '').slice(0, 10), Number.isFinite(+v[2]) && v[2] !== null ? +v[2] : null, String(v[3] || '').slice(0, 20), v[4] === 'n' ? 'n' : 'c']);
+      }
       const c = { cmd: 'actual', k: String(msg.id).slice(0, 60), r: String(msg.name || '').slice(0, 120), i, at: Date.now() };
       const done = (sent) => chrome.storage.local.set({ curLast: { id: c.k, sent, at: c.at } }).then(() => sent, () => sent); // para el ícono de la extensión
       for (const t of await vitalisTabs()) { try { const r = await chrome.tabs.sendMessage(t.id, { type: 'cmds', cmds: [c] }); if (r && r.ok) return done(true); } catch (e) {} }

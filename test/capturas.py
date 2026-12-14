@@ -20,7 +20,7 @@ from playwright.async_api import async_playwright
 
 T = Path(__file__).parent
 # que no salgan solos el cierre, el análisis de los lunes ni la previa
-INIT = ("try{for(const k of ['cierre','anSent','previa'])localStorage.setItem('vitalis.'+k,JSON.stringify('9999-12-31'))}catch(e){}")
+INIT = ("try{for(const k of ['cierre','anSent','previa','almCierre'])localStorage.setItem('vitalis.'+k,JSON.stringify('9999-12-31'))}catch(e){}")
 LIMPIAR = "modals.slice().forEach(m=>m.close());document.querySelectorAll('#toasts .toast').forEach(t=>t.remove())"
 
 

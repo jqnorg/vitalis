@@ -332,6 +332,13 @@ body.dark .rw.hl .v{color:var(--pri-h)}
 .al-say{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}.al-say p{margin:0;background:var(--panel);border-radius:4px 16px 16px 16px;padding:12px 14px;font-size:15px;line-height:1.5}
 .al-ds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .al-d{background:var(--panel);border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;gap:2px}.al-d b{font-size:18px}.al-d b small{font-size:13px;font-weight:500}.al-d span{color:var(--dim);font-size:13.5px}
+.al-ch{display:flex;flex-direction:column;gap:12px}.al-me{align-self:flex-end;background:#7c5cf5;color:#fff;border-radius:16px 16px 4px 16px;padding:10px 14px;max-width:75%;font-size:15px}
+.al-tb{display:grid;gap:7px 34px;justify-content:start;margin:0 0 4px 42px;font-size:14.5px;background:var(--panel);border-radius:16px;padding:12px 16px;align-items:baseline}.al-tb .h{color:var(--mut);font-size:12.5px}.al-tb .up{color:var(--ok);font-weight:600}.al-tb .dn{color:var(--err);font-weight:600}
+.al-dia{padding:22px 26px}.ad-h{display:flex;gap:14px;align-items:center;margin-bottom:14px}.ad-h b{font-size:20px;display:block}.ad-q{margin-right:34px}.ad-h small{display:block;color:var(--mut);font-size:13.5px}
+.ad-s{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.ad-b{background:var(--panel);border-radius:16px;padding:14px 16px;font-size:14.5px;line-height:1.5}.ad-b h4{margin:0 0 6px;font-size:13px;color:var(--mut);font-weight:600}.ad-b p{margin:0}
+.ad-g{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:14px;padding:11px 14px;margin-top:8px;font-size:14.5px;line-height:1.45}.ad-g .id{font-family:'Geist Mono',monospace;font-weight:600}.ad-g .t{flex:1}
+.ad-al{display:flex;flex-direction:column;gap:8px;margin-top:12px}.ad-a{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:11px 14px;font-size:14.5px;line-height:1.45}.ad-a .t{flex:1}.ad-a .dot{width:10px;height:10px;border-radius:50%;flex:none}.ad-a .dot.dn{background:var(--err)}.ad-a .dot.up{background:var(--acc)}
+.al-ej{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .al-tip{margin:0 0 10px;padding:11px 13px;background:var(--panel);border-radius:14px;font-size:14.5px}
 .al-ad{margin:0;padding:11px 13px;background:var(--panel);border-radius:14px;font-size:14px}.al-ad b{color:var(--acc)}
 .al-foot{margin:14px 4px 0}

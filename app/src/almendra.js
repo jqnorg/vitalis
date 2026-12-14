@@ -9,7 +9,7 @@
    mismo largo. Almendra (filtros-ia, modo razones) solo ordena y escribe el porqué: le van campañas y números, nunca clientes.
    Sin la función o sin clave, el orden y las frases los arma la app (almLocal) y lo dice.
    ============================================================ */
-let almS={q:'',R:null,items:[],sel:0,ia:false,seq:0,busy:false},almApi=null;
+let almS={q:'',R:null,items:[],sel:0,ia:false,seq:0,busy:false,ch:null},almApi=null;
 const ALM_V={ya:['filtrá ya','ok'],lates:['hay lates para buscar','acc'],despues:['dejala para después','dim']};
 const ALM_MAX=6;
 const almDays=(a,b)=>Math.round((parseYMD(b)-parseYMD(a))/864e5)+1;
@@ -105,7 +105,8 @@ function almFicha(x){
 }
 function almDraw(){
   if(!almApi)return;const S=almS,box=almApi.q('#alBody'),lab=almApi.q('#alR'),bt=almApi.q('#alF .btn');if(!box)return;if(bt)bt.classList.toggle('busy',!!S.busy); // sin disabled: el foco se iría de la ventana y Escape no la cerraría
-  if(lab)lab.textContent=S.R?almLab(S.R):'';
+  if(lab){lab.textContent=S.R&&!S.ch?almLab(S.R):'';lab.hidden=!!S.ch}
+  if(S.ch){box.innerHTML=almCharlaHTML(S.ch);return} // una pregunta que no es de campañas: Almendra contesta (almcharla.js)
   if(S.busy&&!S.items.length){box.innerHTML='<div class="p-empty">Almendra está mirando los números…</div>';return}
   if(!S.items.length){box.innerHTML=`<div class="p-empty">${S.err||'Sin campañas con news o FTDs de la mesa en estas fechas. Probá con más días.'}</div>`;return}
   const sel=Math.min(S.sel,S.items.length-1),x=S.items[sel];
@@ -118,7 +119,7 @@ function almDraw(){
 const almCache=new Map(); // pregunta + rango → lo que dijo Almendra, 10 min (abrir y cerrar no vuelve a preguntar)
 async function almAsk(q){
   const S=almS;if(S.busy&&Date.now()-(S.at||0)<2500)return;S.at=Date.now();const seq=++S.seq;S.q=String(q||'').trim().slice(0,200);
-  S.R=(S.q&&almFechas(S.q))||S.R||almRange();S.busy=true;S.err='';S.items=[];S.sel=0;S.ia=false;almDraw();
+  S.ch=null;S.R=(S.q&&almFechas(S.q))||S.R||almRange();S.busy=true;S.err='';S.items=[];S.sel=0;S.ia=false;almDraw();
   const R=S.R;await almLoad(R);if(seq!==S.seq)return;
   if(!almOk(R)){S.busy=false;S.err='No pude traer los news del CRM. Probá de nuevo en un rato.';almDraw();return}
   let L=almCalc(R).map(x=>Object.assign(x,almLocal(x)));S.items=L;almDraw();
@@ -142,14 +143,16 @@ async function almAsk(q){
 }
 function almendra(){ // la ventana de Almendra (menú, arriba de agenda)
   if(almApi)return;
-  const body=`<form class="pre al-q" id="alF" autocomplete="off"><input id="alQ" type="text" maxlength="200" placeholder="Almendra, qué campañas filtro del 1 al 12?" aria-label="preguntale a Almendra" value="${esc(almS.q)}"><span class="chip al-r" id="alR"></span><button type="submit" class="btn pri">preguntar</button></form>
+  const body=`<form class="pre al-q" id="alF" autocomplete="off"><input id="alQ" type="text" maxlength="200" placeholder="qué campañas filtro del 1 al 12 · cómo voy contra noviembre" aria-label="preguntale a Almendra" value="${esc(almS.q)}"><span class="chip al-r" id="alR"></span><button type="submit" class="btn pri">preguntar</button></form>
     <div id="alBody"></div>`;
-  almApi=modal({title:`<span class="al-t"><svg class="al-ic lg"><use href="#i-almendra"/></svg><span><b>Almendra</b><small>tu ayudante de campañas</small></span></span>`,body,wide:1,
+  almApi=modal({title:`<span class="al-t"><svg class="al-ic lg"><use href="#i-almendra"/></svg><span><b>Almendra</b><small>tu ayudante</small></span></span>`,body,wide:1,
     onOpen:api=>{api.box.classList.add('al-box')},onClose:()=>{almApi=null;almS.seq++}});
   almApi.box.classList.add('al-box');
   const mb=almApi.mb;
-  mb.querySelector('#alF').addEventListener('submit',e=>{e.preventDefault();almAsk(mb.querySelector('#alQ').value)});
+  const ask=q=>{q=String(q||'').replace(/\s+/g,' ').trim().slice(0,200);if(q.length>=2&&!almEsCamp(q)&&!almFechasSolo(q))almCharla(q);else almAsk(q)};
+  mb.querySelector('#alF').addEventListener('submit',e=>{e.preventDefault();ask(mb.querySelector('#alQ').value)});
+  mb.addEventListener('click',e=>{const b=e.target.closest('[data-alq]');if(!b)return;mb.querySelector('#alQ').value=b.dataset.alq;ask(b.dataset.alq)});
   const pick=e=>{const t=e.target.closest('[data-ali]');if(!t)return;almS.sel=+t.dataset.ali;almDraw()};
   mb.addEventListener('click',pick);mb.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){if(e.target.closest('[data-ali]')){e.preventDefault();pick(e)}}});
-  almAsk(almS.q);
+  if(almS.ch&&almS.ch.q)ask(almS.ch.q);else almAsk(almS.q);
 }

@@ -89,7 +89,7 @@
       <button type="button" data-g="mesa" data-v="lamesa" id="navMesa" title="La mesa en números (7)"><svg><use href="#i-equipo"/></svg><span class="nm">la mesa</span><kbd>7</kbd></button>
     </div>
     <div class="sd-me" id="sdMe" hidden></div>
-    <button type="button" data-act="almendra" id="navAlm" title="Almendra: qué campañas filtrar y por qué"><svg class="al-nav"><use href="#i-almendra"/></svg><span class="nm keep">Almendra</span></button>
+    <button type="button" data-act="almendra" id="navAlm" title="Almendra: qué campañas filtrar, tu resumen del día y preguntas con números"><svg class="al-nav"><use href="#i-almendra"/></svg><span class="nm keep">Almendra</span></button>
     <button type="button" data-g="agenda" data-v="agenda" id="navAgenda" title="Agenda (2)"><svg><use href="#i-agenda"/></svg><span class="nm">agenda</span><span class="nb hot" id="nbPanel"></span><kbd>2</kbd></button>
     <button type="button" data-g="tareas" data-v="tareas" title="Tareas (3)"><svg><use href="#i-tareas"/></svg><span class="nm">tareas</span><span class="nb hot" id="nbTa"></span><kbd>3</kbd></button>
     <button type="button" data-g="chat" data-v="chat" title="Chat (4)"><svg><use href="#i-chat"/></svg><span class="nm">chat</span><span class="nb hot" id="nbChat"></span><kbd>4</kbd></button>
@@ -141,6 +141,7 @@
 
 <section class="view" id="v-home" hidden>
   <div class="vh"><div><h1 id="hmHola">Hola</h1><p class="sub" id="hmFecha"></p></div></div>
+  <section class="card al-dia" id="iAlm" aria-label="Almendra: tu resumen de hoy" hidden></section>
   <div class="hm-sel" id="hmSel"></div>
   <div class="acts" id="hmActs"></div>
   <h2 class="hm-h" id="hmPreviaH" hidden>la previa</h2>
@@ -220,6 +221,7 @@
 
 <section class="view" id="v-agenda" hidden>
   <div class="vh"><div><h1>Agenda</h1><p class="sub" id="agSub"></p></div></div>
+  <section class="card al-dia" id="agAlm" aria-label="Almendra: lates para llamar hoy" hidden></section>
   <section class="card wr"><div class="card-h"><h3>Agendar un contacto</h3></div><form class="agform" id="agForm" autocomplete="off"></form></section>
   <section class="card"><div id="agLists"></div></section>
 </section>

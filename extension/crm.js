@@ -385,7 +385,7 @@
     if (trialOff() || stView || (watched && tlOnly()) || !desk || !desk.me || !document.body || Date.now() - logAt < 2500) return;
     logAt = Date.now();
     const meM = desk.members.find((m) => m.id === desk.me), myNames = meM ? [meM.crm, meM.name].filter(Boolean).map(nn) : []; if (!myNames.length) return;
-    const out = []; let cid = null;
+    const out = []; let cid = null; const cmNew = new Set();
     for (const n of textNodes(document.body)) {
       const t = (n.nodeValue || '').replace(/\s+/g, ' ').trim(); if (t.length < 20 || !/actual call duration/i.test(t)) continue;
       const p0 = n.parentElement; if (!p0 || isMine(p0)) continue;
@@ -396,15 +396,17 @@
       }
       if (!row) continue;
       const m = txt.match(DUR_RE), ln = txt.match(LN_RE), dt = parseDT(txt); if (!m || !ln || !dt) continue;
-      const tn = nn(txt); if (!myNames.some((x) => tn.includes(x))) continue; // la llamada de otro agente (el cliente rotó) no es mía
       if (cid === null) { const p = panelClient().pick; cid = p ? p.id : ''; }
       const id = idNear(row) || cid; if (!id) continue;
       const at = new Date(dt.date + 'T' + dt.time + ':00'), dur = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]), res = (m[4] || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40);
+      if (cmAdd(id, dt.date + ' ' + dt.time, ln[1].toLowerCase(), dur, res)) cmNew.add(String(id).replace(/\D/g, '')); // para Almendra: todas, de cualquier agente (sin el nombre)
+      const tn = nn(txt); if (!myNames.some((x) => tn.includes(x))) continue; // la llamada de otro agente (el cliente rotó) no es mía
       if (!isFinite(at) || Date.now() - at > 7 * 864e5) continue;
       const k = id + '|' + ln[1].toLowerCase() + '|' + at.getTime() + '|' + dur; if (logSent.has(k)) continue;
       logSent.add(k); out.push({ id, brand, ln: ln[1].toLowerCase(), at: at.toISOString(), dur, res });
       if (out.length >= 100) break;
     }
+    for (const id of cmNew) { cmSave(id); if (curSent && String(curSent).replace(/\D/g, '') === id) sendCurrent(curSent, curName, true); }
     if (out.length) sendSure({ type: 'crm-seen', rows: out }).then((r) => { if (!r) for (const x of out) logSent.delete(x.id + '|' + x.ln + '|' + new Date(x.at).getTime() + '|' + x.dur); });
   }
 
@@ -1016,6 +1018,73 @@
     } catch (e) {}
     return out;
   }
+  /* Almendra lee la ficha (el dueño, 14/12/2026: "quiero que analices la ficha del cliente dentro del crm"; "el 'dia 4' es dia de contacto").
+     Solo lee, nunca toca nada: el Internal Sales Status (NA - DAY4), el KYC Status y el depósito, y la tabla de Communications
+     (fecha, hora, línea, duración y motivo de corte de cada llamada; ni quién llamó ni el texto de las notas). Communications muestra
+     10 por página y no se toca el paginado: lo que se ve de cada ID queda en storage.local (`commsSeen`) y se junta. Vitalis lo cruza
+     y Almendra avisa solo si hace falta (almficha.js en la app). Nada de esto va a la base. */
+  const FX_LBL = { st: ['internal sales status'], kyc: ['kyc status'], dep: ['deposit'] };
+  function fxVal(el) { // el valor al lado de una etiqueta: un select, un campo, un desplegable dibujado o el texto que sigue
+    for (let box = el.parentElement, k = 0; box && k < 3; box = box.parentElement, k++) {
+      const sel = box.querySelector('select'); if (sel && sel.selectedOptions && sel.selectedOptions[0]) return sel.selectedOptions[0].textContent;
+      const inp = box.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio])'); if (inp && inp.value) return inp.value;
+      const dd = box.querySelector('[role=combobox],.mat-mdc-select-value,.mat-select-value,.ng-value,.select2-selection__rendered,.p-dropdown-label');
+      if (dd && dd.textContent.trim()) return dd.textContent;
+      let past = false;
+      for (const n of textNodes(box)) {
+        const p = n.parentElement, t = (n.nodeValue || '').replace(/\s+/g, ' ').trim(); if (!t || !p || p.closest('option')) continue;
+        if (!past) { if (el.contains(n)) past = true; continue; }
+        if (/^[:\-–]$/.test(t)) continue;
+        return t;
+      }
+    }
+    return '';
+  }
+  function fichaExtra() {
+    const out = {};
+    try {
+      const pick = panelClient().pick; if (!pick || !pick.el) return out;
+      let scope = null;
+      const has = (e) => { let i = 0; for (const n of textNodes(e)) { if (++i > 1500) return false; if (/internal sales status|kyc status/i.test(n.nodeValue || '')) return true; } return false; }; // también adentro de componentes con shadow DOM
+      for (let e = pick.el, k = 0; e && k < 20; e = upC(e), k++) if (has(e)) { scope = e; break; }
+      if (!scope) return out;
+      for (const n of textNodes(scope)) {
+        const p = n.parentElement; if (!p || isMine(p)) continue;
+        const lb = nn((n.nodeValue || '').replace(/[:\s]+$/, '')), w = Object.entries(FX_LBL).find(([, a]) => a.includes(lb));
+        if (!w || out[w[0]]) continue;
+        const v = fxVal(p).replace(/\s+/g, ' ').trim().replace(/^[:\s]+/, '').slice(0, 60);
+        if (v && !Object.values(FX_LBL).some((a) => a.includes(nn(v)))) out[w[0]] = v;
+      }
+    } catch (e) {}
+    return out;
+  }
+  const CM_MAX = 400;
+  let cmMem = new Map(); // id → Map(clave → [fecha hora, línea, segundos, motivo, 'c'|'n'])
+  function cmAdd(id, at, ln, dur, res) { // una llamada de Communications de la ficha abierta (de cualquier agente: el día de contacto es del cliente)
+    id = String(id || '').replace(/\D/g, ''); if (!id) return false;
+    const m = cmMem.get(id) || new Map(), v = [at, ln, dur, nn(res).replace(/^hang up( reason)? ?/, '').slice(0, 20), 'c'], k = v[0] + '|' + v[1] + '|' + v[4] + '|' + v[2];
+    if (m.has(k)) return false; m.set(k, v); cmMem.set(id, m); return true;
+  }
+  async function cmSave(id) {
+    try {
+      const s = (await chrome.storage.local.get('commsSeen')).commsSeen || {}, m = cmMem.get(id); if (!m) return;
+      const old = new Map((s[id] && s[id].c || []).map((v) => [v[0] + '|' + v[1] + '|' + v[4] + '|' + v[2], v]));
+      for (const [k, v] of m) old.set(k, v);
+      s[id] = { c: [...old.values()].sort((a, b) => a[0].localeCompare(b[0])).slice(-120), at: Date.now() };
+      cmMem.set(id, new Map(s[id].c.map((v) => [v[0] + '|' + v[1] + '|' + v[4] + '|' + v[2], v])));
+      const ks = Object.keys(s); if (ks.length > CM_MAX) ks.sort((a, b) => s[a].at - s[b].at).slice(0, ks.length - CM_MAX).forEach((k) => delete s[k]);
+      await chrome.storage.local.set({ commsSeen: s });
+    } catch (e) {}
+  }
+  const cmLoaded = new Set();
+  function cmOf(id) { // lo que se vio de este ID (en esta página y antes); la primera vez lo trae de storage y vuelve a mandar
+    id = String(id || '').replace(/\D/g, ''); if (!id) return null;
+    if (!cmLoaded.has(id)) {
+      cmLoaded.add(id);
+      chrome.storage.local.get('commsSeen').then((r) => { const v = r && r.commsSeen && r.commsSeen[id]; if (!v || !v.c) return; const m = cmMem.get(id) || new Map(); for (const x of v.c) m.set(x[0] + '|' + x[1] + '|' + x[4] + '|' + x[2], x); cmMem.set(id, m); if (curSent && String(curSent).replace(/\D/g, '') === id) sendCurrent(curSent, curName, true); }).catch(() => {});
+    }
+    const m = cmMem.get(id); return m && m.size ? [...m.values()].sort((a, b) => a[0].localeCompare(b[0])).slice(-80) : null;
+  }
   /* afiliador · campaña · país de cada fila que se lee en cualquier pestaña (el dueño, 2/12/2026: "dentro de las pestañas dice Affiliate
      y User Source"): la ficha del CRM no siempre los muestra, y Vitalis solo guarda los news. Solo ID → afiliador, campaña y país (nada del
      cliente), en esta página y en storage.local (`rowInfo`, hasta RI_MAX, de cualquier pestaña: la ficha se abre en otra). */
@@ -1062,6 +1131,7 @@
         riGet(rid).then((v) => { riWait = ''; if (!v) { riMiss.set(rid, Date.now()); return; } riMem.set(rid, v); if (curSent === id) sendCurrent(id, name, true); });
       }
     }
+    Object.assign(info, fichaExtra()); { const cm = cmOf(rid); if (cm) info.cm = cm; } // Almendra: status, KYC, depósito y las llamadas de Communications
     const sig = JSON.stringify(info);
     if (!force && id === curSent && (curName || !name) && sig === curInfo) return; // ya lo mandé (salvo que recién aparezca el nombre o la campaña)
     curName = name || (id === curSent ? curName : ''); curSent = id; curInfo = sig;
