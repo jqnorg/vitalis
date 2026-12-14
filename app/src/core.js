@@ -195,6 +195,27 @@ let jwtRefreshing=null;
 async function Q(p){try{let r=await p;if(r.error&&(r.status===401||jwtOld(r.error))&&sb){try{await(jwtRefreshing||(jwtRefreshing=sb.auth.refreshSession().finally(()=>{jwtRefreshing=null})))}catch(e){}r=await p}if(r.error)throw r.error;apiFail=0;apiCoolUntil=0;return r.data}catch(e){if(apiDown(e))apiBad();throw e}}
 async function QO(p){try{return await Q(p)}catch(e){return []}} // opcional: si la tabla todavía no está en la base, sigo sin eso
 async function QN(p){try{return await Q(p)}catch(e){return null}} // opcional, pero distingo "no está" (null) de "vacío"
+/* ---------- errores del navegador (auditoría 14/12/2026, IT) ----------
+   Lo que se rompe en esta página (window.onerror y las promesas sin catch) se guarda en client_errors: quién, la versión (BUILD), el mensaje,
+   el principio del stack y la URL; sin datos de clientes. Como mucho 20 por día por persona (`errq` en localStorage, compartido entre pestañas)
+   y el mismo mensaje una sola vez por sesión. La falta de red o un timeout no es un error de la app (`apiDown`) y no se manda. Si la tabla no
+   está (migración atrasada), no se vuelve a intentar (`errOk===false`, como `dedOk`). Lo ve el team leader/admin en Gerencia (`errsCard`). */
+let errOk=null;const errSeen=new Set(),errPend=[]; // errPend: los de antes de entrar (el arranque, la pantalla de PIN), se mandan al estar listo (hasta 5)
+const ERR_MAX=20,ERR_SKIP=/ResizeObserver loop|^Script error\.?$|Failed to fetch|NetworkError|Load failed|fetch failed|sin conexión|^SLOW|AbortError|JWT|jwt expired|session_not_found|refresh token|QuotaExceeded/i;
+function errReport(kind,msg,stack,src){
+  try{
+    if(errOk===false)return;
+    msg=String(msg==null?'':msg).slice(0,500);if(!msg||msg==='[object Object]'||ERR_SKIP.test(msg))return;
+    const k=kind+'|'+msg.slice(0,120);if(errSeen.has(k))return;errSeen.add(k);
+    if(!sb||!me||!profile){if(errPend.length<5)errPend.push([kind,msg,stack,src]);return}
+    const d=todayS(),q=local.get('errq',null)||{},n=q.d===d?+q.n||0:0;if(n>=ERR_MAX)return;local.set('errq',{d,n:n+1});
+    const row={build:BUILD.startsWith('__')?'v'+VERSION:BUILD,msg:(kind==='promesa'?'(promesa) ':'')+msg,stack:String(stack||'').slice(0,1500)||null,url:String(src||location.href).slice(0,300)};
+    sb.from('client_errors').insert(row).then(r=>{if(!r.error)errOk=true;else if(r.error.code==='42P01'||r.error.code==='PGRST205'||/does not exist|could not find the table/i.test(String(r.error.message||'')))errOk=false},()=>{});
+  }catch(e){}
+}
+function errFlush(){const L=errPend.splice(0);for(const a of L){errSeen.delete(a[0]+'|'+a[1].slice(0,120));errReport(...a)}} // al entrar (views.js, ready=true)
+addEventListener('error',e=>{const x=e.error;errReport('error',e.message||(x&&x.message),x&&x.stack,e.filename)});
+addEventListener('unhandledrejection',e=>{const x=e.reason;if(x&&apiDown(x))return;errReport('promesa',x&&typeof x==='object'?(x.message||x.msg||x.code||'[objeto]'):x,x&&x.stack,'')}); // de un objeto, solo el mensaje o el código: nunca una fila de datos
 
 /* ---------- lo último que cargué, guardado en esta computadora (IndexedDB) ----------
    Al abrir Vitalis con la sesión abierta se dibuja al instante con eso y en paralelo se pide lo nuevo.

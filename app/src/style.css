@@ -1555,6 +1555,7 @@ details.hi-m{border-top:1px solid var(--soft);padding:8px 0}details.hi-m>summary
 /* mesas de prueba (Gerencia) */
 .trial-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:.12em;background:var(--soft);border-radius:8px;padding:2px 8px}
 .ger-trial .card-h a.btn{text-decoration:none}
+.err-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}.err-l li{display:grid;grid-template-columns:44px 1fr;column-gap:12px;align-items:center;background:var(--soft);border-radius:12px;padding:10px 14px;min-width:0}.err-l .n{font-weight:700;font-size:18px;text-align:center}.err-l .m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.err-l small{grid-column:2;color:var(--dim)}
 
 /* Banking 2: cómo pagar con el banco, el orden por banco (arrastrar) y las rutas */
 .bk-bsteps{margin:4px 0 8px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--soft)}.bk-bsteps summary{cursor:pointer;font-weight:700;font-size:13px}.bk-bsteps .bk-steps{margin-top:8px}

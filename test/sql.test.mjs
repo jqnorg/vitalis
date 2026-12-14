@@ -1901,6 +1901,29 @@ ok(!!r.error, 'nadie llama directo a sales_mesa_guard (es de un trigger)');
   await db.query('delete from public.gift_events');
 }
 
+// ---------- errores del navegador (auditoría 14/12/2026) ----------
+r = await as(B, "insert into public.client_errors (build, msg, stack, url) values ('abc123', 'TypeError: x is not a function', 'at go (index.html:12:3)', 'https://vitalis/')");
+let ce = (await db.query('select user_id, team_id from public.client_errors')).rows;
+ok(!r.error && ce.length === 1 && ce[0].user_id === B && ce[0].team_id === (await db.query('select team_id from public.profiles where id = $1', [B])).rows[0].team_id, `el agente guarda un error suyo (mesa y quién, solos) ${r.error || ''}`);
+r = await as(B, 'insert into public.client_errors (user_id, msg) values ($1, $2)', [C, 'ajeno']);
+ok(!!r.error, 'no a nombre de otro');
+r = await as(B, 'select * from public.client_errors');
+ok(!r.error && r.rows.length === 0, 'el agente no lee los errores (ni los suyos)');
+r = await as(M, 'select msg, user_id from public.client_errors');
+ok(!r.error && r.rows.length === 1 && r.rows[0].user_id === B, 'el team leader ve los de la mesa');
+r = await as(X, 'select * from public.client_errors');
+ok(!r.error && r.rows.length === 0, 'otra mesa, nada');
+r = await as(null, 'select * from public.client_errors');
+ok(!!r.error || r.rows.length === 0, 'sin sesión, nada');
+r = await as(M, "update public.client_errors set msg = 'x'"); ok(!!r.error, 'nadie edita');
+r = await as(M, 'delete from public.client_errors'); ok(!!r.error, 'nadie borra');
+r = await as(B, "insert into public.client_errors (msg) values ('')"); ok(!!r.error, 'sin mensaje no entra');
+await db.query("insert into public.client_errors (team_id, user_id, msg, at) select team_id, id, 'viejo', now() - interval '31 days' from public.profiles where id = $1", [B]);
+await db.query("insert into public.client_errors (team_id, user_id, msg) select team_id, id, 'e' || g from public.profiles, generate_series(1, 39) g where id = $1", [B]);
+r = await as(B, "insert into public.client_errors (msg) values ('el 41')");
+ok(!r.error && (await db.query("select count(*)::int c from public.client_errors where user_id = $1", [B])).rows[0].c === 40 && (await db.query("select count(*)::int c from public.client_errors where msg = 'viejo'")).rows[0].c === 0, 'más de 40 en un día se descartan sin error, y lo de más de 30 días se va solo');
+await db.query('delete from public.client_errors');
+
 // ---------- baja ----------
 r = await as(A, 'update public.profiles set active = false where id = $1 returning active', [B]);
 ok(!r.error && r.rows[0].active === false, 'A da de baja a B');

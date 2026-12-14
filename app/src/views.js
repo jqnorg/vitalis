@@ -846,7 +846,7 @@ function importarRespaldo(){
 /* ---------- arranque ---------- */
 
 function onReady(){
-  ready=true;
+  ready=true;errFlush();
   if(!local.get('rev',0)){local.set('rev',1);if(cfg.tema!=='claro'){cfg={...cfg,tema:'claro'};if(!readOnly)setTimeout(()=>{if(cfg.tema==='claro')B.saveCfg()},4000)}} // estética Revolut (27/11/2026): una vez, todos pasan a claro (se guarda después, sin pisarse con el alta de la cuenta); después cada uno elige en ajustes
   if(!local.get('htb',0)){local.set('htb',1);if(cfg.tema!=='oscuro'){cfg={...cfg,tema:'oscuro'};if(!readOnly)setTimeout(()=>{if(cfg.tema==='oscuro')B.saveCfg()},4000)}} // Hack The Box + Revolut (3/12/2026, el dueño eligió la B): una vez, todos pasan a noche (azul noche de HTB); después cada uno elige en ajustes
   applyTheme();

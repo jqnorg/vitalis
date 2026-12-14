@@ -2088,6 +2088,18 @@ async def main():
             await D.click('#gerBody [data-germ="-1"]'); await D.wait_for_timeout(1500)
             ok(await D.evaluate("gerP.ym") == pym and await D.locator('#gerBody [data-ger=hoy]').count() == 0, 'el mes anterior, sin Hoy')
             await D.evaluate("gerP={ym:ymNow(),k:'mes'}")
+            # errores de la semana (auditoría 14/12/2026): lo que se rompe en el navegador se guarda y el team leader lo ve en Gerencia
+            # (un throw dentro de un setTimeout no llega: el reloj falso de Playwright se lo traga; se tira con un <script>)
+            await D.evaluate("errSeen.clear();local.set('errq',null);const s=document.createElement('script');s.textContent=\"throw new Error('prueba de error 123')\";document.head.append(s);s.remove();Promise.reject(new Error('promesa rota'));Promise.reject({message:'Failed to fetch'});0"); await D.wait_for_timeout(1500)
+            er = sql("select msg, user_id, build from public.client_errors order by id")
+            ok(len(er) == 2 and er[0]['msg'] == 'Uncaught Error: prueba de error 123' and er[1]['msg'] == '(promesa) promesa rota' and er[0]['build'] and all(e['user_id'] == er[0]['user_id'] for e in er), f'el error y la promesa sin catch quedan guardados con la versión; la falta de red no ({er})')
+            await D.evaluate("for(const [m,n] of [['prueba de error 123',null],['otro distinto',20]]){if(n)local.set('errq',{d:todayS(),n});const s=document.createElement('script');s.textContent='throw new Error('+JSON.stringify(m)+')';document.head.append(s);s.remove()}"); await D.wait_for_timeout(1200)
+            ok(sql("select count(*)::int c from public.client_errors")[0]['c'] == 2, 'el mismo mensaje no se repite y con 20 en el día no se manda más')
+            await D.evaluate("local.set('errq',null);errRows=null;errAt=0;V.gerencia.render({})"); await D.wait_for_timeout(2000)
+            ec = await D.inner_text('#gerBody .ger-err')
+            ok('errores de la semana' in ec and '2 errores en 1 persona' in ec and 'prueba de error 123' in ec and await D.locator('#gerBody .err-l li').count() == 2, f'Gerencia: la tarjeta con cuántos y los mensajes más repetidos ({ec[:160]!r})')
+            await D.screenshot(path=OUT / 'y4d_errores.png')
+            sql("delete from public.client_errors"); errs[:] = [x for x in errs if not (x.startswith('D') and ('prueba de error' in x or 'promesa rota' in x or 'otro distinto' in x or x == 'D Object'))]  # los tiré a propósito ('D Object': el rechazo con {message:'Failed to fetch'})
             # el director: entra con PIN y ve solo Gerencia
             sql("select public._new_seat((select id from public.teams where name = 'Team Matías'), 'Dir Ector', 'director')")
             E = await newpage('E')

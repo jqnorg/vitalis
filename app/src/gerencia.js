@@ -180,6 +180,27 @@ function gerHead(R){
   return `<div class="ger-per"><div class="seg">${cur?`<button type="button" data-ger="hoy"${R.k==='hoy'?' class="on"':''}>Hoy</button>`:''}${W.map(w=>`<button type="button" data-ger="${w.k}"${R.k===w.k?' class="on"':''} title="${esc(w.t)}">${w.l}</button>`).join('')}<button type="button" data-ger="mes"${R.k==='mes'?' class="on"':''}>Mes</button></div>
     <span class="ger-m"><button type="button" class="ib" data-germ="-1" aria-label="Mes anterior">‹</button><b>${esc(mLong(gerP.ym))}</b><button type="button" class="ib" data-germ="1" aria-label="Mes siguiente"${cur?' disabled':''}>›</button></span></div>`;
 }
+/* ---------- errores de la semana (auditoría 14/12/2026, IT): lo que se rompió en el Vitalis de cada uno (client_errors, lo manda core.js) ----------
+   Una tarjeta chica para el team leader y el admin: cuántos y en cuántas personas, y los 5 mensajes que más se repiten. Sin la tabla, no se muestra. */
+let errRows=null,errAt=0,errLoading=null;
+function errLoad(){ // los últimos 7 días, como mucho cada 5 min
+  if(!sb||!isLeader()||errOk===false)return Promise.resolve();
+  if(errRows&&Date.now()-errAt<5*6e4)return Promise.resolve();
+  return errLoading||(errLoading=(async()=>{
+    try{const since=new Date(Date.now()-7*864e5).toISOString();
+      errRows=await Q(sb.from('client_errors').select('user_id,build,msg,at').gte('at',since).order('at',{ascending:false}).limit(2000));errAt=Date.now();errOk=true}
+    catch(e){if(noTable(e))errOk=false}
+    finally{errLoading=null}})());
+}
+function errsCard(){
+  if(!isLeader()||errOk===false||!Array.isArray(errRows))return '';
+  const R=errRows,who=new Set(R.map(r=>r.user_id)).size,by=new Map();
+  for(const r of R){const k=r.msg.replace(/\d+/g,'#').slice(0,160),x=by.get(k)||{n:0,who:new Set(),last:'',msg:r.msg};x.n++;x.who.add(r.user_id);if(r.at>x.last)x.last=r.at;by.set(k,x)}
+  const top=[...by.values()].sort((a,b)=>b.n-a.n||(b.last>a.last?1:-1)).slice(0,5);
+  const ago=iso=>{const m=Math.round((Date.now()-new Date(iso))/6e4);return m<1?'recién':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:'hace '+plural(Math.round(m/1440),'día')};
+  return `<section class="card ger-err"><div class="card-h"><h3>errores de la semana</h3><span class="p-sub">${R.length?`${plural(R.length,'error','errores')} en ${plural(who,'persona')} · últimos 7 días · los que más se repiten`:'lo que se rompe en el Vitalis de cada uno · últimos 7 días'}</span></div>
+    ${R.length?`<ul class="err-l">${top.map(x=>`<li><b class="n">${x.n}</b><span class="m" title="${esc(x.msg)}">${esc(x.msg.length>140?x.msg.slice(0,140)+'…':x.msg)}</span><small>${plural(x.who.size,'persona')} · ${ago(x.last)}</small></li>`).join('')}</ul>`:'<div class="p-empty">ninguno esta semana</div>'}</section>`;
+}
 V.gerencia={
   build(){
     const b=$('#gerBody');
@@ -195,7 +216,7 @@ V.gerencia={
     const b=$('#gerBody');if(!b||!isMgmt())return;
     const R=gerRange(),op=openKeys(b);
     const from=minDate(R.prev.from,R.from),to=R.to;
-    if(!gerBusy){gerBusy=true;try{await Promise.all([campLoad(from,to),rmoLoad(from,to)])}catch(e){}finally{gerBusy=false}}
+    if(!gerBusy){gerBusy=true;try{await Promise.all([campLoad(from,to),rmoLoad(from,to),errLoad()])}catch(e){}finally{gerBusy=false}}
     if(cur!=='gerencia')return;
     const all=cmp.rows||[],rows=all.filter(r=>regIn(r,R.from,R.to)),prev=all.filter(r=>regIn(r,R.prev.from,R.prev.to));
     const rm=(rmoRows[from+'|'+to]||[]),rmR=rm.filter(r=>r.date>=R.from&&r.date<=R.to),rmP=rm.filter(r=>r.date>=R.prev.from&&r.date<=R.prev.to);
@@ -207,7 +228,7 @@ V.gerencia={
       top=companyCard(R,C)+(T?mesasCard(T):'')+((isGlobal()&&isAdmin())||P&&P.length?trialCard(P):'');
     }
     const mesa=members.length||teamInfo?`<h2 class="ger-h2">${esc(teamInfo&&teamInfo.name||'Esta mesa')}</h2>`:'';
-    b.innerHTML=gerHead(R)+top+(top?mesa:'')+gerTabla(R,rmR,rmP)+pron+gerEmbudo(R,rows,prev)+gerLQ(R,rows);
+    b.innerHTML=gerHead(R)+top+(top?mesa:'')+gerTabla(R,rmR,rmP)+pron+gerEmbudo(R,rows,prev)+gerLQ(R,rows)+errsCard();
     reopen(b,op);
   }
 };
