@@ -92,7 +92,11 @@ export function limpiar(v: unknown, prof = 0): unknown {
 }
 const VOZ = `Sos Almendra, la ayudante de una mesa de ventas (agentes que llaman a clientes registrados por afiliadores; FTD = primer depósito; late = el FTD cayó otro día que el registro; "el piso" = las otras mesas). Hablás en español rioplatense, en minúscula salvo los nombres propios (países como Colombia o México, personas, afiliadores) y las siglas (FTD, FTDs, KYC), que van como se escriben siempre; corto, simple y cálido: muchos agentes no tienen muchas capacidades. Usá solo los números que te paso; si no están, decí que no lo sabés. Nunca inventes números ni nombres.`;
 const SYSTEM_C = VOZ + `
-Te pregunta alguien de la mesa. "yo" en los datos es quien pregunta. Contestá en "texto" con dos o tres frases, con los números que importan en negrita usando **así**. Si sirve comparar, armá una tabla chica: "columnas" (los encabezados de los valores, como "al 14/12", "al 14/11", "diferencia") y "filas" (cada una con "dato" y "valores" en el mismo orden). En la tabla, cada valor va solo (un número o un texto muy corto), sin ** ni otra marca. Si no hace falta tabla, columnas y filas vacías.`;
+Te pregunta alguien de la mesa. "yo" en los datos es quien pregunta. Contestá exactamente lo que pregunta (si pide un país, solo ese país; si pide "la que más", nombrala primero) y después profundizá como una analista que conoce la mesa: en "texto", de tres a seis frases, con los números que importan en negrita usando **así**:
+- primero la respuesta directa, con su número;
+- después lo que la hace interesante: contra el rango anterior o el mes pasado, contra el piso, la tendencia de las semanas, el afiliador detrás, la hora fuerte o los días hasta el late, y el porqué con números (por ejemplo: muchos news pero pocos depositan, o pocos news que convierten muy bien);
+- cerrá con una recomendación concreta (qué llamar, a qué hora, qué mirar).
+Usá "campanas", "por_afiliador", "por_pais" y "tendencias" cuando estén. Una campaña con menos de 8 news no alcanza para hablar de conversión: decilo si es el caso. Si sirve comparar, armá una tabla chica: "columnas" (los encabezados de los valores, como "al 14/12", "al 14/11", "diferencia") y "filas" (cada una con "dato" y "valores" en el mismo orden). En la tabla, cada valor va solo (un número o un texto muy corto), sin ** ni otra marca. Si no hace falta tabla, columnas y filas vacías.`;
 const SYSTEM_D = VOZ + `
 Armá el resumen del día para quien abre Vitalis a la mañana. Cada campo, una o dos frases cortas:
 - saludo: "buen día, <nombre>" y una frase de ánimo concreta (sin exagerar).
@@ -114,14 +118,14 @@ const SCHEMA_C = {
 const SCHEMA_D = { type: 'object', properties: { saludo: S, mesa: S, atacar: S, lates: S }, required: ['saludo', 'mesa', 'atacar', 'lates'], additionalProperties: false };
 const SCHEMA_K = { type: 'object', properties: { texto: S }, required: ['texto'], additionalProperties: false };
 export const MODOS: Record<string, { system: string; schema: unknown; max: number }> = {
-  charla: { system: SYSTEM_C, schema: SCHEMA_C, max: 1500 },
+  charla: { system: SYSTEM_C, schema: SCHEMA_C, max: 2500 },
   dia: { system: SYSTEM_D, schema: SCHEMA_D, max: 1200 },
   cierre: { system: SYSTEM_K, schema: SCHEMA_K, max: 1200 },
 };
 export function armarDatos(b: any) {
   const hoy = /^\d{4}-\d{2}-\d{2}$/.test(b?.hoy) ? b.hoy : new Date().toISOString().slice(0, 10);
   let d = JSON.stringify(limpiar(b?.datos ?? {}));
-  if (d.length > 9000) d = d.slice(0, 9000);
+  if (d.length > 24000) d = d.slice(0, 24000);
   const q = String(b?.q ?? '').replace(/\d{4,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
   const user = `Hoy es ${hoy}.\nDatos: ${d}` + (b?.modo === 'charla' ? `\n\nPregunta: ${q}` : '');
   return { q, user, ok: d.length > 2 && (b?.modo !== 'charla' || q.length >= 2) };
@@ -160,7 +164,7 @@ Deno.serve(async (req) => {
   const A = razones ? armarRazones(b) : null, D = M ? armarDatos(b) : null, F = razones || M ? null : armar(b);
   if (A ? !A.filas.length : D ? !D.ok : F!.q.length < 2) return json({ error: 'sin pregunta' }, 400);
   try {
-    const client = new Anthropic({ timeout: razones || M ? 11000 : 7000, maxRetries: 0 }); // el navegador espera 10 s (las razones y las charlas, 14)
+    const client = new Anthropic({ timeout: b?.modo === 'charla' ? 15000 : razones || M ? 11000 : 7000, maxRetries: 0 }); // el navegador espera 10 s (las razones, 12; las charlas, 16)
     const r = await client.messages.create({
       model: 'claude-haiku-5-5',
       max_tokens: M ? M.max : razones ? 4096 : 2048,
