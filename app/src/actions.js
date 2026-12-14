@@ -669,6 +669,7 @@ function ayuda(){
     <dt>Fechas</dt><dd>En <b>Período</b>: hoy, ayer, la semana, el mes o un mes entero. O días exactos en Desde y Hasta. Con un rango de hasta dos meses, el gráfico va por día.</dd>
     <dt>Filtros</dt><dd>Campaña y afiliador exactos. País sin importar tildes. Tocar un ranking filtra; otro toque lo saca.</dd>
     <dt>Duplicados</dt><dd>Mismo ID y misma marca en la mesa: avisa antes de guardar.</dd>
+    <dt>Almendra</dt><dd>En el menú, con brillo. Le preguntás <b>qué campañas filtro del 1 al 12</b> y te muestra cada campaña como un círculo: más arriba, más news depositan; más a la derecha, más news; más grande, más lates. Verde: filtrala ya. Amarillo: hay lates para buscar. Gris: dejala para después. Tocá una para ver por qué, un consejo y el mínimo del anuncio.</dd>
     <dt>Preguntale a Almendra</dt><dd>Arriba de todo escribís lo que querés ver, por ejemplo <b>mis lates de noviembre</b> o <b>news de Chile esta semana</b>, y Almendra pone los filtros. Abajo dice qué entendió.</dd></dl>
   <h4>News y clientes</h4><dl>
     <dt>Solo news y FTDs</dt><dd>Vitalis mira dos cosas del CRM: los <b>news</b> (New y Talking) y los <b>depósitos</b>. Nada de otros status: cuando un new deja de ser New (se lo llamó y siguió su camino en el CRM), Vitalis lo sabe y ya no lo cuenta como new. Un new es new una sola vez.</dd>
@@ -790,6 +791,7 @@ function ayuda(){
 const hv=el=>el.closest('#iTurno')&&$('#itHora')?($('#itHora').value||''):'';
 const ACT={
   lockNow:()=>lockNow(), // el candado de la barra
+  almendra:()=>almendra(), // Almendra, la ayudante de campañas (almendra.js)
   importar:()=>importar(),exportar:()=>exportar(),ayuda:()=>ayuda(),
   entrada:el=>marcar('entrada',hv(el)),d10:el=>marcar('d10',hv(el)),bano:el=>marcar('bano',hv(el)),ayuda:()=>pedirAyuda(),d30:el=>marcar('d30',hv(el)),vuelta:el=>marcar('vuelta',hv(el)),salida:el=>marcar('salida',hv(el)),
   deshacer:()=>deshacer(),editHoy:()=>{const t=openTurno()||turnos[todayS()];editTurno(t?t.date:null)},

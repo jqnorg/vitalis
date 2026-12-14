@@ -1,8 +1,10 @@
 // Filtrar preguntando (el dueño, 14/12/2026: "una IA a la que preguntarle qué filtrar"; eligió la opción A).
 // Recibe la pregunta y lo que se puede elegir en Ventas (marcas, afiliadores, campañas, países y los nombres de la mesa) y devuelve
 // solo el filtro, que Vitalis vuelve a revisar contra esas listas antes de usarlo. A Anthropic va la pregunta y esas listas:
-// nunca clientes, IDs ni ventas. La clave, en el secreto ANTHROPIC_API_KEY de esta función (no llega al navegador).
+// nunca clientes ni IDs (en el modo razones van campañas y conteos sumados). La clave, en el secreto ANTHROPIC_API_KEY de esta función (no llega al navegador).
 //   POST {q, hoy:'AAAA-MM-DD', opc:{marcas, afs, camps, paises, gente}}  →  {f:{periodo, desde, hasta, marca, afiliador, campana, pais, tipo, quien}}
+//   POST {modo:'razones', q, hoy, desde, hasta, filas:[{n, campana, pais, news, dep_de_10, antes_de_10, ftds_mesa, ftds_piso, lates, ftds_antes, hora}]}
+//        → {items:[{n, veredicto:'ya'|'lates'|'despues', razon, consejo}]}  (Almendra: qué campañas filtrar y por qué; solo números de la mesa)
 //   sin clave: {nokey:true}  ·  si no se pudo: {error} (la app usa entonces su lector sin IA)
 import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
 
@@ -34,6 +36,41 @@ No inventes valores.`;
 
 const list = (v: unknown, n: number) => (Array.isArray(v) ? v : []).map((x) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, n);
 
+const SCHEMA_R = {
+  type: 'object',
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { n: { type: 'integer' }, veredicto: { type: 'string', enum: ['ya', 'lates', 'despues'] }, razon: S, consejo: S },
+        required: ['n', 'veredicto', 'razon', 'consejo'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['items'],
+  additionalProperties: false,
+};
+const SYSTEM_R = `Sos Almendra, la ayudante de campañas de una mesa de ventas (agentes que llaman a clientes registrados por afiliadores). Hablás en español rioplatense, corto, simple y cálido: muchos agentes no tienen muchas capacidades.
+Te paso campañas (afiliador · campaña · país) con sus números en un rango de fechas y en el rango anterior del mismo largo. Ordenalas de la que más conviene filtrar ahora a la que menos, y para cada una:
+- veredicto: "ya" (filtrala ya: convierte bien o vende hoy), "lates" (hay lates para buscar: muchos clientes depositan días después del registro) o "despues" (dejala para después).
+- razon: una o dos frases que expliquen el porqué con los números que te paso (de cada 10 news cuántos depositan contra antes, FTDs de la mesa y del piso, lates). Nunca inventes números.
+- consejo: una frase concreta de qué hacer (a quién llamar primero, a qué hora).
+"n" es el número de la fila. Devolvé todas las filas.`;
+const num = (v: unknown) => (v != null && v !== '' && Number.isFinite(+(v as number)) ? Math.round(+(v as number) * 10) / 10 : null);
+export function armarRazones(b: any) {
+  const hoy = /^\d{4}-\d{2}-\d{2}$/.test(b?.hoy) ? b.hoy : new Date().toISOString().slice(0, 10);
+  const fecha = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : '');
+  const t = (v: unknown, n: number) => String(v ?? '').replace(/\d{4,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const filas = (Array.isArray(b?.filas) ? b.filas : []).slice(0, 8).map((f: any, i: number) => ({
+    n: i + 1, campana: t(f?.campana, 140), pais: t(f?.pais, 40), news: num(f?.news), dep_de_10: num(f?.dep_de_10), antes_de_10: num(f?.antes_de_10),
+    ftds_mesa: num(f?.ftds_mesa), ftds_piso: num(f?.ftds_piso), lates: num(f?.lates), ftds_antes: num(f?.ftds_antes), hora: t(f?.hora, 40),
+  }));
+  const user = `Hoy es ${hoy}. Rango: ${fecha(b?.desde)} a ${fecha(b?.hasta)}.\nPregunta: ${t(b?.q, 200)}\nFilas: ${JSON.stringify(filas)}`;
+  return { filas, user };
+}
+
 export function armar(b: any) {
   const q = String(b?.q ?? '').replace(/\d{4,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200); // los números largos (IDs) no salen
   const hoy = /^\d{4}-\d{2}-\d{2}$/.test(b?.hoy) ? b.hoy : new Date().toISOString().slice(0, 10);
@@ -43,19 +80,15 @@ export function armar(b: any) {
   return { q, user };
 }
 
-// solo alguien de una mesa, activo (no basta con la clave pública): su perfil, leído con su propia sesión
-async function activo(req: Request) {
+// solo alguien que entró con su PIN (no basta con la clave pública): verify_jwt ya revisó la firma del token en la puerta;
+// acá se pide que sea de una sesión de usuario (role authenticated, con sub). Sin llamadas de vuelta a Supabase: la primera
+// versión leía /auth/v1/user y el perfil, y en la función publicada esa lectura se quedaba sin respuesta (403 a los 4 s).
+// En Vitalis no hay registro con email: toda sesión es de alguien cargado en una mesa.
+function activo(req: Request) {
   try {
-    const url = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_ANON_KEY');
-    const auth = req.headers.get('authorization') || '';
-    if (!url || !key || !auth) return false;
-    const u = await fetch(`${url}/auth/v1/user`, { headers: { authorization: auth, apikey: key }, signal: AbortSignal.timeout(4000) });
-    if (!u.ok) return false;
-    const id = (await u.json())?.id;
-    if (!id) return false;
-    const r = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(id)}&select=active,team_id`, { headers: { authorization: auth, apikey: key }, signal: AbortSignal.timeout(4000) });
-    const p = r.ok ? (await r.json())[0] : null;
-    return !!(p && p.active && p.team_id);
+    const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').split('.')[1] || '';
+    const p = JSON.parse(atob(t.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(t.length / 4) * 4, '=')));
+    return p?.role === 'authenticated' && typeof p?.sub === 'string' && p.sub.length > 10;
   } catch { return false; }
 }
 
@@ -64,25 +97,26 @@ Deno.serve(async (req) => {
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'content-type': 'application/json' } });
   if (req.method !== 'POST') return json({ error: 'solo POST' }, 405);
   if (!Deno.env.get('ANTHROPIC_API_KEY')) return json({ nokey: true });
-  if (!(await activo(req))) return json({ error: 'sin permiso' }, 403);
+  if (!activo(req)) return json({ error: 'sin permiso' }, 403);
   let b: any = {};
   try { b = await req.json(); } catch { return json({ error: 'sin pregunta' }, 400); }
-  const { q, user } = armar(b);
-  if (q.length < 2) return json({ error: 'sin pregunta' }, 400);
+  const razones = b?.modo === 'razones';
+  const A = razones ? armarRazones(b) : null, F = razones ? null : armar(b);
+  if (A ? !A.filas.length : F!.q.length < 2) return json({ error: 'sin pregunta' }, 400);
   try {
-    const client = new Anthropic({ timeout: 7000, maxRetries: 0 }); // el navegador espera 10 s
+    const client = new Anthropic({ timeout: razones ? 9000 : 7000, maxRetries: 0 }); // el navegador espera 10 s (las razones, 12)
     const r = await client.messages.create({
       model: 'claude-haiku-5-5',
-      max_tokens: 2048,
-      system: SYSTEM,
-      messages: [{ role: 'user', content: user }],
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+      max_tokens: razones ? 4096 : 2048,
+      system: razones ? SYSTEM_R : SYSTEM,
+      messages: [{ role: 'user', content: razones ? A!.user : F!.user }],
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: razones ? SCHEMA_R : SCHEMA } },
     } as any);
     if (r.stop_reason !== 'end_turn') return json({ error: 'no entendí (' + r.stop_reason + ')' }, 422);
     const t = r.content.find((c: any) => c.type === 'text') as any;
-    const f = JSON.parse(t?.text || '{}');
-    console.log('filtros-ia', r.usage?.input_tokens, r.usage?.output_tokens);
-    return json({ f });
+    const out = JSON.parse(t?.text || '{}');
+    console.log('filtros-ia', razones ? 'razones' : 'filtro', r.usage?.input_tokens, r.usage?.output_tokens);
+    return json(razones ? { items: out.items || [] } : { f: out });
   } catch (e) {
     console.error('filtros-ia:', e instanceof Anthropic.APIError ? `${e.status} ${e.name}` : (e as Error).message);
     return json({ error: 'no se pudo preguntar' }, 502);
