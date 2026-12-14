@@ -151,7 +151,7 @@ const srv = http.createServer(async (req, res) => {
     if (u.pathname === '/__dolar') { DOLAR = body && body.compra ? body : null; return send(res, 200, { ok: true }); }
     if (u.pathname === '/functions/v1/dolar-brou') return DOLAR ? send(res, 200, { ...DOLAR, fuente: 'BROU · pizarra', at: new Date().toISOString() }) : send(res, 502, { error: 'sin cotización' });
     // la función gifs de Supabase (Klipy y los links de Tenor/GIPHY): acá, GIFs fijos en static.klipy.com y media.tenor.com (Playwright los sirve)
-    // la función filtros-ia de Supabase (Claude Haiku 5.5): acá, sin IA. Con clave devuelve un filtro fijo con un país de la lista y una campaña inventada
+    // la función filtros-ia de Supabase (Claude Haiku 5.5): acá, sin IA. Con clave devuelve un filtro fijo con un país de la lista y una campaña inventada (quien: 'all' solo si dice "mesa")
     if (u.pathname === '/__ia') { if (req.method === 'GET') return send(res, 200, IALAST || {}); IAKEY = !!(body && body.key); return send(res, 200, { ok: true }); }
     if (u.pathname === '/functions/v1/filtros-ia') {
       IALAST = body; if (!IAKEY) return send(res, 200, { nokey: true });
@@ -160,7 +160,7 @@ const srv = http.createServer(async (req, res) => {
       if (body && body.modo === 'cierre') return send(res, 200, { texto: 'cierre de prueba\nrenglón 2' });
       if (body && body.modo === 'razones') return send(res, 200, { items: (body.filas || []).map((_, i) => ({ n: i + 1, veredicto: 'lates', razon: 'razón de prueba ' + (i + 1), consejo: 'consejo de prueba' })).reverse().concat([{ n: 99, veredicto: 'ya', razon: 'inventada', consejo: '' }]) });
       const pais = (body && body.opc && body.opc.paises && body.opc.paises[0]) || '';
-      return send(res, 200, { f: { periodo: 'mes', desde: '', hasta: '', marca: '', afiliador: '', campana: 'Campaña que no existe', pais, tipo: 'new', quien: 'all' } });
+      return send(res, 200, { f: { periodo: 'mes', desde: '', hasta: '', marca: '', afiliador: '', campana: 'Campaña que no existe', pais, tipo: 'new', quien: /mesa/.test(String(body && body.q)) ? 'all' : '' } }); // como Haiku: si no dice de quién, vacío
     }
     if (u.pathname === '/__gifs') { GIFKEY = !!(body && body.key); return send(res, 200, { ok: true }); }
     if (u.pathname === '/functions/v1/gifs') {

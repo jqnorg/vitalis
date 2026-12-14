@@ -147,6 +147,7 @@ V.ventas={
     if(opts&&opts.who){pWho=opts.who;pBuiltKey=''}
     this.whoSelect();
     this.filters();
+    if(typeof preSync==='function')preSync();
     const list=applyF(whoList(),pF),R=resumen(list),many=pWho==='all';
     const FR=fRange(pF),dA=FR.a||(list.length?list.reduce((m,x)=>x.date<m?x.date:m,list[0].date):null),dB=FR.b&&FR.b<todayS()?FR.b:todayS();
     const span=FR.a&&dA&&dB>=dA?spanDays(dA,dB):0,porDia=span&&span<=62; // rango corto: todo por día

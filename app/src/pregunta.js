@@ -15,6 +15,8 @@ function preOpc(){ // lo que se puede elegir en Ventas, de las ventas que ve cad
   return {marcas:u(f=>f.brand),afs:u(f=>f.aff),camps:u(f=>f.camp),paises:u(f=>f.country),gente};
 }
 const preHas=(t,v)=>{const n=norm(v).trim();if(n.length<2)return false;const i=t.indexOf(n);if(i<0)return false;const a=t[i-1],b=t[i+n.length];return !(a&&/[a-z0-9]/.test(a))&&!(b&&/[a-z0-9]/.test(b))};
+// "qué se vendió hoy", "cuánto vendimos", "hubo lates": habla de la mesa, no de uno (Joaquín, 14/12/2026: le dio "tus ventas" vacío)
+const preMesa=q=>/ (se (vendio|vendieron|hizo|hicieron|cerro|cerraron|metio|metieron)|vendimos|hicimos|cerramos|metimos|hubo) /.test(' '+norm(q).replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ')+' ');
 const preBest=(t,vals)=>vals.filter(v=>preHas(t,v)).sort((a,b)=>b.length-a.length)[0]||'';
 function preLocal(q,O){ // sin IA: las palabras que se repiten
   const t=' '+norm(q).replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ')+' ',has=r=>r.test(t);
@@ -30,7 +32,7 @@ function preLocal(q,O){ // sin IA: las palabras que se repiten
   else if(has(/ (esta )?semana /))f.periodo='sem';
   else if(has(/ (este )?mes /))f.periodo='mes';
   if(has(/ lates? /))f.tipo='late';else if(has(/ news? /))f.tipo='new';
-  if(has(/ (mis|mio|mia|mios|mias|yo) /))f.quien='me';else if(has(/ (mesa|todos|todas|equipo) /))f.quien='all';
+  if(has(/ (mis|mio|mia|mios|mias|yo) /))f.quien='me';else if(has(/ (mesa|todos|todas|equipo) /)||preMesa(q))f.quien='all';
   const g=preBest(t,O.gente.map(m=>m.name));if(g)f.quien=g;
   else{const p=O.gente.find(m=>{const w=norm(m.name).split(' ')[0];return w.length>2&&t.includes(' '+w+' ')});if(p)f.quien=p.name}
   f.pais=preBest(t,O.paises);f.marca=preBest(t,O.marcas);f.campana=preBest(t,O.camps);f.afiliador=preBest(t,O.afs);
@@ -68,15 +70,21 @@ async function preAsk(q){
     preBusy=false;fm.classList.remove('busy');$$('input,button',fm).forEach(x=>x.disabled=false);
   }
   if(seq!==preSeq||JSON.stringify([pF,pWho])!==antes){if(seq===preSeq)out.hidden=true;return} // cambió algo a mano mientras pensaba
-  if(!f)f=preLocal(q,O);
+  if(!f)f=preLocal(q,O);else if(!f.quien&&preMesa(q))f={...f,quien:'all'};
   const {F,who}=preAplicar(f,O),txt=preDice(F,who);
   if(!txt){out.hidden=false;out.innerHTML=`Almendra no entendió qué filtrar. probá con algo como <b>${esc(PRE_EJ[0])}</b>.`;return}
-  out.hidden=false;out.innerHTML=`<b>Almendra entendió:</b> ${esc(txt)}${ia?'':' <span class="p-sub">(sin IA)</span>'}`;
-  V.ventas.render(who?{f:F,who}:{f:F});
+  const mesa=(who||pWho)==='me'&&!applyF(ftds,F).length?applyF(team,F).length:0; // vos no tenés, la mesa sí: que no parezca que no hubo
+  out.hidden=false;out.innerHTML=`<b>Almendra entendió:</b> ${esc(txt)}${ia?'':' <span class="p-sub">(sin IA)</span>'}${mesa?` · vos no tenés, la mesa tiene ${esc(plural(mesa,'FTD'))} <button type="button" class="chip" id="preMesa">ver la mesa</button>`:''}`;
+  preHecho='';V.ventas.render(who?{f:F,who}:{f:F});preHecho=JSON.stringify([pF,pWho]);
+}
+let preHecho='';
+function preSync(){ // si después se cambia el filtro a mano, lo que dijo Almendra ya no vale: se esconde
+  const o=$('#preOut');if(o&&!o.hidden&&preHecho&&JSON.stringify([pF,pWho])!==preHecho){o.hidden=true;preHecho=''}
 }
 function preBuild(){
   const fm=$('#preF');if(!fm)return;
   $('#preEj').innerHTML=PRE_EJ.map(x=>`<button type="button" class="chip" data-pre="${esc(x)}">${esc(x)}</button>`).join('');
   fm.addEventListener('submit',e=>{e.preventDefault();preAsk($('#preQ').value)});
   $('#preEj').addEventListener('click',e=>{const b=e.target.closest('[data-pre]');if(!b)return;$('#preQ').value=b.dataset.pre;preAsk(b.dataset.pre)});
+  $('#preOut').addEventListener('click',e=>{if(!e.target.closest('#preMesa'))return;const F={...pF};preHecho='';V.ventas.render({f:F,who:'all'});$('#preOut').innerHTML=`<b>viendo:</b> ${esc(preDice(F,'all'))}`;preHecho=JSON.stringify([pF,pWho])});
 }
