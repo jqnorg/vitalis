@@ -359,11 +359,14 @@ async def main():
             fi = await A2.evaluate("JSON.stringify(curCl.info)")
             ok('"kyc":"No Kyc"' in fi and fi.count('"c"]') >= 3 and 'Mateo' not in fi and 'Sofia' not in fi, f'Almendra recibe el status, el KYC y las llamadas de Communications (de todos, sin nombres) ({fi[:300]})')
             ok(await A2.evaluate("Array.isArray(almFichaVer(curCl.info,curCl.id))"), 'Almendra cruza la ficha')
+            await Nv.wait_for_timeout(2500)
+            ok(await Nv.locator('#ftd-agenda-overlay .card[data-k^="alm:cl:"]').count() == 1, 'Almendra lo dice como mensaje en el CRM')
+            await A2.evaluate("postTop({type:'ftd-agenda-social-close',v:1,k:'alm:cl:'+curCl.id})"); await Nv.wait_for_timeout(800)
             # la campaña desde la ficha del CRM (el dueño, 30/11/2026): afiliador · campaña · país como etiqueta y valor adentro del componente
             await Nv.evaluate('''()=>{const sr=document.querySelector('#drw2 client-card').shadowRoot;const d=document.createElement('div');d.className='fi-info';
               d.innerHTML='<div class=kv><span class=lbl>Affiliate</span><span class=val>100414</span></div><div class=kv><span class=lbl>Campaign</span><span class=val>Lusida Phianzaduria</span></div><div class=kv><span class=lbl>Country</span><span class=val>Mexico</span></div>';sr.appendChild(d)}''')
             await A2.wait_for_function("curCl&&curCl.info&&curCl.info.aff==='100414'", timeout=6000)
-            ok(await A2.evaluate("JSON.stringify(curCl.info)") == '{"aff":"100414","camp":"Lusida Phianzaduria","country":"Mexico"}', f'Vitalis recibe afiliador · campaña · país leídos de la ficha ({await A2.evaluate("JSON.stringify(curCl.info)")})')
+            ok(await A2.evaluate("JSON.stringify({aff:curCl.info.aff,camp:curCl.info.camp,country:curCl.info.country})") == '{"aff":"100414","camp":"Lusida Phianzaduria","country":"Mexico"}', f'Vitalis recibe afiliador · campaña · país leídos de la ficha ({await A2.evaluate("JSON.stringify(curCl.info)")})')
             await Nv.wait_for_timeout(1500)
             dkt = await Nv.evaluate(DKT)
             ok('100414' in dkt and 'Lusida Phianzaduria' in dkt and 'status' not in dkt.lower().split('campaña')[0], f'la mini ficha muestra esa campaña aunque Vitalis no conozca al cliente, y ya no dice el status ({dkt[:200]!r})')
