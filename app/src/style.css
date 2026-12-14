@@ -295,6 +295,47 @@ body.dark .rw.hl .v{color:var(--pri-h)}
 .rk-more{margin-top:8px}
 
 /* filtros */
+/* Almendra · tu ayudante de campañas (almendra.js, 14/12/2026, diseño D: círculos con la ficha al lado) */
+#nav svg.al-nav{stroke:none;border-radius:6px}
+/* el lugar de Almendra en el menú: con su color y que brille (el dueño, 14/12/2026: "quiero que almendra tenga su lugar en el menu. con un color destacado, que brille") */
+#nav #navAlm{position:relative;margin:4px 0 8px;color:#fff;background:linear-gradient(120deg,#7c5cf5,#a78bfa 45%,#f3dcc2 100%);background-size:220% 100%;box-shadow:0 0 0 1px rgba(167,139,250,.5),0 6px 22px -6px rgba(124,92,245,.75);animation:alBrillo 3.2s ease-in-out infinite;overflow:hidden}
+#nav #navAlm .nm{font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+#nav #navAlm svg.al-nav{width:24px;height:24px;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+#nav #navAlm::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%);transform:translateX(-120%);animation:alDestello 3.2s ease-in-out infinite;pointer-events:none}
+#nav #navAlm:hover{color:#fff;filter:brightness(1.08)}
+@keyframes alBrillo{0%,100%{background-position:0% 50%;box-shadow:0 0 0 1px rgba(167,139,250,.5),0 6px 22px -6px rgba(124,92,245,.75)}50%{background-position:100% 50%;box-shadow:0 0 0 1px rgba(243,220,194,.7),0 8px 30px -4px rgba(167,139,250,.95)}}
+@keyframes alDestello{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+@media (prefers-reduced-motion:reduce){#nav #navAlm,#nav #navAlm::after{animation:none}}
+.al-ic{width:30px;height:30px;border-radius:9px;flex:none}.al-ic.lg{width:46px;height:46px;border-radius:13px}
+.al-t{display:flex;align-items:center;gap:12px}.al-t>span{display:flex;flex-direction:column;line-height:1.2}.al-t b{font-size:21px}.al-t small{font-size:13.5px;color:var(--dim);font-weight:500}
+.mbox.wide.al-box{max-width:1180px}
+.al-q{padding-left:18px}.al-q .al-r{flex:none;background:var(--pri-soft);color:var(--pri);border:0;font-weight:700;cursor:default}
+.al-g{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:6px}
+.al-ch{background:var(--soft);border-radius:18px;padding:10px 8px 4px}
+.al-svg{width:100%;height:auto;display:block}
+.al-gl{stroke:var(--line);stroke-width:1}.al-ax{fill:var(--dim);font-size:12px}
+.al-dot{cursor:pointer;outline:0}.al-dot circle{stroke-width:2;transition:stroke-width .15s}.al-dot text{font-weight:700;font-size:14px;fill:var(--fg);pointer-events:none}
+.al-dot.al-ya circle{fill:color-mix(in srgb,var(--ok) 55%,transparent);stroke:var(--ok)}
+.al-dot.al-lates circle{fill:color-mix(in srgb,var(--acc) 45%,transparent);stroke:var(--acc)}
+.al-dot.al-despues circle{fill:color-mix(in srgb,var(--dim) 35%,transparent);stroke:var(--dim)}
+.al-dot.on circle,.al-dot:hover circle,.al-dot:focus circle{stroke-width:4}
+.al-cap{margin:8px 4px 6px}
+.al-li{list-style:none;margin:0;padding:0}
+.al-li li{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;font-size:15px;padding:11px 6px;border-top:1px solid var(--line);cursor:pointer;border-radius:10px}
+.al-li li:hover,.al-li li.on{background:var(--soft)}
+.al-n{flex:none;width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font-size:12.5px;font-weight:700;color:#111;align-self:center}
+.al-n.al-ya{background:var(--ok)}.al-n.al-lates{background:var(--acc)}.al-n.al-despues{background:var(--dim);color:var(--panel)}
+.al-f{background:var(--soft);border-radius:20px;padding:18px;border:2px solid var(--line)}
+.al-f-ya{border-color:color-mix(in srgb,var(--ok) 70%,transparent)}.al-f-lates{border-color:color-mix(in srgb,var(--acc) 70%,transparent)}
+.al-fh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:18px;margin-bottom:12px}.al-fh .fl{width:24px;height:16px;border-radius:3px}
+.al-v{cursor:default;border:0}.al-v.ok{background:color-mix(in srgb,var(--ok) 18%,var(--panel));color:var(--ok)}.al-v.acc{background:color-mix(in srgb,var(--acc) 18%,var(--panel));color:var(--acc)}.al-v.dim{background:var(--panel)}
+.al-say{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}.al-say p{margin:0;background:var(--panel);border-radius:4px 16px 16px 16px;padding:12px 14px;font-size:15px;line-height:1.5}
+.al-ds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.al-d{background:var(--panel);border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;gap:2px}.al-d b{font-size:18px}.al-d b small{font-size:13px;font-weight:500}.al-d span{color:var(--dim);font-size:13.5px}
+.al-tip{margin:0 0 10px;padding:11px 13px;background:var(--panel);border-radius:14px;font-size:14.5px}
+.al-ad{margin:0;padding:11px 13px;background:var(--panel);border-radius:14px;font-size:14px}.al-ad b{color:var(--acc)}
+.al-foot{margin:14px 4px 0}
+@media (max-width:900px){.al-g{grid-template-columns:1fr}.al-ds{grid-template-columns:1fr}}
 /* preguntale a almendra (pregunta.js, 14/12/2026) */
 .pre{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 8px;box-shadow:var(--sh);margin-bottom:10px}
 .pre:focus-within{border-color:var(--pri)}

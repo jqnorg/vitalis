@@ -247,6 +247,31 @@ async def main():
             last = json.loads(urllib.request.urlopen(f'http://localhost:{PORT}/__ia').read())
             ok(sorted(last) == ['hoy', 'opc', 'q'] and sorted(last['opc']) == ['afs', 'camps', 'gente', 'marcas', 'paises'] and all(isinstance(x, str) for x in last['opc']['gente']) and '4411' not in last['q'], f'a la IA va solo la pregunta (sin el ID) y las listas ({last["q"]})')
             await A.screenshot(path=OUT / 'c03c_preguntale.png')
+            # Almendra · tu ayudante de campañas (almendra.js): sin clave, el orden y las razones los arma Vitalis
+            srv_post('/__ia', {'key': False})
+            await A.click('#navAlm'); await A.wait_for_selector('.al-box #alBody .al-g, .al-box #alBody .p-empty', timeout=15000); await A.wait_for_timeout(800)
+            n = await A.locator('.al-dot').count()
+            ok(n >= 1 and n == await A.locator('.al-li li').count(), f'Almendra: un círculo y una fila por campaña ({n})')
+            ok('no está conectada' in await A.inner_text('.al-foot') and await A.locator('.al-f .al-d').count() == 4, 'sin IA: la ficha con 4 datos y avisa que la armó Vitalis')
+            ok(await A.inner_text('#alR') != '', 'arriba, las fechas')
+            await A.screenshot(path=OUT / 'k5_almendra.png')
+            if n > 1:
+                await A.click('.al-li li[data-ali="1"]'); await A.wait_for_timeout(300)
+                ok(await A.locator('.al-li li.on[data-ali="1"]').count() == 1 and await A.locator('.al-dot.on[data-ali="1"]').count() == 1, 'tocar una fila marca su círculo y cambia la ficha')
+            await A.fill('#alQ', 'qué campañas filtro del 1 al 20 de noviembre'); await A.click('#alF .btn'); await A.wait_for_timeout(1500)
+            ok(await A.inner_text('#alR') == '1 – 20 nov', f'entiende "del 1 al 20 de noviembre" ({await A.inner_text("#alR")})')
+            srv_post('/__ia', {'key': True}); await A.click('#alF .btn'); await A.wait_for_timeout(2000)
+            last = json.loads(urllib.request.urlopen(f'http://localhost:{PORT}/__ia').read())
+            ok(last.get('modo') == 'razones' and all(sorted(f) == sorted(['antes_de_10', 'campana', 'dep_de_10', 'ftds_mesa', 'ftds_piso', 'ftds_antes', 'hora', 'lates', 'news', 'pais']) for f in last['filas']), 'a Almendra le van campañas y números, sin clientes')
+            if n:
+                ok('razón de prueba' in await A.inner_text('.al-say') and 'son de Almendra' in await A.inner_text('.al-foot') and 'inventada' not in await A.inner_text('#alBody'), 'con IA: su orden y sus razones, y lo inventado se descarta')
+            await A.screenshot(path=OUT / 'k6_almendra_ia.png')
+            await A.set_viewport_size({'width': 820, 'height': 920}); await A.wait_for_timeout(300); await A.screenshot(path=OUT / 'k7_almendra_angosta.png'); await A.set_viewport_size({'width': 1440, 'height': 920})
+            # solo para mirar: seis campañas inventadas, como en la maqueta D
+            await A.evaluate("""(()=>{const C=[['leadgen','MX Search','México',24,7,4,2,1.5,13],['adsmax','CO Finanzas','Colombia',40,6,3,1,null,15],['leadgen','CL Native','Chile',12,3,0,2,2,11],['pro','PE Video','Perú',10,1,0,0,null,null],['adsmax','GT Promo','Guatemala',16,2,1,1,null,16]];
+              almS.items=C.map(([aff,camp,pais,news,ftds,lt,piso,b,h])=>{const x={k:camp,aff,camp,pais,news,dep:Math.round(news*(ftds-lt)/news),bnews:20,bdep:b?b*2:0,ftds,lt,piso,antes:ftds>2?ftds-1:5,rate:(ftds-lt)/news,brate:b==null?null:b/10,hora:h,ldias:lt?2:null};return Object.assign(x,almLocal(x))});almS.sel=0;almS.ia=false;almS.busy=false;almDraw()})()""")
+            await A.wait_for_timeout(300); await A.screenshot(path=OUT / 'k8_almendra_maqueta.png')
+            await A.keyboard.press('Escape'); await A.wait_for_timeout(300)
             srv_post('/__ia', {'key': False}); await A.click('#pClear'); await A.evaluate("V.ventas.render({who:'me'})")
             # clientes: manual + conversión
             await A.evaluate("go('clientes')"); await A.wait_for_timeout(300)

@@ -14,9 +14,9 @@ const secTxt=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+Stri
 const GIF_LINK=/^https?:\/\/(?:www\.)?(?:tenor\.com|giphy\.com|klipy\.com|(?:media\d?|c)\.tenor\.com|(?:media\d?|i)\.giphy\.com|static\.klipy\.com)\/\S+$/i;
 
 // la función de Supabase (como el dólar): con la sesión de cada uno
-async function fnPost(name,body){
+async function fnPost(name,body,ms=10000){
   const c=window.VITALIS_CONFIG||{},s=(await sb.auth.getSession()).data.session;if(!s||!c.url)throw new Error('sin sesión');
-  const r=await fetch(c.url.replace(/\/$/,'')+'/functions/v1/'+name,{method:'POST',headers:{Authorization:'Bearer '+s.access_token,apikey:c.key,'content-type':'application/json'},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(10000)});
+  const r=await fetch(c.url.replace(/\/$/,'')+'/functions/v1/'+name,{method:'POST',headers:{Authorization:'Bearer '+s.access_token,apikey:c.key,'content-type':'application/json'},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(ms)});
   const j=await r.json().catch(()=>({}));if(!r.ok&&!j.nokey)throw new Error(j.error||('error '+r.status));return j;
 }
 // el tamaño de un GIF cuando el link no lo dice

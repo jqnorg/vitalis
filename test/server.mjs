@@ -155,6 +155,7 @@ const srv = http.createServer(async (req, res) => {
     if (u.pathname === '/__ia') { if (req.method === 'GET') return send(res, 200, IALAST || {}); IAKEY = !!(body && body.key); return send(res, 200, { ok: true }); }
     if (u.pathname === '/functions/v1/filtros-ia') {
       IALAST = body; if (!IAKEY) return send(res, 200, { nokey: true });
+      if (body && body.modo === 'razones') return send(res, 200, { items: (body.filas || []).map((_, i) => ({ n: i + 1, veredicto: 'lates', razon: 'razón de prueba ' + (i + 1), consejo: 'consejo de prueba' })).reverse().concat([{ n: 99, veredicto: 'ya', razon: 'inventada', consejo: '' }]) });
       const pais = (body && body.opc && body.opc.paises && body.opc.paises[0]) || '';
       return send(res, 200, { f: { periodo: 'mes', desde: '', hasta: '', marca: '', afiliador: '', campana: 'Campaña que no existe', pais, tipo: 'new', quien: 'all' } });
     }
