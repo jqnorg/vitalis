@@ -199,7 +199,7 @@ function errsCard(){
   const top=[...by.values()].sort((a,b)=>b.n-a.n||(b.last>a.last?1:-1)).slice(0,5);
   const ago=iso=>{const m=Math.round((Date.now()-new Date(iso))/6e4);return m<1?'recién':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:'hace '+plural(Math.round(m/1440),'día')};
   return `<section class="card ger-err"><div class="card-h"><h3>errores de la semana</h3><span class="p-sub">${R.length?`${plural(R.length,'error','errores')} en ${plural(who,'persona')} · últimos 7 días · los que más se repiten`:'lo que se rompe en el Vitalis de cada uno · últimos 7 días'}</span></div>
-    ${R.length?`<ul class="err-l">${top.map(x=>`<li><b class="n">${x.n}</b><span class="m" title="${esc(x.msg)}">${esc(x.msg.length>140?x.msg.slice(0,140)+'…':x.msg)}</span><small>${plural(x.who.size,'persona')} · ${ago(x.last)}</small></li>`).join('')}</ul>`:'<div class="p-empty">ninguno esta semana</div>'}</section>`;
+    ${R.length?`<ul class="err-l">${top.map(x=>`<li><b class="n">${x.n}</b><span class="m keep" title="${esc(x.msg)}">${esc(x.msg.length>140?x.msg.slice(0,140)+'…':x.msg)}</span><small>${plural(x.who.size,'persona')} · ${ago(x.last)}</small></li>`).join('')}</ul>`:'<div class="p-empty">ninguno esta semana</div>'}</section>`;
 }
 V.gerencia={
   build(){

@@ -1924,6 +1924,40 @@ r = await as(B, "insert into public.client_errors (msg) values ('el 41')");
 ok(!r.error && (await db.query("select count(*)::int c from public.client_errors where user_id = $1", [B])).rows[0].c === 40 && (await db.query("select count(*)::int c from public.client_errors where msg = 'viejo'")).rows[0].c === 0, 'más de 40 en un día se descartan sin error, y lo de más de 30 días se va solo');
 await db.query('delete from public.client_errors');
 
+// ---------- retención (auditoría 14/12/2026): purge_old borra lo viejo y deja los mensajes ----------
+{
+  const tB = (await db.query('select team_id from public.profiles where id = $1', [B])).rows[0].team_id;
+  const G2 = (await db.query("select id from public.chats where kind = 'team' and team_id = $1", [tB])).rows[0].id;
+  await db.query("insert into public.calls (team_id, user_id, client_id, line, at) values ($1, $2, '70380', 'omega', now() - interval '91 days'), ($1, $2, '70381', 'omega', now() - interval '89 days')", [tB, B]);
+  await db.query("insert into public.crm_status_log (team_id, brand, client_id, old_status, new_status, seen_at) values ($1, 'Novara Markets', '70380', 'New', 'Talking', now() - interval '91 days'), ($1, 'Novara Markets', '70381', 'New', 'Talking', now() - interval '89 days')", [tB]);
+  r = await as(A, "select public.audio_put($1, 'audio/webm', 4, false, $2)::text id", [G2, AUD]);
+  const AOLD = r.rows[0].id;
+  r = await as(A, "select public.audio_put($1, 'audio/webm', 4, false, $2)::text id", [G2, AUD]);
+  const ANEW = r.rows[0].id;
+  r = await as(A, 'insert into public.chat_files (chat_id, mime, w, h, data) values ($1, $2, 1, 1, $3) returning id::text', [G2, 'image/png', B64]);
+  const IOLD = r.rows[0].id;
+  await as(A, 'insert into public.messages (chat_id, body) values ($1, $2), ($1, $3)', [G2, `[aud:${AOLD}:4]`, `[img:${IOLD}:1x1]`]);
+  await db.query("update public.chat_audios set created_at = now() - interval '61 days' where id = $1", [AOLD]);
+  await db.query("update public.chat_files set created_at = now() - interval '61 days' where id = $1", [IOLD]);
+  await db.query("update public.messages set created_at = now() - interval '61 days' where chat_id = $1 and (body like $2 or body like $3)", [G2, `[aud:${AOLD}%`, `[img:${IOLD}%`]);
+  const pubBefore = (await db.query("select count(*)::int c from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'calls'")).rows[0].c;
+  r = await as(M, 'select public.purge_old() j'); ok(!!r.error, 'purge_old no se llama desde la app (ni el team leader)');
+  r = await as(null, 'select public.purge_old() j'); ok(!!r.error, 'ni sin sesión');
+  const PJ = (await db.query('select public.purge_old() j')).rows[0].j;
+  ok(PJ.calls === 1 && PJ.status_log === 1 && PJ.audios === 1 && PJ.imagenes === 1, `borra las llamadas y los status de más de 90 días y la media del chat de más de 60 (${JSON.stringify(PJ)})`);
+  ok((await db.query("select count(*)::int c from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'calls'")).rows[0].c === pubBefore, 'calls sigue en tiempo real después de borrar (se saca y se vuelve a poner en la misma transacción)');
+  r = await db.query("select (select count(*)::int from public.calls where client_id in ('70380', '70381')) c, (select count(*)::int from public.crm_status_log where client_id in ('70380', '70381')) l");
+  ok(r.rows[0].c === 1 && r.rows[0].l === 1, 'lo de 89 días queda');
+  r = await db.query('select (select count(*)::int from public.chat_audios where id in ($1, $2)) a, (select count(*)::int from public.chat_audio_data where id = $1) d0, (select count(*)::int from public.chat_audio_data where id = $2) d1, (select count(*)::int from public.chat_files where id = $3) f', [AOLD, ANEW, IOLD]);
+  ok(r.rows[0].a === 2 && r.rows[0].d0 === 0 && r.rows[0].d1 === 1 && r.rows[0].f === 0, 'del audio viejo se va el sonido y queda la burbuja; el nuevo sigue entero; la imagen vieja se va');
+  r = await as(B, 'select public.audio_get($1) j', [AOLD]);
+  ok(!!r.error && /AUD_GONE/.test(r.error), 'el audio viejo dice "ya no está", no rompe');
+  r = await as(B, "select body from public.messages where chat_id = $1 and (body like '[aud:%' or body like '[img:%')", [G2]);
+  ok(!r.error && r.rows.length === 2, 'los dos mensajes se siguen viendo (Imagen borrada / audio que ya no está)');
+  await db.query("delete from public.messages where chat_id = $1 and (body like $2 or body like $3)", [G2, `[aud:${AOLD}%`, `[img:${IOLD}%`]); await db.query("delete from public.chat_audios where id in ($1, $2)", [AOLD, ANEW]);
+  await db.query("delete from public.calls where client_id in ('70380', '70381')"); await db.query("delete from public.crm_status_log where client_id in ('70380', '70381')");
+}
+
 // ---------- baja ----------
 r = await as(A, 'update public.profiles set active = false where id = $1 returning active', [B]);
 ok(!r.error && r.rows[0].active === false, 'A da de baja a B');
