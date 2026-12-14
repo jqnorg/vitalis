@@ -66,6 +66,7 @@ V.home={
     $('#hmHola').textContent=`${h<13?'buen día':h<20?'buenas tardes':'buenas noches'}, ${profile.name.split(/\s+/)[0]}`;
     $('#hmFecha').textContent=`${DIAL[now.getDay()]} ${+te.slice(8)} de ${MES[now.getMonth()]}`;
     $('#hmActs').innerHTML=hmActs(); // sin "para hacer ahora" (el dueño, 27/11/2026: "no sirve de nada"); `hmAhora` queda sin uso
+    almDiaCard();almDiaLoad(); // Almendra: el resumen del día y los avisos, arriba (almdia.js)
     previaCard();if(!quieto())previaLoad().then(()=>{if(cur==='home')previaCard()}); // la previa de hoy, arriba
     $('#hmSel').innerHTML=[...($('#iPrevia').hidden?[]:[['hmPreviaH','la previa',0]]),...(TL?[]:[['hmTurnoH','mi turno',0]]),['hmAyerH','ayer',0],['hmMesaH','la mesa hoy',0]].map(([k,l,n],i)=>`<button type="button" data-sec="${k}"${i===0?' class="on"':''}>${esc(l)}${n?`<span class="n">${n}</span>`:''}</button>`).join('');
     {const b=$('#nbHome');if(b)b.textContent=''}

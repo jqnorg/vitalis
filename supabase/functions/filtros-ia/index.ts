@@ -5,6 +5,10 @@
 //   POST {q, hoy:'AAAA-MM-DD', opc:{marcas, afs, camps, paises, gente}}  →  {f:{periodo, desde, hasta, marca, afiliador, campana, pais, tipo, quien}}
 //   POST {modo:'razones', q, hoy, desde, hasta, filas:[{n, campana, pais, news, dep_de_10, antes_de_10, ftds_mesa, ftds_piso, lates, ftds_antes, hora}]}
 //        → {items:[{n, veredicto:'ya'|'lates'|'despues', razon, consejo}]}  (Almendra: qué campañas filtrar y por qué; solo números de la mesa)
+//   POST {modo:'charla', q, hoy, datos}  → {texto, columnas, filas:[{dato, valores}]}  (Almendra contesta con los números de la mesa que le manda la app)
+//   POST {modo:'dia', hoy, datos}        → {saludo, mesa, atacar, lates}  (el resumen del día: frases sobre los números que ya armó la app)
+//   POST {modo:'cierre', hoy, datos}     → {texto}  (el cierre de la jornada para el chat de la mesa)
+//   En los tres, `datos` son sumas armadas por la app (FTDs, lates, news, campañas, países, nombres de la mesa): nunca clientes ni IDs.
 //   sin clave: {nokey:true}  ·  si no se pudo: {error} (la app usa entonces su lector sin IA)
 import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
 
@@ -71,6 +75,58 @@ export function armarRazones(b: any) {
   return { filas, user };
 }
 
+// ---------- charla, día y cierre: Almendra habla sobre sumas que arma la app ----------
+// los datos se limpian: solo números, textos cortos y listas chicas; cualquier número de 5 cifras o más (un ID) se borra
+export function limpiar(v: unknown, prof = 0): unknown {
+  if (prof > 5) return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'string') return v.replace(/\d{5,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (Array.isArray(v)) return v.slice(0, 40).map((x) => limpiar(x, prof + 1));
+  if (v && typeof v === 'object') {
+    const o: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v).slice(0, 40)) o[String(k).replace(/\d{5,}/g, ' ').slice(0, 40)] = limpiar(x, prof + 1);
+    return o;
+  }
+  return null;
+}
+const VOZ = `Sos Almendra, la ayudante de una mesa de ventas (agentes que llaman a clientes registrados por afiliadores; FTD = primer depósito; late = el FTD cayó otro día que el registro; "el piso" = las otras mesas). Hablás en español rioplatense, en minúscula salvo nombres propios y siglas, corto, simple y cálido: muchos agentes no tienen muchas capacidades. Usá solo los números que te paso; si no están, decí que no lo sabés. Nunca inventes números ni nombres.`;
+const SYSTEM_C = VOZ + `
+Te pregunta alguien de la mesa. "yo" en los datos es quien pregunta. Contestá en "texto" con dos o tres frases, con los números que importan en negrita usando **así**. Si sirve comparar, armá una tabla chica: "columnas" (los encabezados de los valores, como "al 14/12", "al 14/11", "diferencia") y "filas" (cada una con "dato" y "valores" en el mismo orden). Si no hace falta tabla, columnas y filas vacías.`;
+const SYSTEM_D = VOZ + `
+Armá el resumen del día para quien abre Vitalis a la mañana. Cada campo, una o dos frases cortas:
+- saludo: "buen día, <nombre>" y una frase de ánimo concreta (sin exagerar).
+- mesa: cómo viene la mesa en el mes contra el target y cuánto hace falta por día; si hay, cómo viene la persona.
+- atacar: qué campaña atacar primero y por qué (de la lista "campanas", la primera que convenga), con la hora fuerte si está.
+- lates: dónde buscar lates hoy (la campaña con más lates y a cuántos días suelen depositar). Si no hay, "".`;
+const SYSTEM_K = VOZ + `
+Escribí el cierre de la jornada para el chat de toda la mesa: 4 a 7 renglones cortos, sin títulos ni viñetas raras (podés usar "·"). Qué se hizo hoy (FTDs, quién vendió, lates), cómo queda el mes contra el target, la campaña que mejor anduvo y una cosa concreta para mañana (por ejemplo dónde buscar lates). Felicitá sin exagerar; nunca retes a nadie ni nombres a quien no vendió.`;
+const SCHEMA_C = {
+  type: 'object',
+  properties: {
+    texto: S,
+    columnas: { type: 'array', items: S },
+    filas: { type: 'array', items: { type: 'object', properties: { dato: S, valores: { type: 'array', items: S } }, required: ['dato', 'valores'], additionalProperties: false } },
+  },
+  required: ['texto', 'columnas', 'filas'],
+  additionalProperties: false,
+};
+const SCHEMA_D = { type: 'object', properties: { saludo: S, mesa: S, atacar: S, lates: S }, required: ['saludo', 'mesa', 'atacar', 'lates'], additionalProperties: false };
+const SCHEMA_K = { type: 'object', properties: { texto: S }, required: ['texto'], additionalProperties: false };
+export const MODOS: Record<string, { system: string; schema: unknown; max: number }> = {
+  charla: { system: SYSTEM_C, schema: SCHEMA_C, max: 1500 },
+  dia: { system: SYSTEM_D, schema: SCHEMA_D, max: 1200 },
+  cierre: { system: SYSTEM_K, schema: SCHEMA_K, max: 1200 },
+};
+export function armarDatos(b: any) {
+  const hoy = /^\d{4}-\d{2}-\d{2}$/.test(b?.hoy) ? b.hoy : new Date().toISOString().slice(0, 10);
+  let d = JSON.stringify(limpiar(b?.datos ?? {}));
+  if (d.length > 9000) d = d.slice(0, 9000);
+  const q = String(b?.q ?? '').replace(/\d{4,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const user = `Hoy es ${hoy}.\nDatos: ${d}` + (b?.modo === 'charla' ? `\n\nPregunta: ${q}` : '');
+  return { q, user, ok: d.length > 2 && (b?.modo !== 'charla' || q.length >= 2) };
+}
+
 export function armar(b: any) {
   const q = String(b?.q ?? '').replace(/\d{4,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200); // los números largos (IDs) no salen
   const hoy = /^\d{4}-\d{2}-\d{2}$/.test(b?.hoy) ? b.hoy : new Date().toISOString().slice(0, 10);
@@ -100,23 +156,23 @@ Deno.serve(async (req) => {
   if (!activo(req)) return json({ error: 'sin permiso' }, 403);
   let b: any = {};
   try { b = await req.json(); } catch { return json({ error: 'sin pregunta' }, 400); }
-  const razones = b?.modo === 'razones';
-  const A = razones ? armarRazones(b) : null, F = razones ? null : armar(b);
-  if (A ? !A.filas.length : F!.q.length < 2) return json({ error: 'sin pregunta' }, 400);
+  const razones = b?.modo === 'razones', M = MODOS[String(b?.modo || '')] || null;
+  const A = razones ? armarRazones(b) : null, D = M ? armarDatos(b) : null, F = razones || M ? null : armar(b);
+  if (A ? !A.filas.length : D ? !D.ok : F!.q.length < 2) return json({ error: 'sin pregunta' }, 400);
   try {
-    const client = new Anthropic({ timeout: razones ? 9000 : 7000, maxRetries: 0 }); // el navegador espera 10 s (las razones, 12)
+    const client = new Anthropic({ timeout: razones || M ? 11000 : 7000, maxRetries: 0 }); // el navegador espera 10 s (las razones y las charlas, 14)
     const r = await client.messages.create({
       model: 'claude-haiku-5-5',
-      max_tokens: razones ? 4096 : 2048,
-      system: razones ? SYSTEM_R : SYSTEM,
-      messages: [{ role: 'user', content: razones ? A!.user : F!.user }],
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: razones ? SCHEMA_R : SCHEMA } },
+      max_tokens: M ? M.max : razones ? 4096 : 2048,
+      system: M ? M.system : razones ? SYSTEM_R : SYSTEM,
+      messages: [{ role: 'user', content: M ? D!.user : razones ? A!.user : F!.user }],
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: M ? M.schema : razones ? SCHEMA_R : SCHEMA } },
     } as any);
     if (r.stop_reason !== 'end_turn') return json({ error: 'no entendí (' + r.stop_reason + ')' }, 422);
     const t = r.content.find((c: any) => c.type === 'text') as any;
     const out = JSON.parse(t?.text || '{}');
-    console.log('filtros-ia', razones ? 'razones' : 'filtro', r.usage?.input_tokens, r.usage?.output_tokens);
-    return json(razones ? { items: out.items || [] } : { f: out });
+    console.log('filtros-ia', M ? b.modo : razones ? 'razones' : 'filtro', r.usage?.input_tokens, r.usage?.output_tokens);
+    return json(M ? out : razones ? { items: out.items || [] } : { f: out });
   } catch (e) {
     console.error('filtros-ia:', e instanceof Anthropic.APIError ? `${e.status} ${e.name}` : (e as Error).message);
     return json({ error: 'no se pudo preguntar' }, 502);
