@@ -2495,3 +2495,6 @@ body.dark .sd-c,body.dark #sMe,body.dark #nav .nv,body.dark .mbox{border-radius:
 @media (max-width:900px){body.dark .card{padding:18px 16px;border-radius:18px!important}body.dark .vh h1{font-size:32px!important}}
 body.dark .tl .seg{border-radius:0!important}
 body.dark .step input{border-radius:0!important}
+.ay-d{margin:12px 2px 2px;font-weight:650;font-size:14px;color:var(--fg)}
+.ay-d:first-of-type{margin-top:4px}
+.ay-b{margin:12px 2px 0;padding-top:10px;border-top:1px solid var(--line)}

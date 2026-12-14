@@ -30,18 +30,22 @@ async function previaLoad(force){
 }
 const pvDia=d=>DIAL[parseYMD(d).getDay()];
 // los datos de la previa (la tarjeta de home se dibuja de acá) y el texto para el chat
-function previaData(d,y,rmo){
-  const D={d,y,yT:y===addDays(d,-1)?'ayer':`el ${pvDia(y)}`,ftd:0,by:[],best:null,calls:null,news:null,hot:null,mes:null,min:minCalls()};
-  const F=team.filter(f=>f.date===y&&!isArch(f.brand));D.ftd=F.length;
+function previaData(d,y,rmo,ys){ // ys: los días de "ayer" cuando se trabajó un fin de semana o feriado (14/12/2026; ver ayerDays en home.js)
+  ys=ys&&ys.length?ys:[y];const inY=x=>ys.includes(x);
+  const D={d,y,yT:ys.length>1?(ys.every(x=>[0,6].includes(parseYMD(x).getDay()))?'el fin de semana':'estos días'):y===addDays(d,-1)?'ayer':`el ${pvDia(y)}`,ftd:0,by:[],best:null,calls:null,news:null,hot:null,mes:null,min:minCalls()};
+  if(ys.length>1)D.ys=ys;
+  if(typeof ayerBase==='function'){const b=ayerBase();if(ys[0]>b)D.prev={t:`el ${pvDia(b)}`,ftd:team.filter(f=>f.date===b&&!isArch(f.brand)).length}} // el último día hábil, en un renglón
+  const F=team.filter(f=>inY(f.date)&&!isArch(f.brand));D.ftd=F.length;
   if(F.length){
     const c=new Map();for(const f of F)c.set(f.uid,(c.get(f.uid)||0)+1);
     const S=[...c].sort((a,b)=>b[1]-a[1]),[top,tn]=S[0];
     D.by=S.slice(0,8).map(([u,n])=>({nm:memberName(u),f:first(u),n}));
     if(tn>1&&(!S[1]||S[1][1]<tn)){const cs=[...new Set(F.filter(f=>f.uid===top).map(f=>camN(f.camp)?`${camN(f.camp)} · ${paisOf(f.country)}`:paisOf(f.country)).filter(Boolean))];D.best={nm:memberName(top),f:first(top),n:tn,camps:cs.slice(0,2)}}
   }
-  {const r=[...(rmo||[])].filter(x=>!isLeadUid(x.user_id)).sort((a,b)=>(b.n||0)-(a.n||0))[0];if(r&&r.n>=50)D.calls={nm:memberName(r.user_id),f:first(r.user_id),n:r.n}}
-  if(typeof trC!=='undefined'&&trC[y]&&trC[y].ok){const R=trC[y].rows.filter(r=>regDay(r)===y&&trMine(r));if(R.length){const g=trGroup(R,()=>'t',()=>'').get('t');D.news={n:g.n,dep:g.dep}}}
-  {const m=new Map();for(const f of [...team,...floor]){if(f.date!==y||isArch(f.brand)||(!f.aff&&!camN(f.camp)))continue;const k=comboKey(f.aff,f.camp,f.country);const o=m.get(k)||m.set(k,{n:0,piso:0,aff:String(f.aff||''),camp:camN(f.camp),pais:paisOf(f.country)}).get(k);o.n++;if(f.piso)o.piso++}
+  {const sm=new Map();for(const x of rmo||[]){if(!inY(x.date)&&ys.length>1)continue;const o=sm.get(x.user_id)||sm.set(x.user_id,{user_id:x.user_id,n:0}).get(x.user_id);o.n+=+x.n||0} // varios días: la suma de cada uno
+   const r=[...sm.values()].filter(x=>!isLeadUid(x.user_id)).sort((a,b)=>(b.n||0)-(a.n||0))[0];if(r&&r.n>=50)D.calls={nm:memberName(r.user_id),f:first(r.user_id),n:r.n}}
+  if(typeof trC!=='undefined')for(const y1 of ys)if(trC[y1]&&trC[y1].ok){const R=trC[y1].rows.filter(r=>regDay(r)===y1&&trMine(r));if(R.length){const g=trGroup(R,()=>'t',()=>'').get('t');D.news={n:(D.news?D.news.n:0)+g.n,dep:(D.news?D.news.dep:0)+g.dep}}}
+  {const m=new Map();for(const f of [...team,...floor]){if(!inY(f.date)||isArch(f.brand)||(!f.aff&&!camN(f.camp)))continue;const k=comboKey(f.aff,f.camp,f.country);const o=m.get(k)||m.set(k,{n:0,piso:0,aff:String(f.aff||''),camp:camN(f.camp),pais:paisOf(f.country)}).get(k);o.n++;if(f.piso)o.piso++}
     const H=[...m.values()].filter(o=>o.n>=2).sort((a,b)=>b.n-a.n)[0];if(H)D.hot=H}
   {const S=mesaMes(ymNow());D.mes={n:S.n,T:S.T,falta:S.falta,quedan:S.quedan,porDia:S.porDia}}
   return D;
@@ -51,6 +55,7 @@ function previaTxt(D){
   if(D.ftd){L.push(`${yT} la mesa hizo ${plural(D.ftd,'FTD')}: ${D.by.slice(0,6).map(b=>`${b.f} ${b.n}`).join(', ')}${D.by.length>6?'…':''}.`);
     if(D.best)L.push(`${D.best.f} hizo ${D.best.n}${D.best.camps.length?` (${D.best.camps.join('; ')})`:''}: preguntale cómo los encaró.`)}
   else L.push(`${yT} no hubo FTDs en la mesa.`);
+  if(D.prev)L.push(`${D.prev.t} la mesa hizo ${plural(D.prev.ftd,'FTD')}.`);
   if(D.calls)L.push(`más llamadas: ${D.calls.f}, ${D.calls.n}.`);
   if(D.news)L.push(`entraron ${D.news.n} news y depositaron ${D.news.dep} (${trPc(D.news.n?D.news.dep/D.news.n:0)}).`);
   if(D.hot)L.push(`la campaña caliente: ${campTxt(D.hot.aff,D.hot.camp,D.hot.pais)}, ${plural(D.hot.n,'FTD')} ${yT}${D.hot.piso?` (${D.hot.piso} en el piso)`:''}. si te entra un new de ahí, llamalo primero.`);
@@ -70,9 +75,10 @@ async function previaCheck(force){
   try{
     await previaLoad(true);
     if(pv.row&&pv.row.sent_at){local.set('previa',te);return}
-    const y=ayerDate();
-    const [rm]=await Promise.all([rmoLoad(y,y).catch(()=>[]),trLoad(y)]);
-    const D=previaData(te,y,rm||[]),r=await Q(sb.rpc('previa_send',{d:te,txt:previaTxt(D),data:D}));
+    if(!(await extraLoad())){previaErrAt=Date.now();return} // sin saber si se trabajó el fin de semana, no sale: reintenta
+    const ys=ayerDays(),y=ys[ys.length-1];
+    const [rm]=await Promise.all([rmoLoad(ys[0],y).catch(()=>[]),...ys.map(x=>trLoad(x))]);
+    const D=previaData(te,y,rm||[],ys),r=await Q(sb.rpc('previa_send',{d:te,txt:previaTxt(D),data:D}));
     local.set('previa',te);await previaLoad(true);
     if(r&&!r.dup)toast('Vitalis mandó la previa a la mesa.','ok');
     if(cur==='home')previaCard();
@@ -102,7 +108,7 @@ function pvB(D){
 // "el mes va 9"): la tarjeta toma de las ventas cargadas quién vendió ayer, la campaña caliente y el mes; las llamadas y los news quedan como salieron
 function pvLive(D){
   if(!ready||!team.length||!D.y)return D;
-  const L=previaData(D.d,D.y,null),late=Math.max(0,L.ftd-(D.ftd||0));
+  const L=previaData(D.d,D.y,null,D.ys),late=Math.max(0,L.ftd-(D.ftd||0));
   return {...D,ftd:L.ftd,by:L.by,best:L.best,hot:L.hot||D.hot,mes:L.mes,late};
 }
 function previaCard(){

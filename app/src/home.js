@@ -108,7 +108,25 @@ V.home={
    El último día de trabajo antes de hoy, con lo guardado (rmo_days, ventas, agendas): para el agente lo suyo —llamadas, hablado,
    tiempo muerto y franja, FTDs, agendas— y la frase del cierre; para el team leader y el admin, la mesa: FTDs por agente,
    llamadas y quién llegó, las franjas y el hablado. Se dibuja en #iAyer (home) apenas llega rmo_days. */
-function ayerDate(){let d=todayS();for(let k=0;k<10;k++){d=addDays(d,-1);const w=noTrabajo(d);if(!w||w==='falta')return d}return addDays(todayS(),-1)}
+function ayerBase(){let d=todayS();for(let k=0;k<10;k++){d=addDays(d,-1);const w=noTrabajo(d);if(!w||w==='falta')return d}return addDays(todayS(),-1)}
+/* Un sábado, domingo o feriado en que igual se trabajó (el dueño, 14/12/2026: "el sábado se trabajó y no se contó como 'ayer'… puede volver
+   a pasar"): Vitalis lo sabe solo, por las llamadas guardadas de ese día (rmo_days). "Ayer" pasa a ser esos días (todos los que hubo
+   entre el último día hábil y hoy) y el último día hábil queda en un renglón. No cambia el sueldo, los días hábiles ni los targets. */
+const EXTRA_MIN=30; // llamadas de la mesa en el día para contarlo como trabajado
+let extraDays=new Set(),extraAt='',extraP=null;
+function ayerGap(){const te=todayS(),o=[];for(let d=addDays(ayerBase(),1);d<te;d=addDays(d,1))if(['finde','feriado'].includes(noTrabajo(d)))o.push(d);return o} // mis días libres no cuentan: solo fines de semana y feriados
+function extraLoad(){ // true = ya se sabe (una vez por día); el que llega mientras carga espera la misma consulta
+  const te=todayS();if(!ready||!sb)return Promise.resolve(false);if(extraAt===te)return Promise.resolve(true);if(extraP)return extraP;
+  const g=ayerGap();if(!g.length){extraDays=new Set();extraAt=te;return Promise.resolve(true)}
+  return extraP=(async()=>{
+    try{const r=await Q(sb.from('rmo_days').select('date,n').gte('date',g[0]).lte('date',g[g.length-1]).limit(500))||[],m={};
+      for(const x of r)m[x.date]=(m[x.date]||0)+(+x.n||0);
+      extraDays=new Set(Object.keys(m).filter(d=>m[d]>=EXTRA_MIN));extraAt=te;return true}
+    catch(e){return false}finally{extraP=null}})();
+}
+function ayerDays(){const g=ayerGap().filter(d=>extraDays.has(d));return g.length?g:[ayerBase()]} // los días de "ayer", del más viejo al más nuevo
+function ayerDate(){const D=ayerDays();return D[D.length-1]}
+const ayerFinde=D=>D.every(d=>[0,6].includes(parseYMD(d).getDay()));
 let ayerBusy=false;
 function trNewsLi(y,li){ // el team leader y el admin: los news de ayer y cuántos depositaron, con el link a la mesa en ese día
   if(!trC[y]||!trC[y].ok)return '';
@@ -119,21 +137,26 @@ function trNewsLi(y,li){ // el team leader y el admin: los news de ayer y cuánt
 async function ayerCard(){
   const el=$('#iAyer');if(!el||ayerBusy)return;ayerBusy=true;
   try{
-    const y=ayerDate(),TL=tlView(),rows=await rmoLoad(y,y);
-    if(isLeader()&&!quieto())await trLoad(y); // los news de ayer (el tráfico)
-    const dt=`${DIAL[parseYMD(y).getDay()]} ${dm(y)}`,F=team.filter(f=>f.date===y&&!isArch(f.brand)),li=(k,v,c)=>`<li><span>${k}</span><b class="${c||''}">${v}</b></li>`;
+    await extraLoad();
+    const days=ayerDays(),base=ayerBase(),ext=days[0]!==base,TL=tlView(),all=await rmoLoad(days[0],days[days.length-1]);
+    if(isLeader()&&!quieto())for(const d of days)await trLoad(d); // los news de ayer (el tráfico)
+    const li=(k,v,c)=>`<li><span>${k}</span><b class="${c||''}">${v}</b></li>`,dtOf=d=>`${DIAL[parseYMD(d).getDay()]} ${dm(d)}`;
+    const parts=[];
+    for(const y of days){
+    const rows=all.filter(r=>r.date===y),dt=dtOf(y),ex=ext, // un día extra no se mide con la vara de un día normal: sin "de 250", sin rojo
+      F=team.filter(f=>f.date===y&&!isArch(f.brand));
     const Rof=r=>r?{n:r.n,req:r.req||(teamInfo&&teamInfo.min_calls)||250,talk:r.talk_ms,dead:r.dead_ms,q:r.q||3,ok:r.n>=(r.req||250)||r.talk_ms>=talkReqOf(r.ded_ms),talkOk:r.talk_ms>=talkReqOf(r.ded_ms),talkReq:talkReqOf(r.ded_ms),young:false}:null;
     let body;
     if(!TL){
       const r=rows.find(x=>x.user_id===me),R=Rof(r),mine=F.filter(f=>f.uid===me),hechas=agOf(me).filter(p=>p.done&&p.doneAt&&ymd(new Date(p.doneAt))===y).length;
-      body=!R&&!mine.length?`<p class="p-sub" style="margin:4px 2px 0">${esc(dt)}: sin datos de tu jornada (no hubo entrada ni llamadas).</p>`
+      body=!R&&!mine.length?(ext?`<p class="p-sub" style="margin:4px 2px 0">${esc(dt)}: no te tocó trabajar. la mesa hizo ${plural(F.length,'FTD')}.</p>`:`<p class="p-sub" style="margin:4px 2px 0">${esc(dt)}: sin datos de tu jornada (no hubo entrada ni llamadas).</p>`)
       :`<ul class="dia-l">
-        ${li('llamadas',R?`${R.n} de ${R.req}`:'—',R?(R.n>=R.req?'ok':R.ok?'':'hot'):'')}
-        ${li('hablado',R?`${esc(minsTxt(R.talk))} de ${esc(minsTxt(R.talkReq))}`:'—',R?(R.talkOk?'ok':R.ok?'':'hot'):'')}
+        ${ex?li('llamadas',R?nf(R.n):'—'):li('llamadas',R?`${R.n} de ${R.req}`:'—',R?(R.n>=R.req?'ok':R.ok?'':'hot'):'')}
+        ${ex?li('hablado',R?esc(minsTxt(R.talk)):'—'):li('hablado',R?`${esc(minsTxt(R.talk))} de ${esc(minsTxt(R.talkReq))}`:'—',R?(R.talkOk?'ok':R.ok?'':'hot'):'')}
         ${li('tiempo muerto',R?`${esc(minsTxt(R.dead))} ${qBadge(R)}`:'—',R?(R.q===3?'hot':R.q===2?'warn':'ok'):'')}
         ${li('FTDs',`${mine.length}${F.length?` <span class="d">· la mesa ${F.length}</span>`:''}`,mine.length?'ok':'')}
         ${li('agendas hechas',String(hechas))}
-      </ul>${R?`<p class="dia-f">${esc(cierreFrase({R,ftd:mine.length,venc:0}))}</p>`:''}`;
+      </ul>${R&&!ex?`<p class="dia-f">${esc(cierreFrase({R,ftd:mine.length,venc:0}))}</p>`:''}`;
     }else{
       const ag=sellers(F),byU=new Map(rows.map(r=>[r.user_id,r])),cnt=new Map();for(const f of F)cnt.set(f.uid,(cnt.get(f.uid)||0)+1);
       const top=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([u,n])=>`${esc(first(u))} ${n}`).join(' · ');
@@ -143,12 +166,18 @@ async function ayerCard(){
       :`<ul class="dia-l">
         ${li('FTDs de la mesa',`${F.length}${top?` <span class="d">· ${top}</span>`:''}`,F.length?'ok':'')}
         ${trNewsLi(y,li)}
-        ${li('llamadas',`${nf(calls)} <span class="d">· llegaron ${ok.length} de ${con.length}${ok.length?`: ${esc(ok.map(m=>first(m.id)).join(', '))}`:''}</span>`)}
+        ${ex?li('llamadas',`${nf(calls)} <span class="d">· vinieron ${con.length}: ${esc(con.map(m=>first(m.id)).join(', '))}</span>`):li('llamadas',`${nf(calls)} <span class="d">· llegaron ${ok.length} de ${con.length}${ok.length?`: ${esc(ok.map(m=>first(m.id)).join(', '))}`:''}</span>`)}
         ${li('hablado',esc(minsTxt(talk)))}
         ${li('RMO',Q.map((L,i)=>L.length?`<span class="qb q${i+1}">Q${i+1}</span> ${esc(L.join(', '))}`:'').filter(Boolean).join('<br>')||'—')}
       </ul>`;
     }
-    el.innerHTML=`<div class="card-h"><h3>¿qué pasó ayer?</h3><span class="p-sub">${esc(dt)}</span></div>${body}`;
+    parts.push((days.length>1?`<p class="ay-d">${esc(dt)}</p>`:'')+body);
+    }
+    let foot='';
+    if(ext){const F=team.filter(f=>f.date===base&&!isArch(f.brand)),mine=F.filter(f=>f.uid===me).length; // el último día hábil, en un renglón
+      foot=`<p class="p-sub ay-b">el ${esc(dtOf(base))}: ${TL?`la mesa hizo ${plural(F.length,'FTD')}`:`${plural(mine,'FTD')} ${mine===1?'tuyo':'tuyos'} · la mesa ${F.length}`}.</p>`}
+    const tit=!ext||(days.length===1&&days[0]===addDays(todayS(),-1))?'¿qué pasó ayer?':days.length>1?(ayerFinde(days)?'¿qué pasó el fin de semana?':'¿qué pasó estos días?'):`¿qué pasó el ${DIAL[parseYMD(days[0]).getDay()]}?`;
+    el.innerHTML=`<div class="card-h"><h3>${tit}</h3><span class="p-sub">${esc(days.length>1?`${dm(days[0])} al ${dm(days[days.length-1])}`:dtOf(days[0]))}</span></div>${parts.join('')}${foot}`;
   }catch(e){el.innerHTML='';}
   finally{ayerBusy=false}
 }
