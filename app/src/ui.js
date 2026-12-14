@@ -199,7 +199,7 @@ function stuckSync(){const m=$('#main');if(!m)return;const top=m.getBoundingClie
 const LOW_SKIP='input,textarea,select,option,datalist,[contenteditable],pre,code,.ch-m,.ch-pv,.sn .bd,.kb-body,.kb-edmain,.chc-b,.fi-cm,.keep,script,style';
 const LOW_RE=/(^|[^\p{L}\p{N}])(\p{Lu})(\p{Ll}+)/gu;
 const LOW_ALWAYS=new Set(['New','Talking','Nuevo','Hablando','Vitalis','Home','Inicio','Rendimiento','Turnos','Agenda','Sueldo','Equipo','Gerencia','Ventas','Clientes','Filtros','Radar','Campañas','Tareas','Chat','Banking','Docs','Knowledgebase','Ajustes','Manager','Historial','Análisis','Tráfico','Procesadores','Bancos','Análisis','Social','Cliente','Turno','Quality','Procesador']);
-const LOW_BRANDS=['Novara','Trade24Seven','Omega','Gizat','Voiso','MicroSIP','SquareTalk','WhatsApp','Telegram','Google','Chrome','Windows','Excel','Supabase','Khipu','Servipag','ClaveÚnica','Sinpe','SINPE Móvil','Yappy','Plin'];
+const LOW_BRANDS=['Novara','Trade24Seven','Omega','Gizat','Voiso','MicroSIP','SquareTalk','WhatsApp','Telegram','Google','Chrome','Windows','Excel','Supabase','Khipu','Servipag','ClaveÚnica','Sinpe','SINPE Móvil','Yappy','Plin','Almendra'];
 let pnIdx=null,pnSig='';
 const PN_NO=new Set(['Otro','Otra','Otros','Sin','Todos','Todas','Ninguno']);
 const PN_GEN=/^(tarjetas?|transferencias?|efectivo|dep[oó]sitos?|d[eé]bito|cr[eé]dito|banco|billetera|cuenta|pago|card|bank|wallet)\b/i; // un método que se llama "Tarjeta de crédito" no es un nombre propio

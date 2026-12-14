@@ -26,6 +26,7 @@ await db.exec(`update public.teams set invite_code = 'MATIAS-TEST' where name = 
 const PK = { crm_roster_state: ['team_id'], bot_commands: ['team_id', 'cmd'], pay_folders: ['id'], settings: ['user_id'], adjustments: ['user_id', 'ym'], shifts: ['user_id', 'date'], sales: ['id'], floor_sales: ['id'], agenda: ['id'], profiles: ['id'], teams: ['id'], snippets: ['id'], leads: ['id'], pings: ['id'], chats: ['id'], chat_members: ['chat_id', 'user_id'], messages: ['id'], chat_reads: ['user_id', 'chat_id'], tasks: ['id'], task_people: ['task_id', 'user_id'], targets: ['team_id', 'ym'], chat_files: ['id'], chat_cards: ['id'], avatars: ['user_id'], message_reactions: ['message_id', 'user_id', 'emoji'], user_targets: ['user_id', 'ym'], crm_clients: ['team_id', 'brand', 'client_id'], crm_status_log: ['id'], crm_agent_log: ['id'], crm_status_map: ['team_id', 'status_key'], audit_log: ['id'], methods: ['id'], processors: ['id'], banks: ['id'], pay_incidents: ['id'], pay_files: ['id'], campaign_info: ['team_id', 'aff', 'camp', 'country'], campaign_requests: ['id'], client_comments: ['id'], calls: ['id'], client_keywords: ['team_id', 'brand', 'client_id'], station_state: ['team_id', 'vista'], rmo_days: ['user_id', 'date'], day_closes: ['team_id', 'date'], polls: ['id'], poll_votes: ['poll_id', 'user_id', 'opt'], kb_categories: ['id'], kb_articles: ['id'], kb_files: ['id'], kb_reads: ['user_id', 'article_id'], kb_votes: ['user_id', 'article_id'], legal_info: ['pais'], cash_orders: ['country'], chat_audios: ['id'], chat_audio_plays: ['audio_id', 'user_id'], previas: ['team_id', 'date'], coaching: ['team_id', 'week', 'user_id'], jornada_ded: ['id'], client_errors: ['id'] };
 const TABLES = new Set(Object.keys(PK));
 let DOLAR = { compra: 39.4, venta: 41.8, ebrou: { compra: 39.9, venta: 41.3 } };
+let IAKEY = false, IALAST = null; // la función filtros-ia (Claude): sin clave de entrada (POST /__ia {key:true} la pone; GET /__ia da lo último que recibió)
 let GIFKEY = true; // la función gifs: con clave de Klipy (POST /__gifs {key:false} la saca)
 
 // ---------- auth ----------
@@ -150,6 +151,13 @@ const srv = http.createServer(async (req, res) => {
     if (u.pathname === '/__dolar') { DOLAR = body && body.compra ? body : null; return send(res, 200, { ok: true }); }
     if (u.pathname === '/functions/v1/dolar-brou') return DOLAR ? send(res, 200, { ...DOLAR, fuente: 'BROU · pizarra', at: new Date().toISOString() }) : send(res, 502, { error: 'sin cotización' });
     // la función gifs de Supabase (Klipy y los links de Tenor/GIPHY): acá, GIFs fijos en static.klipy.com y media.tenor.com (Playwright los sirve)
+    // la función filtros-ia de Supabase (Claude Haiku 5.5): acá, sin IA. Con clave devuelve un filtro fijo con un país de la lista y una campaña inventada
+    if (u.pathname === '/__ia') { if (req.method === 'GET') return send(res, 200, IALAST || {}); IAKEY = !!(body && body.key); return send(res, 200, { ok: true }); }
+    if (u.pathname === '/functions/v1/filtros-ia') {
+      IALAST = body; if (!IAKEY) return send(res, 200, { nokey: true });
+      const pais = (body && body.opc && body.opc.paises && body.opc.paises[0]) || '';
+      return send(res, 200, { f: { periodo: 'mes', desde: '', hasta: '', marca: '', afiliador: '', campana: 'Campaña que no existe', pais, tipo: 'new', quien: 'all' } });
+    }
     if (u.pathname === '/__gifs') { GIFKEY = !!(body && body.key); return send(res, 200, { ok: true }); }
     if (u.pathname === '/functions/v1/gifs') {
       if (body && typeof body.url === 'string') {

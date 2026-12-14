@@ -92,6 +92,7 @@ V.ventas={
     $('#pChartTblBtn').addEventListener('click',()=>{const t=$('#pChartTbl');t.hidden=!t.hidden;$('#pChartTblBtn').textContent=t.hidden?'Ver tabla':'Ocultar tabla'});
     $('#pMore').addEventListener('click',()=>{pShow+=60;this.render({})});
     $('#pWho').addEventListener('change',e=>{pWho=e.target.value;pShow=40;pBuiltKey='';this.render({})});
+    preBuild(); // preguntale a almendra (pregunta.js)
   },
   whoSelect(){
     const sel=$('#pWho');if(sel===document.activeElement)return;
