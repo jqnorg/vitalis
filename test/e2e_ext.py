@@ -334,8 +334,18 @@ async def main():
             ok(await A2.evaluate("curCl&&curCl.id") == '70759', f'la ficha del CRM real (adentro de un componente con shadow DOM, en un cajón que entra de costado): la toma ({await A2.evaluate("curCl&&curCl.id")})')
             ok('70759' in await Nv.evaluate(DKT), 'y la mini ficha muestra a ese cliente')
             ok(await A2.evaluate("curCl&&curCl.name") == '', f'sin el nombre (no se guardan nombres de clientes) ({await A2.evaluate("curCl&&curCl.name")!r})')
+            # el orden de llamada (14/12/2026): Omega, Omega, Voiso, Gizat. Solo el que toca, con un borde finito; se apaga desde el ícono (lineOrder)
+            LOJ = "()=>[...document.querySelector('#drw2 client-card').shadowRoot.querySelectorAll('button')].map(b=>b.style.outline?1:0)"
+            ok(await Nv.evaluate(LOJ) == [1, 0, 0], f'sin llamadas, solo Omega tiene el borde ({await Nv.evaluate(LOJ)})')
+            await sw.evaluate("chrome.storage.local.set({lineOrder:false})"); await Nv.wait_for_timeout(600)
+            ok(await Nv.evaluate(LOJ) == [0, 0, 0], f'apagado desde el ícono, los botones quedan como en el CRM ({await Nv.evaluate(LOJ)})')
+            await sw.evaluate("chrome.storage.local.set({lineOrder:true})"); await Nv.wait_for_timeout(600)
+            ok(await Nv.evaluate(LOJ) == [1, 0, 0], 'y al prenderlo vuelve')
             await Nv.locator('#drw2 client-card button >> nth=0').click(); await Nv.wait_for_timeout(2500)
             ok(sql("select count(*)::int n from public.calls where client_id='70759' and line='omega'")[0]['n'] == 1, 'el toque en Omega adentro de la ficha cuenta la llamada')
+            ok(await Nv.evaluate(LOJ) == [1, 0, 0], f'después de la 1ª, la 2ª también es Omega ({await Nv.evaluate(LOJ)})')
+            await Nv.locator('#drw2 client-card button >> nth=0').click(); await Nv.wait_for_timeout(800)
+            ok(await Nv.evaluate(LOJ) == [0, 0, 1], f'después de dos Omega, toca Voiso ({await Nv.evaluate(LOJ)})')
             # pasar al cliente siguiente con las flechas del cajón: cambia solo lo de adentro del componente
             await Nv.evaluate('''()=>{const sr=document.querySelector('#drw2 client-card').shadowRoot;sr.querySelector('.user-id').textContent=' ID 70760 ';sr.querySelector('.user-name').textContent='Pedro Siguiente'}''')
             await A2.wait_for_function("curCl&&curCl.id==='70760'", timeout=4000)

@@ -154,3 +154,12 @@ async function renderBoard() {
   el.innerHTML = h;
 }
 renderTrial().then((t) => { if (t) return; render(); renderWatch(); renderStation(); renderCrm(); renderBoard(); });
+
+// el orden de llamada en los botones del CRM (14/12/2026): prendido de fábrica; crm.js lo lee de lineOrder. El orden, el del admin (desk.order)
+(async () => {
+  const c = document.getElementById('lo'); if (!c) return;
+  const { lineOrder, desk } = await chrome.storage.local.get(['lineOrder', 'desk']); c.checked = lineOrder !== false;
+  const o = desk && Array.isArray(desk.order) && desk.order.length ? desk.order : ['omega', 'omega', 'voiso', 'gizat'];
+  document.getElementById('loOrd').textContent = '(' + o.map((x) => x[0].toUpperCase() + x.slice(1)).join(', ') + ')';
+  c.addEventListener('change', () => chrome.storage.local.set({ lineOrder: c.checked }));
+})();

@@ -1435,6 +1435,17 @@ async def main():
             await D.click('#eqPool [data-hy=min]'); await D.wait_for_timeout(300); await D.fill('#mcN', '200'); await D.click('.mbox .mf .pri'); await D.wait_for_timeout(800)
             ok(sql("select min_calls from public.teams where name = 'Team Matías'")[0]['min_calls'] == 200, 'el team leader fija el mínimo de llamadas')
             sql('update public.teams set min_calls = 250')
+            # el orden de las líneas (14/12/2026): solo el admin lo cambia; viaja a la extensión con desk.order
+            ok(await D.locator('#eqPool [data-hy=orden]').count() == 0, 'el team leader no ve el botón del orden de las líneas')
+            await A.evaluate("go('equipo')"); await A.wait_for_timeout(900)
+            ok(await A.locator('#eqPool [data-hy=orden]').count() == 1, 'el admin ve "Orden ✎" en Llamadas de hoy')
+            await A.click('#eqPool [data-hy=orden]'); await A.wait_for_timeout(300)
+            await A.select_option('[data-co="0"]', 'voiso'); await A.select_option('[data-co="2"]', ''); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(500)
+            ok(await A.locator('[data-co]').count() > 0 and 'huecos' in await A.inner_text('#coE'), 'con un hueco en el medio no guarda y avisa')
+            await A.select_option('[data-co="3"]', ''); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(800)
+            co = sql("select call_order from public.teams where name = 'Team Matías'")[0]['call_order']
+            ok(co == ['voiso', 'omega'] and await A.evaluate("callOrder().join()") == 'voiso,omega', f'el admin guarda el orden ({co!r})')
+            sql("update public.teams set call_order = array['omega','omega','voiso','gizat']"); await A.evaluate("teamInfo.call_order=['omega','omega','voiso','gizat']")
             # el Manager del team leader: su botón brillante; la Agenda es un botón más para todos
             await D.evaluate("navRoles()"); await A.evaluate("navRoles()")
             ok(await D.is_hidden('#navSueldo') and await A.is_visible('#navSueldo') and await A.evaluate("GROUPS.find(g=>g.g==='mesa').views.filter(v=>v!=='equipo'&&v!=='gerencia'&&v!=='clientes')[0]") == 'lamesa' and (await D.inner_text('#navRend .nm')).strip() == 'por agente', 'el team leader no tiene sueldo y su "yo" es "por agente"; todos entran a la mesa por la página de la mesa')

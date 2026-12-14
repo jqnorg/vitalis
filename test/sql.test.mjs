@@ -1132,6 +1132,17 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   q = await as(B, 'select min_calls from public.teams');
   ok(R.ok && q.rows[0].min_calls === 200, 'el team leader fija el mínimo de llamadas');
   await rpc(M, 'select public.set_min_calls(250) j');
+  // el orden de las líneas (14/12/2026): lo elige solo el admin, la mesa lo lee
+  q = await as(B, 'select call_order from public.teams');
+  ok(q.rows[0].call_order.join() === 'omega,omega,voiso,gizat', 'el orden de las líneas arranca en Omega, Omega, Voiso, Gizat');
+  R = await rpc(M, "select public.set_call_order(array['voiso','omega']) j");
+  ok(!!R.error, 'el team leader no cambia el orden de las líneas');
+  R = await rpc(A, "select public.set_call_order(array['voiso','pepe']) j");
+  ok(!!R.error, 'solo Omega, Gizat o Voiso');
+  R = await rpc(A, "select public.set_call_order(array['voiso','omega','gizat']) j");
+  q = await as(B, 'select call_order from public.teams');
+  ok(R.ok && q.rows[0].call_order.join() === 'voiso,omega,gizat', 'el admin cambia el orden y la mesa lo ve');
+  await rpc(A, "select public.set_call_order(array['omega','omega','voiso','gizat']) j");
 }
 
 // ---------- palabra clave de confidencialidad del cliente ----------

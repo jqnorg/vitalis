@@ -1827,6 +1827,20 @@ begin
 end $$;
 revoke all on function public.calls_add(jsonb), public.set_min_calls(integer) from public, anon;
 grant execute on function public.calls_add(jsonb), public.set_min_calls(integer) to authenticated;
+-- el orden de las líneas para llamar a cada cliente (el dueño, 14/12/2026: "1era vez Omega, 2da Omega, 3era Voiso, 4ta Gizat";
+-- "tiene que ser configurable para los administradores, porque el orden a veces cambia"). La extensión pinta el borde del botón que toca.
+alter table public.teams add column if not exists call_order text[] not null default array['omega', 'omega', 'voiso', 'gizat'];
+create or replace function public.set_call_order(o text[]) returns json
+  language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(public.my_role(), '') <> 'admin' then raise exception 'Solo el administrador'; end if;
+  if o is null or cardinality(o) < 1 or cardinality(o) > 8 then raise exception 'ORDEN: de 1 a 8 llamadas'; end if;
+  if exists (select 1 from unnest(o) x where x is null or x not in ('omega', 'gizat', 'voiso')) then raise exception 'ORDEN: solo omega, gizat o voiso'; end if;
+  update public.teams set call_order = o where id = public.my_team();
+  return json_build_object('ok', true, 'order', o);
+end $$;
+revoke all on function public.set_call_order(text[]) from public, anon;
+grant execute on function public.set_call_order(text[]) to authenticated;
 
 -- ---------- estación: el Chrome del team leader con una pestaña propia por vista del CRM ----------
 -- todo (Clientes: todos los status, ordenada por Modified Time, el último que cambió arriba: con esta y trx alcanza) · trx (depósitos).

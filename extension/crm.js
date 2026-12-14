@@ -370,8 +370,57 @@
     if (!m) return;
     const pc = panelClient().pick, id = idNear(b) || (pc && pc.id) || idInUrl(); if (!id || trialOff()) return;
     sendSure({ type: 'crm-seen', rows: [{ id, brand, ln: m[1].toLowerCase(), at: new Date().toISOString() }] });
+    { const k = String(id).replace(/\D/g, ''); loTaps.set(k, Math.max(loTaps.get(k) || 0, loCalls(k)) + 1); setTimeout(() => { if (live()) loPaint(); }, 50); } // el que sigue, enseguida
     curFrom = 'panel'; sendCurrent(id, pc && pc.id === id ? pc.name : '', true); // a quien llamás es tu cliente actual
   }, true);
+
+  // el orden en que la empresa pide llamar a cada cliente (el dueño, 14/12/2026: "1era vez Omega, 2da Omega, 3era Voiso, 4ta Gizat";
+  // "que primero se pinte el que va... el borde finito, que sea extremadamente discreto"): solo el botón de la línea que toca según las
+  // llamadas a ese cliente (las de Communications de la ficha, de cualquier agente, o los toques en esta pestaña si todavía no aparecieron),
+  // con un borde finito por dentro (outline: no mueve nada). Hechas las 4, ninguno. No cambia nada del CRM; se apaga desde el ícono (lineOrder).
+  const LO_DEF = ['omega', 'omega', 'voiso', 'gizat'], LO_STYLE = '1px solid rgba(124, 92, 245, 0.75)';
+  const loTaps = new Map(); // id → toques en esta pestaña
+  let loOn = true; const loPainted = new Map(); // botón → su outline de antes
+  const loReady = new Set(), loAsk = new Set(); // IDs con sus llamadas guardadas ya cargadas (cmOf las trae de storage la primera vez)
+  const loCalls = (id) => {
+    const c = cmOf(id);
+    if (!loReady.has(id)) {
+      if (!loAsk.has(id)) { loAsk.add(id); chrome.storage.local.get('commsSeen').then(() => { loReady.add(id); if (live()) loPaint(); }).catch(() => loReady.add(id)); }
+      if (!c && !loTaps.get(id)) return -1;
+    }
+    return Math.max(c ? c.filter((v) => v[4] === 'c').length : 0, loTaps.get(id) || 0);
+  };
+  function loPaint() {
+    const want = new Set();
+    if (loOn && !stView && !trial && live()) {
+      const order = desk && Array.isArray(desk.order) && desk.order.length ? desk.order : LO_DEF; // el que eligió el admin en Vitalis (teams.call_order)
+      const { ids, lines } = scanCur(); // una sola pasada: el ID de cada botón, con los mismos ids (sin idNear, que vuelve a recorrer todo)
+      if (lines.length) {
+        for (const c of ids) c.v = onTop(c.el);
+        const vis = ids.filter((c) => c.v), uid = idInUrl();
+        for (const { el } of lines) {
+          const m = (el.textContent || '').replace(/\s+/g, ' ').match(LINE_RE); if (!m) continue;
+          let id = '';
+          for (let e = el, k = 0; e && k < 14 && !id; e = upC(e), k++) { const h = vis.filter((c) => inC(e, c.el)); if (h.length) id = h.sort((a, b) => b.v - a.v)[0].id; }
+          id = String(id || uid || '').replace(/\D/g, ''); if (!id) continue;
+          const n = loCalls(id); if (n < 0) continue; // todavía cargando sus llamadas de antes: no marco nada (no la equivocada)
+          if (order[n] === m[1].toLowerCase()) want.add(el);
+        }
+      }
+    }
+    for (const [e, p] of [...loPainted]) if (!want.has(e)) { // le devuelvo lo que tenía
+      e.style.removeProperty('outline'); e.style.removeProperty('outline-offset');
+      if (p[0]) e.style.setProperty('outline', p[0], p[1]); if (p[2]) e.style.setProperty('outline-offset', p[2], p[3]);
+      loPainted.delete(e);
+    }
+    for (const el of want) {
+      if (loPainted.has(el) && el.style.getPropertyValue('outline')) continue;
+      if (!loPainted.has(el)) loPainted.set(el, [el.style.getPropertyValue('outline'), el.style.getPropertyPriority('outline'), el.style.getPropertyValue('outline-offset'), el.style.getPropertyPriority('outline-offset')]); // lo que tenía, para devolvérselo
+      el.style.setProperty('outline', LO_STYLE, 'important'); el.style.setProperty('outline-offset', '-1px', 'important');
+    }
+  }
+  chrome.storage.local.get('lineOrder').then((s) => { loOn = s.lineOrder !== false; loPaint(); }).catch(() => {});
+  try { chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.lineOrder) { loOn = ch.lineOrder.newValue !== false; if (live()) loPaint(); } }); } catch (e) {}
 
   // el historial de llamadas de la ficha (el dueño, 30/11/2026: "que todo salga del CRM"): cada fila dice agente · fecha y hora · línea ·
   // "Actual Call Duration: 00:00:25 Hang Up". Es la duración real de la llamada: con eso Vitalis sabe cuánto se habló sin depender del Talking.
@@ -1200,6 +1249,7 @@
     if (stView) stReport();
     if (stView === 'news') fullReport(seen);
     callLog();
+    loPaint();
     dockVis();
     if (!sales && !seen && !looksFtd && !rosPage) { if (ui) { ui.h.remove(); ui = null; } return; }
     if (!ui) ui = build();
