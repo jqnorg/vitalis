@@ -231,6 +231,23 @@ async def main():
             await A.evaluate("go('ventas',{who:'me',f:{desde:'2026-11',hasta:'2026-11'}})"); await A.wait_for_timeout(400)
             ok(await A.input_value('#pPer') in ('m:2026-11', 'mes') and await A.input_value('#pFilters [data-f=hasta]') == '2026-11-30', 'un mes (desde Equipo) sigue andando') # el último día del mes, "este mes" es el mismo rango
             await A.click('#pClear'); await A.wait_for_timeout(300)
+            # preguntale a vitalis (pregunta.js): sin clave, lee la pregunta él solo
+            await A.fill('#preQ', '¿mis lates de noviembre?'); await A.click('#preF .btn'); await A.wait_for_timeout(500)
+            F = await A.evaluate('({f:pF,who:pWho})')
+            ok(F['who'] == 'me' and F['f'].get('late') == 'si' and F['f'].get('desde') == '2026-11', f'sin IA: mis lates de noviembre ({F})')
+            ok('sin IA' in await A.inner_text('#preOut') and 'tipo:late' in await A.inner_text('#pSub'), 'dice qué entendió y que fue sin IA')
+            await A.click('#preEj [data-pre]'); await A.wait_for_timeout(400)
+            ok(await A.input_value('#preQ') == 'mis lates de este mes', 'los ejemplos se tocan')
+            # con la IA: lo que vuelve se revisa contra las listas (la campaña inventada se descarta)
+            srv_post('/__ia', {'key': True}); await A.wait_for_timeout(2700)
+            await A.fill('#preQ', 'news de la mesa este mes'); await A.click('#preF .btn'); await A.wait_for_timeout(600)
+            F = await A.evaluate('({f:pF,who:pWho,p:preOpc().paises[0]})')
+            ok(F['who'] == 'all' and F['f'].get('late') == 'no' and F['f'].get('pais') == F['p'] and 'camp' not in F['f'], f'con IA: aplica lo que existe y descarta lo inventado ({F})')
+            ok('sin IA' not in await A.inner_text('#preOut'), 'con IA no dice "sin IA"')
+            last = json.loads(urllib.request.urlopen(f'http://localhost:{PORT}/__ia').read())
+            ok(sorted(last) == ['hoy', 'opc', 'q'] and sorted(last['opc']) == ['afs', 'camps', 'gente', 'marcas', 'paises'] and all(isinstance(x, str) for x in last['opc']['gente']), 'a la IA va solo la pregunta y las listas, sin clientes')
+            await A.screenshot(path=OUT / 'c03c_preguntale.png')
+            srv_post('/__ia', {'key': False}); await A.click('#pClear'); await A.evaluate("V.ventas.render({who:'me'})")
             # clientes: manual + conversión
             await A.evaluate("go('clientes')"); await A.wait_for_timeout(300)
             await A.click('[data-act=nuevoCliente]'); await A.fill('#ncI', '99001'); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(800)
