@@ -639,7 +639,7 @@ V.cuenta={
         if(await B.rpc('set_crm_name',{uid:m.id,nm:v})){m.crm_name=v||null;toast(v?`${esc(m.name)} en el CRM: <b>${esc(v)}</b>`:`${esc(m.name)}: sin nombre en el CRM`)}return}
       const k=e.target.closest('[data-kbed]');if(k){const m=members.find(x=>x.id===k.dataset.kbed);if(m&&await B.setMember(m.id,{kb_editor:k.checked}))toast(k.checked?`${esc(m.name)} ya puede escribir guías.`:`${esc(m.name)} ya no escribe guías.`);return}
       const s=e.target.closest('[data-role]');if(!s)return;const m=members.find(x=>x.id===s.dataset.role);
-      if(m&&await B.setMember(m.id,{role:s.value,global:s.value==='director'||!!(m.global&&s.value==='admin')}))toast(`${esc(m.name)}: ${roleTxt(s.value).toLowerCase()}`);else this.render()}); // el director figura en todas las mesas
+      if(m&&await B.setMember(m.id,{role:s.value,global:s.value==='director'}))toast(`${esc(m.name)}: ${roleTxt(s.value).toLowerCase()}`);else this.render()}); // el director figura en todas las mesas
     $('#cfMembers').addEventListener('click',async e=>{const b=e.target.closest('[data-mact]');if(!b)return;const m=members.find(x=>x.id===b.dataset.id);if(!m)return;
       if(b.dataset.mact==='pin'){
         if(!await confirmar('Resetear PIN',`El PIN de <b>${esc(m.name)}</b> vuelve a ser 0000 y la próxima vez que entre crea uno nuevo.`,'Resetear'))return;

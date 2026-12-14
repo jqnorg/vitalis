@@ -126,7 +126,7 @@ const AUTH = {
     const p = authPerson; if (!p) return authScreen('who');
     pinPad(box, {
       head: `<div class="who-big">${avatar(p.name)}<div><h2>${esc(p.name.split(/\s+/)[0])}</h2><p class="lead" style="margin:0">Tu PIN de 4 números</p></div></div>`,
-      hint: p.pin_set ? '' : 'Primera vez: tu PIN es <b>0000</b>. Después creás el tuyo.',
+      hint: '¿Primera vez? Tu PIN es <b>0000</b>. Después creás el tuyo.', // la lista de nombres ya no dice quién sigue con 0000 (14/12/2026)
       back: ['Volver', () => authScreen('who')],
       async done(pin, ui) {
         ui.busy(true);
@@ -140,7 +140,7 @@ const AUTH = {
               return ui.fail(data && data.left <= 2 ? `PIN incorrecto. ${data.left === 1 ? 'Te queda 1 intento.' : `Te quedan ${data.left} intentos.`}` : 'PIN incorrecto.');
             }
             const r = await sb.auth.signInWithPassword({ email: data.email, password: data.password });
-            if (!r.error) { me = r.data.user.id; local.set('lastUser', p.id); if (p.global) await snapClear(); const c = await bootCached(me); if (!c) authScreen('loading'); connect(c); return; } // un global pudo cambiar de mesa: lo guardado era de la otra
+            if (!r.error) { me = r.data.user.id; local.set('lastUser', p.id); if (data.global) await snapClear(); const c = await bootCached(me); if (!c) authScreen('loading'); connect(c); return; } // un global pudo cambiar de mesa: lo guardado era de la otra
             if (!/invalid login credentials/i.test(r.error.message || '')) throw r.error;
           }
           ui.fail('No se pudo abrir la sesión. Probá de nuevo.');

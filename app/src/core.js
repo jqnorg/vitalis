@@ -323,7 +323,7 @@ const B={ // todas las escrituras pasan por acá
     try{await Q(sb.from('leads').delete().eq('id',l._id));leads=leads.filter(x=>x._id!==l._id);refresh();return true}catch(e){dbErr(e);return false}
   },
   async saveName(name){
-    try{await Q(sb.from('profiles').update({name}).eq('id',me));profile.name=name;const m=members.find(x=>x.id===me);if(m)m.name=name;refresh();return true}catch(e){dbErr(e);return false}
+    try{const row=await Q(sb.from('profiles').update({name}).eq('id',me).select('name').single());name=(row&&row.name)||name;profile.name=name;const m=members.find(x=>x.id===me);if(m)m.name=name;refresh();return true}catch(e){dbErr(e);return false}
   },
   async setMember(id,fields){
     try{const row=await Q(sb.from('profiles').update(fields).eq('id',id).select().single());const i=members.findIndex(x=>x.id===id);if(i>=0)members[i]=row;refresh();return true}catch(e){dbErr(e);return false}
