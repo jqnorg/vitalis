@@ -9,7 +9,7 @@ const BUILD='__BUILD__';let newBuild=false,lastInput=Date.now();
 addEventListener('pointerdown',()=>{lastInput=Date.now()},true);addEventListener('keydown',()=>{lastInput=Date.now()},true);
 async function verCheck(){
   if(BUILD.startsWith('__'))return;
-  try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(r.ok){const v=(await r.text()).trim();if(/^[0-9a-f]{8,}$/.test(v)&&v!==BUILD)newBuild=true}}catch(e){}
+  try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(r.ok){const v=(await r.text()).trim();if(/^[0-9a-f]{8,}$/.test(v)&&v!==BUILD&&!newBuild){newBuild=true;newBuildAt=Date.now()}}}catch(e){}
   verReload();
 }
 function verBusy(){ // algo a medio hacer que se perdería: un modal, un campo con texto, una guía abierta para escribir
@@ -19,8 +19,11 @@ function verBusy(){ // algo a medio hacer que se perdería: un modal, un campo c
   if(a&&(a.isContentEditable||(/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.value)))return true;
   const ci=document.getElementById('chIn');return !!(ci&&ci.value.trim());
 }
-function verReload(){if(newBuild&&!verBusy()&&(document.hidden||Date.now()-lastInput>3*6e4))location.reload()}
-setInterval(verCheck,5*6e4);document.addEventListener('visibilitychange',()=>{if(document.hidden)verReload()});
+// cada compu espera un rato al azar (hasta 20 min) antes de recargar: 14/12/2026, al publicar Almendra las 13 compus se recargaron casi juntas,
+// pidieron todo a la vez y la base quedó trabada (los pedidos pasaban los 30 s y salía "signal is aborted")
+const VER_WAIT=Math.random()*20*6e4;let newBuildAt=0;
+function verReload(){if(newBuild&&Date.now()-newBuildAt>=VER_WAIT&&!verBusy()&&(document.hidden||Date.now()-lastInput>3*6e4))location.reload()}
+setInterval(verCheck,5*6e4);setInterval(verReload,6e4);document.addEventListener('visibilitychange',()=>{if(document.hidden)verReload()});
 const EXT_VER='__EXT_VER__'; // la extensión que se baja desde Ajustes (la pone build.py)
 const $=s=>document.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
