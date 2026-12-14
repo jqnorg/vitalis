@@ -352,6 +352,13 @@ async def main():
             cl = sql("select line, dur, res from public.calls where client_id='70760' order by line")
             ok([(x['line'], x['dur'], x['res']) for x in cl] == [('omega', 190, 'Hang Up'), ('voiso', 25, 'Hang Up')], f'las llamadas del historial de la ficha entran con su duración real (solo las de Sofía; la de Mateo no) ({cl})')
             ok(sql("select dur from public.calls where client_id='70759' and line='omega'")[0]['dur'] is None, 'el toque de antes, sin fila del historial, sigue sin duración')
+            # Almendra lee la ficha (14/12/2026): el status interno (NA - DAY4), el KYC y las llamadas de Communications de cualquier agente, sin nombres
+            await Nv.evaluate('''()=>{const sr=document.querySelector('#drw2 client-card').shadowRoot;const d=document.createElement('div');d.className='si';
+              d.innerHTML='<div class=fld><label>Internal Sales Status</label><select><option>New</option><option selected>NA - DAY4</option><option>Call Again</option></select></div><div class=kv><span>KYC Status:</span><span class=badge>No Kyc</span></div>';sr.appendChild(d)}''')
+            await A2.wait_for_function("curCl&&curCl.info&&curCl.info.st==='NA - DAY4'", timeout=8000)
+            fi = await A2.evaluate("JSON.stringify(curCl.info)")
+            ok('"kyc":"No Kyc"' in fi and fi.count('"c"]') >= 3 and 'Mateo' not in fi and 'Sofia' not in fi, f'Almendra recibe el status, el KYC y las llamadas de Communications (de todos, sin nombres) ({fi[:300]})')
+            ok(await A2.evaluate("Array.isArray(almFichaVer(curCl.info,curCl.id))"), 'Almendra cruza la ficha')
             # la campaña desde la ficha del CRM (el dueño, 30/11/2026): afiliador · campaña · país como etiqueta y valor adentro del componente
             await Nv.evaluate('''()=>{const sr=document.querySelector('#drw2 client-card').shadowRoot;const d=document.createElement('div');d.className='fi-info';
               d.innerHTML='<div class=kv><span class=lbl>Affiliate</span><span class=val>100414</span></div><div class=kv><span class=lbl>Campaign</span><span class=val>Lusida Phianzaduria</span></div><div class=kv><span class=lbl>Country</span><span class=val>Mexico</span></div>';sr.appendChild(d)}''')
