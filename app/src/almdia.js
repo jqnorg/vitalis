@@ -41,7 +41,26 @@ function almAvisos(){
       razon:`${n.lt} de sus ${plural(n.n,'FTD')} de la semana fueron lates, a los ${plural(d,'día')} del registro${r?` (el último, registrado ${almDiaN(r)})`:''}.`,
       consejo:`buscá a los registrados ${almDiaN(dia)}: es cuando más depositan.`,peso:n.lt*2});
   }
+  for(const o of almPiso())L.push({k:'pi:'+o.k,t:'piso',x:o,titulo:`el piso vende ${almCN(o)}`,
+    razon:`en 14 días el piso sacó ${plural(o.piso,'FTD')} y la mesa ${o.mesa}${o.news?`, con ${plural(o.news,'news','news')} de la mesa`:''}.${o.piso<6?' son pocos datos del piso: tomalo como pista.':''}`,
+    consejo:o.hora!=null?`sus FTDs caen de ${o.hora} a ${(o.hora+2)%24} h: llamá a los news de esta campaña en esa franja.`:'llamá primero a los news de esta campaña.',peso:o.piso-o.mesa*2});
   return L.sort((a,b)=>b.peso-a.peso).slice(0,3);
+}
+// lo que el piso vende y la mesa no (el dueño, 14/12/2026, eligió esta idea: "me gusta. aunque actualmente tenemos pocos datos del piso"):
+// 14 días, campañas con 3 o más FTDs del piso y la mesa con un tercio o menos; si se sabe, solo las que tienen news de la mesa
+// (todos los news se llaman: si la mesa no recibe esa campaña no hay nada que hacer). La hora, si hay 3 FTDs del piso con hora.
+function almPiso(){
+  const te=todayS(),a=addDays(te,-13),M=almCamps(a,te),news=new Map();let hayCrm=false;
+  try{for(const r of crmAll()){if(isArch(r.brand))continue;hayCrm=true;const d=regDay(r);if(d<a||d>te||(typeof trMine==='function'&&!trMine(r)))continue;const k=comboKey(r.aff,r.camp,r.country);news.set(k,(news.get(k)||0)+1)}}catch(e){}
+  const out=[];
+  for(const o of M.values()){
+    const piso=o.n-o.mesa,nw=news.get(o.k)||0;
+    if(piso<3||o.mesa>piso/3||(hayCrm&&!nw))continue;
+    const H=Array(24).fill(0);let nh=0;for(const f of floor){if(f.date<a||f.date>te||comboKey(f.aff,f.camp,f.country)!==o.k)continue;const h=parseInt(f.time,10);if(h>=0&&h<24){H[h]++;nh++}}
+    let hora=null;if(nh>=3){let b=-1;for(let h=0;h<24;h++){const v=H[h]+(H[h+1]||0);if(v>b){b=v;hora=h}}}
+    out.push({...o,piso,news:nw,hora});
+  }
+  return out.sort((x,y)=>y.piso-y.mesa*2-(x.piso-x.mesa*2)).slice(0,2);
 }
 // qué campaña atacar primero: la que más vendió en la semana (mesa y piso), sin las que caen, con su hora fuerte
 function almAtacar(cae){
@@ -90,7 +109,7 @@ function almDiaCard(){
   el.hidden=false;
   el.innerHTML=`<div class="ad-h"><svg class="al-ic lg"><use href="#i-almendra"/></svg><span><b>Almendra</b><small>tu resumen de hoy${almD.ia?'':' (sin IA)'}</small></span><span class="grow"></span><button type="button" class="btn ad-q" data-act="almendra">preguntale</button></div>
     <div class="ad-s">${blk('cómo viene la mesa',r.mesa)}${blk('atacá primero',r.atacar)}${blk('lates para buscar',r.lates)}</div>
-    ${av.length?`<div class="ad-al">${av.map(a=>`<div class="ad-a"><span class="dot ${a.t==='cae'?'dn':'up'}"></span><span class="t"><b class="keep">${esc(a.titulo)}</b>: ${esc(a.razon)} ${esc(a.consejo)}</span></div>`).join('')}</div>`:''}`;
+    ${av.length?`<div class="ad-al">${av.map(a=>`<div class="ad-a"><span class="dot ${a.t==='cae'?'dn':a.t==='piso'?'pi':'up'}"></span><span class="t"><b class="keep">${esc(a.titulo)}</b>: ${esc(a.razon)} ${esc(a.consejo)}</span></div>`).join('')}</div>`:''}`;
 }
 // los avisos, una vez por día cada uno: aviso de Vitalis y, con la extensión, como mensaje (almExtMsg)
 function almAvisar(){
