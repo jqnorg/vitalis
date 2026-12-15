@@ -99,9 +99,7 @@ function anWords(A,tu){
     hacer:`${v('mirá','que mire')} "ver qué pasó" en el RMO: ahí se ven los huecos más largos y después de qué llamada fueron.`,kind:'dead'});
   if(A.rmo.days>=2&&A.rmo.ok<A.rmo.days&&A.rmo.n!=null&&A.rmoM.n!=null&&A.rmo.n<A.rmoM.n*0.8)weak.push({w:5,t:`${Math.round(A.rmo.n)} llamadas por día en promedio (la mesa, ${Math.round(A.rmoM.n)}); ${v('llegaste','llegó')} al mínimo ${A.rmo.ok} de ${A.rmo.days} días.`,
     hacer:`${v('apuntá','que apunte')} a ${minCalls()} llamadas o 2 h 30 habladas por día.`,kind:'calls'});
-  if(A.ftd>=4&&A.lateRate!=null&&A.lateMesa!=null&&A.lateRate>A.lateMesa+0.15){const top=Object.entries(A.lateAff).sort((a,b)=>b[1]-a[1])[0];
-    weak.push({w:4,t:`${A.lates} de ${v('tus','sus')} ${A.ftd} FTDs fueron late (${anPct(A.lateRate)}; la mesa, ${anPct(A.lateMesa)})${top&&top[1]>1?`, sobre todo de ${top[0]}`:''}.`,
-      hacer:`${v('intentá','que intente')} cerrar el depósito el mismo día: el new en caliente convierte más.`,kind:'lates'})}
+  // los lates no son un punto flojo: cada late es una venta más (el dueño, 15/12/2026: "los lates son buenos, no malos")
   if(A.hb&&A.hb.n>=4&&!A.hMine&&A.ftd)weak.push({w:3,t:`la mesa vendió más entre las ${A.hb.h} y las ${A.hb.h+2} (${plural(A.hb.n,'FTD')}); ${v('vos','él')}, ninguno a esa hora.`,
     hacer:`${v('guardate','que se guarde')} esa franja para los news más calientes.`,kind:'hora',k:String(A.hb.h)});
   if(!A.ftd&&A.C.n>=AN_MIN)weak.push({w:9,t:`ningún FTD en la semana, con ${A.C.n} news.`,hacer:`${v('hablá','que hable')} con el team leader para repasar juntos un par de llamadas.`,kind:'ftd'});
@@ -173,7 +171,7 @@ function anBetter(c,A0,A1){
     case 'speed':{const m1=A1.S.med,m0=A0.S.med;if(m1==null)return {v:null,t:'sin news gestionados todavía'};return {v:m1<=5||m0!=null&&m1<m0*.8?'up':'same',t:`al new en ${minTxt2(m1)}; antes ${minTxt2(m0)}`}}
     case 'dead':return tr(A1.rmo.dead,A0.rmo.dead,true,.15,`tiempo muerto ${A1.rmo.dead==null?'—':minsTxt(A1.rmo.dead)} por día; antes ${A0.rmo.dead==null?'—':minsTxt(A0.rmo.dead)}`);
     case 'calls':return A1.rmo.days&&A1.rmo.ok===A1.rmo.days?{v:'up',t:`cumplió el mínimo los ${A1.rmo.days} días`}:tr(A1.rmo.n,A0.rmo.n,false,.1,`${A1.rmo.n==null?'—':Math.round(A1.rmo.n)} llamadas por día; antes ${A0.rmo.n==null?'—':Math.round(A0.rmo.n)}`);
-    case 'lates':if(!A1.ftd)return {v:null,t:'sin FTDs todavía'};return tr(A1.lateRate,A0.lateRate,true,.15,`${anPct(A1.lateRate)} late; antes ${anPct(A0.lateRate)}`);
+    case 'lates':if(!A1.ftd)return {v:null,t:'sin FTDs todavía'};return tr(A1.lateRate,A0.lateRate,false,.15,`${anPct(A1.lateRate)} late; antes ${anPct(A0.lateRate)}`);
     case 'hora':{const h=+c.k,n=(A1.hrs[h]||0)+(A1.hrs[h+1]||0);return n?{v:'up',t:`${plural(n,'FTD')} entre las ${h} y las ${h+2}`}:{v:A1.ftd?'same':null,t:`ninguno entre las ${h} y las ${h+2}`}}
     case 'ftd':return A1.ftd?{v:'up',t:plural(A1.ftd,'FTD')}:{v:A1.C.n>=AN_MIN?'same':null,t:`ningún FTD${A1.C.n?`, con ${A1.C.n} news`:''}`};
     default:return tr(A1.C.rate,A0.C.rate,false,.1,`CR ${anPct(A1.C.rate)}; antes ${anPct(A0.C.rate)}`);
