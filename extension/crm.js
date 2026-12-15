@@ -719,8 +719,8 @@
     input[type=time]{box-sizing:border-box;flex:1;font:inherit;font-size:14px;border:1.5px solid #2f3b50;border-radius:8px;padding:7px 9px;color:#f4f4f4;background:#101927;color-scheme:dark;height:38px}input[type=time]:focus{outline:none;border-color:#a78bfa}
     .op.ag b{color:#a78bfa}
     .tr #cmt,.tr #cmt+.row,.tr #pay,.tr .lb.cm,.tr #cmsg{display:none}
-    .ex{all:unset;display:inline-block;cursor:pointer;color:#a78bfa;font-weight:700;font-size:12.5px;margin-right:6px;background:#2a2550;border-radius:999px;padding:3px 12px}.ex:hover{background:#352e66}.big .box{width:600px;max-height:min(88vh,880px)}.big{font-size:15px}
-    .tr.big .box{width:640px;max-height:min(90vh,900px)}.tr.big{font-size:17px}.tr.big .kv{font-size:17px}.tr.big .cid b{font-size:28px}.tr.big .op{font-size:16px}.tr.big .opn{font-size:16px}.tr.big .note{font-size:15px}
+    .ex{all:unset;display:inline-block;cursor:pointer;color:#a78bfa;font-weight:700;font-size:12.5px;margin-right:6px;background:#2a2550;border-radius:999px;padding:3px 12px}.ex:hover{background:#352e66}.big .box{zoom:1.6;max-height:min(55vh,550px)}
+    .tr.big .box{zoom:1.45;max-height:min(60vh,600px)} /* agrandar = todo más grande, letra incluida (el dueño, 15/12/2026: "aun en agrandar, el texto sigue siendo extremadamente chico") */
     .tr .box{width:380px;max-height:min(72vh,720px)}.tr{font-size:15px}.tr .kv{font-size:15px;padding:7px 0}.tr .lb{font-size:13px;margin:12px 0 6px}.tr .cid b{font-size:22px}.tr .nm{font-size:15px;color:#8799b5}.tr .note{font-size:14px}.tr .op{font-size:14.5px}.tr .opn{font-size:14px}.tr .go{font-size:15px;padding:10px 12px}.tr .lnk{font-size:14px}.tr #nx .kv{font-size:15px}
     :focus-visible{outline:2px solid #a78bfa;outline-offset:2px}`;
   if (TOP) {
