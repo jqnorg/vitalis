@@ -549,7 +549,7 @@ V.config={
     if(await B.saveCfg()){this.saved();toast('Bonos guardados.')}
   },
   render(){
-    {const h=$('#cfHor');if(h)h.textContent='la salida es 7:30 después de tu primera llamada'}
+    {const h=$('#cfHor');if(h)h.textContent='la salida es siempre 7:30 después de tu primera llamada'}
     $$('[data-c]',$('#v-config')).forEach(el=>{
       if(el===document.activeElement)return;const k=el.dataset.c;
       if(k==='comRecibo')el.value=cfg.comRecibo?'1':'0';

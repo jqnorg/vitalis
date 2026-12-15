@@ -963,8 +963,8 @@ const horarioIn=perPass(()=>{
 // la salida es 7:30 después de la primera llamada del día (el dueño, 15/12/2026: "El horario de salida deben ser 7:30hs después de la primer llamada";
 // antes salía del horario y fallaba cuando la primera llamada no coincidía con él). Sin llamadas, desde la entrada marcada.
 const SAL_MS=450*6e4;
-const primeraLlamada=(t,uid=me)=>{let f=Infinity;if(typeof calls!=='undefined')for(const c of calls)if(c.uid===uid&&c.at<f&&ymd(new Date(c.at))===t.date)f=c.at;return isFinite(f)?f:null};
-const salidaDe=(t,uid=me)=>(primeraLlamada(t,uid)??t.in)+SAL_MS; // el horario y la jornada son los míos: de otro, su entrada + la jornada // entró después de su salida (un día raro): desde su entrada
+const primeraLlamada=(t,uid=me)=>{let f=Infinity;for(const c of calls)if(c.uid===uid&&c.at<f&&ymd(new Date(c.at))===t.date)f=c.at;return isFinite(f)?f:null};
+const salidaDe=(t,uid=me)=>(primeraLlamada(t,uid)??t.in)+SAL_MS; // de otro agente, con sus llamadas (calls tiene las de hoy de toda la mesa)
 const msAt=(date,hm)=>{const d=parseYMD(date);const [H,M]=hm.split(':').map(Number);d.setHours(H,M,0,0);return d.getTime()};
 function openTurno(){ // el de hoy, o el de ayer si cruzó la medianoche
   const t=turnos[todayS()];if(t&&!t.out)return t;
@@ -982,5 +982,5 @@ function metr(t,now=Date.now()){
   const ftd=ftds.filter(f=>f.date===t.date).length;
   const cont=pend.filter(p=>p.done&&p.doneAt&&ymd(new Date(p.doneAt))===t.date).length;
   const horas=total/36e5;
-  return {total,desc,exceso,br,extra:total-jorMs(),ftd,cont,fph:horas>=.25?ftd/horas:null,salidaEst:salidaDe(t)};
+  return {total,desc,exceso,br,extra:end-salidaDe(t),ftd,cont,fph:horas>=.25?ftd/horas:null,salidaEst:salidaDe(t)};
 }
