@@ -364,9 +364,10 @@ async def main():
             ok(await Nv.locator('#ftd-agenda-overlay .card[data-k^="alm:cl:"]').count() == 0, 'sin nada mal codificado, no hay mensaje en el CRM')
             v = await A2.evaluate("""()=>{const d=n=>addDays(todayS(),-n)+' 10:0'+n,c=n=>[d(n),'omega',5,'no answer','c'];
               const atr=almFichaVer({st:'NA - DAY1',cm:[c(3),c(2),c(1)]},'1'),bien=almFichaVer({st:'NA - DAY3',cm:[c(3),c(2),c(1)]},'1'),
-                ade=almFichaVer({st:'NA - DAY5',cm:[c(2),c(1)]},'1'),sinDay=almFichaVer({st:'Call Again',cm:[c(3),c(2),c(1)]},'1');
-              return JSON.stringify({a:atr.map(x=>x.k+x.n),b:bien.length,e:ade.length,s:sinDay.length,t:atr[0]&&atr[0].t})}""")
-            ok('"a":["atras3"]' in v and '"b":0' in v and '"e":0' in v and '"s":0' in v and 'día 3' in v, f'llamado 3 días y en NA - DAY1: mal codificado; lo que cuadra o no se puede saber, nada ({v})')
+                ade=almFichaVer({st:'NA - DAY5',cm:[c(2),c(1)]},'1'),sinDay=almFichaVer({st:'Call Again',cm:[c(3),c(2),c(1)]},'1'),
+                noa=almFichaVer({st:'No Answer',cm:[c(3),c(2),c(1)]},'1'),na2=almFichaVer({st:'NA-2',cm:[c(2),c(1)]},'1'),na5=almFichaVer({st:'NA-5',cm:[c(7),c(6),c(5),c(4),c(3),c(2),c(1)]},'1');
+              return JSON.stringify({a:atr.map(x=>x.k+x.n),b:bien.length,e:ade.length,s:sinDay.length,t:atr[0]&&atr[0].t,noa:noa.map(x=>x.t),na2:na2.length,na5:na5.length})}""")
+            ok('"a":["atras3"]' in v and '"b":0' in v and '"e":0' in v and '"s":0' in v and 'estar en NA-3' in v and '"na2":0' in v and '"na5":0' in v and 'No Answer\\": tendría que estar en NA-3' in v, f'llamado 3 días y en NA - DAY1: mal codificado; lo que cuadra o no se puede saber, nada ({v})')
             await A2.evaluate("""()=>{const d=n=>addDays(todayS(),-n)+' 10:0'+n,c=n=>[d(n),'omega',5,'no answer','c'];almFichaCrm({id:curCl.id,info:{st:'NA - DAY1',cm:[c(3),c(2),c(1)]}})}""")
             await Nv.wait_for_timeout(2500)
             ok(await Nv.locator('#ftd-agenda-overlay .card[data-k^="alm:cl:"]').count() == 1, 'Almendra lo dice como mensaje en el CRM')
