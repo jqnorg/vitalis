@@ -2670,7 +2670,10 @@ begin
     'news', coalesce((select json_agg(json_build_object('id', x.client_id, 'name', x.name, 'country', x.country, 'agent', x.agent, 'reg', x.reg, 'since', x.first_seen,
         'talking', public.crm_key(x.status) = 'talking', 'called', x.first_call_at is not null, 'min', round(extract(epoch from now() - coalesce(
           case when x.reg ~ '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$' then (x.reg || ':00')::timestamp at time zone 'America/Montevideo' end, x.first_seen)) / 60)) order by x.first_seen desc)
-      from public.trial_news x where x.desk = d and x.left_new_at is null and x.last_seen > now() - interval '2 days'), '[]'::json),
+      from public.trial_news x where x.desk = d and x.left_new_at is null and x.last_seen > now() - interval '2 days'
+        -- solo los de la gente de la mesa (los que entraron con la extensión): la lista del team leader puede traer news de todas las mesas
+        -- (15/12/2026: "a Gonzalo Gu, el nuevo TL, le están llegando notificaciones de los news de todas las mesas")
+        and exists (select 1 from public.trial_people p where p.desk = d and lower(btrim(p.name)) = lower(btrim(x.agent)))), '[]'::json),
     'agents', coalesce((select json_agg(json_build_object('name', a.name, 'role', a.role, 'news', a.news, 'called', a.called, 'calls', a.calls, 'med', a.med, 'p90', a.p90, 'slow', a.slow, 'last', a.last) order by a.news desc, a.name)
       from (select p.name, p.role,
           (select count(*) from public.trial_news x where x.desk = d and lower(x.agent) = lower(p.name) and left(x.reg, 10) = te) news,

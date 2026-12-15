@@ -62,6 +62,7 @@ async def main():
     try:
         sql("update public.profiles set global = true where name = 'Joaquín Or'")
         sql("insert into public.trial_desks (code, name) values ('PRUEBA', 'Mesa Norte')")
+        sql("insert into public.trial_people (desk, name, role) values ('PRUEBA', 'Otro Rep', 'agent')")
         async with async_playwright() as p:
             # ---------- vAgente ----------
             ctx, sw, P, ext_id = await run(p, 'agent', 'PRUEBA')
