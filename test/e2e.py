@@ -866,12 +866,19 @@ async def main():
             ok('on' in (await A.get_attribute('#flBr [data-b="Novara Markets"]', 'class') or ''), 'Filtros arranca en Novara (Trade24Seven es archivo)')
             await A.click('#flBr [data-b="all"]'); await A.wait_for_timeout(400)
             await A.click('#flPer [data-d="3"]'); await A.wait_for_timeout(500)
-            first = (await A.inner_text('#flBody .fl-card:has-text("Campañas") .fl-row >> nth=0')).split('\n')[0]
-            ok(first == 'QuboTradeAI', f'la campaña que más vende va primera ({first!r})')
+            first = (await A.inner_text('#flBody .fl-card:has-text("Afiliador · campaña (todos") .fl-row >> nth=0')).split('\n')[0]
+            ok(first == '88843 · QuboTradeAI', f'la campaña que más vende va primera, con su afiliador ({first!r})')
+            cp = await A.get_attribute('#flBody .fl-card:has-text("Afiliador · campaña (todos") .fl-row >> nth=0 >> .fl-k', 'data-copy')
+            ok(cp == 'QuboTradeAI', f'y se copia solo el nombre de la campaña, para el CRM ({cp!r})')
             rec = await A.inner_text('#flBody .fl-rec')
             ok('QuboTradeAI' in rec and '88843' in rec and 'Para lates' in rec and 'Peru' in rec, f'"Para filtrar ahora" arma campañas, afiliadores, lates y países ({rec[:160]!r})')
             lt = await A.inner_text('#flBody .fl-card:has-text("Campañas que convierten lates")')
             ok('QuboTradeAI' in lt and '/3' in lt, f'campañas que convierten lates, con de cuántos FTDs ({lt[:120]!r})')
+            # la misma campaña en dos afiliadores no se junta (el dueño, 15/12/2026: "cada vez que se habla de una campaña se tiene que aclarar el afiliador")
+            gb = await A.evaluate("""(()=>{const L=[{date:'2026-11-02',aff:'A1',camp:'Igual',amount:1},{date:'2026-11-02',aff:'A2',camp:'Igual',amount:1},{date:'2026-11-02',aff:'A2',camp:'Igual',amount:1}];
+              const g=groupBy(L,'campanas').map(x=>x.k),T=team;team=L.map(f=>({...f,country:'Perú'}));const pa=preAplicar({campana:'Igual'},preOpc()).F,dice=preDice(pa,'all');team=T;
+              return {g,aff:pa.aff||'',dice,nom:campNom('A1','Igual','Perú')}})()""")
+            ok(gb['g'] == ['A2 · Igual', 'A1 · Igual'] and gb['aff'] == '' and 'de A1 y A2' in gb['dice'] and gb['nom'] == 'A1 · Igual · Perú', f'campañas iguales de distintos afiliadores van separadas y con su afiliador ({gb})')
             ok(await A.locator('#flHrC svg').count() == 1 and await A.locator('#flLagC').count() == 0, 'gráfico de hora (y sin el de días desde el registro)')
             await A.click('#flBr [data-b="Novara Markets"]'); await A.wait_for_timeout(400)
             ok('QuboTradeAI' not in await A.inner_text('#flBody'), 'filtra por marca')

@@ -15,7 +15,7 @@ function hmAhora(){
   const now=Date.now(),te=todayS(),D=hmDone(),L=[];
   if(!tlView()){
     const news=newsOf(me).filter(inNew).map(r=>({r,a:assignedAt(r)||+regAt(r)||0})).sort((a,b)=>(a.a||0)-(b.a||0));
-    for(const x of news.slice(0,5))L.push({w:0,h:hmRow('urg','cliente',`new <b>${esc(x.r.id)}</b>${x.r.country?` · ${esc(paisOf(x.r.country))}`:''}`,`pasalo a Talking${x.a?` · te llegó hace ${hmAgo(now-x.a)}`:''}${x.r.camp?` · ${esc(x.r.camp)}`:''}`,hmBtn('copiar ID',`data-hm="copiar" data-id="${esc(x.r.id)}"`,'pri'))});
+    for(const x of news.slice(0,5))L.push({w:0,h:hmRow('urg','cliente',`new <b>${esc(x.r.id)}</b>${x.r.country?` · ${esc(paisOf(x.r.country))}`:''}`,`pasalo a Talking${x.a?` · te llegó hace ${hmAgo(now-x.a)}`:''}${x.r.camp||x.r.aff?` · ${esc(campNom(x.r.aff,x.r.camp,''))}`:''}`,hmBtn('copiar ID',`data-hm="copiar" data-id="${esc(x.r.id)}"`,'pri'))});
     if(news.length>5)L.push({w:0,h:hmRow('urg','cliente',`y <b>${news.length-5}</b> news más sin gestionar`,'',hmBtn('ver',`data-go="agenda"`))});
     const venc=pend.filter(p=>!p.done&&parseDue(p.due)<=now&&!soldOf(p.id)).sort((a,b)=>parseDue(a.due)-parseDue(b.due));
     if(venc.length===1){const p=venc[0];L.push({w:1,h:hmRow('imp','agenda',`agenda <b>${esc(p.id)}</b>${p.kw?` · ${esc(p.kw)}`:''}`,`era a las ${esc(p.due.slice(11,16))} · hace ${hmAgo(now-parseDue(p.due))}`,hmBtn('ya lo llamé',`data-hm="agHecho" data-id="${esc(p._id)}"`,'pri')+hmBtn('+1 h',`data-hm="agPos" data-id="${esc(p._id)}"`))})}

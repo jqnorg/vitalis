@@ -122,7 +122,7 @@ V.ventas={
         `<label>País<select data-f="pais">${o('','todos')}${countries.map(p=>o(p,p)).join('')}</select></label>`+
         `<label>Tipo<select data-f="late">${o('','todos')}${o('no','new')}${o('si','late')}</select></label>`+
         `<button class="btn sm" type="button" id="pClear" style="margin-bottom:4px">Limpiar</button>`+
-        dlist('dlAff',affs)+dlist('dlCamp',camps);
+        dlist('dlAff',affs)+`<datalist id="dlCamp">${camps.map(c=>{const a=[...new Set(src.filter(f=>String(f.camp)===c).map(f=>String(f.aff||'').trim()).filter(Boolean))];return `<option value="${esc(c)}" label="${esc(a.length?(a.length>1?'afiliadores ':'afiliador ')+a.join(', '):'sin afiliador')}">`}).join('')}</datalist>`;
       $$('[data-f]',$('#pFilters')).forEach(el=>{
         el.addEventListener('change',()=>{const v=el.value.trim();pF[el.dataset.f]=v||undefined;pShow=40;this.render({})});
         if(el.tagName==='INPUT')el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el.dispatchEvent(new Event('change'))}});
@@ -193,11 +193,11 @@ V.ventas={
       const lim=pExpand[dim]?g.length:8;
       box.style.setProperty('--vw',Math.max(4,...g.slice(0,lim).map(x=>(`${x.n} · ${money(x.monto)}${x.lates?' · '+x.lates+' late':''}`).length))+'ch');
       for(const x of g.slice(0,lim)){
-        const sel=pF[D.f]&&(D.f==='pais'?norm(pF.pais)===norm(x.k):D.f==='marca'?norm(x.k).includes(norm(pF.marca)):pF[D.f]===x.k);
+        const sel=dim==='campanas'?!!pF.camp&&pF.camp===x.x0.camp&&(!pF.aff||pF.aff===String(x.x0.aff||'')):pF[D.f]&&(D.f==='pais'?norm(pF.pais)===norm(x.k):D.f==='marca'?norm(x.k).includes(norm(pF.marca)):pF[D.f]===x.k);
         const b=document.createElement('button');b.type='button';b.className='rk-row'+(sel?' sel':'');
         b.innerHTML=`<span class="rk-name" title="${esc(x.k)}">${esc(x.k)}</span><span class="rk-track"><span class="rk-bar" style="width:${x.n/max*100}%"></span></span><span class="rk-val">${x.n} <span class="m">· ${money(x.monto)}${x.lates?' · '+x.lates+' late':''}</span></span>`;
         b.title=`${x.k}: ${x.n} FTDs · ${money(x.monto)} USD · prom ${nf(x.monto/x.n,0)}${x.lates?` · ${x.lates} lates (${pct(x.lates/x.n)})`:''}`;
-        b.addEventListener('click',()=>{if(sel)delete pF[D.f];else pF[D.f]=x.k;pShow=40;this.render({})});
+        b.addEventListener('click',()=>{if(dim==='campanas'){if(sel){delete pF.camp;delete pF.aff}else{pF.camp=x.x0.camp||undefined;pF.aff=String(x.x0.aff||'')||undefined}}else if(sel)delete pF[D.f];else pF[D.f]=x.k;pShow=40;this.render({})});
         box.appendChild(b);
       }
       if(!g.length)box.innerHTML='<div class="p-empty">Sin datos</div>';

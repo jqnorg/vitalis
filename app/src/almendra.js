@@ -95,7 +95,7 @@ function almLocal(x){ // la razón, el consejo y la línea corta, sin IA
     consejo='dejala para cuando termines con las otras.';corto=x.antes>x.ftds?`bajando: ${plural(x.ftds,'FTD')} contra ${x.antes} antes`:`${x.dep} de ${plural(x.news,'news','news')} depositaron`}
   return {v,razon,consejo,corto};
 }
-const almName=x=>[x.camp||x.aff,x.pais].filter(Boolean).join(' · ');
+const almName=x=>campNom(x.aff,x.camp,x.pais); // siempre con el afiliador
 function almChart(items,sel){ // los círculos: x = news, y = de cada 10 depositan, tamaño = lates
   const W=560,H=330,l=46,r=24,t=18,b=44,mx=Math.max(4,...items.map(x=>x.news))*1.15,my=Math.min(10,Math.max(4,Math.ceil(Math.max(...items.map(x=>de10(x.rate)||0))+.5)));
   const X=v=>l+36+(W-l-r-72)*v/mx,Y=v=>H-b-(H-t-b)*v/my,mlt=Math.max(1,...items.map(x=>x.lt));
