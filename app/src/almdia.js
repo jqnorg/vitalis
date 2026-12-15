@@ -24,7 +24,7 @@ function almCamps(a,b){ // las ventas de la mesa y el piso por campaña entre a 
   }
   return m;
 }
-const almCN=o=>[o.camp||o.aff,o.pais].filter(Boolean).join(' · ');
+const almCN=o=>campNom(o.aff,o.camp,o.pais); // siempre con el afiliador
 const almDiaN=d=>{const t=todayS(),n=Math.round((parseYMD(t)-parseYMD(d))/864e5);return n===0?'hoy':n===1?'ayer':n<7?`el ${DIAL[parseYMD(d).getDay()]}`:`el ${dm(d)}`};
 function almAvisos(){
   const te=todayS(),a1=addDays(te,-(ALM_W-1)),b0=addDays(a1,-1),a0=addDays(a1,-2*ALM_W);
@@ -183,7 +183,7 @@ function almAgenda(){
     const c=L.C.get(comboKey(r.aff,r.camp,r.country)),p=L.P.get(norm(paisOf(r.country))),m=c||p;if(!m)continue;
     if(Math.abs(dias-m.d)>1)continue;
     let h=null;try{const b=hourBest(r.country);if(b)h=b.h}catch(e){}
-    out.push({id:r.id,pais:paisOf(r.country),dias,m,camp:!!c,campTxt:c?(camN(r.camp)||r.aff||''):'',h,peso:(c?2:1)*m.n-Math.abs(dias-m.d)});
+    out.push({id:r.id,pais:paisOf(r.country),dias,m,camp:!!c,campTxt:c?campNom(r.aff,r.camp,''):'',h,peso:(c?2:1)*m.n-Math.abs(dias-m.d)});
   }
   return out.sort((a,b)=>b.peso-a.peso).slice(0,ALM_AG_MAX);
 }

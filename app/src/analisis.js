@@ -87,7 +87,7 @@ function anWords(A,tu){
   else if(A.rmo.dead!=null&&A.rmoM.dead!=null&&A.rmo.days>=3&&A.rmo.dead<A.rmoM.dead*0.8)good.push(`poco tiempo muerto: ${minsTxt(A.rmo.dead)} por día (la mesa, ${minsTxt(A.rmoM.dead)}).`);
   // dónde puede mejorar (con un peso para ordenar)
   for(const c of A.missed)weak.push({w:10+c.mesa+c.piso,t:`${camN(c.camp)||'sin campaña'} (${c.aff||'sin afiliador'} · ${c.pais||'sin país'}) se vendió ${c.mesa+c.piso} veces${c.piso?` (${c.mesa} en la mesa, ${c.piso} en el piso)`:''}: ${v('tuviste','tuvo')} ${c.news} news de esa campaña y ningún FTD.`,
-    hacer:`cuando ${v('te','le')} entre un new de ${camN(c.camp)||'esa campaña'} (${c.pais||'ese país'}), ${v('llamalo','que lo llame')} primero: es la que se está vendiendo.`,kind:'camp',k:c.k});
+    hacer:`cuando ${v('te','le')} entre un new de ${camN(c.camp)?`${camN(c.camp)} (${c.aff||'sin afiliador'} · ${c.pais||'ese país'})`:'esa campaña'}, ${v('llamalo','que lo llame')} primero: es la que se está vendiendo.`,kind:'camp',k:c.k});
   for(const p of A.paises.filter(p=>p.n>=AN_MIN&&p.mesa!=null&&p.mesa>0&&p.rate<p.mesa*0.6).slice(0,2)){
     const b=p.best&&p.best.rate>p.rate?p.best:null;
     weak.push({w:8+(p.mesa-p.rate)*p.n,t:`en ${p.k} ${v('convertiste','convirtió')} ${p.d} de ${p.n} news (${anPct(p.rate)}); la mesa, ${anPct(p.mesa)}.`,
