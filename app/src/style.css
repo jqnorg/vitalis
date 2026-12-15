@@ -337,7 +337,7 @@ body.dark .rw.hl .v{color:var(--pri-h)}
 .al-dia{padding:22px 26px}.ad-h{display:flex;gap:14px;align-items:center;margin-bottom:14px}.ad-h b{font-size:20px;display:block}.ad-q{margin-right:34px}.ad-h small{display:block;color:var(--mut);font-size:13.5px}
 .ad-s{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.ad-b{background:var(--panel);border-radius:16px;padding:14px 16px;font-size:14.5px;line-height:1.5}.ad-b h4{margin:0 0 6px;font-size:13px;color:var(--mut);font-weight:600}.ad-b p{margin:0}
 .ad-g{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:14px;padding:11px 14px;margin-top:8px;font-size:14.5px;line-height:1.45}.ad-g .id{font-family:'Geist Mono',monospace;font-weight:600}.ad-g .t{flex:1}
-.ad-al{display:flex;flex-direction:column;gap:8px;margin-top:12px}.ad-a{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:11px 14px;font-size:14.5px;line-height:1.45}.ad-a .t{flex:1}.ad-a .dot{width:10px;height:10px;border-radius:50%;flex:none}.ad-a .dot.dn{background:var(--err)}.ad-a .dot.up{background:var(--acc)}
+.ad-al{display:flex;flex-direction:column;gap:8px;margin-top:12px}.ad-a{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:11px 14px;font-size:14.5px;line-height:1.45}.ad-a .t{flex:1}.ad-a .dot{width:10px;height:10px;border-radius:50%;flex:none}.ad-a .dot.dn{background:var(--err)}.ad-a .dot.up{background:var(--acc)}.ad-a .dot.pi{background:var(--ok)}
 .al-ej{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .al-tip{margin:0 0 10px;padding:11px 13px;background:var(--panel);border-radius:14px;font-size:14.5px}
 .al-ad{margin:0;padding:11px 13px;background:var(--panel);border-radius:14px;font-size:14px}.al-ad b{color:var(--acc)}
@@ -2557,3 +2557,4 @@ body.dark .step input{border-radius:0!important}
 .ay-d{margin:12px 2px 2px;font-weight:650;font-size:14px;color:var(--fg)}
 .ay-d:first-of-type{margin-top:4px}
 .ay-b{margin:12px 2px 0;padding-top:10px;border-top:1px solid var(--line)}
+.co-alm{margin:4px 0 14px}.co-alm .al-say{margin-bottom:8px}.co-alm .d{opacity:.7}

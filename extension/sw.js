@@ -71,7 +71,7 @@ async function trialDeliver() {
 async function trialFresh(fresh) { // un new mío que vio otra pestaña (la del team leader): avisar como si lo hubiera visto yo
   const now = Date.now(), shown = new Set((await liveNow()).map((x) => x.k));
   for (const c of fresh.filter((c) => !shown.has('crm:id:' + c.id)).slice(0, 5)) {
-    await alertCard({ k: 'crm:id:' + c.id, kind: 'crm', title: 'Cliente new: llamalo ya', id: c.id, kw: '', meta: [c.country, 'entró ' + hm(now)].filter(Boolean).join(' · '), btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, 'crm', `Cliente new: ${c.id}`, [c.country].filter(Boolean).join(' · '));
+    await alertCard({ k: 'crm:id:' + c.id, kind: 'crm', title: 'Lead new: llamalo ya', id: c.id, kw: '', meta: [c.country, 'entró ' + hm(now)].filter(Boolean).join(' · '), btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, 'crm', `Lead new: ${c.id}`, [c.country].filter(Boolean).join(' · '));
   }
 }
 // el tablero de la mesa (cada 30 s): el team leader recibe aviso por cada New sin llamar a los 5 min; el agente ve su siguiente new y sus números
@@ -578,7 +578,7 @@ async function crmClients(tabId, m) {
   if (m.login) { // se cerró la sesión del CRM: aviso una vez por hora
     if (now - (w.loginAt || 0) > 3600e3) {
       await updW(tabId, (c) => (c ? { ...c, loginAt: now } : c));
-      await alertCard({ k: 'crm:login', kind: 'crm', title: 'El CRM cerró la sesión', id: 'Volvé a entrar al CRM', kw: 'Mientras tanto no puedo ver los clientes nuevos.', meta: hm(now), btns: [['crm', 'Ir al CRM', 1], ['close', 'Ok']] }, 'crm', 'El CRM cerró la sesión', 'Volvé a entrar para seguir vigilando los clientes nuevos.');
+      await alertCard({ k: 'crm:login', kind: 'crm', title: 'El CRM cerró la sesión', id: 'Volvé a entrar al CRM', kw: 'Mientras tanto no puedo ver los leads nuevos.', meta: hm(now), btns: [['crm', 'Ir al CRM', 1], ['close', 'Ok']] }, 'crm', 'El CRM cerró la sesión', 'Volvé a entrar para seguir vigilando los leads nuevos.');
     }
     return { watched: true };
   }
@@ -597,10 +597,10 @@ async function crmClients(tabId, m) {
   if (!(await trialCfg())) for (const c of fresh.slice(0, 10)) if (c.id) await sendCmd({ cmd: 'nuevo', k: String(c.id).slice(0, 60), at: now }); // en Vitalis se abre la ficha
   const shown = new Set((await liveNow()).map((x) => x.k)); // Vitalis ya avisó por la estación: no repito tarjeta ni sonido
   for (const c of fresh.filter((c) => !shown.has('crm:' + c.key)).slice(0, 5)) {
-    await alertCard({ k: 'crm:' + c.key, kind: 'crm', title: 'Cliente nuevo en el CRM', id: c.id || '', kw: '', meta: [c.country, 'entró ' + hm(now)].filter(Boolean).join(' · '),
-      btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, 'crm', `Cliente nuevo: ${c.id || ''}`, [c.country].filter(Boolean).join(' · '));
+    await alertCard({ k: 'crm:' + c.key, kind: 'crm', title: 'Lead nuevo en el CRM', id: c.id || '', kw: '', meta: [c.country, 'entró ' + hm(now)].filter(Boolean).join(' · '),
+      btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, 'crm', `Lead nuevo: ${c.id || ''}`, [c.country].filter(Boolean).join(' · '));
   }
-  if (fresh.length > 5) await alertCard({ k: 'crm:mas' + now, kind: 'crm', title: 'Clientes nuevos en el CRM', id: `+${fresh.length - 5} más`, kw: 'Hay más clientes en new.', meta: hm(now), btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, null);
+  if (fresh.length > 5) await alertCard({ k: 'crm:mas' + now, kind: 'crm', title: 'Leads nuevos en el CRM', id: `+${fresh.length - 5} más`, kw: 'Hay más leads en new.', meta: hm(now), btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, null);
   return { watched: true, fresh: fresh.length };
 }
 const CHAT_MS = 8000; // un mensaje del chat se va solo; todo lo demás queda hasta que lo cierres
@@ -781,7 +781,7 @@ async function stScan(tabId, m, url) {
     stFlushSoon();
     if (patch.problem === 'login' && now - (await sess.get('stLoginAt', 0)) > 3600e3) { // el team leader está ahí: se lo digo en su Chrome (una vez por hora)
       await sess.set('stLoginAt', now);
-      await alertCard({ k: 'crm:stlogin', kind: 'crm', title: 'La estación quedó sin sesión', id: 'Volvé a entrar al CRM', kw: `La pestaña de ${SVIEWS[view].n} pide entrar de nuevo. Mientras tanto no se leen clientes.`, meta: hm(now), btns: [['crm', 'Ir al CRM', 1], ['close', 'Ok']] }, 'crm', 'La estación quedó sin sesión del CRM', 'Volvé a entrar para que siga leyendo.');
+      await alertCard({ k: 'crm:stlogin', kind: 'crm', title: 'La estación quedó sin sesión', id: 'Volvé a entrar al CRM', kw: `La pestaña de ${SVIEWS[view].n} pide entrar de nuevo. Mientras tanto no se leen leads.`, meta: hm(now), btns: [['crm', 'Ir al CRM', 1], ['close', 'Ok']] }, 'crm', 'La estación quedó sin sesión del CRM', 'Volvé a entrar para que siga leyendo.');
     }
   }
   return { station: view, problem: (patch.problem ?? prev.problem ?? '') || (view === 'leads' ? prev.swProb || '' : ''), sweep: view === 'leads' ? { n: prev.swN || 0, pages: prev.swPages || 0, at: prev.swOk || 0 } : undefined };
@@ -866,7 +866,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'social' && msg.card) {
     const card = msg.card;
     if (/^so:c:/.test(card.k) && card.lvl !== 'imp') card.exp = Date.now() + CHAT_MS; // mensaje común del chat: se va solo (si te nombran o es el team leader, queda)
-    if (/^crm:id:/.test(card.k)) { alertCard({ ...card, kind: 'crm' }, 'crm', `Cliente nuevo: ${card.id}`, [card.kw, card.meta].filter(Boolean).join(' · ')); return false; } // un new que Vitalis vio por la estación
+    if (/^crm:id:/.test(card.k)) { alertCard({ ...card, kind: 'crm' }, 'crm', `Lead nuevo: ${card.id}`, [card.kw, card.meta].filter(Boolean).join(' · ')); return false; } // un new que Vitalis vio por la estación
     alertCard(card, 'social'); return false;
   }
   if (msg.type === 'social-close' && msg.k) { dismiss(msg.k); return false; }
@@ -938,7 +938,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       reply({ ok: true });
       // se soltó sola (esa pestaña se fue de la lista de clientes) y no queda ninguna: sin esto no llegan los avisos de new
       if (msg.auto && !Object.keys(await allW()).length && (await deskRole()) !== 'leader') {
-        await alertCard({ k: 'crm:nowatch', kind: 'crm', title: 'Ninguna pestaña se actualiza sola', id: 'Elegí una en el CRM', kw: 'La que se actualizaba salió de la lista de clientes. Sin una elegida no te aviso de los clientes nuevos.', meta: hm(Date.now()), btns: [['crm', 'Ir al CRM', 1], ['close', 'Ok']] }, 'social');
+        await alertCard({ k: 'crm:nowatch', kind: 'crm', title: 'Ninguna pestaña se actualiza sola', id: 'Elegí una en el CRM', kw: 'La que se actualizaba salió de la lista de leads. Sin una elegida no te aviso de los leads nuevos.', meta: hm(Date.now()), btns: [['crm', 'Ir al CRM', 1], ['close', 'Ok']] }, 'social');
       }
     });
     return true;

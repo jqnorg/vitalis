@@ -135,7 +135,7 @@ function fichaModal(uid,tab='mes'){
     if(t==='mes'){
       const cv=convPeriod(mFrom,te,uid),late=L.filter(isLate).length,dias=new Set(L.map(f=>f.date)).size,fal=(days.faltas||[]).filter(x=>x.d.slice(0,7)===ym);
       const k=(lb,v,s2)=>`<div class="kpi"><div class="lb">${esc(lb)}</div><div class="v">${v}</div><div class="s">${s2}</div></div>`;
-      el.innerHTML=`<div class="pf-k">${k('FTDs del mes',L.length+extra,extra?`${L.length} cargados + ${extra} sin detalle`:`${late} late · ${L.length-late} new`)}${k('Depositado',esc(money(L.reduce((a,f)=>a+(+f.amount||0),0))),'USD')}${k('Conversión',cv.rate==null?'—':esc(pct(cv.rate)),`${plural(cv.ftd,'FTD')} de ${plural(cv.leads,'cliente new','clientes new')}`)}
+      el.innerHTML=`<div class="pf-k">${k('FTDs del mes',L.length+extra,extra?`${L.length} cargados + ${extra} sin detalle`:`${late} late · ${L.length-late} new`)}${k('Depositado',esc(money(L.reduce((a,f)=>a+(+f.amount||0),0))),'USD')}${k('Conversión',cv.rate==null?'—':esc(pct(cv.rate)),`${plural(cv.ftd,'FTD')} de ${plural(cv.leads,'lead new','leads new')}`)}
         ${k('Días con ventas',dias,`de ${plural(mesaMes(ym).pas,'día hábil','días hábiles')}`)}${k('Faltas',fal.length,fal.length?fal.map(x=>`${dm(x.d)}${x.j?' (just.)':''}`).join(', '):'ninguna este mes')}${k('Hoy',L.filter(f=>f.date===te).length,esc(turnoHoy(uid).txt))}${(()=>{const t=utOf(uid,ym),n=L.length+extra;return t?k('Target',`${n} de ${t}`,n>=t?'cumplido':`faltan ${t-n}`):''})()}</div>
         <div class="pf-ch"><div class="lb">FTDs por día <span class="pf-lg"><span class="sw"></span>new <span class="sw s2"></span>late</span></div><div id="fiChart"></div></div>
         <div class="fi-acts"><button type="button" class="btn sm" data-fi="ventas">Ver sus ventas</button></div>`;
@@ -156,14 +156,14 @@ function fichaModal(uid,tab='mes'){
         return `<tr><td>${esc(DIA[parseYMD(x.date).getDay()])} ${dm(x.date)}</td><td>${hhmm(x.in)}</td><td>${x.out?hhmm(x.out):x.date===te?'<span class="ok">en turno</span>':'—'}</td><td class="r">${end?esc(durS(end-x.in)):'—'}</td><td class="r">${br.length?`${br.length} · ${esc(dur(bm))}`:'—'}</td></tr>`}).join('')}</tbody></table>`:'<div class="p-empty">Sin turnos marcados este mes.</div>');
     }else if(t==='clientes'){
       const C=leads.filter(l=>leadOwner(l)===uid&&l.date.slice(0,7)===ym).sort((a,b)=>a.date<b.date?1:-1),hoy=C.filter(l=>l.date===te).length,cv=convPeriod(te,te,uid);
-      el.innerHTML=`<p class="p-sub">${plural(C.length,'cliente new','clientes new')} este mes · ${hoy} hoy${cv.rate!=null?` · conversión de hoy ${pct(cv.rate)}`:''}</p>`+
-        (C.length?`<table class="pt"><thead><tr><th>Día</th><th>ID</th><th>País</th></tr></thead><tbody>${C.slice(0,80).map(l=>`<tr><td>${dm(l.date)}</td><td><b>${esc(l.id)}</b></td><td>${esc(l.country)}</td></tr>`).join('')}</tbody></table>`:'<div class="p-empty">Sin clientes new este mes.</div>');
+      el.innerHTML=`<p class="p-sub">${plural(C.length,'lead new','leads new')} este mes · ${hoy} hoy${cv.rate!=null?` · conversión de hoy ${pct(cv.rate)}`:''}</p>`+
+        (C.length?`<table class="pt"><thead><tr><th>Día</th><th>ID</th><th>País</th></tr></thead><tbody>${C.slice(0,80).map(l=>`<tr><td>${dm(l.date)}</td><td><b>${esc(l.id)}</b></td><td>${esc(l.country)}</td></tr>`).join('')}</tbody></table>`:'<div class="p-empty">Sin leads new este mes.</div>');
     }else if(t==='tareas'){
       const rows=taskPeople.filter(p=>p.user_id===uid).map(p=>({p,t:taskOf(p.task_id)})).filter(x=>x.t).sort((a,b)=>(!!a.p.done_at-!!b.p.done_at)||b.t.t-a.t.t);
       el.innerHTML=rows.length?`<div class="fi-list">${rows.slice(0,40).map(({p,t})=>`<div class="fi-it"><span class="wh">${esc(tkWhen(t.at))}</span><b>${esc(clip(taskTxt(t),90))}</b>${p.done_at?`<span class="badge">hecha ${esc(tkWhen(p.done_at))}</span>`:`<span class="badge bad">pendiente</span>`}</div>`).join('')}</div>`:'<div class="p-empty">No tiene tareas.</div>';
     }
   };
-  const tabs=[['mes','Mes'],['agenda','Agenda'],['turnos','Turnos'],['clientes','Clientes'],['tareas','Tareas']];
+  const tabs=[['mes','Mes'],['agenda','Agenda'],['turnos','Turnos'],['clientes','Leads'],['tareas','Tareas']];
   modal({title:'Ficha',wide:true,body:`<div class="pf"><div class="pf-h">${avatar(m.name,'xl')}<div><h2>${esc(m.name)}</h2><p>${esc(roleTxt(m.role))} · ${esc(mLong(ym))} · ${esc(turnoHoy(uid).txt)}</p></div></div>
       <span class="seg fi-tabs" id="fiTabs">${tabs.map(([k,l])=>`<button type="button" data-t="${k}">${l}</button>`).join('')}</span><div id="fiBody" class="fi-body"></div>
       <p class="note">El sueldo de cada uno es privado: acá no aparece.</p></div>`,

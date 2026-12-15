@@ -1,15 +1,15 @@
 /* ============================================================
    Campañas: la unidad es afiliador · campaña · país (en todo Vitalis). Información para todos: la tabla vive en la mesa → ver por campaña (trafico.js) y el detalle en campDetail.
    De los registrados en el período (los news que vio la extensión en el CRM): cuántos se llamaron, cuántos depositaron
-   (en el mismo día o después) y en qué quedaron (en New, en llamada, dejó de ser new, depositó). Los FTD del período salen de las ventas.
+   (en el mismo día o después) y en qué quedaron (en New, en llamada, depositó). Los FTD del período salen de las ventas.
    Lo que promete el anuncio, de campaign_info. Solo news y FTDs (el dueño, 24/11/2026): nada de otros status.
    ============================================================ */
 const camN=c=>{c=String(c??'').trim();return /^(null|undefined|-|—)$/i.test(c)?'':c};
 const comboKey=(aff,cp,pais)=>norm(String(aff||''))+'|'+norm(camN(cp))+'|'+norm(paisOf(pais));
 const campTxt=(aff,cp,pais)=>[String(aff||'')||'sin afiliador',camN(cp)||'sin campaña',paisOf(pais)||'sin país'].join(' · ');
 const POCOS=10; // con menos registrados, los porcentajes van con "pocos datos"
-// en qué quedó cada new: en New (nadie lo llamó todavía), en llamada (Talking), dejó de ser new (ya se lo llamó y siguió su camino en el CRM), depositó
-const CG=[['new','En New'],['talk','En llamada'],['gone','Dejó de ser new'],['ftd','Depositó']];
+// en qué quedó cada new: en New (nadie lo llamó todavía), en llamada (Talking), depositó; el que pasó a otro status no lleva etiqueta ("dejó de ser new" no existe más, 15/12/2026)
+const CG=[['new','En New'],['talk','En llamada'],['ftd','Depositó']];
 const cgOf=(r,paid)=>paid?'ftd':isTalking(r)?'talk':r.grp==='new'?'new':'gone';
 const llamado=r=>!!(r.firstAgent||r.call||isTalking(r)||r.grp==='gone'||r.grp!=='new'); // ya lo llamaron (se lo vio contactado)
 let cmp={key:'',rows:[],info:[],busy:null,at:0,pais:'',aff:'',q:'',open:false};
@@ -81,7 +81,7 @@ function campDetail(k,from,to,perTxt){
     ${g.reg?`<p class="fi-cline">${campLine(g)}</p>${stBar(g)}<div class="cmp-leg">${CG.filter(([x])=>g.grp[x]).map(([x,l])=>`<span><i class="cg-${x}"></i>${esc(l)} <b>${g.grp[x]}</b></span>`).join('')}</div>`:'<p class="p-sub">Sin registrados en el período.</p>'}
     <div class="cmp-k"><div><span>News</span><b>${g.reg}</b></div><div><span>Llamados</span><b>${pctTxt(g.at,g.reg)}</b></div><div><span>Depositaron</span><b>${pctTxt(g.dep,g.reg)}</b><small>${g.nw} new · ${g.lt} late</small></div><div><span>FTDs del período</span><b>${g.ftd}</b><small>${g.fnw} new · ${g.flt} late</small></div></div>
     <div class="fi-c"><h4>El anuncio</h4>${g.camp?(i?`<div class="fi-r"><span>Monto mínimo</span><b>${esc(i.min_amount||'—')}</b></div>${i.ad_text?`<p class="fi-ad">${esc(i.ad_text)}</p>`:''}<button type="button" class="lnk" data-cma="${ed?'edit':'req'}">${ed?'Editar':'Pedir un cambio'}</button>`:`<p class="p-sub" style="margin:0 0 6px">Sin datos todavía.</p><button type="button" class="btn sm" data-cma="add">Agregar</button>`):'<p class="p-sub" style="margin:0">Sin campaña.</p>'}</div>
-    ${g.rows.length?`<h4 class="cmp-h">Sus news</h4><div class="p-tablewrap"><table class="pt"><thead><tr><th>Cliente</th><th>Quedó</th><th>Registro</th><th>Agente</th></tr></thead><tbody>${g.rows.sort((a,b)=>(regAt(b)||0)-(regAt(a)||0)).slice(0,150).map(r=>`<tr><td><button type="button" class="lnkp" data-cmo="${esc(r.id)}"><b>${esc(r.id)}</b></button> <span class="ah-nm">${esc(r.name)}</span></td><td>${stBadge(r)}</td><td class="d">${esc(r.reg||'')}</td><td class="trunc">${esc(crmOwner(r)?memberName(crmOwner(r)):r.agent||'—')}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+    ${g.rows.length?`<h4 class="cmp-h">Sus news</h4><div class="p-tablewrap"><table class="pt"><thead><tr><th>Lead</th><th>Quedó</th><th>Registro</th><th>Agente</th></tr></thead><tbody>${g.rows.sort((a,b)=>(regAt(b)||0)-(regAt(a)||0)).slice(0,150).map(r=>`<tr><td><button type="button" class="lnkp" data-cmo="${esc(r.id)}"><b>${esc(r.id)}</b></button> <span class="ah-nm">${esc(r.name)}</span></td><td>${stBadge(r)||'—'}</td><td class="d">${esc(r.reg||'')}</td><td class="trunc">${esc(crmOwner(r)?memberName(crmOwner(r)):r.agent||'—')}</td></tr>`).join('')}</tbody></table></div>`:''}`;
   modal({title:esc(g.camp||'Sin campaña'),wide:true,body:body(),
     onOpen:api=>api.box.addEventListener('click',e=>{
       const o=e.target.closest('[data-cmo]');if(o){openFicha(o.dataset.cmo);return} // copia el ID

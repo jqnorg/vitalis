@@ -13,7 +13,7 @@ function taskTxt(t){
   const p=[t.what];
   if(t.camps.length)p.push((t.camps.length>1?'las campañas ':'la campaña ')+listTxt(t.camps));
   if(t.affs.length)p.push((t.camps.length?(t.affs.length>1?'de los afiliadores ':'del afiliador '):(t.affs.length>1?'los afiliadores ':'el afiliador '))+listTxt(t.affs));
-  const pa=t.paises||[];if(pa.length)p.push((t.camps.length||t.affs.length?'de ':'los clientes de ')+listTxt(pa));
+  const pa=t.paises||[];if(pa.length)p.push((t.camps.length||t.affs.length?'de ':'los leads de ')+listTxt(pa));
   if(t.from&&t.to)p.push(t.from===t.to?`del ${dm(t.from)}`:`del ${dm(t.from)} al ${dm(t.to)}`);else if(t.from)p.push(`desde el ${dm(t.from)}`);else if(t.to)p.push(`hasta el ${dm(t.to)}`);
   if(t.st)p.push(`en ${t.st}`);
   return p.join(' ');

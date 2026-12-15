@@ -562,7 +562,7 @@
     root.getElementById('who').addEventListener('change', (e) => { whoSel = e.target.value; render(); });
     root.getElementById('min').addEventListener('click', () => root.querySelector('.box').classList.toggle('min'));
     root.getElementById('wids').addEventListener('click', (e) => { if (e.target.closest('[data-diag]')) diagClients(); });
-    root.getElementById('stids').addEventListener('click', (e) => { if (e.target.closest('[data-pgdiag]')) navigator.clipboard.writeText(pagerDiag()).then(() => setMsg('Copiado (sin datos de clientes). Mandáselo a quien mantiene Vitalis.', 'ok', 10000), () => setMsg('No pude copiar.', 'err')); });
+    root.getElementById('stids').addEventListener('click', (e) => { if (e.target.closest('[data-pgdiag]')) navigator.clipboard.writeText(pagerDiag()).then(() => setMsg('Copiado (sin datos de leads). Mandáselo a quien mantiene Vitalis.', 'ok', 10000), () => setMsg('No pude copiar.', 'err')); });
     root.getElementById('msg').addEventListener('click', (e) => { if (e.target.closest('[data-open]')) send({ type: 'open-panel' }); });
     for (const e of document.querySelectorAll('#ftd-crm-button')) e.remove(); // el panel de una copia vieja
     document.documentElement.appendChild(h);
@@ -625,7 +625,7 @@
       const lp = stView === 'leads' && !stMsg ? LP[stProb] : '';
       $('stids').className = 'ids' + (stMsg ? ' ' + stMsg[0] : lp ? ' err' : '');
       $('stids').innerHTML = stMsg ? escH(stMsg[1]) : lp ? lp + (stProb === 'paginado' || stProb === 'columnas' ? ' <button class="lnk" data-pgdiag>Copiar diagnóstico</button>' : '')
-        : stView === 'leads' ? 'Fijada. Que quede la lista de clientes de tu mesa con todos los status, ordenada por fecha de registro (la más nueva arriba) y 100 por página. Se recorre sola para contar los leads exacto.'
+        : stView === 'leads' ? 'Fijada. Que quede la lista de leads de tu mesa con todos los status, ordenada por fecha de registro (la más nueva arriba) y 100 por página. Se recorre sola para contar los leads exacto.'
           + (sweepingNow() ? ' <b>Leyendo…</b>' : swLast && swLast.n ? ` Última lectura: ${plural(swLast.n, 'lead')} en ${plural(swLast.pages || 1, 'página')}.` : '')
         : stView === 'news' ? 'Fijada. Que quede filtrada en New y Talking, con la columna Sales Status y 100 por página.' : stView ? 'Fijada: se actualiza sola y, si la cerrás, vuelve.' : '';
     }
@@ -633,21 +633,21 @@
     if ((sales || seen) && !stView) {
       const n = clients ? clients.length : 0, b = $('wbtn');
       if (clients && !sales) head.push(`${n} en new`);
-      const tot = seen && seen.length ? ` · ${plural(seen.length, 'cliente')} a la vista` : '';
+      const tot = seen && seen.length ? ` · ${plural(seen.length, 'lead')} a la vista` : '';
       if (watched) {
-        $('wst').innerHTML = `<span class="on">${stInHours() ? 'Esta pestaña se actualiza sola cada 10 s' : stOffDay() ? 'Hoy no es día hábil: esta pestaña no se actualiza.' : 'Fuera de horario: esta pestaña no se actualiza (vuelve a las 9)'}</span>${stOffDay() ? ' ¿Te tocó trabajar?' + WORK_BTN : ''}${multiWatch() && nWatch() > 1 ? ` · ${nWatch()} pestañas en total` : ''}${clients ? ' · ' + plural(n, 'cliente') + ' en new' : ''}${watch && watch.lastRefresh ? ' · ' + new Date(watch.lastRefresh).toTimeString().slice(0, 8) : ''}`;
+        $('wst').innerHTML = `<span class="on">${stInHours() ? 'Esta pestaña se actualiza sola cada 10 s' : stOffDay() ? 'Hoy no es día hábil: esta pestaña no se actualiza.' : 'Fuera de horario: esta pestaña no se actualiza (vuelve a las 9)'}</span>${stOffDay() ? ' ¿Te tocó trabajar?' + WORK_BTN : ''}${multiWatch() && nWatch() > 1 ? ` · ${nWatch()} pestañas en total` : ''}${clients ? ' · ' + plural(n, 'lead') + ' en new' : ''}${watch && watch.lastRefresh ? ' · ' + new Date(watch.lastRefresh).toTimeString().slice(0, 8) : ''}`;
         b.textContent = 'Dejar de actualizar'; b.className = 'go alt';
       } else if (owner && multiWatch()) {
-        $('wst').innerHTML = `Se ${nWatch() === 1 ? 'actualiza otra pestaña' : `actualizan ${nWatch()} pestañas`}. Esta suma clientes al registro${tot}.`;
+        $('wst').innerHTML = `Se ${nWatch() === 1 ? 'actualiza otra pestaña' : `actualizan ${nWatch()} pestañas`}. Esta suma leads al registro${tot}.`;
         b.textContent = 'Actualizar esta también'; b.className = 'go';
       } else if (owner) {
-        $('wst').innerHTML = `Se actualiza otra pestaña${owner.title ? ` (${escH(String(owner.title).slice(0, 40))})` : ''}. Esta suma clientes al registro${tot}.`;
+        $('wst').innerHTML = `Se actualiza otra pestaña${owner.title ? ` (${escH(String(owner.title).slice(0, 40))})` : ''}. Esta suma leads al registro${tot}.`;
         b.textContent = 'Ir a esa pestaña'; b.className = 'go alt';
       } else {
-        $('wst').innerHTML = `Ninguna pestaña se actualiza sola. Esta suma clientes al registro${tot}.`;
+        $('wst').innerHTML = `Ninguna pestaña se actualiza sola. Esta suma leads al registro${tot}.`;
         b.textContent = 'Actualizar esta pestaña'; b.className = 'go';
       }
-      $('wids').innerHTML = unread() ? '<span class="warn">Veo la tabla de clientes pero no leo las filas.</span><button class="lnk" data-diag>Copiar diagnóstico</button>'
+      $('wids').innerHTML = unread() ? '<span class="warn">Veo la tabla de leads pero no leo las filas.</span><button class="lnk" data-diag>Copiar diagnóstico</button>'
         : watched && clients && clients.length ? 'En new: ' + clients.slice(0, 10).map((c) => `<b>${escH(c.id || c.name)}</b>`).join(', ') + (clients.length > 10 ? '…' : '') : '';
     }
     $('t').textContent = head.join(' · ');
@@ -722,7 +722,7 @@
   // la mini ficha de la prueba: el cliente abierto, la info de su campaña (con el número del afiliador), el siguiente new y tus números de hoy
   let dCamp = { id: '', open: false };
   function dockTrialHTML(c) {
-    if (!c) return `<p class="note">Abrí un cliente en el CRM (o tocá Omega/Gizat/Voiso) y acá te muestro su campaña.</p>`;
+    if (!c) return `<p class="note">Abrí un lead en el CRM (o tocá Omega/Gizat/Voiso) y acá te muestro su campaña.</p>`;
     const camps = c.camps, mine = camps ? camps.find((x) => x.mine) : null, others = camps ? camps.filter((x) => !x.mine) : [];
     const ed = dCamp.id === c.id && dCamp.open;
     let h = `<div class="cid"><b>${escH(c.id)}</b>${c.country ? `<span class="nm">${escH(c.country)}</span>` : ''}</div>`;
@@ -794,7 +794,7 @@
     $('pill').classList.toggle('stp', !!(cl && cl.stop === 'dnc'));
     $('pt').textContent = lk ? '· tapado' : cl ? `· ${cl.id}${cl.stop === 'dnc' ? ' · No llamar' : ''}` : '';
     $('ht').textContent = lk ? 'tapado' : old ? 'Vitalis no contesta' : '';
-    $('info').innerHTML = lk ? '<p class="note">Vitalis está tapado: poné tu PIN para ver al cliente.</p><button class="go alt" data-a="abrir">Abrir Vitalis</button>'
+    $('info').innerHTML = lk ? '<p class="note">Vitalis está tapado: poné tu PIN para ver al lead.</p><button class="go alt" data-a="abrir">Abrir Vitalis</button>'
       : old ? `<p class="note warn">Vitalis no contesta desde hace ${Math.round((now - dock.at) / 6e4)} min: esto puede estar viejo.</p><button class="go alt" data-a="abrir">Abrir Vitalis</button>` : '';
     if (dock.trial) { $('ht').textContent = dock.me ? `${dock.me.desk} · ${dock.me.name}` : ''; $('info').innerHTML = ''; dockTrialDraw(cl); dockNext(cl, false); $('tu').innerHTML = ''; return; }
     $('cl').hidden = !cl;
@@ -1206,7 +1206,7 @@
     let h = document.getElementById('vitalis-cur-pill');
     if (!h) { h = document.createElement('div'); h.id = 'vitalis-cur-pill'; h.attachShadow({ mode: 'open' }); document.documentElement.appendChild(h); }
     const diag = r && r.diag, ok = r && r.sent;
-    const txt = diag ? 'no encuentro el ID de esta ficha' : !r ? 'la extensión se actualizó: recargá la página' : ok ? `cliente actual: ${id}` : `abrí Vitalis para ver a ${id}`;
+    const txt = diag ? 'no encuentro el ID de esta ficha' : !r ? 'la extensión se actualizó: recargá la página' : ok ? `lead actual: ${id}` : `abrí Vitalis para ver a ${id}`;
     h.shadowRoot.innerHTML = `<style>div{position:fixed;left:16px;bottom:16px;z-index:2147483646;font:500 12.5px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;background:#1a2332;color:#f4f4f4;border:1px solid #2a3547;padding:8px 13px 8px 11px;${dk ? `bottom:${Math.round(dk.h.getBoundingClientRect().height) + 26}px;` : ''}border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;gap:8px;align-items:center}i{width:9px;height:9px;border-radius:50%;background:${ok ? '#a78bfa' : '#f59e0b'};flex:none}b{font-weight:700;letter-spacing:-.03em}button{font:inherit;font-weight:700;color:#f4f4f4;background:#242f40;border:0;border-radius:6px;padding:4px 11px;cursor:pointer}button:hover{background:#2f3b50}</style><div><i></i><span><b>vitalis</b> · ${txt.replace(/[<>&]/g, '')}</span>${diag ? '<button type="button">Copiar diagnóstico</button>' : ''}</div>`;
     const btn = h.shadowRoot.querySelector('button');
     if (btn) btn.onclick = () => navigator.clipboard.writeText(diagCur()).then(() => { btn.textContent = 'Copiado: mandáselo a quien mantiene Vitalis'; }, () => { btn.textContent = 'No pude copiar'; });
@@ -1299,7 +1299,7 @@
     const out = { v: VER, page: location.pathname, head: clHead, roleRows: document.querySelectorAll('[role=row]').length,
       headers: [...document.querySelectorAll('[role=columnheader]')].slice(0, 25).map((c) => lab(cellText(c))),
       tables: [...document.querySelectorAll('table')].slice(0, 12).map((t) => ({ cls: String(t.className || '').slice(0, 80), box: String((t.parentElement && t.parentElement.className) || '').slice(0, 80), rows: t.rows.length, first: [...t.rows].slice(0, 4).map(sh) })) };
-    navigator.clipboard.writeText(JSON.stringify(out)).then(() => setMsg('Copiado (sin datos de clientes). Mandáselo a quien mantiene Vitalis.', 'ok', 10000), () => setMsg('No pude copiar.', 'err'));
+    navigator.clipboard.writeText(JSON.stringify(out)).then(() => setMsg('Copiado (sin datos de leads). Mandáselo a quien mantiene Vitalis.', 'ok', 10000), () => setMsg('No pude copiar.', 'err'));
   }
   function diagnostic() { // si el CRM cambia y no encuentro la tabla: copia el HTML del encabezado para poder ajustarlo
     const el = [...document.querySelectorAll('th,td,div,span')].find((e) => /^transaction id$/i.test(cellText(e)));

@@ -43,12 +43,13 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 - Nunca habilitar el registro con email, nunca cargar ni resetear PINs, nunca escribir contraseñas.
 - Lo nuevo de la base se aplica con migraciones re-ejecutables que no borran datos, y **la app nueva se fija si existe** (como `dedOk`, `chatDelOk`, `foldOk`): si la migración se atrasa, lo nuevo no se ofrece y nada se rompe.
 - **El mínimo y qué ve la persona en el anuncio son "casi lo fundamental de vitalis"** (el dueño, 7/12/2026): no se sacan de donde estén (ver `proposito.md`).
-- **Lo que el dueño descartó no vuelve sin que lo pida**: la Cola y los grupos de status (Vitalis es solo news y FTDs), la sección Cliente, el pool con estrellas, la Bandeja y "para hacer ahora", los mensajes para el cliente en docs, la regla/tema/guía del día en la previa, Campañas como sección, los bancos por defecto en banking, los clientes (y cuántos) en el 🔥. El detalle, en el archivo de cada parte.
+- **Lo que el dueño descartó no vuelve sin que lo pida**: la Cola y los grupos de status (Vitalis es solo news y FTDs), la sección Cliente, el pool con estrellas, la Bandeja y "para hacer ahora", los mensajes para el cliente en docs, la regla/tema/guía del día en la previa, Campañas como sección, los bancos por defecto en banking, los clientes (y cuántos) en el 🔥, la etiqueta "dejó de ser new" (15/12/2026: "quiero que deje de existir"). El detalle, en el archivo de cada parte.
 
 ## Diseño en una línea (el detalle en `diseno.md`)
 Noche es el tema de todos: el azul noche de Hack The Box (fondo `#101927`, tarjetas `#1a2332`, casillas `#242f40`) con **el morado del logo `#7c5cf5`** en lo elegido; claro es la estética Revolut. Desde el 12/12/2026, **grande y con aire**: letra **Instrument Sans** (bold en títulos; Geist Mono solo en IDs y la hora), tarjetas muy redondeadas con sombra y botones en pastilla; la letra no se cambia sin que el dueño lo pida. **Todo en minúscula salvo siglas y nombres propios** (`lowerize`; en las pruebas `LowStr`). Íconos de trazo en títulos y botones, banderas SVG propias. Sin barras de color ni mayúsculas espaciadas. "vitalis" en minúscula y bold.
 
 ## Datos que se usan en todos lados
+- **Se dice "lead", nunca "cliente"** (el dueño, 15/12/2026: "Los clientes se llaman leads y así se llamarán en Vitalis"): en todo texto de la app, la extensión y Almendra. Quedan "cliente" solo los textos oficiales de la plataforma (cuestionario) y el "número de cliente" de las boletas de servicios; en el código, los nombres (`clientes`, `curCl`, `crm_clients`) no cambian.
 - Ventas (`sales`) compartidas en la mesa; `settings`, `adjustments`, `agenda`, `shifts` privados de cada uno.
 - En la app: `team` = todas las ventas de la mesa, `ftds` = las mías (sueldo, inicio, turnos usan `ftds`).
 - Late = el FTD cae otro día calendario que el registro (confirmado por la empresa: un boleto en efectivo pagado al día siguiente es late).

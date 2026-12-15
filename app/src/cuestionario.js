@@ -4,7 +4,7 @@
 // los países: [inglés, español]
 const CU_PAISES=[['Brazil','Brasil'],['Chile','Chile'],['Colombia','Colombia'],['Costa Rica','Costa Rica'],['French Guiana','Guayana Francesa'],['French Polynesia','Polinesia Francesa'],['Greece','Grecia'],['Guadeloupe','Guadalupe'],['Guatemala','Guatemala'],['Malaysia','Malasia'],['Martinique','Martinica'],['Mauritius','Mauricio'],['Mayotte','Mayotte'],['Mexico','México'],['New Caledonia','Nueva Caledonia'],['Nigeria','Nigeria'],['Panama','Panamá'],['Peru','Perú'],['Philippines','Filipinas'],['Romania','Rumania'],['Réunion','Reunión'],['Thailand','Tailandia'],['Ukraine','Ucrania']];
 const CU_YN=[['Yes','Sí'],['No','No']];
-const CU_PAIS_NOTA='La lista trae solo estos 23 países. Si el del cliente no está, avisale a tu team leader.';
+const CU_PAIS_NOTA='La lista trae solo estos 23 países. Si el del lead no está, avisale a tu team leader.';
 const CU_OTRO=['Other (please specify):','Otro (especifique):','escribe cuál'];
 /* cada pregunta: en = como la ve en inglés · es = como la ve en español (las capturas del dueño, 3/12/2026) · d = qué quiere decir, en palabras nuestras
    · k: txt (lo escribe) · date (día, mes y año) · one (elige una) · chk (tilda la casilla) · r: obligatoria · n: nota · x: el español no se vio todavía (traducción nuestra)
@@ -108,8 +108,8 @@ V.cuest={
     const done=`<section class="card cu-end"><div class="cu-endh">${ico('check')}<div><b>terminó las 8 páginas</b><small>En la plataforma, después le pide los documentos: identidad (POI) y domicilio (POR).</small></div></div>
       <div class="cu-foot"><button type="button" class="btn" data-cup="${CU.length-1}">← volver a la página 8</button><span class="grow"></span><button type="button" class="btn" data-cureset data-ic="0">empezar de nuevo</button><button type="button" class="btn pri" data-cudocs>qué documentos sirven</button></div></section>`;
     $('#cuBody').innerHTML=`<section class="card cu-nav"><div class="card-h"><h3>el cuestionario de la plataforma</h3><span class="grow"></span><button type="button" class="btn sm" data-cuall data-ic="0">${cuAll?'de a una página':'ver las 8 juntas'}</button><button type="button" class="btn sm" data-cureset data-ic="0">empezar de nuevo</button></div>
-      <div class="cu-lang"><span>el cliente tiene la plataforma en</span><div class="seg" role="group" aria-label="Idioma de la plataforma del cliente"><button type="button" data-culang="es" class="${cuLang==='es'?'on':''}">español</button><button type="button" data-culang="en" class="${cuLang==='en'?'on':''}">inglés</button></div></div>
-      <p class="cu-tip">El que le sale al cliente al abrir la cuenta, con las mismas palabras que ve él${cuLang==='en'?' en inglés; abajo, en español':''}. Lo que marques acá no se guarda en ningún lado. Las respuestas son del cliente: explicale qué le preguntan. En la plataforma, <b class="keep">${cuLang==='en'?'NEXT':'SIGUIENTE'}</b> no deja pasar sin las obligatorias (<span class="cu-ast">*</span>).</p>
+      <div class="cu-lang"><span>el lead tiene la plataforma en</span><div class="seg" role="group" aria-label="Idioma de la plataforma del lead"><button type="button" data-culang="es" class="${cuLang==='es'?'on':''}">español</button><button type="button" data-culang="en" class="${cuLang==='en'?'on':''}">inglés</button></div></div>
+      <p class="cu-tip">El que le sale al lead al abrir la cuenta, con las mismas palabras que ve él${cuLang==='en'?' en inglés; abajo, en español':''}. Lo que marques acá no se guarda en ningún lado. Las respuestas son del lead: explicale qué le preguntan. En la plataforma, <b class="keep">${cuLang==='en'?'NEXT':'SIGUIENTE'}</b> no deja pasar sin las obligatorias (<span class="cu-ast">*</span>).</p>
       <div class="cu-steps">${steps}</div></section>
       ${cuEnd?done:cuAll?CU.map((P,i)=>cuPageHTML(i)).join(''):cuPageHTML(cuP)}`;
   },

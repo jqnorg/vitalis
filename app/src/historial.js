@@ -50,7 +50,7 @@ function hiMesa(){ // la mesa en tablas (pedido del dueño): quién vende más y
 }
 function hiLates(list){ // tus lates: cuánto tardan, de qué país y afiliador vienen, el que más tardó
   const lat=list.filter(isLate),n=list.length;
-  if(!lat.length)return `<section class="card"><div class="card-h"><h3>Tus lates</h3></div><p class="note">Todavía ningún late: todos tus clientes depositaron el mismo día que se registraron.</p></section>`;
+  if(!lat.length)return `<section class="card"><div class="card-h"><h3>Tus lates</h3></div><p class="note">Todavía ningún late: todos tus leads depositaron el mismo día que se registraron.</p></section>`;
   const days=lat.map(lateDays),med=hiMed(days),mx=lat.reduce((m,f)=>lateDays(f)>lateDays(m)?f:m,lat[0]);
   const bk=hiBuckets.map(([a,b,l])=>({l,n:days.filter(d=>d>=a&&d<=b).length})).filter(x=>x.n);
   const bar=bk.map(x=>`<div class="hi-b"><span class="hi-bl">${esc(x.l)}</span><div class="emb-b"><i style="width:${Math.round(x.n/lat.length*100)}%"></i></div><span class="hi-bn"><b>${x.n}</b> <span class="d">${pct(x.n/lat.length)}</span></span></div>`).join('');
@@ -58,7 +58,7 @@ function hiLates(list){ // tus lates: cuánto tardan, de qué país y afiliador 
     return `<div><h4>${esc(t)}</h4>${g.map(x=>{const tot=all.find(y=>y.k===x.k);return `<div class="rw"><span class="k">${esc(x.k)}</span><span class="d"></span><span class="v"><b>${x.n}</b> <span class="d">de ${tot?tot.n:x.n} · ${tot?pct(x.n/tot.n):''}</span></span></div>`}).join('')}</div>`};
   const dow=[0,0,0,0,0,0,0];for(const f of lat)dow[parseYMD(f.date).getDay()]++;const bd=dow.indexOf(Math.max(...dow));
   return `<section class="card"><div class="card-h"><h3>Tus lates</h3><span class="p-sub">${plural(lat.length,'late')} de ${plural(n,'FTD')} · ${pct(lat.length/n)}</span></div>
-    <p class="note">Un late es un cliente que depositó otro día que el del registro. Los tuyos tardan <b>${plural(med,'día')}</b> (mediana) y el que más tardó, <b>${plural(lateDays(mx),'día')}</b> (${esc(mx.name||mx.id)}, ${esc(mx.country||'')}, ${dm(mx.date)}/${mx.date.slice(2,4)}). El día que más lates cobrás: <b>${DIAL[bd]}</b>.</p>
+    <p class="note">Un late es un lead que depositó otro día que el del registro. Los tuyos tardan <b>${plural(med,'día')}</b> (mediana) y el que más tardó, <b>${plural(lateDays(mx),'día')}</b> (${esc(mx.name||mx.id)}, ${esc(mx.country||'')}, ${dm(mx.date)}/${mx.date.slice(2,4)}). El día que más lates cobrás: <b>${DIAL[bd]}</b>.</p>
     <div class="hi-bars">${bar}</div>
     <div class="grid2">${by('paises','Por país')}${by('afiliados','Por afiliador')}</div>
   </section>`;
@@ -85,7 +85,7 @@ function hiTimeline(list){ // venta por venta, agrupadas por mes y por día (el 
   const out=[...months.entries()].map(([ym,fs],i)=>{const open=hiOpen[ym]!=null?hiOpen[ym]:(ym===ym0||i===0),lat=fs.filter(isLate).length,monto=fs.reduce((a,f)=>a+(+f.amount||0),0);
     const days=new Map();for(const f of fs){if(!days.has(f.date))days.set(f.date,[]);days.get(f.date).push(f)}
     const body=open?[...days.entries()].map(([d,ds])=>`<tr class="hi-day"><td colspan="${mb?9:8}">${cap(DIAL[parseYMD(d).getDay()])} ${+d.slice(8)} de ${MES[+d.slice(5,7)-1]}<span class="d"> · ${plural(ds.length,'FTD')}${ds.some(isLate)?` · ${ds.filter(isLate).length} late`:''}</span></td></tr>`+ds.map(row).join('')).join(''):'';
-    return `<details class="hi-m" data-ym="${ym}"${open?' open':''}><summary><b>${esc(cap(MES[+ym.slice(5,7)-1]))} ${ym.slice(0,4)}</b><span class="d"> · ${plural(fs.length,'FTD')} · ${fs.length-lat} new · ${lat} late · ${money(monto)} USD · ${plural(days.size,'día')} con venta</span></summary>${open?`<div class="p-tablewrap"><table class="pt hi-t"><thead><tr><th>Hora</th><th>Cliente</th><th>País</th><th>Afiliador · campaña</th><th class="r">Monto</th><th>Registro</th><th>Tipo</th>${mb?'<th>Marca</th>':''}<th>Transacción</th></tr></thead><tbody>${body}</tbody></table></div>`:''}</details>`}).join('');
+    return `<details class="hi-m" data-ym="${ym}"${open?' open':''}><summary><b>${esc(cap(MES[+ym.slice(5,7)-1]))} ${ym.slice(0,4)}</b><span class="d"> · ${plural(fs.length,'FTD')} · ${fs.length-lat} new · ${lat} late · ${money(monto)} USD · ${plural(days.size,'día')} con venta</span></summary>${open?`<div class="p-tablewrap"><table class="pt hi-t"><thead><tr><th>Hora</th><th>Lead</th><th>País</th><th>Afiliador · campaña</th><th class="r">Monto</th><th>Registro</th><th>Tipo</th>${mb?'<th>Marca</th>':''}<th>Transacción</th></tr></thead><tbody>${body}</tbody></table></div>`:''}</details>`}).join('');
   return `<section class="card"><div class="card-h"><h3>Venta por venta</h3><span class="p-sub">${plural(L.length,'venta')}${hiQ||hiTipo?' con ese filtro':''}</span><span class="grow"></span><span class="seg" id="hiTipo">${[['','Todas'],['new','New'],['late','Late']].map(([k,l])=>`<button type="button" class="${hiTipo===k?'on':''}" data-tipo="${k}">${l}</button>`).join('')}</span></div>${out}</section>`;
 }
 V.historial={

@@ -15,9 +15,9 @@ async function render() {
   const st = document.getElementById('st'), ul = document.getElementById('list');
   document.getElementById('who').textContent = me;
   st.textContent = (lastSync ? `Sincronizado ${ago(lastSync)}.` : 'Abrí Vitalis en este Chrome para sincronizar.') + ` Versión ${chrome.runtime.getManifest().version}.`
-    + (curLast ? ` Cliente actual: ${curLast.id} (${ago(curLast.at)}${curLast.sent ? ', en Vitalis' : ', Vitalis no estaba abierto'}).` : ' Todavía no vi un cliente abierto en el CRM.');
+    + (curLast ? ` Lead actual: ${curLast.id} (${ago(curLast.at)}${curLast.sent ? ', en Vitalis' : ', Vitalis no estaba abierto'}).` : ' Todavía no vi un lead abierto en el CRM.');
   const stats = document.getElementById('stats'); stats.textContent = '';
-  for (const [n, l] of [[items.length, items.length === 1 ? 'pendiente' : 'pendientes'], [snips.length, 'snippets'], [leadQ.length, 'clientes en cola']]) {
+  for (const [n, l] of [[items.length, items.length === 1 ? 'pendiente' : 'pendientes'], [snips.length, 'snippets'], [leadQ.length, 'leads en cola']]) {
     const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = n; const sm = document.createElement('small'); sm.textContent = l; d.append(b, sm); stats.appendChild(d);
   }
   ul.textContent = '';
