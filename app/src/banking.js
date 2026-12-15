@@ -309,10 +309,10 @@ V.banking={
     bkHow=bkWay?(bkWay==='efectivo'?'efectivo':'banco'):'';bkBank=bkHow==='banco'?bkWay:'';bkTipo=bkWay?(bkWay==='efectivo'?'efectivo':'digital'):''; // para las demás secciones
     const W=bkPais?bkWays(bkPais):[],opened=openKeys(body),res=bkPais&&bkWay?bkResHTML():'';
     const ch=(attr,k,on,ic,t)=>`<button type="button" class="bk-ch${on?' on':''}" ${attr}="${esc(k)}">${ic}<span>${esc(t)}</span></button>`;
-    const html=`<div class="bk-sc"><nav class="bk-side" aria-label="El cliente"><p class="bk-ql">país</p><div class="bk-chs col">${PAISES.map(p=>ch('data-bkp',p,p===bkPais,bandera(p),p)).join('')}</div>
+    const html=`<div class="bk-sc"><nav class="bk-side" aria-label="El lead"><p class="bk-ql">país</p><div class="bk-chs col">${PAISES.map(p=>ch('data-bkp',p,p===bkPais,bandera(p),p)).join('')}</div>
         ${bkPais?`<p class="bk-ql">paga</p><div class="bk-chs col pay">${W.map(w=>ch('data-bkw',w.k,w.k===bkWay,bkWayIc(w,'sm'),w.name)).join('')}</div>`:''}</nav>
-      <div class="bk-main">${res||`<div class="bk-hint2">${ico(bkPais?'cash':'globe')}<p>${bkPais?'¿cómo paga? elegí a la izquierda':'¿de qué país es el cliente? elegí a la izquierda'}</p></div>`}</div></div>`;
-    body.innerHTML=`<section class="card bk-paso"><div class="card-h"><h3>¿cómo paga el cliente?</h3><span class="grow"></span>${bkPais?allaHora(bkPais):''}</div>${html}</section>`;
+      <div class="bk-main">${res||`<div class="bk-hint2">${ico(bkPais?'cash':'globe')}<p>${bkPais?'¿cómo paga? elegí a la izquierda':'¿de qué país es el lead? elegí a la izquierda'}</p></div>`}</div></div>`;
+    body.innerHTML=`<section class="card bk-paso"><div class="card-h"><h3>¿cómo paga el lead?</h3><span class="grow"></span>${bkPais?allaHora(bkPais):''}</div>${html}</section>`;
     reopen(body,opened);bkHydrate(body);
   },
 };
@@ -447,7 +447,7 @@ function bkbDraw(){
     ${ed&&bkOrdB===b.id?bkOrdHTML(b):''}</section>`;
   const efs=bk.cash?(bkPais?[bkPais]:PAISES).filter(p=>bkOptions(p,'efectivo').length||cashRow(p)).map(cashOf):[]; // el efectivo de cada país, con su orden (también se ordena)
   body.innerHTML=`<div class="bk-bar"><div class="seg wrap" role="group" aria-label="País"><button type="button" data-bkp="" class="${bkPais?'':'on'}">Todos</button>${PAISES.map(p=>`<button type="button" data-bkp="${esc(p)}" class="${bkPais===p?'on':''}">${bandera(p)}${esc(p)}</button>`).join('')}</div><span class="grow"></span>
-      ${ed?`<span class="p-sub bk-hint">Con "ordenar" elegís qué ofrecer, de mejor a peor, a un cliente de ese banco o que paga en efectivo</span><button type="button" class="btn pri" data-bka="badd">+ Banco</button>`:''}</div>
+      ${ed?`<span class="p-sub bk-hint">Con "ordenar" elegís qué ofrecer, de mejor a peor, a un lead de ese banco o que paga en efectivo</span><button type="button" class="btn pri" data-bka="badd">+ Banco</button>`:''}</div>
     ${efs.length||banks.length?`<div class="bk-bgrid">${[...efs,...banks].map(bRow).join('')}</div>`:bkEmpty(bk.banks.length?'Ningún banco en ese país.':ed?'Cargá un banco con sus pasos con "+ Banco".':'Todavía no hay bancos cargados.')}`;
   bkHydrate(body);
 }
@@ -490,10 +490,10 @@ function methModal(pid,m){ // un método de una caja: nombre, tipo, país, nota 
   const p=procOf(pid);if(!p)return;
   const top=procParent(p)||p,boxes=famOf(top);
   modal({title:m?`Editar método · ${esc(procName(p))}`:`Nuevo método en ${esc(procName(p))}`,body:`<label class="fld"><span>Nombre</span><input id="bmN" maxlength="60" value="${esc(m&&m.name||'')}" placeholder="Ej.: Nequi, OXXO, Tarjeta" autofocus></label>
-    <div class="fld"><span>¿Cómo paga el cliente?</span>${segPick('kind',Object.entries(KINDS),m&&m.kind||'')}</div>
+    <div class="fld"><span>¿Cómo paga el lead?</span>${segPick('kind',Object.entries(KINDS),m&&m.kind||'')}</div>
     <div class="fld"><span>Países <small class="dim">(uno o varios; sin elegir, ${procCs(p).length?'los del procesador: '+esc(procCs(p).join(', ')):'todos'})</small></span><div class="seg wrap" id="bmC">${PAISES.map(c=>`<button type="button" data-mc="${esc(c)}" class="${(m?mCs(m):bkPais?[bkPais]:[]).includes(c)?'on':''}">${bandera(c)}${esc(c)}</button>`).join('')}<button type="button" data-mc="" class="${(m?mCs(m):bkPais?[bkPais]:[]).length?'':'on'}">Todos</button></div></div>
     ${boxes.length>1?`<div class="fld"><span>Dónde va</span><select id="bmP">${boxes.map(x=>`<option value="${esc(x.id)}"${x.id===pid?' selected':''}>${esc(procName(x))}</option>`).join('')}</select></div>`:''}
-    <label class="fld"><span>Descripción <small class="dim">(la ve el agente al tocarlo en "ofrecele": cómo se usa, qué le pide al cliente)</small></span><textarea id="bmNo" rows="3" maxlength="1000">${esc(m&&m.note||'')}</textarea></label><div class="ebox" id="bmE"></div>`,
+    <label class="fld"><span>Descripción <small class="dim">(la ve el agente al tocarlo en "ofrecele": cómo se usa, qué le pide al lead)</small></span><textarea id="bmNo" rows="3" maxlength="1000">${esc(m&&m.note||'')}</textarea></label><div class="ebox" id="bmE"></div>`,
     onOpen:api=>{pickWire(api);
       api.q('#bmC').addEventListener('click',e=>{const b=e.target.closest('[data-mc]');if(!b)return;const all=api.q('#bmC [data-mc=""]');
         if(!b.dataset.mc)api.box.querySelectorAll('#bmC [data-mc]').forEach(x=>x.classList.toggle('on',x===b));

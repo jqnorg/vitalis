@@ -95,7 +95,7 @@
     <button type="button" data-g="chat" data-v="chat" title="Chat (4)"><svg><use href="#i-chat"/></svg><span class="nm">chat</span><span class="nb hot" id="nbChat"></span><kbd>4</kbd></button>
     <button type="button" data-g="amigo" data-v="amigo" id="navAi" hidden title="Amigo invisible de la mesa"><svg><use href="#i-gift"/></svg><span class="nm">amigo invisible</span><span class="nb hot" id="nbAi"></span></button>
     <div class="grp" aria-hidden="true" data-grp="utilidades"></div>
-    <button type="button" class="s2" data-g="banking" data-v="banking" title="Banking: cómo paga el cliente (5)"><svg><use href="#i-banking"/></svg><span class="nm">banking</span><span class="nb hot" id="nbBk"></span><kbd>5</kbd></button>
+    <button type="button" class="s2" data-g="banking" data-v="banking" title="Banking: cómo paga el lead (5)"><svg><use href="#i-banking"/></svg><span class="nm">banking</span><span class="nb hot" id="nbBk"></span><kbd>5</kbd></button>
     <button type="button" class="s2" data-g="legal" data-v="legal" title="Docs: legalizar la cuenta, qué POI y POR sirven (8)"><svg><use href="#i-legal"/></svg><span class="nm">docs</span><kbd>8</kbd></button>
     <button type="button" class="s2" data-g="kb" data-v="kb" title="Knowledgebase: las guías de la mesa (6)"><svg><use href="#i-kb"/></svg><span class="nm">knowledgebase</span><span class="nb hot" id="nbKb"></span><kbd>6</kbd></button>
     <button type="button" class="s2" data-g="cuest" data-v="cuest" title="Cuestionario: el de la plataforma, con todas las respuestas (Q)"><svg><use href="#i-quest"/></svg><span class="nm">cuestionario</span><kbd>Q</kbd></button>
@@ -123,7 +123,7 @@
   <button type="button" class="pill hot-p" id="sHot" aria-label="Campañas calientes ahora" aria-expanded="false" hidden>🔥</button>
   <button type="button" class="pill" id="sMes" data-go="sueldo" title="Sueldo del mes"></button>
   <span class="pill liq" id="sLiq"><button type="button" class="liq-v" data-go="sueldo" title="Líquido estimado del mes"></button><button type="button" class="liq-eye" id="sLiqEye" title="Mostrar u ocultar el líquido" aria-label="Mostrar u ocultar el líquido"><svg class="ic"><use href="#i-ojo"/></svg></button></span>
-  <button type="button" class="pill new wr" id="sNew" data-go="agenda" title="Clientes en New: llamalos ya" hidden></button>
+  <button type="button" class="pill new wr" id="sNew" data-go="agenda" title="Leads en New: llamalos ya" hidden></button>
   <button type="button" class="pill ayuda wr" id="sAyuda" data-act="ayuda" title="Le avisa al team leader y a los administradores" hidden><svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg>Pedir ayuda</button>
   <div class="pill turno" id="sTurno"></div>
   <button type="button" class="pill" id="sPend" data-go="agenda" title="Agenda"></button>
@@ -198,16 +198,16 @@
 </section>
 
 <section class="view" id="v-clientes" hidden>
-  <div class="vh"><div><h1>Clientes</h1><p class="sub" id="clSub"></p></div><span class="grow"></span>
-    <div class="tools"><span class="seg" id="clPer"></span><select id="clWho" aria-label="De quién"></select><button type="button" class="btn pri wr" data-act="nuevoCliente"><svg><use href="#i-plus"/></svg>Cliente</button></div></div>
+  <div class="vh"><div><h1>Leads</h1><p class="sub" id="clSub"></p></div><span class="grow"></span>
+    <div class="tools"><span class="seg" id="clPer"></span><select id="clWho" aria-label="De quién"></select><button type="button" class="btn pri wr" data-act="nuevoCliente"><svg><use href="#i-plus"/></svg>Lead</button></div></div>
   <div class="conv3" id="clKpis"></div>
   <section class="card">
-    <div class="card-h"><h3>Clientes new por día</h3><div class="legend"><span><i class="sw s1"></i>Ya depositó</span><span><i class="sw sx"></i>Todavía no</span></div><span class="grow"></span><span class="p-sub" id="clChartSub"></span></div>
+    <div class="card-h"><h3>Leads new por día</h3><div class="legend"><span><i class="sw s1"></i>Ya depositó</span><span><i class="sw sx"></i>Todavía no</span></div><span class="grow"></span><span class="p-sub" id="clChartSub"></span></div>
     <div class="chart" id="clChart"></div>
   </section>
   <section class="card">
     <p class="note" id="clSeen" style="margin:0 0 10px" hidden></p>
-    <div class="card-h"><h3 id="clListT">Registro</h3><span class="p-sub" id="clCount"></span><span class="grow"></span><input id="clQ" type="search" placeholder="Buscar nombre o ID" autocomplete="off" aria-label="Buscar cliente"></div>
+    <div class="card-h"><h3 id="clListT">Registro</h3><span class="p-sub" id="clCount"></span><span class="grow"></span><input id="clQ" type="search" placeholder="Buscar nombre o ID" autocomplete="off" aria-label="Buscar lead"></div>
     <div class="p-tablewrap" id="clTable"></div>
     <button class="btn sm rk-more" type="button" id="clMore" hidden>Ver más</button>
   </section>
@@ -270,7 +270,7 @@
 </section>
 
 <section class="view" id="v-banking" hidden>
-  <div class="vh"><div><h1>Banking</h1><p class="sub">Qué ofrecerle al cliente para que deposite, según su país y cómo paga.</p></div></div>
+  <div class="vh"><div><h1>Banking</h1><p class="sub">Qué ofrecerle al lead para que deposite, según su país y cómo paga.</p></div></div>
   <div id="bkBody"></div>
 </section>
 
@@ -280,7 +280,7 @@
 </section>
 
 <section class="view" id="v-bkbancos" hidden>
-  <div class="vh"><div><h1>Bancos</h1><p class="sub">Cómo se paga con cada banco y qué conviene ofrecerle a un cliente de ese banco.</p></div></div>
+  <div class="vh"><div><h1>Bancos</h1><p class="sub">Cómo se paga con cada banco y qué conviene ofrecerle a un lead de ese banco.</p></div></div>
   <div id="bkbBody"></div>
 </section>
 
@@ -291,7 +291,7 @@
 </section>
 
 <section class="view" id="v-cuest" hidden>
-  <div class="vh"><div><h1>cuestionario</h1><p class="sub">El de la plataforma, página por página: qué le pregunta al cliente y todas las respuestas que puede elegir.</p></div></div>
+  <div class="vh"><div><h1>cuestionario</h1><p class="sub">El de la plataforma, página por página: qué le pregunta al lead y todas las respuestas que puede elegir.</p></div></div>
   <div id="cuBody"></div>
 </section>
 
@@ -439,7 +439,7 @@
   <section class="card" id="eqRmo" aria-label="RMO por día" hidden></section>
   <section class="card" id="eqStation" aria-label="Estación del CRM" hidden></section>
   <section class="card" id="eqCurva" aria-label="Curva del agente nuevo" hidden></section>
-  <section class="card"><div class="card-h"><h3>Agentes</h3><span class="p-sub" id="eqCount"></span><span class="grow"></span><span class="p-sub">Tocá <b>Ficha</b> para ver su agenda, turnos, clientes y tareas</span></div><div class="p-tablewrap" id="eqTable"></div></section>
+  <section class="card"><div class="card-h"><h3>Agentes</h3><span class="p-sub" id="eqCount"></span><span class="grow"></span><span class="p-sub">Tocá <b>Ficha</b> para ver su agenda, turnos, leads y tareas</span></div><div class="p-tablewrap" id="eqTable"></div></section>
 </section>
 
 </main>

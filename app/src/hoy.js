@@ -94,7 +94,7 @@ function autoVuelta(){
   const nt={...t,breaks:t.breaks.map(x=>x===b?{...x,e:first}:x)},d=first-b.s,ex=isBano(b)?0:d-b.k*6e4;
   vuDone.add(t.date+':'+b.s);
   autoVu=B.saveTurno(nt).then(ok=>{autoVu=null;if(!ok)return;const a=$('#toasts [data-key="brk"]');if(a)a.remove();turnoBar(true);
-    toast(`↩ volviste <b>${hhmm(first)}</b> (llamaste a un cliente) · ${brTxt(b)}: ${mins(d)} min${ex>=6e4?' '+sp('warn','(+'+mins(ex)+' min)'):''}`)}).catch(()=>{autoVu=null});
+    toast(`↩ volviste <b>${hhmm(first)}</b> (llamaste a un lead) · ${brTxt(b)}: ${mins(d)} min${ex>=6e4?' '+sp('warn','(+'+mins(ex)+' min)'):''}`)}).catch(()=>{autoVu=null});
 }
 
 /* ---------- cuentas del día ---------- */
@@ -139,7 +139,7 @@ function hoyBand(){ // los clientes en New, como pastilla en la barra (lo pidió
   const due=meNeedsDay()?dayPool(me).due:[];
   p.hidden=!due.length;if(!due.length)return;
   p.innerHTML=`<span class="hb-dot" aria-hidden="true"></span>${due.length===1?'<b>1</b> en New':`<b>${due.length}</b> en New`}`;
-  p.title=`${plural(due.length,'cliente')} en New, sin gestionar: ${due.length===1?'pasalo':'pasalos'} a Talking. ${due.slice(0,6).map(x=>x.r.id).join(', ')}${due.length>6?'…':''}`;
+  p.title=`${plural(due.length,'lead')} en New, sin gestionar: ${due.length===1?'pasalo':'pasalos'} a Talking. ${due.slice(0,6).map(x=>x.r.id).join(', ')}${due.length>6?'…':''}`;
 }
 
 /* ---------- el ritmo del día: tiempo muerto y franja Q (lo definió el dueño, noviembre 2026) ----------
@@ -276,7 +276,7 @@ function rmoHistCard(rows,people,title){ // una tabla agentes × días (los últ
 }
 // lo hablado sale del CRM (la duración real) o se estima por el paso a Talking: si la mayoría es estimado, se dice (1/12/2026: medición confiable)
 const estim=R=>!!(R&&R.tries>=5&&R.known/R.tries<.5);
-const estTip=R=>`Lo hablado sale del CRM en ${R.known} de ${R.tries} intentos; el resto es estimado (por el paso a Talking). Para que sea exacto: la extensión al día y la ficha del cliente abierta, con su historial de llamadas.`;
+const estTip=R=>`Lo hablado sale del CRM en ${R.known} de ${R.tries} intentos; el resto es estimado (por el paso a Talking). Para que sea exacto: la extensión al día y la ficha del lead abierta, con su historial de llamadas.`;
 const estTag=R=>estim(R)?` <span class="d est" title="${esc(estTip(R))}">estimado</span>`:'';
 const crmPct=R=>R&&R.tries?`<span class="${R.known/R.tries<.5?'hot':'ok'}" title="${esc(estTip(R))}">${Math.round(R.known/R.tries*100)}%</span>`:'<span class="d">—</span>';
 const minsTxt=ms=>{const m=Math.round(ms/6e4);return m<60?`${m} min`:`${Math.floor(m/60)} h ${z(m%60)}`};
@@ -303,11 +303,11 @@ function ritmoModal(uid){
     <div class="rt-sum"><span><b>${R.n}</b> llamadas <span class="d">de ${R.req}</span></span><span><b class="${R.talkOk?'ok':''}">${esc(minsTxt(R.talk))}</b> hablando <span class="d">de ${esc(minsTxt(R.talkReq))}</span></span>${R.ded?`<span><b>${esc(minsTxt(R.ded))}</b> descontados</span>`:''}<span><b class="${R.dead>=Q_MIN[1]?'hot':R.dead>=Q_MIN[0]?'warn':''}">${esc(minsTxt(R.dead))}</b> muertos${R.open?` <span class="d">(a fin de día serían ${esc(minsTxt(R.proj))})</span>`:''}</span></div>
     <div class="rt-tl" role="img" aria-label="Línea de tiempo del día">${tl}</div><div class="tll"><span>${hhmm(R.in)}</span><span>${R.open?'ahora':'salida'} ${hhmm(R.end)}</span></div>
     <div class="legend rt-lg"><span><i class="sw call"></i>Llamada</span><span><i class="sw talk"></i>Conversación</span><span><i class="sw br"></i>Descanso</span>${R.segs.some(x=>x.k==='ded')?'<span><i class="sw ded"></i>Descontado</span>':''}<span><i class="sw dead"></i>Sin marcar</span></div>
-    <p class="p-sub" style="margin:6px 2px 0">${R.tries?`Lo hablado sale del CRM en ${R.known} de ${R.tries} intentos (la duración real de la llamada)${R.known<R.tries?'; en los demás, del paso a Talking':''}. `:''}${R.cal&&R.cal.learned?`Calibrado con la mesa de hoy (${nf(R.cal.n)} toques): una línea espera ${Math.round(R.cal.ring/1000)} s y un intento cubre hasta ${Math.round(R.cal.cap/1000)} s antes del siguiente cliente.`:'Todavía pocos toques en la mesa: una línea espera 50 s y un intento cubre 53 s.'}</p>
+    <p class="p-sub" style="margin:6px 2px 0">${R.tries?`Lo hablado sale del CRM en ${R.known} de ${R.tries} intentos (la duración real de la llamada)${R.known<R.tries?'; en los demás, del paso a Talking':''}. `:''}${R.cal&&R.cal.learned?`Calibrado con la mesa de hoy (${nf(R.cal.n)} toques): una línea espera ${Math.round(R.cal.ring/1000)} s y un intento cubre hasta ${Math.round(R.cal.cap/1000)} s antes del siguiente lead.`:'Todavía pocos toques en la mesa: una línea espera 50 s y un intento cubre 53 s.'}</p>
     <h4 class="rt-h">Huecos sin marcar</h4>${holes.length?`<ul class="rt-list">${holes.map(s=>`<li><b>${esc(minsTxt(s.d))}</b> de ${hhmm(s.a)} a ${hhmm(s.b)}, ${before(s)}</li>`).join('')}</ul>`:'<p class="p-sub" style="margin:0">Ninguno de más de 3 minutos.</p>'}
     ${dedListHTML(uid)}
     ${talks.length?`<h4 class="rt-h">Conversaciones</h4><ul class="rt-list">${talks.map(s=>`<li><b>${esc(minsTxt(s.b-s.a))}</b> desde las ${hhmm(s.a)} con <b>${esc(s.id)}</b> ${esc(name(s.id))}${s.crm?' <span class="d">(según el CRM)</span>':s.n>1?` <span class="d">(atendió a la ${s.n}ª línea)</span>`:''}</li>`).join('')}</ul>`:''}
-    <p class="p-sub" style="margin:10px 0 0">Lo hablado es la duración que registra el CRM en cada llamada (la ficha, historial de llamadas). Si el CRM todavía no la tiene, cuenta como conversación si el cliente pasó a Talking antes del siguiente intento, menos la espera de cada línea marcada; y si le volvés a marcar en la misma charla, también, hasta que el cliente deja el Talking. Los descansos marcados y lo descontado (reunión, capacitación, sistema caído) no cuentan; lo descontado también baja el mínimo del día en proporción.</p>`,
+    <p class="p-sub" style="margin:10px 0 0">Lo hablado es la duración que registra el CRM en cada llamada (la ficha, historial de llamadas). Si el CRM todavía no la tiene, cuenta como conversación si el lead pasó a Talking antes del siguiente intento, menos la espera de cada línea marcada; y si le volvés a marcar en la misma charla, también, hasta que el lead deja el Talking. Los descansos marcados y lo descontado (reunión, capacitación, sistema caído) no cuentan; lo descontado también baja el mínimo del día en proporción.</p>`,
     actions:[...(isLeader()&&dedOk!==false&&uid!==me?[{l:'descontar tiempo',fn:()=>{setTimeout(()=>dedModal({uids:[uid]}),0)}}]:[]),{l:'Listo',cls:'pri'}]});
 }
 
@@ -319,7 +319,7 @@ function callsMesaCard(){
   const row=({m,pc,P})=>{const R=ritmo(m.id),sp2=crm.ok?newSpeedOf(m.id,todayS(),todayS()):null;return `<tr><td><span class="eq-who">${avatar(m.name)}<b>${esc(m.name)}</b></span></td><td><b class="${R&&pc.n>=R.req?'ok':''}">${pc.n}</b><span class="d">/${R?R.req:pc.min}</span>${R?` <span class="d">· <b class="${R.talkOk?'ok':''}">${esc(minsTxt(R.talk))}</b> hablados</span>${estTag(R)}`:''}</td><td>${crmPct(R)}</td>
     <td>${R?`<button type="button" class="lnkp" data-hy="ritmo" data-uid="${esc(m.id)}" title="Ver qué pasó">${esc(minsTxt(R.dead))}</button>`:'<span class="d">—</span>'}</td><td>${qBadge(R)}</td><td>${P?`${P.done}<span class="d">/${P.total}</span>`:''}</td><td>${P&&P.due.length?sp('hot b',String(P.due.length)):'<span class="d">—</span>'}</td><td title="De que lo tiene el agente a Talking (mediana de los news de hoy)">${sp2&&sp2.n?`<b class="${sp2.med>5?'hot':'ok'}">${esc(minTxt2(sp2.med))}</b>`:'<span class="d">—</span>'}</td></tr>`};
   return `<div class="card-h"><h3>Llamadas de hoy</h3><span class="p-sub">llamadas, tiempo muerto y franja: Q1 menos de 30 min muertos en el día · Q2 hasta 1 h · Q3 más</span><span class="grow"></span>${isLeader()?`<button type="button" class="btn sm" data-hy="min" title="Llamadas mínimas por día">Mínimo ${minCalls()} ✎</button>`:''}</div>
-    ${on.length?`<div class="p-tablewrap"><table class="pt eq-calls"><thead><tr><th>Agente</th><th>Llamadas</th><th title="De sus intentos de hoy, cuántos traen la duración real del CRM. Si es poco, lo hablado y el tiempo muerto son estimados: hay que actualizar su extensión o que abra la ficha del cliente.">Del CRM</th><th title="RMO: tiempo muerto del día">Muerto</th><th title="RMO: franja del día (Q1 la mejor, Q3 la peor)">RMO</th><th title="De sus news de hoy, cuántos ya pasó a Talking">News de hoy gestionados</th><th>En New</th><th title="Velocidad al new: de que lo tiene el agente a Talking">Al new en</th></tr></thead><tbody>${on.map(row).join('')}</tbody></table></div>`:'<div class="p-empty">Todavía nadie llamó hoy.</div>'}
+    ${on.length?`<div class="p-tablewrap"><table class="pt eq-calls"><thead><tr><th>Agente</th><th>Llamadas</th><th title="De sus intentos de hoy, cuántos traen la duración real del CRM. Si es poco, lo hablado y el tiempo muerto son estimados: hay que actualizar su extensión o que abra la ficha del lead.">Del CRM</th><th title="RMO: tiempo muerto del día">Muerto</th><th title="RMO: franja del día (Q1 la mejor, Q3 la peor)">RMO</th><th title="De sus news de hoy, cuántos ya pasó a Talking">News de hoy gestionados</th><th>En New</th><th title="Velocidad al new: de que lo tiene el agente a Talking">Al new en</th></tr></thead><tbody>${on.map(row).join('')}</tbody></table></div>`:'<div class="p-empty">Todavía nadie llamó hoy.</div>'}
     ${off.length&&on.length?`<p class="p-sub" style="margin:10px 2px 0">Sin llamadas ni pool todavía: ${off.map(x=>esc(first(x.m.id))).join(', ')}</p>`:''}`;
 }
 function minModal(){

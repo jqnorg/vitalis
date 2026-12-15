@@ -95,7 +95,7 @@ function hotWhy(h){ // lleva 3 FTDs hoy (1 de la mesa y 2 del piso), el último 
   if(/^\d\d:\d\d$/.test(h.last)){const d=new Date(),ago=d.getHours()*60+d.getMinutes()-(+h.last.slice(0,2)*60+ +h.last.slice(3));
     w.push(ago>=0&&ago<1?'el último recién':ago>=0&&ago<60?`el último hace ${ago} min`:`el último a las ${h.last}`)}
   const pa=paisOf(h.country)||'';if(pa&&hourNow(h.country)===2)w.push(`ahora es la hora fuerte de ${esc(pa)}`);
-  const a=norm(String(h.aff||'').trim());if(a&&affLate().L.some(o=>o.slow&&norm(o.a)===a))w.push('sus clientes suelen depositar otro día (late)');
+  const a=norm(String(h.aff||'').trim());if(a&&affLate().L.some(o=>o.slow&&norm(o.a)===a))w.push('sus leads suelen depositar otro día (late)');
   return w.length>1?w.slice(0,-1).join(', ')+' y '+w[w.length-1]:w[0];
 }
 function hotPanelHTML(){

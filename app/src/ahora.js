@@ -12,9 +12,10 @@ const CRM_FULL=3*36e5,CRM_LIVE=9*6e4;
 // solo las columnas que usa C2X (sin nombre, ni las de la lectura de leads)
 const CRM_COLS='brand,client_id,country,reg,status,status_group,crm_agent,camp,aff,last_call,note,ftd_at,desk,first_agent,first_seen,first_seen_by,last_seen,status_since,left_new_at,gone_at';
 const ckey=(b,id)=>norm(b||DEF_BRAND)+'|'+norm(id);
-// dejó de ser new: desapareció de la lista de news, o se lo vio con otro status (cuál, no se guarda: solo importa que ya no es new)
+// salió de New/Talking: desapareció de la lista de news, o se lo vio con otro status (cuál, no se guarda). Sin etiqueta: "dejó de ser new"
+// no existe más en Vitalis (el dueño, 15/12/2026: "Quiero que deje de existir lo de 'dejó de ser new' en todo vitalis")
 const gone=r=>!!r.left_new_at&&r.status_group==='new';
-const C2X=r=>({brand:r.brand,id:r.client_id,name:'',country:r.country||'',reg:r.reg||'',status:gone(r)?'Dejó de ser new':r.status||'',grp:gone(r)?'gone':r.status_group||'otro',agent:r.crm_agent||'',
+const C2X=r=>({brand:r.brand,id:r.client_id,name:'',country:r.country||'',reg:r.reg||'',status:gone(r)?'':r.status||'',grp:gone(r)?'gone':r.status_group||'otro',agent:r.crm_agent||'',
   camp:r.camp||'',aff:r.aff||'',call:r.last_call||'',note:r.note||'',ftd:r.ftd_at||'',desk:r.desk||'',firstAgent:r.first_agent||'',first:r.first_seen,firstBy:r.first_seen_by,last:r.last_seen,since:r.status_since,left:r.left_new_at||''});
 const crmAll=()=>[...crm.rows.values()];
 const regDay=r=>r.reg?r.reg.slice(0,10):(r.first?ymd(new Date(r.first)):'');
@@ -62,8 +63,8 @@ const TZ={chile:'America/Santiago',colombia:'America/Bogota',mexico:'America/Mex
   'republica dominicana':'America/Santo_Domingo','dominican republic':'America/Santo_Domingo',spain:'Europe/Madrid','espana':'Europe/Madrid'};
 const tzFmt=new Map();
 function cliTime(country){const tz=TZ[norm(country).trim()];if(!tz)return '';try{let f=tzFmt.get(tz);if(!f)tzFmt.set(tz,f=new Intl.DateTimeFormat('es-UY',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:tz}));return f.format(new Date())}catch(e){return ''}}
-// el status en palabras simples (solo hay tres cosas: en New, en llamada, ya no es new; y depositó)
-function sgPlain(r){if(!r)return '';if(paidCrm(r))return 'Ya depositó';if(r.grp==='gone')return 'Dejó de ser new';if(isTalking(r))return 'En llamada (Talking)';if(r.grp==='new')return 'New: llamalo ya';return ''}
+// el status en palabras simples (en New, en llamada o depositó; el que salió de New no lleva etiqueta)
+function sgPlain(r){if(!r)return '';if(paidCrm(r))return 'Ya depositó';if(r.grp==='gone')return '';if(isTalking(r))return 'En llamada (Talking)';if(r.grp==='new')return 'New: llamalo ya';return ''}
 const stBadge=r=>{const t=sgPlain(r);return t?`<span class="badge st st-${esc(paidCrm(r)?'ftd':r.grp)}">${esc(t)}</span>`:''};
 
 /* ---------- carga: los news y los registrados este mes y la semana, y los de la agenda ---------- */
@@ -123,7 +124,7 @@ async function crmLive(){
   const mine=new Set();for(const [k,x] of crm.rows)if(x.grp==='new'&&!x.left)mine.add(k); // solo los que ya tenía como new antes de preguntar: el que entra mientras tanto no se toca
   try{const t0=Date.now(),act=await crmPage(()=>sb.from('crm_clients').select('brand,client_id').neq('brand',ARCH).eq('status_group','new').is('left_new_at',null).order('client_id'));
     const keep=new Set(act.map(r=>ckey(r.brand,r.client_id)));let n=0;
-    for(const [k,x] of crm.rows)if(mine.has(k)&&x.grp==='new'&&!x.left&&!keep.has(k)){x.left=new Date(t0).toISOString();x.grp='gone';x.status='Dejó de ser new';n++} // el recién visto puede no haber llegado a la consulta
+    for(const [k,x] of crm.rows)if(mine.has(k)&&x.grp==='new'&&!x.left&&!keep.has(k)){x.left=new Date(t0).toISOString();x.grp='gone';x.status='';n++} // el recién visto puede no haber llegado a la consulta
     if(n&&ready&&CRM_VIEWS.includes(cur))refresh();
   }catch(e){crm.liveAt=0}finally{crm.lBusy=false}
 }
@@ -184,7 +185,7 @@ function newCheck(){
   const away=pageAway();
   fichaNew(out[0].id); // aviso con el ID (y queda como cliente actual para la mini ficha)
   if(out.length>1)toast(`Entraron ${out.length} news: ${out.slice(0,4).map(x=>`<b>${esc(x.id)}</b>`).join(', ')}${out.length>4?'…':''}`,'imp',{key:'news',actions:[{l:'Ver',fn:()=>go('cliente')}]});
-  if(away)for(const x of out.slice(0,3))extSocial({k:'crm:id:'+x.id,v:x.id,lvl:'imp',title:'Cliente nuevo en el CRM',id:x.id,kw:x.name||'',meta:[paisOf(x.country),'entró '+hhmm(+new Date(x.first))].filter(Boolean).join(' · '),btns:[['crm','Ver en el CRM',1],['close','Ok']]});
+  if(away)for(const x of out.slice(0,3))extSocial({k:'crm:id:'+x.id,v:x.id,lvl:'imp',title:'Lead nuevo en el CRM',id:x.id,kw:x.name||'',meta:[paisOf(x.country),'entró '+hhmm(+new Date(x.first))].filter(Boolean).join(' · '),btns:[['crm','Ver en el CRM',1],['close','Ok']]});
   else beep(1);
 }
 // consulta liviana (solo los new de los últimos minutos): con la pestaña escondida, la extensión la despierta cada 30 s
@@ -301,7 +302,7 @@ async function auditCard(force){
   el.hidden=!isLeader();if(!isLeader())return;
   if(!force&&Date.now()-auditAt<30e3)return;auditAt=Date.now();
   const rows=await QO(sb.from('audit_log').select('*').order('at',{ascending:false}).limit(40));
-  const dt=r=>{const d=r.detail||{};return [d.client_id&&('cliente '+d.client_id),d.de&&d.de!==r.user_id&&('de '+memberName(d.de)),d.a&&d.a!==d.de&&('a '+memberName(d.a)),Array.isArray(d.campos)&&d.campos.length&&d.campos.join(', '),d.filas!=null&&plural(d.filas,'fila')].filter(Boolean).join(' · ')};
+  const dt=r=>{const d=r.detail||{};return [d.client_id&&('lead '+d.client_id),d.de&&d.de!==r.user_id&&('de '+memberName(d.de)),d.a&&d.a!==d.de&&('a '+memberName(d.a)),Array.isArray(d.campos)&&d.campos.length&&d.campos.join(', '),d.filas!=null&&plural(d.filas,'fila')].filter(Boolean).join(' · ')};
   el.innerHTML=`<div class="card-h"><h3>Registro de accesos</h3><span class="p-sub">exportaciones y cambios a ventas ajenas</span></div>`+(rows.length?`<div class="p-tablewrap"><table class="pt"><tbody>${rows.map(r=>`<tr><td class="d">${esc(whenTxt(new Date(r.at)))}</td><td>${esc(memberName(r.user_id))}</td><td>${esc(r.action)}</td><td class="d">${esc(dt(r))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="p-sub" style="margin:0">Nada registrado todavía.</p>');
 }
 const auditNote=(act,detail)=>{try{sb.rpc('audit_note',{act,detail:detail||null}).then(()=>{},()=>{})}catch(e){}};

@@ -194,7 +194,7 @@ const LG_PAISES=[['Colombia','Colombia'],['México','México'],['Chile','Chile']
 const LG_V={ok:'Sirve',ask:'Preguntá antes',no:'No sirve'};
 function lgChecks(){
   if(lgQue==='poi')return [['vig','Está vigente: mirá la fecha de vencimiento'],['caras','Todas las caras: las dos de la cédula (el pasaporte: la hoja de la foto)'],['entero','Se ve entero: las 4 esquinas, sin dedos ni reflejos'],['nitido','Nítido: se leen todas las letras y el número del documento'],['foto','Se ve bien la foto de la persona'],['nombre','El nombre y la fecha de nacimiento son los del registro'],['orig','Es una foto del documento, no una captura de pantalla ni una imagen editada']];
-  return [['suyo','Está a nombre del cliente'],['dir','Tiene la dirección completa, la misma del registro (no un apartado postal)'],['fecha',`Se ve la fecha y es del ${lgFecha(lgDesde())} o después (últimos ${LG_MESES} meses)`],['entero','Se ve entero y nítido: quién lo emite, la fecha, el nombre y la dirección'],['orig','Es el PDF original o una foto del papel, no una captura de pantalla'],['otro','No es el mismo documento que mandó de identidad']];
+  return [['suyo','Está a nombre del lead'],['dir','Tiene la dirección completa, la misma del registro (no un apartado postal)'],['fecha',`Se ve la fecha y es del ${lgFecha(lgDesde())} o después (últimos ${LG_MESES} meses)`],['entero','Se ve entero y nítido: quién lo emite, la fecha, el nombre y la dirección'],['orig','Es el PDF original o una foto del papel, no una captura de pantalla'],['otro','No es el mismo documento que mandó de identidad']];
 }
 // el dibujito de cada documento y de cada forma de bajarlo (por palabras: sirve también para lo que se edite o se agregue)
 function lgIcon(k,l){const s=' '+norm(k+' '+l)+' ';
@@ -287,7 +287,7 @@ function lgEmpModal(i){
       if(!x)setTimeout(()=>lgWayModal(null),250); // una empresa nueva abre enseguida su primera forma
     }}]});
 }
-function lgStepsField(x){return `<label class="fld"><span>Pasos <small class="dim">(uno por renglón, en "tú": como se los decís al cliente)</small></span><textarea id="lgfS" rows="6" maxlength="6000" placeholder="Entra a…&#10;Busca…&#10;Descarga…">${esc(x?(x.s||x.steps||[]).join('\n'):'')}</textarea></label>`}
+function lgStepsField(x){return `<label class="fld"><span>Pasos <small class="dim">(uno por renglón, en "tú": como se los decís al lead)</small></span><textarea id="lgfS" rows="6" maxlength="6000" placeholder="Entra a…&#10;Busca…&#10;Descarga…">${esc(x?(x.s||x.steps||[]).join('\n'):'')}</textarea></label>`}
 function lgWayModal(i){
   const W=lgList(lgClone(lgPais),'way')||[],x=i==null?null:W[i];
   modal({title:x?'Editar forma':`Nueva forma · ${esc(lgEmp)}`,body:`<label class="fld"><span>Cómo</span><input id="lgfT" maxlength="80" value="${esc(x?x.t:'')}" placeholder="Ej.: Por WhatsApp · En la app Mi Claro"></label>
@@ -378,10 +378,10 @@ V.legal={
     const paisEd=lgEdit?`<div class="lg-pe">${lgAdd('pais','País').replace('data-lga="add" data-t="pais"','data-lga="pais"')}${lgPais&&LG[lgPais]&&lgDb[lgPais]?'<button type="button" class="btn sm" data-lga="orig">Volver a lo original</button>':''}${lgPais&&!LG[lgPais]&&lgDb[lgPais]?'<button type="button" class="btn sm danger" data-lga="delpais">Borrar país</button>':''}</div>`:'';
     body.innerHTML=`<section class="card bk-paso lg-paso${lgEdit?' lg-editing':''}"><div class="card-h"><h3>${lgEdit?'Editando':'Paso a paso'}</h3><span class="grow"></span>${lgPais&&!lgEdit?allaHora(lgPais):''}${edBtn}${lgPais&&!lgEdit?'<button type="button" class="btn sm" data-lgreset>Empezar de nuevo</button>':''}</div>
       ${lgEdit?'<p class="lg-edh">Tocá ✎ para cambiar, ✕ para borrar y ▲▼ para ordenar. Se guarda solo, y lo ven todas las mesas.</p>':''}
-      <div class="bk-step lg-step"><span class="bk-sn">1. País del cliente</span>${lgOps(lgPaises().map(([k,l])=>[k,l,'',bandera(k)]),k=>k===lgPais,'data-lgp')}${paisEd}</div>
-      ${P?`<div class="bk-step lg-step"><span class="bk-sn">2. ¿Qué estás revisando?</span>${lgOps([['poi','Identidad (POI)','prueba quién es: cédula, pasaporte',ico('legal')],['por','Domicilio (POR)','prueba dónde vive: un recibo, el banco',ico('home')]],k=>k===lgQue,'data-lgq',' two')}</div>`:'<p class="p-sub bk-hint">Elegí el país del cliente y te digo qué documentos sirven.</p>'}
+      <div class="bk-step lg-step"><span class="bk-sn">1. País del lead</span>${lgOps(lgPaises().map(([k,l])=>[k,l,'',bandera(k)]),k=>k===lgPais,'data-lgp')}${paisEd}</div>
+      ${P?`<div class="bk-step lg-step"><span class="bk-sn">2. ¿Qué estás revisando?</span>${lgOps([['poi','Identidad (POI)','prueba quién es: cédula, pasaporte',ico('legal')],['por','Domicilio (POR)','prueba dónde vive: un recibo, el banco',ico('home')]],k=>k===lgQue,'data-lgq',' two')}</div>`:'<p class="p-sub bk-hint">Elegí el país del lead y te digo qué documentos sirven.</p>'}
       ${paso3}${paso4}
-      ${P&&lgQue&&!doc&&!none&&!lgEdit?`<p class="p-sub bk-hint">${lgQue==='por'?`El comprobante tiene que ser de los últimos ${LG_MESES} meses, a nombre del cliente, con la dirección completa y la fecha a la vista.`:'Tiene que estar vigente, entero y nítido, con la foto y todas las caras.'}</p>`:''}
+      ${P&&lgQue&&!doc&&!none&&!lgEdit?`<p class="p-sub bk-hint">${lgQue==='por'?`El comprobante tiene que ser de los últimos ${LG_MESES} meses, a nombre del lead, con la dirección completa y la fecha a la vista.`:'Tiene que estar vigente, entero y nítido, con la foto y todas las caras.'}</p>`:''}
     </section>`;
     reopen(body,opened);lgDone();lgNacDraw();
   },
@@ -410,7 +410,7 @@ function lgNacRes(){if(!lgNac)return '';const k=lgNac==='libre'?'ok':lgNacKind(l
   return `<div class="lg-v ok"><b>${ico('check','lg-vi')}Sin restricción por nacionalidad</b><span>No está en la lista. Igual tiene que pagar impuestos en el país donde vive y no recibir plata desde un país de la lista.</span></div>`}
 function lgNacDraw(){const el=$('#lgNac');if(!el)return;
   if(!el.firstChild)el.innerHTML=`<section class="card bk-paso lg-paso"><div class="card-h"><h3>Nacionalidad restringida</h3></div>
-    <p class="p-sub bk-hint">¿De qué nacionalidad es el cliente? Tocala o buscala. Si tiene dos, mirá las dos.</p>
+    <p class="p-sub bk-hint">¿De qué nacionalidad es el lead? Tocala o buscala. Si tiene dos, mirá las dos.</p>
     <input type="search" id="lgNacQ" class="lg-nacq" placeholder="buscar nacionalidad…" autocomplete="off" maxlength="40">
     <div id="lgNacOps" class="keep"></div><div id="lgNacRes"></div>
     <p class="lg-mm">Doble nacionalidad y no tiene declaración de impuestos: no puede operar.</p></section>`;

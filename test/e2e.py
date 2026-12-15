@@ -394,6 +394,7 @@ async def main():
             sql("update public.crm_clients set left_new_at = now() where client_id='7700991'")
             await D.evaluate("crm.liveAt=0;crm.at=0;crmLoad()"); await D.wait_for_timeout(900)
             ok(await D.evaluate("(crm.byId.get('7700991')||{}).grp") == 'gone' and await D.evaluate("crm.fullAt") == f0, 'dejó de ser new: se entera sin otra carga entera')
+            ok(await D.evaluate("sgPlain(crm.byId.get('7700991'))") == '' and 'dejó de ser new' not in (await D.evaluate("document.body.innerHTML")).lower(), 'y no se ve "dejó de ser new" en ningún lado (el dueño, 15/12/2026)')
             sql("delete from public.crm_clients where client_id='7700991'"); await D.evaluate("crmLoad(true)"); await D.wait_for_timeout(500)
             # el piso contra la mesa (10/12/2026): tres respuestas, para toda la mesa
             await D.evaluate("psP='mes';go('piso')"); await D.wait_for_timeout(500); pt = LowStr(await D.inner_text('#psBody'))
@@ -837,7 +838,7 @@ async def main():
             await D.click('#tkNew'); await D.wait_for_timeout(400)
             await D.fill('.mbox [name=what]', 'Llamar'); await D.click('.mbox #tkPais [data-pais="Chile"]')
             prev = await D.inner_text('#tkPrev')
-            ok(prev.lower() == 'llamar los clientes de chile', f'una tarea para un país ({prev})')
+            ok(prev.lower() == 'llamar los leads de chile', f'una tarea para un país ({prev})')
             await D.fill('.mbox [name=camps]', 'Bing MX')
             prev = await D.inner_text('#tkPrev')
             ok(prev.lower() == 'llamar la campaña bing mx de chile', f'con campaña y país ({prev})')
@@ -1349,7 +1350,7 @@ async def main():
               calls=C;window.callsFetch=CF;await B.saveTurno(orig);pass++;refresh();
               return {sigue,abierto:!!breakAbierto(t),e:!!(x&&x.e===at),tt}})()""")
             ok(isinstance(bv, dict) and bv['sigue'], f'el descanso no lo corta una llamada en el primer minuto (la línea que faltaba del intento) ni la de otro agente ({str(bv)[:200]!r})')
-            ok(isinstance(bv, dict) and not bv['abierto'] and bv['e'] and 'llamaste a un cliente' in LowStr(bv['tt']), f'el descanso de 30 termina solo con la siguiente llamada, a la hora de la llamada ({str(bv)[:200]!r})')
+            ok(isinstance(bv, dict) and not bv['abierto'] and bv['e'] and 'llamaste a un lead' in LowStr(bv['tt']), f'el descanso de 30 termina solo con la siguiente llamada, a la hora de la llamada ({str(bv)[:200]!r})')
             de = await A.evaluate("""(()=>{const D=deds,n=Date.now(),u='00000000-0000-0000-0000-0000000000aa';
               deds=[{_id:-1,uid:u,s:n-30*6e4,e:n+30*6e4,k:'reunion',by:null,note:''},{_id:-2,uid:u,s:n-60*6e4,e:n-50*6e4,k:'reunion',by:null,note:''},{_id:-3,uid:u,s:n-40*6e4,e:n+20*6e4,k:'sistema',by:null,note:''}];
               callAdd({uid:u,id:'DED1',brand:'Novara Markets',line:'omega',at:n-10*6e4,dur:null,res:''});callAdd({uid:u,id:'DED2',brand:'Novara Markets',line:'gizat',at:n-29.5*6e4,dur:null,res:''});pass++;
@@ -1988,7 +1989,7 @@ async def main():
             # sin sección Cliente (el dueño, 26/11/2026): el cliente abierto en el CRM queda como "cliente actual" solo para la mini ficha del CRM
             await E.evaluate("modals.slice().forEach(m=>m.close());go('home');setCurrent('500001','Nueva Uno','crm')"); await E.wait_for_timeout(300)
             await A.evaluate("modals.slice().forEach(m=>m.close());go('home');setCurrent('500001','Nueva Uno','crm')"); await A.wait_for_timeout(600)
-            ok(await A.evaluate('cur') == 'home' and await A.evaluate('curCl&&curCl.id') == '500001' and await A.locator('#v-cliente').count() == 0 and await A.locator('#toasts .toast:has-text("Cliente actual")').count() == 0, 'el cliente abierto en el CRM no cambia de sección ni avisa: queda como cliente actual para la mini ficha')
+            ok(await A.evaluate('cur') == 'home' and await A.evaluate('curCl&&curCl.id') == '500001' and await A.locator('#v-cliente').count() == 0 and await A.locator('#toasts .toast:has-text("Lead actual")').count() == 0, 'el cliente abierto en el CRM no cambia de sección ni avisa: queda como cliente actual para la mini ficha')
             dd = await A.evaluate("dockData().then(d=>d.cl)")
             ok(dd and dd['id'] == '500001' and dd['pay'] and dd['pay']['pais'] == 'Chile' and any('Kushki' in o['p'] for o in dd['pay']['k']['transferencia']['ok']), f'la mini ficha recibe el depósito del cliente actual: qué ofrecerle en su país ({str(dd)[:160]!r})')
             # la campaña (monto mínimo y anuncio): la mesa → ver por campaña (el dueño, 2/12/2026: la sección campañas se reubicó en la mesa)

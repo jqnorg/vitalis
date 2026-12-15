@@ -23,7 +23,7 @@ Con lo que se guardaba no había forma de que diera exacto: **la única cuenta e
 - **`roster_fin`** (todo o nada):
   1. no se toma si más del 25% de las filas tiene un agente que no es de la mesa (`filtro`: es la lista de todo el piso), si de golpe falta más de la mitad de lo que había (`faltan`: un filtro de más; **no se acepta sola**, hasta que la lista vuelva a estar bien nadie se da por ido) o si la lectura tiene más de 30 min (`viejo`); si el cierre llega dos veces, la segunda no hace nada;
   2. a los que ya están en `crm_clients`: **el agente pasa a ser el del CRM ahora** (`crm_agent`), y si ya tienen otro status **dejaron de ser new** (`left_new_at`);
-  3. los que nadie vio en New y ya tienen otro status **entran** como "dejó de ser new"; **los que siguen en New o Talking no entran por acá** (los trae la pestaña de news, con su aviso al agente);
+  3. los que nadie vio en New y ya tienen otro status **entran** fuera de New (sin etiqueta desde el 15/12/2026); **los que siguen en New o Talking no entran por acá** (los trae la pestaña de news, con su aviso al agente);
   4. los de esos días que **no están en la lista dos lecturas seguidas** ya no son de la mesa: `gone_at` (`ros_miss`). Nunca uno que está en New/Talking ahora, uno visto hace menos de 30 min, ni **uno con una venta de la mesa**. Si vuelve a la lista, o si después aparece una venta de la mesa, vuelve (`gone_at = null`). `crm_seen` ya no toca `gone_at`.
   5. `crm_roster_state` (una fila por mesa, la lee toda la mesa): última lectura buena, `since` (desde qué día de registro hay lista), `n`, `problem`.
 - Del resto de los status **no se guarda nada** (Vitalis sigue siendo solo news y FTDs): el status de la lista se usa en el momento para saber si sigue en New.

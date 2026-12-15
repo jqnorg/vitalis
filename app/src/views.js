@@ -16,7 +16,7 @@ const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 function convCards(uid){ // conversión de hoy, la semana y el mes: FTDs ÷ clientes new
   const te=todayS(),P=[['Hoy',te,te],['Esta semana',weekStart(te),te],['Este mes',te.slice(0,8)+'01',te]];
   return `<div class="conv3">${P.map(([l,a,b])=>{const c=convPeriod(a,b,uid);
-    return `<div class="cv"><div class="lb">${l}</div><div class="v${c.rate==null?' none':''}">${c.rate==null?'—':pct(c.rate)}</div><div class="s">${plural(c.ftd,'FTD')} de ${plural(c.leads,'cliente')}</div><div class="bar"><i style="width:${c.rate==null?0:Math.min(100,c.rate*100)}%"></i></div></div>`}).join('')}</div>`;
+    return `<div class="cv"><div class="lb">${l}</div><div class="v${c.rate==null?' none':''}">${c.rate==null?'—':pct(c.rate)}</div><div class="s">${plural(c.ftd,'FTD')} de ${plural(c.leads,'lead')}</div><div class="bar"><i style="width:${c.rate==null?0:Math.min(100,c.rate*100)}%"></i></div></div>`}).join('')}</div>`;
 }
 const kpi=(lb,v,s,cls='',extra='')=>`<div class="kpi ${cls}"${extra}><div class="lb">${lb}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
 const rw=(k,v,cls='')=>`<div class="rw ${cls}"><span class="k">${k}</span><span class="d"></span><span class="v">${v}</span></div>`;
@@ -44,11 +44,11 @@ V.inicio={
     $('#iHola').textContent=tlView()?'la mesa este mes':'tu rendimiento';
     $('#iFecha').textContent=`${mes} · tu mes, hoy, la semana y la racha`;
     const hoy=ftds.filter(f=>f.date===te),t=openTurno()||turnos[te],m=t?metr(t):null;
-    const sub=s.extra?`${s.loaded} cargados + ${s.extra} sin detalle`:`tus clientes depositaron ${money(s.monto)} USD`;
+    const sub=s.extra?`${s.loaded} cargados + ${s.extra} sin detalle`:`tus leads depositaron ${money(s.monto)} USD`;
     const msg=s.next?`Faltan <b>${s.next[0]-s.n}</b> para el bono de <b>${s.next[1]} USD</b>`:s.n?'<b>Bono máximo.</b> Esto merece un mate 🧉':'La primera venta del mes pone el mate en marcha.';
     const TL=tlView(); // el team leader ve la mesa entera
     const cr=convPeriod(ym+'-01',te,me); // CR (%) del mes: de tus news del mes, cuántos depositaron (el segundo dato del rendimiento)
-    if(TL)$('#iHero').innerHTML=mesaHero();else $('#iHero').innerHTML=`<div class="top"><div><div class="n">${s.n}</div><div class="lab">Tus FTDs en ${esc(mes)}</div><div class="msg">${msg}</div>${utLine(s.n)}<div class="cr" title="CR (%): conversión del mes. De tus clientes new del mes, cuántos depositaron."><b class="cr-t">CR (%)</b> <b class="cr-v">${cr.rate==null?'—':esc(pct(cr.rate))}</b> <span class="d">${cr.leads?`${plural(cr.ftd,'FTD')} de ${plural(cr.leads,'new')} este mes`:'sin news este mes todavía'}</span></div></div><span class="grow"></span>
+    if(TL)$('#iHero').innerHTML=mesaHero();else $('#iHero').innerHTML=`<div class="top"><div><div class="n">${s.n}</div><div class="lab">Tus FTDs en ${esc(mes)}</div><div class="msg">${msg}</div>${utLine(s.n)}<div class="cr" title="CR (%): conversión del mes. De tus leads new del mes, cuántos depositaron."><b class="cr-t">CR (%)</b> <b class="cr-v">${cr.rate==null?'—':esc(pct(cr.rate))}</b> <span class="d">${cr.leads?`${plural(cr.ftd,'FTD')} de ${plural(cr.leads,'new')} este mes`:'sin news este mes todavía'}</span></div></div><span class="grow"></span>
       <div class="usd"><div class="v">${money(s.usd)} <small>USD</small></div><div class="s">${cfg.porftd} USD por FTD${s.bono?` + bono ${s.bono}`:''} · ${esc(sub)}</div></div></div>${bonoTrack(s.n,false,utOf(me))}`;
     const ws=weekStart(te),wN=ftds.filter(f=>f.date>=ws&&f.date<=te).length,pw=addDays(ws,-7),pwN=ftds.filter(f=>f.date>=pw&&f.date<=addDays(te,-7)).length;
     $('#iKpis').innerHTML=TL?mesaSide():
@@ -569,7 +569,7 @@ V.config={
     $('#cfDiasSub').textContent='';
     $('#cfDb').textContent=teamInfo?teamInfo.name:'';$('#cfSub').textContent=`Vitalis ${VERSION}`;
     V.cuenta.render();
-    $('#cfExt').innerHTML=extOn()?sp('ok b','Extensión conectada')+`: ${plural(extN,'aviso programado','avisos programados')}, ${plural(activeSnips().length,'snippet')}.`:'La extensión no está conectada en esta pestaña. Con ella tenés avisos en cualquier pestaña, el botón del CRM, el registro de clientes new y los snippets.';
+    $('#cfExt').innerHTML=extOn()?sp('ok b','Extensión conectada')+`: ${plural(extN,'aviso programado','avisos programados')}, ${plural(activeSnips().length,'snippet')}.`:'La extensión no está conectada en esta pestaña. Con ella tenés avisos en cualquier pestaña, el botón del CRM, el registro de leads new y los snippets.';
     datosCard();auditCard();
     const lat=ftds.filter(isLate).length;
     $('#cfCount').textContent=`${plural(ftds.length,'venta')} (${lat} late) · ${plural(pend.length,'contacto')} · ${plural(Object.keys(turnos).length,'jornada')} · ${Object.keys(ajustes).length?Object.entries(ajustes).map(([k,v])=>`${mLabel(k)}: ${v} sin detalle`).join(' · '):'sin ajustes'}`;
@@ -611,7 +611,7 @@ V.equipo={
     $('#eqKpis').innerHTML=k('FTDs de la mesa',nf(R.n),T?`de ${T} de target · ${pct(R.n/T)}`:mLong(eqYm),true)+k('Monto',money(R.monto)+' USD',`prom ${nf(R.prom,1)} por FTD`)+
       k('Lates',`${R.lates} · ${pct(R.latePct)}`,R.lates?`prom ${nf(R.lateDias,1)} días`:'todos new')+
       k('Agentes con ventas',`${conV} de ${act.length}`,`${nf(conV?R.n/conV:0,1)} FTDs por agente`)+
-      (()=>{const c=convPeriod(mFrom,mTo,null);return k('CR (%) de la mesa',c.rate==null?'—':pct(c.rate),`${plural(c.ftd,'FTD')} de ${plural(c.leads,'cliente new','clientes new')}`)})()+
+      (()=>{const c=convPeriod(mFrom,mTo,null);return k('CR (%) de la mesa',c.rate==null?'—':pct(c.rate),`${plural(c.ftd,'FTD')} de ${plural(c.leads,'lead new','leads new')}`)})()+
       (per[0]&&per[0].n?k('Primero',per[0].m.name,plural(per[0].n,'FTD')):'');
     const max=Math.max(1,...per.map(p=>p.n));
     $('#eqRank').innerHTML=`<div class="rk" style="--vw:${Math.max(6,...per.map(p=>(`${p.n} · ${money(p.monto)}${p.late?' · '+p.late+' late':''}`).length))}ch">`+
@@ -622,7 +622,7 @@ V.equipo={
     colChart($('#eqChart'),data,{h:210,capMin:18,int:true,label:'FTDs por día de la mesa',empty:'Sin FTDs este mes.',
       tip:d=>({title:`${DIAL[d.dw]} ${z(d.d)}/${z(M)}`,rows:[{v:String(d.a+d.b),l:'FTDs'},{key:'var(--s1)',v:String(d.a),l:'new'},{key:'var(--s2)',v:String(d.b),l:'late'},{v:money(d.m),l:'USD depositados'}]})});
     $('#eqCount').textContent=`${plural(conV,'agente')} con ventas · ${nf(days?R.n/days:0,2)} FTDs por día`;
-    $('#eqTable').innerHTML=`<table class="pt"><thead><tr><th>Agente</th><th>Hoy</th><th class="r">FTDs</th>${utOk?'<th>Target</th>':''}<th class="r">New</th><th class="r">Late</th><th class="r">Monto USD</th><th class="r">Clientes new</th><th class="r" title="CR (%): conversión">CR (%)</th><th class="r">Agenda</th><th>Último FTD</th><th class="act"></th></tr></thead><tbody>`+
+    $('#eqTable').innerHTML=`<table class="pt"><thead><tr><th>Agente</th><th>Hoy</th><th class="r">FTDs</th>${utOk?'<th>Target</th>':''}<th class="r">New</th><th class="r">Late</th><th class="r">Monto USD</th><th class="r">Leads new</th><th class="r" title="CR (%): conversión">CR (%)</th><th class="r">Agenda</th><th>Último FTD</th><th class="act"></th></tr></thead><tbody>`+
       per.map(p=>{const act_=p.m.role!=null,th=act_?turnoHoy(p.m.id):{txt:'',cls:'d'},ag=act_?agStats(p.m.id):null;
         return `<tr${p.m.id===me?' class="cur"':''}><td><button type="button" class="who-cell lnkp" data-prof="${esc(p.m.id)}" title="Ver perfil">${avatar(p.m.name)}${esc(p.m.name)}</button></td><td class="eq-hoy ${th.cls}">${esc(th.txt)}</td><td class="r">${p.n}</td>${utOk?`<td>${act_?utCell(p.m.id,eqYm,p.n):''}</td>`:''}<td class="r">${p.n-p.late}</td><td class="r">${p.late}</td><td class="r">${money(p.monto)}</td><td class="r">${p.cv.leads}</td><td class="r">${p.cv.rate==null?'<span class="d">—</span>':pct(p.cv.rate)}</td><td class="r">${ag?(ag.open?`${ag.open}${ag.venc?` · <span class="hot b">${ag.venc} venc.</span>`:''}`:'<span class="d">0</span>'):''}</td><td class="d">${p.last?`${dm(p.last.date)} ${esc(p.last.time||'')}, ${esc(p.last.id)}`:''}</td><td class="act">${act_?`<button type="button" class="btn sm" data-act="ficha" data-uid="${esc(p.m.id)}">Ficha</button>`:''}</td></tr>`}).join('')+'</tbody></table>';
   },
@@ -716,7 +716,7 @@ V.clientes={
     $('#clTable').addEventListener('click',async e=>{const b=e.target.closest('[data-cl]');if(!b)return;const l=leads.find(x=>x._id===b.dataset.id);if(!l)return;
       if(b.dataset.cl==='ficha')return openFicha(l.id);
       if(b.dataset.cl==='ag')return agendarCliente(l.id);
-      if(b.dataset.cl==='del'){if(!await confirmar('Borrar cliente',`¿Sacar a <b>${esc(l.id)}</b> ${esc(l.name)} del registro?`,'Borrar',true))return;if(await B.delLead(l))toast('Cliente borrado del registro.')}});
+      if(b.dataset.cl==='del'){if(!await confirmar('Borrar lead',`¿Sacar a <b>${esc(l.id)}</b> ${esc(l.name)} del registro?`,'Borrar',true))return;if(await B.delLead(l))toast('Lead borrado del registro.')}});
   },
   render(){
     $$('[data-clp]',$('#clPer')).forEach(b=>b.classList.toggle('on',b.dataset.clp===clPer));
@@ -724,14 +724,14 @@ V.clientes={
     if(sel!==document.activeElement){
       const ms=members.filter(m=>m.id!==me&&!isLeadUid(m.id)&&(m.active||leads.some(l=>leadOwner(l)===m.id)));
       if(isLeadUid(me)&&clWho==='me')clWho='all'; // el team leader no tiene clientes propios: ve los de la mesa
-      sel.innerHTML=(isLeadUid(me)?'':`<option value="me">Mis clientes</option>`)+`<option value="all">Toda la mesa</option>`+ms.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+      sel.innerHTML=(isLeadUid(me)?'':`<option value="me">Mis leads</option>`)+`<option value="all">Toda la mesa</option>`+ms.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
       if(![...sel.options].some(o=>o.value===clWho))clWho=isLeadUid(me)?'all':'me';sel.value=clWho;
     }
     const uid=clUid(),te=todayS(),[from,to]=clRange(),sold=soldMap();
-    $('#clSub').textContent=`${clWho==='me'?'Tus':clWho==='all'?'Los de toda la mesa:':'Los de '+memberName(clWho)+':'} clientes en "new", día por día. La extensión los anota sola desde el CRM.`;
+    $('#clSub').textContent=`${clWho==='me'?'Tus':clWho==='all'?'Los de toda la mesa:':'Los de '+memberName(clWho)+':'} leads en "new", día por día. La extensión los anota sola desde el CRM.`;
     crmLoad();$('#clKpis').innerHTML=convCardsX(uid).replace(/^<div class="conv3">|<\/div>$/g,'');
     if(crm.ok){const nuevos=crmAll().filter(r=>!isArch(r.brand)&&r.first&&ymd(new Date(r.first))===te).length,fh=team.filter(f=>f.date===te&&!isArch(f.brand)),en=fh.filter(f=>crmStatusOf(f.id)).length;
-      $('#clSeen').hidden=false;$('#clSeen').innerHTML=`Hoy entraron al registro ${plural(nuevos,'cliente')} del CRM, con su status.`+(isLeader()&&fh.length?` De los ${plural(fh.length,'FTD')} de hoy, ${en} ${en===1?'estaba':'estaban'} en el registro.`:'')}
+      $('#clSeen').hidden=false;$('#clSeen').innerHTML=`Hoy entraron al registro ${plural(nuevos,'lead')} del CRM, con su status.`+(isLeader()&&fh.length?` De los ${plural(fh.length,'FTD')} de hoy, ${en} ${en===1?'estaba':'estaban'} en el registro.`:'')}
     else $('#clSeen').hidden=true;
     // gráfico: últimos 30 días
     const start=addDays(te,-29),own=l=>uid==null||leadOwner(l)===uid,data=[],useCrm=typeof cohortCovers==='function'&&cohortCovers(start,te); // con el registro del CRM, los registrados por día (del primero que los llamó); si no, el registro viejo
@@ -739,20 +739,20 @@ V.clientes={
     for(let i=0;i<30;i++){const d=addDays(start,i),L=useCrm?(crmByDay.get(d)||[]):leads.filter(l=>l.date===d&&own(l)),paid=useCrm?L.filter(r=>sold.has(norm(r.id))||paidCrm(r)).length:L.filter(l=>sold.has(norm(l.id))).length,dw=parseYMD(d).getDay();
       data.push({lab:String(+d.slice(8)),a:paid,b:L.length-paid,d,dw,ftd:team.filter(f=>f.date===d&&own(f)).length,labC:dw===0||dw===6?'color-mix(in srgb,var(--dim) 55%,transparent)':''})}
     $('#clChartSub').textContent='Últimos 30 días';
-    colChart($('#clChart'),data,{h:190,capMin:18,cb:'var(--sx)',label:'Clientes new por día',empty:'Todavía no hay clientes registrados. Abrí el CRM con la extensión instalada o cargalos con + Cliente.',
-      tip:x=>({title:`${cap(DIAL[x.dw])} ${dm(x.d)}`,rows:[{v:String(x.a+x.b),l:'clientes new'},{key:'var(--s1)',v:String(x.a),l:'ya depositaron'},{key:'var(--sx)',v:String(x.b),l:'todavía no'},{v:String(x.ftd),l:'FTDs ese día'}]})});
+    colChart($('#clChart'),data,{h:190,capMin:18,cb:'var(--sx)',label:'Leads new por día',empty:'Todavía no hay leads registrados. Abrí el CRM con la extensión instalada o cargalos con + Lead.',
+      tip:x=>({title:`${cap(DIAL[x.dw])} ${dm(x.d)}`,rows:[{v:String(x.a+x.b),l:'leads new'},{key:'var(--s1)',v:String(x.a),l:'ya depositaron'},{key:'var(--sx)',v:String(x.b),l:'todavía no'},{v:String(x.ftd),l:'FTDs ese día'}]})});
     // registro
     const q=norm(clQ);
     const rows=leads.filter(l=>own(l)&&l.date>=from&&l.date<=to&&(!q||norm(l.name).includes(q)||norm(l.id).includes(q))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b._id>a._id?1:-1));
-    $('#clListT').textContent=clPer==='hoy'?'Clientes de hoy':clPer==='semana'?'Clientes de esta semana':clPer==='mes'?'Clientes de este mes':'Todos los clientes';
+    $('#clListT').textContent=clPer==='hoy'?'Leads de hoy':clPer==='semana'?'Leads de esta semana':clPer==='mes'?'Leads de este mes':'Todos los leads';
     const paidN=rows.filter(l=>sold.has(norm(l.id))).length;
-    $('#clCount').textContent=rows.length?`${plural(rows.length,'cliente')}, ${paidN} ${paidN===1?'ya depositó':'ya depositaron'}`:'';
+    $('#clCount').textContent=rows.length?`${plural(rows.length,'lead')}, ${paidN} ${paidN===1?'ya depositó':'ya depositaron'}`:'';
     const many=clWho!=='me';
     $('#clTable').innerHTML=rows.length?`<table class="pt"><thead><tr><th>Día</th><th>ID</th><th>País</th>${many?'<th>Agente</th>':''}<th>Estado</th><th>Origen</th><th class="act"></th></tr></thead><tbody>`+
       rows.slice(0,clShow).map(l=>{const f=sold.get(norm(l.id));return `<tr><td>${l.date===te?'Hoy':`${DIA[parseYMD(l.date).getDay()]} ${dm(l.date)}`}</td><td><button type="button" class="lnkp" data-cl="ficha" data-id="${esc(l._id)}" title="Ver la ficha"><b>${esc(l.id)}</b></button></td><td class="d">${esc(l.country)}</td>${many?`<td class="trunc">${esc(memberName(l.uid))}</td>`:''}
         <td>${f?`<span class="badge paid" title="${esc(money(f.amount))} USD">Depositó ${f.date===te?'hoy':dm(f.date)}</span>`:'<span class="d">Todavía no</span>'}</td><td class="d">${l.source==='manual'?'A mano':'CRM'}</td>
         <td class="act wr">${f?'':`<button type="button" class="ib" data-cl="ag" data-id="${esc(l._id)}">Agendar</button>`}${l.uid===me||isLeader()?`<button type="button" class="ib del" data-cl="del" data-id="${esc(l._id)}">Borrar</button>`:''}</td></tr>`}).join('')+'</tbody></table>'
-      :`<div class="p-empty">${clQ?'No hay clientes con esa búsqueda.':clPer==='hoy'?'Todavía no entró ningún cliente hoy.':'Sin clientes en este período.'}</div>`;
+      :`<div class="p-empty">${clQ?'No hay leads con esa búsqueda.':clPer==='hoy'?'Todavía no entró ningún lead hoy.':'Sin leads en este período.'}</div>`;
     $('#clMore').hidden=rows.length<=clShow;
   },
 };

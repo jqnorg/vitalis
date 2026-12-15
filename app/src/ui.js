@@ -136,7 +136,7 @@ const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkproc
 let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
-function cliBadge(){const c=$('#nbCli');if(c){c.textContent=curCl?curCl.id:'';c.title=curCl?'Cliente actual: '+(curCl.name||curCl.id):''}} // el cliente actual, en el botón del menú
+function cliBadge(){const c=$('#nbCli');if(c){c.textContent=curCl?curCl.id:'';c.title=curCl?'Lead actual: '+(curCl.name||curCl.id):''}} // el cliente actual, en el botón del menú
 // el menú (4/12/2026): arriba, la fila de tres botones como la de Hack The Box: home · yo (mis números; al team leader "por agente") · la mesa; debajo tu estado (sideMe) y la lista: agenda · tareas · chat | banking · docs · knowledgebase · cuestionario | turnos · sueldo (grupos separados por una línea)
 const GROUPS=[
   {g:'home',views:['home']}, // lo de hoy, tuyo y de la mesa: el turno, ayer, la mesa hoy y, para team leader/admin, el Manager
@@ -145,8 +145,8 @@ const GROUPS=[
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},
   {g:'amigo',views:['amigo']}, // amigo invisible (8/12/2026): aparece en diciembre (amigo.js, aiVisible)
   {g:'rend',views:['inicio','historial','analisis'],tabs:['tu mes','historial','análisis']}, // rendimiento → mis números (el team leader: "por agente", sin "tu mes")
-  {g:'mesa',views:['lamesa','piso','equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','el piso','equipo','gerencia','ventas','clientes','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; equipo, gerencia y clientes son de team leader y admin)
-  {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el cliente?','procesadores','bancos'],def:'banking'},
+  {g:'mesa',views:['lamesa','piso','equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','el piso','equipo','gerencia','ventas','leads','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; equipo, gerencia y clientes son de team leader y admin)
+  {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el lead?','procesadores','bancos'],def:'banking'},
   {g:'legal',views:['legal']}, // docs (antes "legalizar"): legalizar la cuenta, qué POI y POR sirven (1/12/2026)
   {g:'kb',views:['kb']},
   {g:'cuest',views:['cuest']}, // utilidades → cuestionario: el simulador del cuestionario de la plataforma (2/12/2026)
@@ -261,7 +261,7 @@ const ICONS=[ // [palabras, ícono, tono]: el primero que coincide
   [/llamada|rmo|ritmo/,'tel','p'],[/estacion/,'wifi','p'],[/embudo/,'filtros','p'],[/lead quality|afiliador/,'star','a'],
   [/radar|mapa del dia|hora de los/,'grid','k'],[/campana|piso/,'diana','k'],[/donde vend/,'pin','k'],[/racha/,'flame','a'],[/lates/,'clock','a'],
   [/pronostico|curva|mes por mes|por mes|por dia|rendimiento|dias por cantidad/,'trend','p'],[/por agente|ranking|que mas/,'equipo','a'],
-  [/ayer/,'clock','b'],[/venta|ftd/,'ventas','p'],[/cliente|news|\bnew\b|registro/,'clientes','b'],
+  [/ayer/,'clock','b'],[/venta|ftd/,'ventas','p'],[/\bleads?\b|cliente|news|\bnew\b|registro/,'clientes','b'],
   [/mesa|equipo|agentes/,'mesa','b'],[/cuenta|perfil/,'user','b'],[/apariencia|tema/,'sun','a'],[/datos/,'list','b'],
   [/docs|poi\b|por\b|legal/,'legal','k'],
   [/primeros dias|categoria|guia|knowledge/,'kb','p'],[/tarea/,'tareas','b'],[/pedir|hoy\b|social/,'social','r'],[/filtrar|filtro/,'filtros','b']];

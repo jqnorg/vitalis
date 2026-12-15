@@ -179,13 +179,13 @@ const agSlotsHTML=country=>agSlots(country).map(x=>`<button type="button" class=
 function agFields(p,o={}){ // o.fixed: el ID ya se sabe (viene de un cliente): no se escribe
   const due=p&&p.due||agDefault(),d=due.slice(0,10),t=due.slice(11,16),kw=p&&p.kw||'',edit=!!(p&&p._id),pais=p&&p.id?(crmStatusOf(p.id)||{}).country||'':'';
   return (o.fixed?`<input type="hidden" name="pid" value="${esc(p.id)}">`
-    :`<label class="fld ag-id"><span>ID del cliente</span><input name="pid" inputmode="numeric" value="${esc(p?p.id:'')}" placeholder="68636"></label>`)+
+    :`<label class="fld ag-id"><span>ID del lead</span><input name="pid" inputmode="numeric" value="${esc(p?p.id:'')}" placeholder="68636"></label>`)+
     `<div class="ag-q"><span class="ag-l">¿Cuándo lo llamás?</span><div class="ag-slots" data-pais="${esc(pais)}">${agSlotsHTML(pais)}</div><p class="ag-when"></p></div>
     <details class="ag-more"${edit?' open':''}><summary>Otro día u hora</summary><div class="frow">
       <label class="fld" style="flex:0 1 160px"><span>Día</span><input type="date" name="pdate" value="${d}" min="${todayS()}"></label>
       <label class="fld" style="flex:0 1 120px"><span>Hora</span><input type="time" name="ptime" value="${t}"></label></div></details>
     <details class="ag-kw"><summary>Palabra clave <span class="dim">(opcional)</span><b class="ag-kwv">${kw?' · '+esc(kw):''}</b></summary>
-      <input name="kw" value="${esc(kw)}" placeholder="la que acordaste con el cliente" aria-label="Palabra clave"></details>
+      <input name="kw" value="${esc(kw)}" placeholder="la que acordaste con el lead" aria-label="Palabra clave"></details>
     ${o.submit?'<button type="submit" class="btn pri ag-go">Agendar</button>':''}`;
 }
 function bindAgFields(root){
@@ -577,7 +577,7 @@ async function addLeadsFromExt(rows){
   const keys=[...seen];
   if(!list.length)return {added:0,keys};
   const n=await B.addLeads(list,'crm');if(n===false)return {err:'no se pudo guardar'};
-  if(n)toast(`${n===1?'Nuevo cliente':n+' clientes nuevos'} en el registro: ${list.slice(0,4).map(l=>`<b>${esc(l.id.startsWith('n:')?l.name:l.id)}</b>`).join(', ')}${list.length>4?'…':''}`,'imp',{key:'leads'});
+  if(n)toast(`${n===1?'Nuevo lead':n+' leads nuevos'} en el registro: ${list.slice(0,4).map(l=>`<b>${esc(l.id.startsWith('n:')?l.name:l.id)}</b>`).join(', ')}${list.length>4?'…':''}`,'imp',{key:'leads'});
   return {added:n,keys};
 }
 // al agendar, si pusiste una palabra clave distinta a la del cliente, se guarda como palabra clave del cliente (vacía no la borra)
@@ -598,14 +598,14 @@ function agendarModal(id,kw){
 }
 function clienteModal(){
   if(!noRO())return;
-  modal({title:'Registrar cliente new',body:`<div class="fgrid"><label class="fld"><span>ID <i>*</i></span><input id="ncI" autofocus></label><label class="fld"><span>Día</span><input type="date" id="ncD" max="${todayS()}" value="${todayS()}"></label>
+  modal({title:'Registrar lead new',body:`<div class="fgrid"><label class="fld"><span>ID <i>*</i></span><input id="ncI" autofocus></label><label class="fld"><span>Día</span><input type="date" id="ncD" max="${todayS()}" value="${todayS()}"></label>
     <label class="fld"><span>País</span><input id="ncP"></label></div><div class="ebox" id="ncE"></div>`,
     actions:[{l:'Cancelar'},{l:'Registrar',cls:'pri',fn:async api=>{
       const id=api.q('#ncI').value.trim(),d=api.q('#ncD').value||todayS();if(!id){api.q('#ncE').textContent='Falta el ID.';return false}
       const ya=leads.find(l=>norm(l.id)===norm(id));if(ya){api.q('#ncE').textContent=`Ya está registrado (${ya.uid===me?'lo anotaste vos':'lo anotó '+memberName(ya.uid)} el ${dm(ya.date)}).`;return false}
       const n=await B.addLeads([{id,name:'',country:api.q('#ncP').value.trim(),date:d}],'manual');
       if(n===false)return false;if(!n){api.q('#ncE').textContent='Ya estaba registrado en la mesa.';return false}
-      toast(`Cliente <b>${esc(id)}</b> registrado.`);
+      toast(`Lead <b>${esc(id)}</b> registrado.`);
     }}]});
 }
 
@@ -662,7 +662,7 @@ function ayuda(){
   <h4>Inicio</h4><dl>
     <dt>Lo tuyo</dt><dd>Tus FTDs del mes, cuánto falta para el próximo bono y para tu target (si el team leader te puso uno), el líquido, tu turno y tu agenda de hoy.</dd>
     <dt>La mesa</dt><dd>Cuántos FTDs lleva la mesa, cuánto falta para el target, cuántos por día hábil y a qué ritmo vamos. La marca en la barra es dónde hay que cerrar hoy para ir al día.</dd>
-    <dt>Ventas de hoy</dt><dd>Todas las de la mesa, en vivo: hora, quién, cliente, campaña y monto. <b>Ver en Ventas</b> las abre con los filtros.</dd>
+    <dt>Ventas de hoy</dt><dd>Todas las de la mesa, en vivo: hora, quién, lead, campaña y monto. <b>Ver en Ventas</b> las abre con los filtros.</dd>
     <dt>Team leader</dt><dd>Su inicio es el de toda la mesa: el target en la pista, quién está en turno y cada agente con sus FTDs de hoy y del mes. El team leader no cuenta como agente.</dd></dl>
   <h4>Ventas</h4><dl>
     <dt>New y late</dt><dd>New: se registró y depositó el mismo día. Late: el registro es de un día anterior al FTD.</dd>
@@ -670,11 +670,11 @@ function ayuda(){
     <dt>Filtros</dt><dd>Campaña y afiliador exactos. País sin importar tildes. Tocar un ranking filtra; otro toque lo saca.</dd>
     <dt>Duplicados</dt><dd>Mismo ID y misma marca en la mesa: avisa antes de guardar.</dd>
     <dt>Almendra</dt><dd>En el menú, con brillo. Le preguntás <b>qué campañas filtro del 1 al 12</b> y te muestra cada campaña como un círculo: más arriba, más news depositan; más a la derecha, más news; más grande, más lates. Verde: filtrala ya. Amarillo: hay lates para buscar. Gris: dejala para después. Tocá una para ver por qué, un consejo y el mínimo del anuncio.</dd>
-    <dt>Almendra te contesta</dt><dd>En la misma ventana preguntale <b>¿cómo voy contra noviembre?</b> o <b>¿qué país vende más este mes?</b> y te contesta con los números de la mesa. No pongas nombres de clientes.</dd>
+    <dt>Almendra te contesta</dt><dd>En la misma ventana preguntale <b>¿cómo voy contra noviembre?</b> o <b>¿qué país vende más este mes?</b> y te contesta con los números de la mesa. No pongas nombres de leads.</dd>
     <dt>Almendra en el día</dt><dd>Arriba de home, tu resumen: cómo viene la mesa, qué campaña atacar primero y dónde buscar lates, con avisos si una campaña cae. En Agenda, los lates para llamar hoy y a qué hora. Al cierre escribe el resumen del día en Toda la mesa.</dd>
     <dt>Preguntale a Almendra</dt><dd>Arriba de todo escribís lo que querés ver, por ejemplo <b>mis lates de noviembre</b> o <b>news de Chile esta semana</b>, y Almendra pone los filtros. Abajo dice qué entendió.</dd></dl>
-  <h4>News y clientes</h4><dl>
-    <dt>Solo news y FTDs</dt><dd>Vitalis mira dos cosas del CRM: los <b>news</b> (New y Talking) y los <b>depósitos</b>. Nada de otros status: cuando un new deja de ser New (se lo llamó y siguió su camino en el CRM), Vitalis lo sabe y ya no lo cuenta como new. Un new es new una sola vez.</dd>
+  <h4>News y leads</h4><dl>
+    <dt>Solo news y FTDs</dt><dd>Vitalis mira dos cosas del CRM: los <b>news</b> (New y Talking) y los <b>depósitos</b>. Nada de otros status: cuando un lead pasa a otro status en el CRM, Vitalis ya no lo cuenta como new. Un new es new una sola vez.</dd>
     <dt>De quién es cada new</dt><dd>Del Sales Rep que se ve en el CRM. Si lo rotan dentro de la mesa, cambia solo. La conversión es del primero que lo llamó.</dd>
     <dt>Velocidad al new</dt><dd>Del registro a la primera llamada (el primer toque en Omega, Gizat o Voiso, o el paso a Talking). Se ve en el Manager, en Equipo y en el cierre del día.</dd></dl>
   <h4>La mesa</h4><dl>
@@ -685,7 +685,7 @@ function ayuda(){
     <dt>Qué es</dt><dd>RMO es la medida del ritmo del día: cuántas llamadas, cuánto tiempo muerto y en qué franja vas. Se ve en el Inicio, en el Manager y en Equipo; "Ver qué pasó" lo abre con el detalle.</dd>
     <dt>Qué se mide</dt><dd>Solo lo que depende de vos: cuando no estás hablando, que marques una llamada tras otra. Hablar no suma ni resta (no depende de vos que atiendan).</dd>
     <dt>La entrada</dt><dd>Se marca sola con tu primera llamada del día, a esa hora. Marcala a mano solo si hoy no vas a llamar. La salida y los descansos sí se marcan.</dd>
-    <dt>Hablado</dt><dd>La duración real de cada llamada, la que registra el CRM en el historial de llamadas de la ficha (la extensión la lee cuando tenés la ficha abierta). Vale para news y para clientes viejos, haya Talking o no. Si el CRM todavía no la tiene, cuenta como conversación si el cliente pasó a Talking antes del siguiente intento; y si le volvés a marcar en la misma charla (una llamada larga), también, hasta que el cliente deja el Talking.</dd>
+    <dt>Hablado</dt><dd>La duración real de cada llamada, la que registra el CRM en el historial de llamadas de la ficha (la extensión la lee cuando tenés la ficha abierta). Vale para news y para leads viejos, haya Talking o no. Si el CRM todavía no la tiene, cuenta como conversación si el lead pasó a Talking antes del siguiente intento; y si le volvés a marcar en la misma charla (una llamada larga), también, hasta que el lead deja el Talking.</dd>
     <dt>Tiempo muerto</dt><dd>Lo del turno que no es hablar, ni descanso marcado, ni marcar (lo que cubre cada línea marcada se calibra con la mesa).</dd>
     <dt>Lo que se pide por día</dt><dd>Una de dos, sin compensar: <b>250 llamadas</b> (lo fija el team leader) o <b>2 h 30 habladas</b>. Con cualquiera de las dos el día está cumplido.</dd>
     <dt>Descontado</dt><dd>Una reunión, una capacitación o el sistema caído: el team leader lo descuenta y ese rato no es tiempo muerto; el mínimo del día baja en proporción. Una apertura (reunión) termina para vos con tu siguiente llamada.</dd>
@@ -694,24 +694,24 @@ function ayuda(){
     <dt>Franja</dt><dd>Según el tiempo muerto proyectado al día: <b>Q1</b> menos de 30 min (la mejor) · <b>Q2</b> hasta 1 h · <b>Q3</b> más de 1 h.</dd></dl>
   <h4>Tus news</h4><dl>
     <dt>Cuando entra un new</dt><dd>Te avisa con el ID (y, con la extensión, con una tarjeta y sonido). En el CRM, la mini ficha te muestra su campaña, qué ofrecerle para depositar (según Banking) y los comentarios de la mesa.</dd>
-    <dt>En New</dt><dd>La pastilla roja de la barra cuenta los tuyos que están en New: llamalos ya. Se va cuando dejan de ser New.</dd>
+    <dt>En New</dt><dd>La pastilla roja de la barra cuenta los tuyos que están en New: llamalos ya. Se va cuando los llamás.</dd>
     <dt>🔥</dt><dd>Aparece arriba cuando una campaña se está vendiendo hoy (2 FTDs o más entre la mesa y el piso). Tocalo: te dice qué campaña conviene filtrar en el CRM y por qué, con el mínimo y qué ve la persona en el anuncio, para traer lates.</dd>
-    <dt>La hora de cada país</dt><dd>El Radar sabe a qué hora deposita cada país: al Agendar, aparece un botón con la hora que más deposita el país del cliente.</dd></dl>
-  <h4>Clientes</h4><dl>
+    <dt>La hora de cada país</dt><dd>El Radar sabe a qué hora deposita cada país: al Agendar, aparece un botón con la hora que más deposita el país del lead.</dd></dl>
+  <h4>Leads</h4><dl>
     <dt>Registro</dt><dd>Con la extensión, los news que ves en el CRM se guardan con su registro, campaña y agente (los otros status no). Una sola pestaña se actualiza sola: la que elegís con <b>Actualizar esta pestaña</b>; esa avisa cuando entra un new.</dd>
     <dt>CR (%) (conversión)</dt><dd>De los registrados en el período, cuántos depositaron el mismo día (new) y cuántos después (late). Late es cuando el FTD cae otro día calendario que el registro.</dd></dl>
   <h4>Docs (legalizar la cuenta)</h4><dl>
-    <dt>POI y POR</dt><dd>POI prueba quién es el cliente (cédula, pasaporte). POR prueba dónde vive (un recibo de luz, agua o gas, el extracto del banco), de los últimos 3 meses y a su nombre.</dd>
+    <dt>POI y POR</dt><dd>POI prueba quién es el lead (cédula, pasaporte). POR prueba dónde vive (un recibo de luz, agua o gas, el extracto del banco), de los últimos 3 meses y a su nombre.</dd>
     <dt>Paso a paso</dt><dd>En <b>docs</b> (tecla 8): elegís el país, si revisás identidad o domicilio y el documento que tiene. Te dice si sirve y qué mirar antes de mandarlo. Si no tiene comprobante de domicilio, te dice cómo conseguirlo, del más fácil al más difícil, y empresa por empresa los pasos para bajarlo (por la página, la app o WhatsApp). Lo dudoso, preguntale a tu team leader.</dd>
-    <dt>Nacionalidad restringida</dt><dd>Abajo en <b>docs</b>: tocás (o buscás) la nacionalidad del cliente y te dice si no se opera, si opera solo con declaración de impuestos o si no tiene restricción. Si tiene dos nacionalidades, mirá las dos.</dd>
+    <dt>Nacionalidad restringida</dt><dd>Abajo en <b>docs</b>: tocás (o buscás) la nacionalidad del lead y te dice si no se opera, si opera solo con declaración de impuestos o si no tiene restricción. Si tiene dos nacionalidades, mirá las dos.</dd>
     <dt>Editar</dt><dd>El admin y el team leader tocan <b>editar</b> arriba del paso a paso: ✎ cambia, ✕ borra, ▲▼ ordena, y suman países, documentos, empresas y formas de bajarlo. Se guarda solo y lo ven todas las mesas. <b>Volver a lo original</b> deshace lo cambiado en un país.</dd>
     <dt>La regla</dt><dd>Lo que sirve en cada país sale de la lista de la empresa (México, Colombia, Chile, Brasil, Perú, Costa Rica y Guatemala). 1) ¿Ese documento está en la lista del país? Si no, pedile otro. 2) ¿Está entero, vigente y nítido? Si no, pedile una foto mejor. 3) ¿Los datos son los del registro? Si no, no lo mandes: avisale a tu team leader. El domicilio: a su nombre (si está solo a nombre de otra persona, no sirve), con la dirección completa y la fecha, de los últimos 3 meses.</dd></dl>
   <h4>Cuestionario</h4><dl>
-    <dt>El de la plataforma</dt><dd>En <b>utilidades → cuestionario</b> (tecla Q): las 8 páginas del cuestionario que le sale al cliente al abrir la cuenta. Arriba, en inglés, lo que ve él; abajo, qué quiere decir; y todas las respuestas que puede elegir. Lo que marques ahí no se guarda: es para practicar y para seguirlo mientras lo completa. Las respuestas son del cliente: explicale qué le preguntan.</dd></dl>
+    <dt>El de la plataforma</dt><dd>En <b>utilidades → cuestionario</b> (tecla Q): las 8 páginas del cuestionario que le sale al lead al abrir la cuenta. Arriba, en inglés, lo que ve él; abajo, qué quiere decir; y todas las respuestas que puede elegir. Lo que marques ahí no se guarda: es para practicar y para seguirlo mientras lo completa. Las respuestas son del lead: explicale qué le preguntan.</dd></dl>
   <h4>Banking</h4><dl>
-    <dt>¿Cómo paga el cliente?</dt><dd>A la izquierda elegí el país y cómo paga: en efectivo, uno de los bancos cargados u "otro banco". A la derecha te dice qué ofrecerle, numerado de mejor a peor. Tocá una opción para ver su nota; una carpeta se abre y adentro están sus opciones. Lo que falla va aparte, plegado.</dd>
+    <dt>¿Cómo paga el lead?</dt><dd>A la izquierda elegí el país y cómo paga: en efectivo, uno de los bancos cargados u "otro banco". A la derecha te dice qué ofrecerle, numerado de mejor a peor. Tocá una opción para ver su nota; una carpeta se abre y adentro están sus opciones. Lo que falla va aparte, plegado.</dd>
     <dt>Procesadores</dt><dd>Cada procesador es una caja con sus métodos adentro (nombre, tipo, país); un sub-procesador es una cajita adentro de la caja. El administrador y el team leader cargan, editan y arrastran ⋮⋮ para cambiar el orden. Si algo falla, te llega un aviso urgente; cuando vuelve, un aviso normal.</dd>
-    <dt>Bancos</dt><dd>Solo los bancos que cargaste, cada uno con su logo, sus pasos y, con "ordenar", qué conviene ofrecerle a un cliente de ese banco, de mejor a peor. Tocá el logo para cambiarlo; "editar" cambia el nombre, el país y los pasos, y "borrar" lo saca.</dd></dl>
+    <dt>Bancos</dt><dd>Solo los bancos que cargaste, cada uno con su logo, sus pasos y, con "ordenar", qué conviene ofrecerle a un lead de ese banco, de mejor a peor. Tocá el logo para cambiarlo; "editar" cambia el nombre, el país y los pasos, y "borrar" lo saca.</dd></dl>
   <h4>Aguinaldo</h4><dl><dt>Cuánto</dt><dd>La suma de lo nominal del semestre dividido 12: en junio (diciembre a mayo) y en diciembre (junio a noviembre). Entra el fijo menos las faltas, los premios en pesos y, si las comisiones van en el recibo, también las comisiones. Es una estimación; "Trabajás desde" descuenta los meses que todavía no estabas.</dd></dl>
   <h4>Knowledgebase</h4><dl>
     <dt>Guías</dt><dd>Cómo se hace cada cosa, por tema, con capturas paso a paso, qué decir y qué no, videos y una pregunta para ver si quedó claro. Buscá arriba. Al final de cada guía, "Lo leí" y si te sirvió.</dd>
@@ -732,10 +732,10 @@ function ayuda(){
     <dt>Avisos del team leader</dt><dd>El team leader y los administradores pueden mandar lo que comparten como aviso: a todos los de ese chat les queda hasta que lo cierren, aunque lo tengan silenciado.</dd>
     <dt>/vitalis <small class="dim">(admin y team leader)</small></dt><dd>Escribí <b>/vitalis</b> y tu mensaje en el chat para que lo mande Vitalis. Sin elegir chat va a toda la mesa.</dd>
     <dt>Avisos</dt><dd>Llegan al instante, acá y (con la extensión) en la pestaña que estés. Silenciar un chat (desde su encabezado) solo calla ese chat. Si te nombran o te responden, el aviso llega igual; si es el team leader con @todos o @vos, llega aunque tengas todo silenciado.</dd>
-    <dt>Colores</dt><dd>Rojo: urgente (agenda, descansos). Cuero: importante (tareas, clientes new, el team leader). Celeste: chat y social. Verde: logros.</dd></dl>
+    <dt>Colores</dt><dd>Rojo: urgente (agenda, descansos). Cuero: importante (tareas, leads new, el team leader). Celeste: chat y social. Verde: logros.</dd></dl>
   <h4>Filtros</h4><dl>
     <dt>Qué muestra</dt><dd>Con las ventas de toda la mesa en el período que elijas: campañas, afiliadores, países y combinaciones que más venden, si suben o bajan contra el período anterior y cuándo fue la última.</dd>
-    <dt>Lates</dt><dd>Qué campañas y afiliadores convierten lates (clientes que se registraron otro día y depositaron después), y de cuántos FTDs de cada una.</dd>
+    <dt>Lates</dt><dd>Qué campañas y afiliadores convierten lates (leads que se registraron otro día y depositaron después), y de cuántos FTDs de cada una.</dd>
     <dt>Usarlo</dt><dd>Tocá un valor para copiarlo y pegarlo en el filtro del CRM. El team leader lo puede mandar como tarea.</dd></dl>
   <h4>Tareas</h4><dl>
     <dt>Para hacer</dt><dd>Las que te manda el team leader (campañas, afiliadores, fechas y status). Tocá un valor para copiarlo y pegarlo en el filtro del CRM. Cuando la termines, <b>Marcar hecha</b>.</dd>
@@ -749,24 +749,24 @@ function ayuda(){
     <dt>Pedidos</dt><dd>Pedir un mate (cada 20 min) o salir a los 10 o a la media, a toda la mesa o a alguien. Le llega como aviso; el primero que contesta se lo lleva.</dd>
     <dt>Perfiles</dt><dd>Tocá a alguien (en Social, en el chat o en Equipo) para ver sus números y darle un toque 👉 (uno cada 2 min por persona).</dd>
     <dt>Tu foto</dt><dd>En Ajustes → Mi cuenta (o tocando tu foto en tu perfil). Se recorta cuadrada y la ve toda la mesa.</dd>
-    <dt>Silenciar</dt><dd>En Social: por 1 hora, hasta mañana o siempre. Solo calla los pedidos sociales (mate, salidas, toques), no el chat ni los clientes new. Los demás ven 🔕 al lado de tu nombre.</dd></dl>
+    <dt>Silenciar</dt><dd>En Social: por 1 hora, hasta mañana o siempre. Solo calla los pedidos sociales (mate, salidas, toques), no el chat ni los leads new. Los demás ven 🔕 al lado de tu nombre.</dd></dl>
   <h4>Team leader</h4><dl>
     <dt>Ventas de la mesa</dt><dd>En Nueva venta elegís el vendedor. En el CRM, si la tabla tiene la columna Sales Rep, las ventas nuevas se pasan solas a cada vendedor; las de alguien que ya no está en la mesa entran a su nombre como <b>desvinculado</b> (cuentan para la mesa; en Ajustes se ven aparte y, si alguno era de la mesa con otro nombre, se une) y las que no tienen vendedor quedan para asignar. Sin esa columna, el botón las pasa a quien elijas en "De". En Ajustes → Mesa ponés cómo figura cada uno en el CRM.</dd></dl>
   <h4>Equipo (team leader)</h4><dl>
     <dt>Target</dt><dd><b>Fijar target</b> (en Equipo o en el inicio): los FTDs que tiene que hacer la mesa en el mes. Lo ve toda la mesa.</dd>
     <dt>Por agente</dt><dd>En Equipo → <b>Por agente</b> (o tocando la columna Target): el target de cada uno. <b>Repartir el de la mesa</b> lo divide parejo. Cada uno ve el suyo en el inicio; los demás no.</dd>
-    <dt>Ficha</dt><dd>De cada uno: el mes (FTDs, sin detalle, conversión, faltas), su agenda de clientes, turnos, clientes new y tareas. El sueldo no aparece.</dd>
+    <dt>Ficha</dt><dd>De cada uno: el mes (FTDs, sin detalle, conversión, faltas), su agenda de leads, turnos, leads new y tareas. El sueldo no aparece.</dd>
     <dt>Agendas vencidas</dt><dd>El Manager avisa cuando alguien tiene una agenda vencida hace más de 30 minutos sin cerrar (agrupadas por agente).</dd>
     <dt>Cierre del día</dt><dd>A las 17:35 Vitalis le manda al team leader y al administrador, en su privado, el resumen de la mesa: FTDs, llamadas contra el mínimo, RMO, CR (%) del día, velocidad al new y agendas vencidas. Los viernes, con el ranking de la semana.</dd></dl>
   <h4>Gerencia (team leader, admin y director)</h4><dl>
     <dt>Qué es</dt><dd>La mesa en números para los de arriba, por período: Hoy, cada semana del mes y el mes (y los meses anteriores). Cada número lleva una flecha contra el período anterior.</dd>
     <dt>La mesa, por agente</dt><dd>FTDs, CR (%) y RMO de cada uno y de la mesa.</dd>
     <dt>El embudo</dt><dd>De los news del período: cuántos se llamaron y cuántos depositaron (el mismo día o después); abajo, por agente (del primero que lo llamó).</dd>
-    <dt>Lead Quality</dt><dd>Por afiliador y campaña: cuántos leads mandan, cuántos se llamaron, cuántos depositan (y cuántos late), a los cuántos días, y en qué quedaron (en New, en llamada, dejó de ser new, depositó).</dd>
-    <dt>Director</dt><dd>Un rol para los de arriba: entra con su PIN y ve solo Gerencia, sin clientes ni chat. Lo crea el administrador en Ajustes → Mesa.</dd></dl>
+    <dt>Lead Quality</dt><dd>Por afiliador y campaña: cuántos leads mandan, cuántos se llamaron, cuántos depositan (y cuántos late), a los cuántos días, y cuántos siguen en New, en llamada o depositaron.</dd>
+    <dt>Director</dt><dd>Un rol para los de arriba: entra con su PIN y ve solo Gerencia, sin leads ni chat. Lo crea el administrador en Ajustes → Mesa.</dd></dl>
   <h4>Historial (Inicio → Historial, tecla H)</h4><dl>
     <dt>Qué es</dt><dd>Todas tus ventas, venta por venta: cuándo, quién, de qué país y campaña, el monto, cuándo se registró y si fue new o late. Mes por mes contra tu target y con el CR (%); dónde vendés (país, afiliador, campaña, hora y día de la semana).</dd>
-    <dt>Tus lates</dt><dd>Cuántos son, cuánto tardan en depositar (al día siguiente, a los 2–3 días…), de qué país y afiliador vienen y el que más tardó. Un late es un cliente que depositó otro día que el del registro.</dd></dl>
+    <dt>Tus lates</dt><dd>Cuántos son, cuánto tardan en depositar (al día siguiente, a los 2–3 días…), de qué país y afiliador vienen y el que más tardó. Un late es un lead que depositó otro día que el del registro.</dd></dl>
   <h4>Sueldo</h4><dl>
     <dt>Cobro</dt><dd>El 5º día hábil del mes (sin domingos, sin feriados ni días que no se trabajan, según tus días de trabajo en Ajustes). Arriba en Sueldo está la cuenta regresiva.</dd>
     <dt>Bonos</dt><dd>No acumulables: cobrás solo el escalón más alto que alcanzaste.</dd>
@@ -778,11 +778,11 @@ function ayuda(){
     <dt>Avisos</dt><dd>Tarjeta, sonido y destello acá. Con la extensión, también en la pestaña que estés y con Vitalis cerrado. Si a los 15 minutos no marcaste "Ya lo llamé", vuelve a avisar (cada 15 min, hasta hora y media) con la ficha a un toque.</dd>
     <dt>Tu día</dt><dd>Al marcar Salida ves tu resumen: llamadas, hablado, tiempo muerto y franja, FTDs y CR (%) del día y agendas.</dd></dl>
   <h4>Extensión de Chrome</h4><dl>
-    <dt>Qué hace</dt><dd>Avisos de agenda, botón en el CRM para pasar ventas, registro y aviso de clientes new, y los snippets en cualquier página. Las páginas del CRM con tabla se actualizan solas cada 10 s (si la estás usando, espera).</dd>
+    <dt>Qué hace</dt><dd>Avisos de agenda, botón en el CRM para pasar ventas, registro y aviso de leads new, y los snippets en cualquier página. Las páginas del CRM con tabla se actualizan solas cada 10 s (si la estás usando, espera).</dd>
     <dt>Actualizar</dt><dd>Bajá el zip nuevo, descomprimilo en la misma carpeta y tocá ↻ en chrome://extensions.</dd>
     <dt>Instalar</dt><dd>Ajustes → Descargar extensión. Descomprimí el zip, abrí chrome://extensions, activá Modo de desarrollador, tocá Cargar descomprimida y elegí la carpeta. Recargá Vitalis.</dd></dl>
   <h4>Datos</h4><dl>
-    <dt>Qué ve la mesa</dt><dd>Ventas, clientes, snippets compartidos y el target. Tu sueldo es solo tuyo. Tu agenda, turnos, faltas y FTDs sin detalle los ves vos y el team leader.</dd>
+    <dt>Qué ve la mesa</dt><dd>Ventas, leads, snippets compartidos y el target. Tu sueldo es solo tuyo. Tu agenda, turnos, faltas y FTDs sin detalle los ves vos y el team leader.</dd>
     <dt>CSV</dt><dd>Exportar incluye registro, tipo y marca. Importar acepta el export de la plataforma y no duplica.</dd></dl>
   <h4>Atajos de teclado</h4><dl>
     <dt><kbd>1</kbd>–<kbd>7</kbd>, <kbd>0</kbd></dt><dd>Secciones del menú, en orden (Inicio, Agenda, Tareas, Chat, Banking, Knowledgebase, Análisis; 0 Ajustes)</dd><dt><kbd>K</kbd></dt><dd>Knowledgebase</dd><dt><kbd>B</kbd></dt><dd>Banking</dd><dt><kbd>E</kbd></dt><dd>Equipo (team leader)</dd><dt><kbd>C</kbd></dt><dd>Chat</dd><dt><kbd>F</kbd></dt><dd>Filtros</dd><dt><kbd>T</kbd></dt><dd>Tareas</dd><dt><kbd>A</kbd></dt><dd>Agendar</dd><dt><kbd>/</kbd></dt><dd>Buscar ventas</dd><dt><kbd>?</kbd></dt><dd>Esta ayuda</dd></dl>
