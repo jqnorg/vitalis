@@ -213,7 +213,7 @@
   let known = null, queued = new Set();
   const qset = (q) => new Set((q || []).map((x) => norm(x.brand) + '|' + norm(x.id)));
   const prep = () => { if (known && !known.idSet) { known.idSet = new Set(known.ids || []); known.txSet = new Set(known.txs || []); } };
-  chrome.storage.local.get(['known', 'importQ', 'watches', 'station', 'stationHours', 'workDay']).then((s) => { known = s.known || null; queued = qset(s.importQ); setWatch(s.watches); setStation(s.station); stHoursCfg = s.stationHours || null; workDay = s.workDay || ''; refresh(); }).catch(() => {});
+  chrome.storage.local.get(['known', 'importQ', 'watches', 'station', 'stationHours', 'workDay', 'desk']).then((s) => { deskHrs = (s.desk && s.desk.hours) || null; known = s.known || null; queued = qset(s.importQ); setWatch(s.watches); setStation(s.station); stHoursCfg = s.stationHours || null; workDay = s.workDay || ''; refresh(); }).catch(() => {});
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== 'local') return;
     if (ch.known) known = ch.known.newValue || null;
@@ -221,6 +221,7 @@
     if (ch.watches) setWatch(ch.watches.newValue);
     if (ch.station) setStation(ch.station.newValue);
     if (ch.stationHours) stHoursCfg = ch.stationHours.newValue || null;
+    if (ch.desk) deskHrs = (ch.desk.newValue && ch.desk.newValue.hours) || null;
     if (ch.workDay) workDay = ch.workDay.newValue || '';
     if (ch.known || ch.importQ || ch.watches || ch.station || ch.stationHours || ch.workDay) refresh();
     if (ch.dockMin && TOP) { dMin = !!ch.dockMin.newValue; dockDraw(); } // minimizada en una pestaña, minimizada en todas
@@ -235,12 +236,13 @@
   const SV = [['news', 'News (New y Talking)', 10], ['trx', 'Transactions', 15], ['leads', 'Leads (todos los status)', 0]]; // solo news y FTDs (24/11/2026); leads: la lista entera, para contarlos exacto (9/12/2026)
   let stProb = '';
   const ST_HOURS = { days: [1, 2, 3, 4, 5], from: 9 * 60, to: 17 * 60 + 30 };
-  let station = { views: {} }, stView = '', stHoursCfg = null, workDay = '';
+  let station = { views: {} }, stView = '', stHoursCfg = null, deskHrs = null, workDay = '';
+  const hrs = () => stHoursCfg || (deskHrs ? { days: ST_HOURS.days, ...deskHrs } : ST_HOURS); // el de la mesa (desk.hours, 15/12/2026); stationHours, el de las pruebas
   const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   function setStation(s) { station = s || { views: {} }; stView = myTab == null ? '' : (Object.entries(station.views || {}).find(([, c]) => c.tabId === myTab) || [''])[0]; }
-  const stInHours = () => { const h = stHoursCfg || ST_HOURS, d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return (h.days.includes(d.getDay()) || workDay === dayKey(d)) && m >= h.from && m < h.to; };
+  const stInHours = () => { const h = hrs(), d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return (h.days.includes(d.getDay()) || workDay === dayKey(d)) && m >= h.from && m < h.to; };
   // sábado o domingo, en el horario de siempre: se ofrece "Hoy trabajo" (vale solo hoy, en este Chrome)
-  const stOffDay = () => { const h = stHoursCfg || ST_HOURS, d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return !h.days.includes(d.getDay()) && workDay !== dayKey(d) && m >= h.from && m < h.to; };
+  const stOffDay = () => { const h = hrs(), d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return !h.days.includes(d.getDay()) && workDay !== dayKey(d) && m >= h.from && m < h.to; };
   const WORK_BTN = ' <button class="lnk" data-work>Hoy trabajo</button>';
   const workClick = (e) => { if (e.target.closest('[data-work]')) chrome.storage.local.set({ workDay: dayKey() }).catch(() => {}); };
   // modo prueba (vTL / vAgente): la extensión sola, sin Vitalis. Solo lee: news, llamadas y la info de la campaña. Sin ventas, snippets ni estación.

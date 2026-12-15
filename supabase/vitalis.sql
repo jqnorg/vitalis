@@ -398,7 +398,8 @@ begin
   return json_build_object('ok', true, 'email', p.login, 'password', sec, 'pin_set', p.pin_set);
 end $$;
 
--- crear o cambiar mi PIN. El primero de la mesa que crea su PIN queda como administrador.
+-- crear o cambiar mi PIN. El primero de la mesa que crea su PIN queda como administrador, salvo el team leader y salvo que ya haya un
+-- administrador global (el dueño): las mesas nuevas las administra él (15/12/2026: Gonzalo Gu, TL de Toty, había quedado admin y Vitalis lo medía como agente).
 create or replace function public.set_pin(new_pin text, old_pin text default null) returns json
   language plpgsql security definer set search_path = public, extensions as $$
 declare
@@ -416,7 +417,8 @@ begin
   end if;
   update public.pins set pin_hash = crypt(new_pin, gen_salt('bf')), fails = 0, locked_until = null where user_id = p.id;
   update public.profiles set pin_set = true where id = p.id;
-  if not exists (select 1 from public.profiles where team_id = p.team_id and role = 'admin' and active and login is not null) then
+  if p.role = 'agent' and not exists (select 1 from public.profiles where team_id = p.team_id and role = 'admin' and active and login is not null)
+     and not exists (select 1 from public.profiles where global and role = 'admin' and active) then
     update public.profiles set role = 'admin' where id = p.id;
   end if;
   return json_build_object('ok', true, 'role', (select role from public.profiles where id = p.id));
@@ -1158,6 +1160,15 @@ revoke execute on function public.handle_new_user(), public.guard_profile(), pub
 -- ---------- clientes del CRM: todos los que se ven, con su status (no solo los new) ----------
 -- La extensión manda cada fila que ve en cualquier pestaña del CRM; se guarda la última foto y cada cambio de status.
 -- Se escribe solo con crm_seen() (así cualquiera actualiza un cliente que vio primero otro). Fuera del tiempo real: son muchas filas.
+-- el horario de cada mesa (15/12/2026: Toty trabaja hasta las 00:00): en minutos desde las 0:00, lunes a viernes. La extensión no toca el CRM
+-- fuera de él; la mesa de siempre, 9:00–17:30.
+alter table public.teams add column if not exists hours_from smallint not null default 540;
+alter table public.teams add column if not exists hours_to smallint not null default 1050;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'teams_hours_ok') then
+    alter table public.teams add constraint teams_hours_ok check (hours_from >= 0 and hours_to <= 1440 and hours_from < hours_to);
+  end if;
+end $$;
 alter table public.teams add column if not exists queue_cap integer not null default 60; -- grupo 3 de la cola: hasta cuántos se llaman todos
 
 create table if not exists public.crm_clients (
@@ -1377,8 +1388,8 @@ begin
     end if;
   end loop;
   -- los que nadie vio en 1 h en horario (la pestaña que los tenía se cerró sin mandar `gone`) ya no están en la lista de news: dejaron de ser new
-  hl := extract(hour from now() at time zone 'America/Montevideo')::integer;
-  if hl between 10 and 18 and (select role from public.profiles where id = auth.uid()) in ('leader', 'admin') then
+  hl := extract(hour from now() at time zone 'America/Montevideo')::integer * 60 + extract(minute from now() at time zone 'America/Montevideo')::integer;
+  if hl >= (select hours_from from public.teams where id = t) + 60 and hl < (select hours_to from public.teams where id = t) + 90 and (select role from public.profiles where id = auth.uid()) in ('leader', 'admin') then
     update public.crm_clients set left_new_at = last_seen where team_id = t and status_group = 'new' and left_new_at is null and ftd_at is null and last_seen < now() - interval '1 hour';
   end if;
   return json_build_object('ok', true, 'new', n_new, 'changed', n_chg, 'bad', n_bad, 'ajenos', n_aj, 'fresh', to_json(fresh));
@@ -2506,6 +2517,14 @@ create table if not exists public.trial_desks (
   created_at timestamptz not null default now(),
   active     boolean not null default true
 );
+-- el horario de cada mesa de prueba (como teams.hours_from/to, 15/12/2026: Toty hasta las 00:00); la extensión lo recibe en trial_board
+alter table public.trial_desks add column if not exists hours_from smallint not null default 540;
+alter table public.trial_desks add column if not exists hours_to smallint not null default 1050;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'trial_desks_hours_ok') then
+    alter table public.trial_desks add constraint trial_desks_hours_ok check (hours_from >= 0 and hours_to <= 1440 and hours_from < hours_to);
+  end if;
+end $$;
 create table if not exists public.trial_people (
   desk       text not null references public.trial_desks(code) on delete cascade,
   name       text not null check (length(btrim(name)) between 2 and 80),
@@ -2667,6 +2686,7 @@ declare d text := public._trial_desk(code); te text := public._trial_now_mvd(); 
 begin
   if d is null then return json_build_object('ok', false, 'err', 'Ese código no existe'); end if;
   select json_build_object('ok', true, 'desk', (select k.name from public.trial_desks k where k.code = d), 'day', te,
+    'hours', (select json_build_object('from', k.hours_from, 'to', k.hours_to) from public.trial_desks k where k.code = d),
     'news', coalesce((select json_agg(json_build_object('id', x.client_id, 'name', x.name, 'country', x.country, 'agent', x.agent, 'reg', x.reg, 'since', x.first_seen,
         'talking', public.crm_key(x.status) = 'talking', 'called', x.first_call_at is not null, 'min', round(extract(epoch from now() - coalesce(
           case when x.reg ~ '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$' then (x.reg || ':00')::timestamp at time zone 'America/Montevideo' end, x.first_seen)) / 60)) order by x.first_seen desc)

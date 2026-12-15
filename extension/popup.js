@@ -55,15 +55,15 @@ async function renderWatch() { // páginas del CRM que se actualizan solas
   if (!ws.length) { el.hidden = true; return; }
   const last = Math.max(0, ...ws.map((w) => w.lastRefresh || 0)), inNew = ws.reduce((a, w) => a + (w.inNew || 0), 0);
   el.hidden = false;
-  const { stationHours: sh = null, workDay: wd = '' } = await chrome.storage.local.get(['stationHours', 'workDay']), hh = sh || { days: [1, 2, 3, 4, 5], from: 540, to: 1050 }, dd = new Date(), mm = dd.getHours() * 60 + dd.getMinutes(), enH = (hh.days.includes(dd.getDay()) || wd === dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0') + '-' + String(dd.getDate()).padStart(2, '0')) && mm >= hh.from && mm < hh.to;
+  const { stationHours: sh = null, workDay: wd = '', desk: dk = null } = await chrome.storage.local.get(['stationHours', 'workDay', 'desk']), hh = sh || (dk && dk.hours ? { days: [1, 2, 3, 4, 5], ...dk.hours } : { days: [1, 2, 3, 4, 5], from: 540, to: 1050 }), dd = new Date(), mm = dd.getHours() * 60 + dd.getMinutes(), enH = (hh.days.includes(dd.getDay()) || wd === dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0') + '-' + String(dd.getDate()).padStart(2, '0')) && mm >= hh.from && mm < hh.to;
   dotLine(el, enH ? '' : 'off', `${ws.length === 1 ? 'Una pestaña' : ws.length + ' pestañas'} del CRM se ${ws.length === 1 ? 'actualiza' : 'actualizan'} sola${ws.length === 1 ? '' : 's'} ${enH ? 'cada 10 s' : 'en horario (ahora no)'}${inNew ? ' · ' + inNew + ' en new' : ''}${last ? ' · ' + new Date(last).toTimeString().slice(0, 5) : ''}`);
 }
 async function renderStation() { // la estación (el Chrome del team leader): cuántas vistas tiene y si está leyendo
-  const { station = { views: {} }, stationHours = null, workDay = '' } = await chrome.storage.local.get(['station', 'stationHours', 'workDay']);
+  const { station = { views: {} }, stationHours = null, workDay = '', desk = null } = await chrome.storage.local.get(['station', 'stationHours', 'workDay', 'desk']);
   const vs = Object.keys(station.views || {}), el = document.getElementById('station');
   if (!vs.length) { el.hidden = true; return; }
   let runs = {}; try { runs = (await chrome.storage.session.get('stRuns')).stRuns || {}; } catch (e) {}
-  const h = stationHours || { days: [1, 2, 3, 4, 5], from: 540, to: 1050 }, d = new Date(), m = d.getHours() * 60 + d.getMinutes(), on = (h.days.includes(d.getDay()) || workDay === d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')) && m >= h.from && m < h.to;
+  const h = stationHours || (desk && desk.hours ? { days: [1, 2, 3, 4, 5], ...desk.hours } : { days: [1, 2, 3, 4, 5], from: 540, to: 1050 }), d = new Date(), m = d.getHours() * 60 + d.getMinutes(), on = (h.days.includes(d.getDay()) || workDay === d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')) && m >= h.from && m < h.to;
   const bad = vs.filter((v) => runs[v] && runs[v].problem), last = Math.max(0, ...vs.map((v) => (runs[v] && runs[v].lastOk) || 0));
   el.hidden = false;
   dotLine(document.getElementById('stTxt'), !on ? 'off' : bad.length ? 'bad' : '', `Estación: ${plural(vs.length, 'vista', 'vistas')} · ${!on ? 'fuera de horario' : bad.length ? plural(bad.length, 'con problema', 'con problemas') : last ? 'leyendo, ' + ago(last) : 'arrancando'}`);

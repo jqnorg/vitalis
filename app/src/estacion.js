@@ -7,7 +7,8 @@ const stName=v=>(ST_VIEWS.find(x=>x[0]===v)||[0,v])[1];
 const ST_HOURS={days:[1,2,3,4,5],from:9*60,to:17*60+30}; // lunes a viernes, 9:00 a 17:30 (igual que la extensión)
 const ST_QUIET=3*6e4; // sin latido en horario: la estación se calló
 let stRows=[],stAt=0,stSent=0,stOkErr=0,stLoaded=false;
-const stInHours=(d=new Date())=>{const m=d.getHours()*60+d.getMinutes();return (ST_HOURS.days.includes(d.getDay())||stWorkDay===d.toDateString())&&m>=ST_HOURS.from&&m<ST_HOURS.to};
+const stHrs=()=>teamInfo&&teamInfo.hours_to?{days:ST_HOURS.days,from:+teamInfo.hours_from,to:+teamInfo.hours_to}:ST_HOURS; // el de la mesa (teams.hours_from/to, 15/12/2026: Toty hasta las 00:00)
+const stInHours=(d=new Date())=>{const h=stHrs(),m=d.getHours()*60+d.getMinutes();return (h.days.includes(d.getDay())||stWorkDay===d.toDateString())&&m>=h.from&&m<h.to};
 let stWorkDay=''; // "Hoy trabajo" en la extensión (12/12/2026): si la estación late un sábado o domingo, ese día cuenta como hábil
 const stAgo=ms=>{const s=Math.round((Date.now()-ms)/1e3);return s<45?'recién':s<3600?`hace ${Math.max(1,Math.round(s/60))} min`:s<86400?`hace ${Math.round(s/3600)} h`:`hace ${Math.round(s/86400)} días`};
 const lc1=t=>t.charAt(0).toLowerCase()+t.slice(1); // "Sin sesión del CRM" → "sin sesión del CRM"

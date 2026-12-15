@@ -519,7 +519,7 @@ function syncExt(){
   const sig=JSON.stringify(items)+'#'+known.ids.length+'#'+known.ids.join(',').length+'#'+known.txs.length+'#'+JSON.stringify(snips)+'#'+leadIds.length+'#'+profile.role+'#'+callOrder().join()+'#'+members.map(m=>m.id+(m.crm_name||'')+m.active).join(),beat=extOk&&Date.now()-extBeat>6e4;
   if(sig===extSig&&!beat)return;
   extSig=sig;extBeat=Date.now();
-  const desk={role:profile.role,me,members:members.filter(m=>m.active||m.former).map(m=>({id:m.id,name:m.name,crm:m.crm_name||'',act:!!m.active})),order:callOrder()}; // para el botón del CRM del team leader; order: el orden de las líneas (los bordes en la ficha)
+  const desk={role:profile.role,me,members:members.filter(m=>m.active||m.former).map(m=>({id:m.id,name:m.name,crm:m.crm_name||'',act:!!m.active})),order:callOrder(),...(teamInfo&&teamInfo.hours_to?{hours:{from:+teamInfo.hours_from,to:+teamInfo.hours_to}}:{})}; // para el botón del CRM del team leader; order: el orden de las líneas (los bordes en la ficha)
   postTop({type:'ftd-agenda',v:1,items,known,snips,leadIds,desk,user:profile&&profile.name,sent:Date.now()});
 }
 window.addEventListener('message',e=>{

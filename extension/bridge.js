@@ -113,7 +113,8 @@
     const leadIds = Array.isArray(d.leadIds) ? d.leadIds.slice(0, 50000).map(String) : null;
     const desk = d.desk && typeof d.desk === 'object' ? { role: String(d.desk.role || '').slice(0, 10), me: String(d.desk.me || '').slice(0, 40),
       members: (Array.isArray(d.desk.members) ? d.desk.members : []).slice(0, 600).map((m) => ({ id: String(m.id || '').slice(0, 40), name: String(m.name || '').slice(0, 60), crm: String(m.crm || '').slice(0, 80), act: m.act !== false })),
-      order: (Array.isArray(d.desk.order) ? d.desk.order : []).slice(0, 8).map((x) => String(x || '').toLowerCase()).filter((x) => /^(omega|gizat|voiso)$/.test(x)) } : null;
+      order: (Array.isArray(d.desk.order) ? d.desk.order : []).slice(0, 8).map((x) => String(x || '').toLowerCase()).filter((x) => /^(omega|gizat|voiso)$/.test(x)),
+      hours: d.desk.hours && +d.desk.hours.to > +d.desk.hours.from && +d.desk.hours.from >= 0 && +d.desk.hours.to <= 1440 ? { from: Math.round(+d.desk.hours.from), to: Math.round(+d.desk.hours.to) } : null } : null;
     try {
       chrome.runtime.sendMessage({ type: 'sync', items, known, snips, leadIds, desk, url: location.origin + location.pathname, user: String(d.user || '').slice(0, 60) }, (res) => {
         if (chrome.runtime.lastError) return;

@@ -106,6 +106,10 @@ async function trialBoardTick(force) {
     let b; try { b = await rpc('trial_board', { code: me.code }); } catch (e) { return; }
     if (!b || !b.ok) return;
     await sess.set('trialBoard', { ...b, at: Date.now() });
+    if (b.hours && +b.hours.to > +b.hours.from) { // el horario de la mesa de prueba (15/12/2026): fuera de él no se toca el CRM
+      const { desk } = await chrome.storage.local.get('desk'), h = { from: +b.hours.from, to: +b.hours.to };
+      if (desk && (!desk.hours || desk.hours.from !== h.from || desk.hours.to !== h.to)) await chrome.storage.local.set({ desk: { ...desk, hours: h } });
+    }
     // el team leader: lo mismo que en Vitalis (tlCards): una vez por lead (cerrada con Ok no vuelve cada 30 s), varios juntos en una, sin nombres
     if (me.role === 'tl') await tlCards({ news: (b.news || []).map((x) => ({ id: x.id, agent: x.agent, country: x.country, min: x.min, talking: x.talking, wait: !x.called })) });
     else {
@@ -698,8 +702,10 @@ const stRun = (v, patch) => lock('stRuns', async () => { const all = await sess.
 // "Hoy trabajo" (12/12/2026): un sábado o domingo que a alguien le toca trabajar, lo marca en el panel del CRM (workDay = la fecha de hoy,
 // en este Chrome). Vale solo ese día y en el mismo horario de siempre (9:00–17:30); al otro día ya no cuenta.
 const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+// el horario de la mesa (lo manda Vitalis en desk.hours, 15/12/2026: Toty trabaja hasta las 00:00); stationHours es el de las pruebas
+const hoursOf = (s) => s.stationHours || (s.desk && s.desk.hours ? { days: ST_HOURS.days, ...s.desk.hours } : ST_HOURS);
 async function stHours() {
-  const s = await chrome.storage.local.get(['stationHours', 'workDay']), h = s.stationHours || ST_HOURS, d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+  const s = await chrome.storage.local.get(['stationHours', 'workDay', 'desk']), h = hoursOf(s), d = new Date(), m = d.getHours() * 60 + d.getMinutes();
   return (h.days.includes(d.getDay()) || s.workDay === dayKey(d)) && m >= h.from && m < h.to;
 }
 let stCache = { views: {} }; chrome.storage.local.get('station').then((s) => { stCache = s.station || { views: {} }; }); chrome.storage.onChanged.addListener((ch) => { if (ch.station) stCache = ch.station.newValue || { views: {} }; });
@@ -801,7 +807,7 @@ async function stSweepTick(tab, r, now) {
     return;
   }
   if (r.problem === 'login' || tab.status !== 'complete') return;
-  const h = (await chrome.storage.local.get('stationHours')).stationHours || ST_HOURS, d = new Date(now), late = d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre la hora de cierre
+  const h = hoursOf(await chrome.storage.local.get(['stationHours', 'desk'])), d = new Date(now), late = d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre la hora de cierre
   const dueFull = (!r.swFullAt || now - r.swFullAt > SW.full) && !late, due = dueFull || !r.swAt || now - r.swAt > SW.quick;
   if (!due || (r.swTry && now < r.swTry)) return;
   if (!r.swPrep || now - r.swPrep > 6e4) { // primero, lo último del CRM en la primera página

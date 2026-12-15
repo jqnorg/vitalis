@@ -704,7 +704,7 @@ async def main():
             send = "chrome.tabs.query({url:'https://crmnovaramarkets.com/tl'}).then(([t])=>chrome.tabs.sendMessage(t.id,{type:'crm-refresh'}))"
             r1 = await sw.evaluate(send); await TLp.wait_for_timeout(500)
             ok(r1.get('clicked') == 'Refresh' and await TLp.evaluate('[window.__r||0, window.__s||0]') == [1, 0], f'team leader: toca Refresh, nunca Search ({r1})')
-            await sw.evaluate(asAgent); await TLp.wait_for_timeout(800)
+            await sw.evaluate(asAgent); await TLp.wait_for_timeout(1500)  # que el CRM se entere del rol (con 800 ms a veces no llegaba)
             r2 = await sw.evaluate(send); await TLp.wait_for_timeout(500)
             ok(r2.get('clicked') == 'Search' and await TLp.evaluate('[window.__r||0, window.__s||0]') == [1, 1], f'un agente sigue tocando Search ({r2})')
             await TLp.close()
@@ -766,7 +766,7 @@ async def main():
             await A2.evaluate('stSent=0'); await sw.evaluate('stFlush()'); await A2.wait_for_timeout(2500)
             r = {x['vista']: x['problem'] for x in sql("select vista, problem from public.station_state")}
             ok(r.get('trx') == 'login' and 'news' in r, f'la base guarda el problema de esa vista ({r})')
-            await A2.evaluate("Object.assign(ST_HOURS,{days:[0,1,2,3,4,5,6],from:0,to:1440})")  # en la prueba siempre es horario (también en Vitalis)
+            await A2.evaluate("Object.assign(ST_HOURS,{days:[0,1,2,3,4,5,6],from:0,to:1440});if(teamInfo)Object.assign(teamInfo,{hours_from:0,hours_to:1440})")  # en la prueba siempre es horario (también en Vitalis)
             await A2.evaluate("stationCheck()"); await A2.wait_for_timeout(1200)
             tt = await A2.locator('#toasts .toast.alert').all_inner_texts()
             ok(any('sin sesión del crm' in t.lower() for t in tt), f'Vitalis le avisa al team leader ({tt})')
