@@ -280,6 +280,7 @@ async def main():
             bw = "document.getElementById('vitalis-dock').shadowRoot.getElementById('box').getBoundingClientRect().width"
             w0 = await Nv.evaluate(bw); await Nv.locator('#vitalis-dock #dbig').click(); await Nv.wait_for_timeout(300); w1 = await Nv.evaluate(bw)
             ok(w1 > w0 + 150 and await Nv.locator('#vitalis-dock #dbig').inner_text() == 'achicar', f'la mini ficha se agranda con un botón ({w0} → {w1})')
+            await Nv.screenshot(path=OUT / 'ext_dock_grande.png'); await Nv.locator('#vitalis-dock #dbig').click(); await Nv.wait_for_timeout(300); await Nv.screenshot(path=OUT / 'ext_dock_normal.png'); await Nv.locator('#vitalis-dock #dbig').click(); await Nv.wait_for_timeout(300)
             await Nv.locator('#vitalis-dock #dbig').click(); await Nv.wait_for_timeout(200)
             await sw.evaluate("chrome.storage.local.set({almOn:false})")
             almc = lambda k: "window.postMessage({type:'ftd-agenda-social',v:1,card:{k:'%s',kind:'so',title:'Almendra · mal codificado',id:'lead 99',kw:'x',btns:[['close','Ok',1]]}},'*')" % k
