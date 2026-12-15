@@ -45,8 +45,8 @@ async function callsCatch(){
   catch(e){return false}
 }
 // la copia del mismo toque que la base guardó dos veces (mismo segundo, antes del arreglo del 15/12/2026) cuenta una
-function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;callsFullAt=Date.now();calls=[];if(x.day===todayS()){const last=new Map();for(const r of x.rows){const c=C2C(r),k=c.uid+'|'+norm(c.id)+'|'+c.line,p=last.get(k);if(p&&Math.abs(c.at-p.at)<5e3){if(c.dur!=null){p.dur=c.dur;p.res=c.res}continue}last.set(k,c);calls.push(c)}}stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}));autoEntrada()}
-const sameCall=(a,b)=>a.uid===b.uid&&norm(a.id)===norm(b.id)&&a.line===b.line&&Math.abs(a.at-b.at)<30e3;
+function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;callsFullAt=Date.now();calls=[];if(x.day===todayS()){const last=new Map();for(const r of x.rows){const c=C2C(r),k=c.uid+'|'+norm(c.id)+'|'+c.line,p=last.get(k);if(p&&Math.abs(c.at-p.at)<7e3){if(c.dur!=null){p.dur=c.dur;p.res=c.res}continue}last.set(k,c);calls.push(c)}}stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}));autoEntrada()}
+const sameCall=(a,b)=>a.uid===b.uid&&norm(a.id)===norm(b.id)&&a.line===b.line&&Math.abs(a.at-b.at)<7e3; // 7 s (el dueño, 15/12/2026): volver a marcar la misma línea enseguida es otra llamada, como en el CRM
 function callAdd(c){
   if(c.dur!=null){ // lo que dice el CRM: va al toque más cercano (±3 min) o entra solo
     const near=calls.filter(x=>x.uid===c.uid&&norm(x.id)===norm(c.id)&&x.line===c.line&&Math.abs(x.at-c.at)<=3*6e4).sort((a,b)=>Math.abs(a.at-c.at)-Math.abs(b.at-c.at))[0];
@@ -57,7 +57,7 @@ function callAdd(c){
 }
 function callLive(p){
   if(!p.new||p.new.team_id!==profile.team_id)return;
-  if(p.eventType==='UPDATE'){const c=C2C(p.new),byId=calls.find(y=>y.cid===c.cid),x=byId||calls.find(y=>y.uid===c.uid&&norm(y.id)===norm(c.id)&&y.line===c.line&&Math.abs(y.at-c.at)<5e3);if(!x||(x.dur===c.dur&&x.res===c.res))return;x.dur=c.dur;x.res=c.res;if(byId||!x.cid)x.cid=c.cid;refresh();return} // sin id: la copia del mismo toque (5 s, como callsApply) le pasa la duración
+  if(p.eventType==='UPDATE'){const c=C2C(p.new),byId=calls.find(y=>y.cid===c.cid),x=byId||calls.find(y=>y.uid===c.uid&&norm(y.id)===norm(c.id)&&y.line===c.line&&Math.abs(y.at-c.at)<7e3);if(!x||(x.dur===c.dur&&x.res===c.res))return;x.dur=c.dur;x.res=c.res;if(byId||!x.cid)x.cid=c.cid;refresh();return} // sin id: la copia del mismo toque (7 s, como callsApply) le pasa la duración
   if(p.eventType!=='INSERT')return;
   const c=C2C(p.new);if(!(c.at>=+parseYMD(todayS())))return; // el historial del CRM trae llamadas de días anteriores: no son de hoy
   if(callAdd(c)){if(p.new.user_id===me)autoEntrada();refresh()}

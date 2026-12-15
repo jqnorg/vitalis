@@ -1105,11 +1105,11 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   let q = await as(B, "insert into public.calls (client_id, line) values ('70370', 'omega') returning 1");
   ok(!!q.error, 'nadie escribe directo en calls');
   let R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([
-    { id: '70370', line: 'omega', at: iso(0) }, { id: '70370', line: 'omega', at: iso(10000) }, { id: '70370', line: 'gizat', at: iso(12000) },
+    { id: '70370', line: 'omega', at: iso(0) }, { id: '70370', line: 'omega', at: iso(5000) }, { id: '70370', line: 'gizat', at: iso(12000) },
     { id: '70370', line: 'Voiso', at: iso(15000) }, { id: '70370', line: 'skype' }, { id: '', line: 'omega' }, { id: '70371', line: 'omega', at: '2001-01-01T00:00:00Z' }])]);
-  ok(R.ok && R.added === 4, `calls_add guarda cada línea; el mismo toque a la misma línea en menos de 30 s cuenta uno; otra línea sí cuenta (${JSON.stringify(R)})`);
-  R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([{ id: '70370', line: 'omega', at: iso(60000) }])]);
-  ok(R.added === 1, 'pasados los 30 s, otra llamada a la misma línea cuenta');
+  ok(R.ok && R.added === 4, `calls_add guarda cada línea; el mismo toque a la misma línea en menos de 7 s cuenta uno; otra línea sí cuenta (${JSON.stringify(R)})`);
+  R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([{ id: '70370', line: 'omega', at: iso(15000) }])]);
+  ok(R.added === 1, 'pasados los 7 s, volver a marcar la misma línea cuenta otra llamada (como en el CRM)');
   R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([{ id: '70370', line: 'omega', at: iso(17) }])]);
   ok(R.ok && R.added === 0, 'el mismo toque mandado otra vez aparte (otra pestaña, un reintento) no se guarda dos veces');
   // lo que dice el CRM de la llamada (duración real y resultado) se pega al toque más cercano; sin toque, entra sola

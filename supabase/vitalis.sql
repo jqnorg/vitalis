@@ -1716,7 +1716,7 @@ revoke all on function public.client_kw_set(text, text, text) from public, anon;
 grant execute on function public.client_kw_set(text, text, text) to authenticated;
 
 -- ---------- llamadas: cada toque en Omega, Gizat o Voiso desde la ficha del cliente en el CRM (estimado) ----------
--- solo agente, cliente, línea y hora (ni teléfonos ni internos). Dos toques a la misma línea y cliente en menos de 30 s cuentan uno.
+-- solo agente, cliente, línea y hora (ni teléfonos ni internos). Dos toques a la misma línea y cliente en menos de 7 s cuentan uno (eran 30 s hasta el 15/12/2026: se comía las rellamadas rápidas, que el CRM sí cuenta).
 alter table public.teams add column if not exists min_calls integer not null default 250; -- llamadas mínimas por día (lo fija team leader/admin)
 create table if not exists public.calls (
   id        bigserial primary key,
@@ -1796,7 +1796,7 @@ begin
   if t is null or u is null then raise exception 'NO_SESSION: volvé a entrar'; end if;
   if rows is null or jsonb_typeof(rows) <> 'array' then raise exception 'BAD: se esperaba una lista'; end if;
   if jsonb_array_length(rows) > 500 then raise exception 'TOO_MANY: de a 500'; end if;
-  -- de a un lote por agente: dos guardados a la vez del mismo toque (dos pestañas o un reintento) no se saltan el chequeo de ±30 s (15/12/2026: 180 copias de una agente el 14/12)
+  -- de a un lote por agente: dos guardados a la vez del mismo toque (dos pestañas o un reintento) no se saltan el chequeo de ±7 s (15/12/2026: 180 copias de una agente el 14/12)
   perform pg_advisory_xact_lock(hashtextextended('calls_add|' || u::text, 0));
   for r in select * from jsonb_array_elements(rows) loop
     cid := public._clip(r->>'id', 60); ln := lower(coalesce(r->>'line', ''));
@@ -1813,7 +1813,7 @@ begin
       continue;
     end if;
     if ts is null or ts > now() + interval '1 minute' or ts < now() - interval '2 days' then ts := now(); end if;
-    if exists (select 1 from public.calls c where c.team_id = t and c.user_id = u and c.client_id = cid and c.line = ln and c.at between ts - interval '30 seconds' and ts + interval '30 seconds') then continue; end if;
+    if exists (select 1 from public.calls c where c.team_id = t and c.user_id = u and c.client_id = cid and c.line = ln and c.at between ts - interval '7 seconds' and ts + interval '7 seconds') then continue; end if;
     insert into public.calls (team_id, user_id, brand, client_id, line, at) values (t, u, br, cid, ln, ts);
     n := n + 1;
   end loop;

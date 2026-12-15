@@ -1218,8 +1218,8 @@ async def main():
             band = LowStr(await A.inner_text('#sNew') + ' | ' + (await A.get_attribute('#sNew', 'title') or '')) if await A.is_visible('#sNew') else LowStr('')
             ok(band.replace('\n', ' ').startswith('1 en New') and '500002' in band and await A.locator('#hoyBand').is_hidden(), f'la pastilla de New en la barra: solo los que están en New ({band[:120]!r})')
             res = await A.evaluate("""()=>crmSeenFromExt([{id:'500003',brand:'Novara Markets',ln:'omega',at:new Date().toISOString(),k:'c1'},{id:'500003',brand:'Novara Markets',ln:'gizat',at:new Date(Date.now()+5000).toISOString(),k:'c2'},
-              {id:'500003',brand:'Novara Markets',ln:'voiso',at:new Date(Date.now()+9000).toISOString(),k:'c3'},{id:'500002',brand:'Novara Markets',ln:'omega',at:new Date().toISOString(),k:'c4'},{id:'500002',brand:'Novara Markets',ln:'omega',at:new Date(Date.now()+10000).toISOString(),k:'c5'}])""")
-            ok(res.get('keys') == ['c1', 'c2', 'c3', 'c4', 'c5'] and sql("select count(*)::int c from public.calls")[0]['c'] == 4, f'las llamadas se guardan; el mismo toque a la misma línea en menos de 30 s cuenta uno ({res})')
+              {id:'500003',brand:'Novara Markets',ln:'voiso',at:new Date(Date.now()+9000).toISOString(),k:'c3'},{id:'500002',brand:'Novara Markets',ln:'omega',at:new Date().toISOString(),k:'c4'},{id:'500002',brand:'Novara Markets',ln:'omega',at:new Date(Date.now()+5000).toISOString(),k:'c5'}])""")
+            ok(res.get('keys') == ['c1', 'c2', 'c3', 'c4', 'c5'] and sql("select count(*)::int c from public.calls")[0]['c'] == 4, f'las llamadas se guardan; el mismo toque a la misma línea en menos de 7 s cuenta uno ({res})')
             await A.wait_for_timeout(500)
             ok(await A.evaluate("(()=>{const P=dayPool(me);return P.done===1&&callsOf(me)===4&&P.items.find(x=>x.r.id==='500002').k.lines.size===1})()"), 'llamarlo no es gestionarlo (sigue en New); las 4 llamadas, en la cuenta del día')
             # la entrada es la primera llamada del día (el dueño, 30/11/2026): se marca sola a esa hora
