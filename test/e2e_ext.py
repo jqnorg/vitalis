@@ -351,6 +351,8 @@ async def main():
             # el orden de llamada (14/12/2026): Omega, Omega, Voiso, Gizat. Solo el que toca, con un borde finito; se apaga desde el ícono (lineOrder)
             LOJ = "()=>[...document.querySelector('#drw2 client-card').shadowRoot.querySelectorAll('button')].map(b=>b.style.outline?1:0)"
             ok(await Nv.evaluate(LOJ) == [1, 0, 0], f'sin llamadas, solo Omega tiene el borde ({await Nv.evaluate(LOJ)})')
+            await sw.evaluate("chrome.storage.local.get('commsSeen').then(r=>{const c=r.commsSeen||{};c['70759']={at:Date.now(),c:[['2026-11-02 10:00','omega',30,'','c'],['2026-11-02 11:00','omega',30,'','c'],['2026-11-03 10:00','voiso',30,'','c'],['2026-11-04 10:00','gizat',30,'','c']]};return chrome.storage.local.set({commsSeen:c})})"); await Nv.wait_for_timeout(2600)
+            ok(await Nv.evaluate(LOJ) == [1, 0, 0], f'las llamadas viejas del historial (de cualquier agente) no cuentan: arranca en Omega ({await Nv.evaluate(LOJ)})')
             await sw.evaluate("chrome.storage.local.set({lineOrder:false})"); await Nv.wait_for_timeout(600)
             ok(await Nv.evaluate(LOJ) == [0, 0, 0], f'apagado desde el ícono, los botones quedan como en el CRM ({await Nv.evaluate(LOJ)})')
             await sw.evaluate("chrome.storage.local.set({lineOrder:true})"); await Nv.wait_for_timeout(600)
@@ -360,6 +362,12 @@ async def main():
             ok(await Nv.evaluate(LOJ) == [1, 0, 0], f'después de la 1ª, la 2ª también es Omega ({await Nv.evaluate(LOJ)})')
             await Nv.locator('#drw2 client-card button >> nth=0').click(); await Nv.wait_for_timeout(800)
             ok(await Nv.evaluate(LOJ) == [0, 0, 1], f'después de dos Omega, toca Voiso ({await Nv.evaluate(LOJ)})')
+            await Nv.wait_for_timeout(1000); await Nv.locator('#drw2 client-card button >> nth=2').click(); await Nv.wait_for_timeout(800)
+            ok(await Nv.evaluate(LOJ) == [0, 1, 0], f'después de Voiso, toca Gizat ({await Nv.evaluate(LOJ)})')
+            await Nv.wait_for_timeout(1000); await Nv.locator('#drw2 client-card button >> nth=1').click(); await Nv.wait_for_timeout(800)
+            ok(await Nv.evaluate(LOJ) == [0, 0, 0], f'después de Gizat, ninguno ({await Nv.evaluate(LOJ)})')
+            lt = await sw.evaluate("chrome.storage.local.get('lineTaps').then(r=>(r.lineTaps||{})['70759']||[])")
+            ok(len(lt) == 4, f'los toques quedan guardados para las otras pestañas y al recargar ({len(lt)})')
             # pasar al cliente siguiente con las flechas del cajón: cambia solo lo de adentro del componente
             await Nv.evaluate('''()=>{const sr=document.querySelector('#drw2 client-card').shadowRoot;sr.querySelector('.user-id').textContent=' ID 70760 ';sr.querySelector('.user-name').textContent='Pedro Siguiente'}''')
             await A2.wait_for_function("curCl&&curCl.id==='70760'", timeout=4000)

@@ -370,26 +370,35 @@
     if (!m) return;
     const pc = panelClient().pick, id = idNear(b) || (pc && pc.id) || idInUrl(); if (!id || trialOff()) return;
     sendSure({ type: 'crm-seen', rows: [{ id, brand, ln: m[1].toLowerCase(), at: new Date().toISOString() }] });
-    { const k = String(id).replace(/\D/g, ''); loTaps.set(k, Math.max(loTaps.get(k) || 0, loCalls(k)) + 1); setTimeout(() => { if (live()) loPaint(); }, 50); } // el que sigue, enseguida
+    loTap(id); // el borde pasa a la línea que sigue
     curFrom = 'panel'; sendCurrent(id, pc && pc.id === id ? pc.name : '', true); // a quien llamás es tu cliente actual
   }, true);
 
-  // el orden en que la empresa pide llamar a cada cliente (el dueño, 14/12/2026: "1era vez Omega, 2da Omega, 3era Voiso, 4ta Gizat";
-  // "que primero se pinte el que va... el borde finito, que sea extremadamente discreto"): solo el botón de la línea que toca según las
-  // llamadas a ese cliente (las de Communications de la ficha, de cualquier agente, o los toques en esta pestaña si todavía no aparecieron),
-  // con un borde finito por dentro (outline: no mueve nada). Hechas las 4, ninguno. No cambia nada del CRM; se apaga desde el ícono (lineOrder).
-  const LO_DEF = ['omega', 'omega', 'voiso', 'gizat'], LO_STYLE = '1px solid rgba(124, 92, 245, 0.75)';
-  const loTaps = new Map(); // id → toques en esta pestaña
+  // el orden en que la empresa pide llamar a cada lead (el dueño, 14/12/2026: "1era vez Omega, 2da Omega, 3era Voiso, 4ta Gizat";
+  // "que primero se pinte el que va... el borde finito, que sea extremadamente discreto"): solo el botón de la línea que toca, con un borde
+  // finito por dentro (outline: no mueve nada). Va con los toques de este agente a ese lead (15/12/2026: "Tiene que aparecer primero omega. Al
+  // presionar omega debe marcarse omega otra vez. Al presionarse por segunda vez omega debe marcarse Voiso. Al presionarse Voiso debe marcarse
+  // Gizat. Al presionarse Gizat deben quedar todas despintadas"). Antes contaba también el historial de Communications (de cualquier agente y
+  // de cualquier día): un lead con llamadas viejas arrancaba sin nada marcado. Los toques se guardan en storage.local (lineTaps, 30 días),
+  // así sirven en todas las pestañas y después de recargar. No cambia nada del CRM; se apaga desde el ícono (lineOrder).
+  const LO_DEF = ['omega', 'omega', 'voiso', 'gizat'], LO_STYLE = '1px solid rgba(124, 92, 245, 0.75)', LO_DAYS = 30, LO_MAX = 3000;
+  let loTaps = {}; // id → [ms de cada toque]
   let loOn = true; const loPainted = new Map(); // botón → su outline de antes
-  const loReady = new Set(), loAsk = new Set(); // IDs con sus llamadas guardadas ya cargadas (cmOf las trae de storage la primera vez)
-  const loCalls = (id) => {
-    const c = cmOf(id);
-    if (!loReady.has(id)) {
-      if (!loAsk.has(id)) { loAsk.add(id); chrome.storage.local.get('commsSeen').then(() => { loReady.add(id); if (live()) loPaint(); }).catch(() => loReady.add(id)); }
-      if (!c && !loTaps.get(id)) return -1;
-    }
-    return Math.max(c ? c.filter((v) => v[4] === 'c').length : 0, loTaps.get(id) || 0);
-  };
+  const loCalls = (id) => (loTaps[id] || []).length;
+  function loTap(id) {
+    id = String(id || '').replace(/\D/g, ''); if (!id) return;
+    const now = Date.now(), L = (loTaps[id] || []).filter((t) => now - t < LO_DAYS * 864e5);
+    if (L.length && now - L[L.length - 1] < 1500) return; // un doble clic es un toque
+    L.push(now); loTaps[id] = L.slice(-12);
+    setTimeout(() => { if (live()) loPaint(); }, 50);
+    chrome.storage.local.get('lineTaps').then((r) => { // se junta con lo de las otras pestañas
+      const all = (r && r.lineTaps) || {}, mine = [...new Set([...(all[id] || []), ...loTaps[id]])].sort((a, b) => a - b).slice(-12);
+      all[id] = mine; loTaps[id] = mine;
+      const ks = Object.keys(all); for (const k of ks) { all[k] = all[k].filter((t) => now - t < LO_DAYS * 864e5); if (!all[k].length) delete all[k]; }
+      const k2 = Object.keys(all); if (k2.length > LO_MAX) k2.sort((a, b) => all[a][all[a].length - 1] - all[b][all[b].length - 1]).slice(0, k2.length - LO_MAX).forEach((k) => delete all[k]);
+      return chrome.storage.local.set({ lineTaps: all });
+    }).catch(() => {});
+  }
   function loPaint() {
     const want = new Set();
     if (loOn && !stView && !(trial && (!trial.joined || trial.role === 'tl')) && live()) { // en la prueba también, para el agente (15/12/2026)
@@ -403,7 +412,7 @@
           let id = '';
           for (let e = el, k = 0; e && k < 14 && !id; e = upC(e), k++) { const h = vis.filter((c) => inC(e, c.el)); if (h.length) id = h.sort((a, b) => b.v - a.v)[0].id; }
           id = String(id || uid || '').replace(/\D/g, ''); if (!id) continue;
-          const n = loCalls(id); if (n < 0) continue; // todavía cargando sus llamadas de antes: no marco nada (no la equivocada)
+          const n = loCalls(id);
           if (order[n] === m[1].toLowerCase()) want.add(el);
         }
       }
@@ -419,8 +428,8 @@
       el.style.setProperty('outline', LO_STYLE, 'important'); el.style.setProperty('outline-offset', '-1px', 'important');
     }
   }
-  chrome.storage.local.get('lineOrder').then((s) => { loOn = s.lineOrder !== false; loPaint(); }).catch(() => {});
-  try { chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.lineOrder) { loOn = ch.lineOrder.newValue !== false; if (live()) loPaint(); } }); } catch (e) {}
+  chrome.storage.local.get(['lineOrder', 'lineTaps']).then((s) => { loOn = s.lineOrder !== false; loTaps = s.lineTaps || {}; loPaint(); }).catch(() => {});
+  try { chrome.storage.onChanged.addListener((ch, area) => { if (area !== 'local' || !live()) return; if (ch.lineOrder) loOn = ch.lineOrder.newValue !== false; if (ch.lineTaps) loTaps = ch.lineTaps.newValue || {}; if (ch.lineOrder || ch.lineTaps) loPaint(); }); } catch (e) {}
 
   // el historial de llamadas de la ficha (el dueño, 30/11/2026: "que todo salga del CRM"): cada fila dice agente · fecha y hora · línea ·
   // "Actual Call Duration: 00:00:25 Hang Up". Es la duración real de la llamada: con eso Vitalis sabe cuánto se habló sin depender del Talking.
