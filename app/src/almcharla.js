@@ -125,7 +125,7 @@ function almRegla(q,R){
     L.sort(P.cmp);if(/ (peor|menos) /.test(t))L=L.filter(x=>por!=='conv'||x.news>=TR_MIN).reverse();
     const lab=almLab(R),que={conv:'convierte',late:'lates tiene',news:'news trae',ftds:'vende'}[por]+(/ (peor|menos) /.test(t)?' menos':' más');
     if(!L.length){const texto=`no encontré ${aff?'afiliadores':'campañas'}${Q.pais?' de '+Q.pais:''} con news o FTDs de la mesa del ${lab}.`;return {r:{texto,columnas:[],filas:[]},datos:null}}
-    const [x,y]=L,nm=v=>aff?v.aff:almName(v);
+    const [x,y]=L,nm=v=>aff?v.aff:campTxt(v.aff,v.camp,v.pais);
     const texto=`${aff?'el afiliador':'la campaña'} que ${que}${Q.pais&&!aff?'':Q.pais?' en '+Q.pais:''} (${lab}) es **${nm(x)}**: ${P.txt(x)}.${y?` le sigue **${nm(y)}** (${P.txt(y)}).`:''}${por==='conv'&&x.news<TR_MIN?` ojo: son pocos news para hablar de conversión.`:''}`;
     const T=L.slice(0,5),r={texto,columnas:['news','de cada 10','FTDs','lates'],filas:T.map(v=>({dato:nm(v),valores:[String(v.news),de10t(v.rate),String(v.ftds+(v.piso||0)),String(v.lt)]}))};
     return {r,datos:{tipo:'la_que_mas',por:que,pais:Q.pais||null,rango:{desde:R.from,hasta:R.to,se_compara_con:`${R.bfrom} a ${R.bto}`},respuesta:{texto,tabla:r.filas},
