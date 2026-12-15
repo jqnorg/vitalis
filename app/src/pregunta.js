@@ -76,7 +76,7 @@ async function preAsk(q){
   const {F,who}=preAplicar(f,O),txt=preDice(F,who);
   if(!txt){out.hidden=false;out.innerHTML=`Almendra no entendió qué filtrar. probá con algo como <b>${esc(PRE_EJ[0])}</b>.`;return}
   const mesa=(who||pWho)==='me'&&!applyF(ftds,F).length?applyF(team,F).length:0; // vos no tenés, la mesa sí: que no parezca que no hubo
-  out.hidden=false;out.innerHTML=`<b>Almendra entendió:</b> ${esc(txt)}${ia?'':' <span class="p-sub">(sin IA)</span>'}${mesa?` · vos no tenés, la mesa tiene ${esc(plural(mesa,'FTD'))} <button type="button" class="chip" id="preMesa">ver la mesa</button>`:''}`;
+  out.hidden=false;out.innerHTML=`<b>Almendra entendió:</b> ${esc(txt)}${mesa?` · vos no tenés, la mesa tiene ${esc(plural(mesa,'FTD'))} <button type="button" class="chip" id="preMesa">ver la mesa</button>`:''}`;
   preHecho='';V.ventas.render(who?{f:F,who}:{f:F});preHecho=JSON.stringify([pF,pWho]);
 }
 let preHecho='';

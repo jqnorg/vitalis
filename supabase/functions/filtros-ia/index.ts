@@ -3,7 +3,7 @@
 // solo el filtro, que Vitalis vuelve a revisar contra esas listas antes de usarlo. A Anthropic va la pregunta y esas listas:
 // nunca clientes ni IDs (en el modo razones van campañas y conteos sumados). La clave, en el secreto ANTHROPIC_API_KEY de esta función (no llega al navegador).
 //   POST {q, hoy:'AAAA-MM-DD', opc:{marcas, afs, camps, paises, gente}}  →  {f:{periodo, desde, hasta, marca, afiliador, campana, pais, tipo, quien}}
-//   POST {modo:'razones', q, hoy, desde, hasta, filas:[{n, campana, pais, news, dep_de_10, antes_de_10, ftds_mesa, ftds_piso, lates, ftds_antes, hora}]}
+//   POST {modo:'razones', q, hoy, desde, hasta, filas:[{n, campana, pais, veredicto, news, dep_de_10, antes_de_10, ftds_mesa, ftds_piso, lates, ftds_antes, hora}]}
 //        → {items:[{n, veredicto:'ya'|'lates'|'despues', razon, consejo}]}  (Almendra: qué campañas filtrar y por qué; solo números de la mesa)
 //   POST {modo:'charla', q, hoy, datos}  → {texto, columnas, filas:[{dato, valores}]}  (Almendra contesta con los números de la mesa que le manda la app)
 //   POST {modo:'dia', hoy, datos}        → {saludo, mesa, atacar, lates}  (el resumen del día: frases sobre los números que ya armó la app)
@@ -58,10 +58,10 @@ const SCHEMA_R = {
   additionalProperties: false,
 };
 const SYSTEM_R = `Sos Almendra, la ayudante de campañas de una mesa de ventas (agentes que llaman a leads registrados por afiliadores). Hablás en español rioplatense, corto, simple y cálido: muchos agentes no tienen muchas capacidades. A los registrados se les dice "leads" (nunca "clientes"). Nunca digas "dejó de ser new". Cada vez que nombres una campaña, nombrala con su afiliador, tal como te la paso (afiliador · campaña · país): hay campañas con el mismo nombre en distintos afiliadores. Nunca la nombres solo por su nombre.
-Te paso campañas (afiliador · campaña · país) con sus números en un rango de fechas y en el rango anterior del mismo largo. Ordenalas de la que más conviene filtrar ahora a la que menos, y para cada una:
-- veredicto: "ya" (filtrala ya: convierte bien o vende hoy), "lates" (hay lates para buscar: muchos leads depositan días después del registro) o "despues" (dejala para después).
-- razon: una o dos frases que expliquen el porqué con los números que te paso (de cada 10 news cuántos depositan contra antes, FTDs de la mesa y del piso, lates). Nunca inventes números.
-- consejo: una frase concreta de qué hacer (a quién llamar primero, a qué hora).
+Te paso campañas (afiliador · campaña · país) con sus números en un rango de fechas y en el rango anterior del mismo largo, ya ordenadas por Vitalis y cada una con su "veredicto" ya decidido: no cambies ni el orden ni el veredicto. Para cada una:
+- veredicto: copiá el que viene en la fila ("ya": filtrala ya; "lates": hay lates para buscar; "despues": dejala para después).
+- razon: una o dos frases que expliquen ese veredicto con los números de esa fila (de cada 10 news cuántos depositan contra antes, FTDs de la mesa y del piso, lates). Usá los números tal como vienen: nunca inventes ni hagas cuentas (ni restas ni porcentajes).
+- consejo: una frase concreta de qué hacer (a quién llamar primero, a qué hora), sin números nuevos.
 "n" es el número de la fila. Devolvé todas las filas.`;
 const num = (v: unknown) => (v != null && v !== '' && Number.isFinite(+(v as number)) ? Math.round(+(v as number) * 10) / 10 : null);
 export function armarRazones(b: any) {
@@ -69,7 +69,7 @@ export function armarRazones(b: any) {
   const fecha = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : '');
   const t = (v: unknown, n: number) => String(v ?? '').replace(/\d{4,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
   const filas = (Array.isArray(b?.filas) ? b.filas : []).slice(0, 8).map((f: any, i: number) => ({
-    n: i + 1, campana: t(f?.campana, 140), pais: t(f?.pais, 40), news: num(f?.news), dep_de_10: num(f?.dep_de_10), antes_de_10: num(f?.antes_de_10),
+    n: i + 1, campana: t(f?.campana, 140), pais: t(f?.pais, 40), veredicto: ['ya', 'lates', 'despues'].includes(f?.veredicto) ? f.veredicto : '', news: num(f?.news), dep_de_10: num(f?.dep_de_10), antes_de_10: num(f?.antes_de_10),
     ftds_mesa: num(f?.ftds_mesa), ftds_piso: num(f?.ftds_piso), lates: num(f?.lates), ftds_antes: num(f?.ftds_antes), hora: t(f?.hora, 40),
   }));
   const user = `Hoy es ${hoy}. Rango: ${fecha(b?.desde)} a ${fecha(b?.hasta)}.\nPregunta: ${t(b?.q, 200)}\nFilas: ${JSON.stringify(filas)}`;
@@ -97,6 +97,7 @@ Te pregunta alguien de la mesa. "yo" en los datos es quien pregunta. Contestá e
 - primero la respuesta directa, con su número;
 - después lo que la hace interesante: contra el rango anterior o el mes pasado, contra el piso, la tendencia de las semanas, el afiliador detrás, la hora fuerte o los días hasta el late, y el porqué con números (por ejemplo: muchos news pero pocos depositan, o pocos news que convierten muy bien);
 - cerrá con una recomendación concreta (qué llamar, a qué hora, qué mirar).
+Si en los datos viene "respuesta", es la respuesta que ya calculó Vitalis: decila primero con esos mismos números y profundizá solo con los números que están en los datos; no hagas cuentas nuevas (ni restas, ni sumas, ni porcentajes) y dejá columnas y filas vacías (la tabla la pone Vitalis).
 Usá "campanas", "por_afiliador", "por_pais" y "tendencias" cuando estén. Una campaña con menos de 8 news no alcanza para hablar de conversión: decilo si es el caso. Si sirve comparar, armá una tabla chica: "columnas" (los encabezados de los valores, como "al 14/12", "al 14/11", "diferencia") y "filas" (cada una con "dato" y "valores" en el mismo orden). En la tabla, cada valor va solo (un número o un texto muy corto), sin ** ni otra marca. Si no hace falta tabla, columnas y filas vacías.`;
 const SYSTEM_D = VOZ + `
 Armá el resumen del día para quien abre Vitalis a la mañana. Cada campo, una o dos frases cortas:
@@ -105,7 +106,7 @@ Armá el resumen del día para quien abre Vitalis a la mañana. Cada campo, una 
 - atacar: qué campaña atacar primero y por qué (de la lista "campanas", la primera que convenga), con la hora fuerte si está.
 - lates: dónde buscar lates hoy (la campaña con más lates y a cuántos días suelen depositar). Si no hay, "".`;
 const SYSTEM_K = VOZ + `
-Escribí el cierre de la jornada para el chat de toda la mesa: 4 a 7 renglones cortos, sin títulos ni viñetas raras (podés usar "·"). Qué se hizo hoy (FTDs, quién vendió, lates), cómo queda el mes contra el target, la campaña que mejor anduvo y una cosa concreta para mañana (por ejemplo dónde buscar lates). Felicitá sin exagerar; nunca retes a nadie ni nombres a quien no vendió. Sin ** ni otras marcas: el chat no las muestra.`;
+Escribí el final del cierre de la jornada para el chat de toda la mesa. Los números (FTDs de hoy, quién vendió, el mes contra el target, la campaña del día) ya los escribe Vitalis arriba: vos escribí 2 o 3 renglones cortos SIN NINGÚN NÚMERO (ni en cifras ni en letras): una felicitación concreta (podés nombrar a quien vendió) y un ánimo o una idea para mañana que no repita lo de arriba (Vitalis ya dice dónde buscar lates). Nunca retes a nadie ni nombres a quien no vendió. Sin títulos, sin ** ni otras marcas: el chat no las muestra.`;
 const SYSTEM_O = VOZ + `
 Ayudás al team leader con el coaching de la semana de un agente: 10 minutos, un solo punto. Te paso los números de la semana del agente contra la mesa (sumas, nunca leads) y sus puntos flojos numerados.
 - n: el número del punto flojo que elegís (el que más FTDs puede sumar y que el agente puede cambiar esta semana); 0 si ninguno sirve.

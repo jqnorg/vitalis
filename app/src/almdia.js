@@ -107,7 +107,7 @@ function almDiaCard(){
   const r=almD.r,A=almAvisos(),lt=r.lates?A.find(a=>a.t==='lates'):null,av=A.filter(a=>a!==lt); // los lates de arriba no se repiten abajo
   const blk=(h,t)=>t?`<div class="ad-b"><h4>${h}</h4><p>${almMd(almProlijo(t))}</p></div>`:'';
   el.hidden=false;
-  el.innerHTML=`<div class="ad-h"><svg class="al-ic lg"><use href="#i-almendra"/></svg><span><b>Almendra</b><small>tu resumen de hoy${almD.ia?'':' (sin IA)'}</small></span><span class="grow"></span><button type="button" class="btn ad-q" data-act="almendra">preguntale</button></div>
+  el.innerHTML=`<div class="ad-h"><svg class="al-ic lg"><use href="#i-almendra"/></svg><span><b>Almendra</b><small>tu resumen de hoy</small></span><span class="grow"></span><button type="button" class="btn ad-q" data-act="almendra">preguntale</button></div>
     <div class="ad-s">${blk('cómo viene la mesa',r.mesa)}${blk('atacá primero',r.atacar)}${blk('lates para buscar',r.lates)}</div>
     ${av.length?`<div class="ad-al">${av.map(a=>`<div class="ad-a"><span class="dot ${a.t==='cae'?'dn':a.t==='piso'?'pi':'up'}"></span><span class="t"><b class="keep">${esc(a.titulo)}</b>: ${esc(a.razon)} ${esc(a.consejo)}</span></div>`).join('')}</div>`:''}`;
 }
@@ -152,7 +152,10 @@ async function almCierreCheck(force){
   try{
     const D=almCierreDatos();let t='';
     try{const j=await fnPost('filtros-ia',{modo:'cierre',hoy:te,datos:D},14000);if(j&&typeof j.texto==='string')t=almProlijo(clip(j.texto.trim(),1300)).replace(/\*\*/g,'')}catch(e){}
-    const txt=`almendra · cierre del ${D.dia}\n\n${t||almCierreLocal(D)}`;
+    // los números (FTDs, quién vendió, el mes, la campaña) los escribe Vitalis; de Almendra van solo sus renglones sin números
+    // (la felicitación y lo de mañana): el dueño, 15/12/2026, eligió pasar el cierre a reglas, y que se siga viendo como Almendra
+    const base=almCierreLocal(D).split('\n'),fin=base.pop(),ia=t.split('\n').map(x=>x.trim()).filter(x=>x&&!/\d/.test(x)&&!/(?<![\p{L}])(dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|cincuenta|cien)(?![\p{L}])/iu.test(x)).slice(0,3);
+    const txt=`almendra · cierre del ${D.dia}\n\n${[...base,...(ia.length?ia:[fin])].join('\n')}`;
     const r=await Q(sb.rpc('almendra_cierre_send',{d:te,txt}));local.set('almCierre',te);
     if(r&&!r.dup)toast('Almendra mandó el cierre del día a Toda la mesa.','ok');
   }catch(e){almCierreErr=Date.now();if(/almendra_cierre_send|function|404|PGRST202/i.test(String(e&&e.message||e)))almCierreOk=false} // sin la migración: no se ofrece
