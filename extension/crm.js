@@ -392,7 +392,7 @@
   };
   function loPaint() {
     const want = new Set();
-    if (loOn && !stView && !trial && live()) {
+    if (loOn && !stView && !(trial && (!trial.joined || trial.role === 'tl')) && live()) { // en la prueba también, para el agente (15/12/2026)
       const order = desk && Array.isArray(desk.order) && desk.order.length ? desk.order : LO_DEF; // el que eligió el admin en Vitalis (teams.call_order)
       const { ids, lines } = scanCur(); // una sola pasada: el ID de cada botón, con los mismos ids (sin idNear, que vuelve a recorrer todo)
       if (lines.length) {
@@ -431,9 +431,11 @@
   const logSent = new Set(); // cliente|línea|hora|dur ya mandados en esta pestaña
   let logAt = 0;
   function callLog() {
-    if (trialOff() || stView || (watched && tlOnly()) || !desk || !desk.me || !document.body || Date.now() - logAt < 2500) return;
+    // en la prueba solo se leen las llamadas de la ficha para la línea que toca y Almendra: no se manda nada (el dueño, 15/12/2026: "que no cuente
+    // el tiempo hablado"); las llamadas de la prueba son los toques en Omega/Gizat/Voiso
+    if (trialOff() || stView || (watched && tlOnly()) || !desk || (!trial && !desk.me) || !document.body || Date.now() - logAt < 2500) return;
     logAt = Date.now();
-    const meM = desk.members.find((m) => m.id === desk.me), myNames = meM ? [meM.crm, meM.name].filter(Boolean).map(nn) : []; if (!myNames.length) return;
+    const meM = trial ? null : desk.members.find((m) => m.id === desk.me), myNames = meM ? [meM.crm, meM.name].filter(Boolean).map(nn) : []; if (!myNames.length && !trial) return;
     const out = []; let cid = null; const cmNew = new Set();
     for (const n of textNodes(document.body)) {
       const t = (n.nodeValue || '').replace(/\s+/g, ' ').trim(); if (t.length < 20 || !/actual call duration/i.test(t)) continue;
@@ -449,6 +451,7 @@
       const id = idNear(row) || cid; if (!id) continue;
       const at = new Date(dt.date + 'T' + dt.time + ':00'), dur = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]), res = (m[4] || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40);
       if (cmAdd(id, dt.date + ' ' + dt.time, ln[1].toLowerCase(), dur, res)) cmNew.add(String(id).replace(/\D/g, '')); // para Almendra: todas, de cualquier agente (sin el nombre)
+      if (trial) continue;
       const tn = nn(txt); if (!myNames.some((x) => tn.includes(x))) continue; // la llamada de otro agente (el cliente rotó) no es mía
       if (!isFinite(at) || Date.now() - at > 7 * 864e5) continue;
       const k = id + '|' + ln[1].toLowerCase() + '|' + at.getTime() + '|' + dur; if (logSent.has(k)) continue;
@@ -711,6 +714,8 @@
     .two{display:flex;gap:8px}.two>div:first-child{width:70px;flex:none}.two>div:last-child{flex:1;min-width:0}
     .pst{margin:5px 0 0;font-size:12.5px;color:#a9b6cc}.pst:empty{display:none}.pst b{color:#f4f4f4}
     .pf .row{margin-top:10px}
+    input[type=time]{box-sizing:border-box;flex:1;font:inherit;font-size:14px;border:1.5px solid #2f3b50;border-radius:8px;padding:7px 9px;color:#f4f4f4;background:#101927;color-scheme:dark;height:38px}input[type=time]:focus{outline:none;border-color:#a78bfa}
+    .op.ag b{color:#a78bfa}
     .tr #cmt,.tr #cmt+.row,.tr #pay,.tr .lb.cm,.tr #cmsg{display:none}
     .tr .box{width:380px;max-height:min(72vh,720px)}.tr{font-size:15px}.tr .kv{font-size:15px;padding:7px 0}.tr .lb{font-size:13px;margin:12px 0 6px}.tr .cid b{font-size:22px}.tr .nm{font-size:15px;color:#8799b5}.tr .note{font-size:14px}.tr .op{font-size:14.5px}.tr .opn{font-size:14px}.tr .go{font-size:15px;padding:10px 12px}.tr .lnk{font-size:14px}.tr #nx .kv{font-size:15px}
     :focus-visible{outline:2px solid #a78bfa;outline-offset:2px}`;
@@ -726,7 +731,7 @@
     const camps = c.camps, mine = camps ? camps.find((x) => x.mine) : null, others = camps ? camps.filter((x) => !x.mine) : [];
     const ed = dCamp.id === c.id && dCamp.open;
     let h = `<div class="cid"><b>${escH(c.id)}</b>${c.country ? `<span class="nm">${escH(c.country)}</span>` : ''}</div>`;
-    return h + dockCampHTML(c);
+    return h + dockAgHTML(dock.ag) + dockCampHTML(c);
   }
   // la campaña del cliente: afiliador · campaña · país, el monto mínimo y qué ve en el anuncio (se ven y se escriben acá; lo pidió el dueño, 27/11/2026)
   function dockCampHTML(c) {
@@ -746,11 +751,24 @@
     }
     return h;
   }
+  // la agenda de la prueba (15/12/2026): agendar el lead abierto con un toque; avisa a la hora y queda en el ícono de la extensión
+  const agWhen = (t) => { const d = new Date(t), n = new Date(), hh = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; const td = new Date(n.getFullYear(), n.getMonth(), n.getDate()), dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - td) / 864e5); return (dd === 0 ? 'hoy ' : dd === 1 ? 'mañana ' : `${d.getDate()}/${d.getMonth() + 1} `) + hh; };
+  const dockAgHTML = (ag) => `<span class="lb">Agenda</span>` + (ag
+    ? `<div class="op ag"><b>Agendado: ${agWhen(ag.due)}</b></div><div class="row"><button class="go alt sm" data-agx="1">Quitar</button></div>`
+    : `<div class="tb3"><button class="tb" data-ag="30">30 min</button><button class="tb" data-ag="60">1 h</button><button class="tb" data-ag="120">2 h</button><button class="tb" data-ag="m">mañana 10:00</button></div>
+       <div class="row"><input type="time" id="agt" aria-label="hora"><button class="go sm" data-agh="1">Agendar</button></div><div class="msg" id="agmsg"></div>`);
+  function agDue(v) { // minutos desde ahora, "m" = el próximo día hábil a las 10, o la hora de hoy (si ya pasó, mañana)
+    const n = new Date();
+    if (v === 'm') { const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 10, 0); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); return d.getTime(); }
+    if (/^\d+$/.test(v)) return Date.now() + (+v) * 6e4;
+    const m = String(v).match(/^(\d{1,2}):(\d{2})$/); if (!m) return 0;
+    const d = new Date(n.getFullYear(), n.getMonth(), n.getDate(), +m[1], +m[2]); if (d.getTime() <= Date.now() + 6e4) d.setDate(d.getDate() + 1); return d.getTime();
+  }
   const dockStatsHTML = (s) => (!s ? '' : `<span class="lb">Tus news de hoy</span><div class="kv"><span>Te llegaron</span><b>${s.news}</b></div><div class="kv"><span>Llamados</span><b>${s.called} de ${s.news}</b></div><div class="kv"><span>Al new en</span><b>${s.med == null ? '<i>—</i>' : (Math.round(s.med) + ' min') + (s.slow ? ` <i>· ${s.slow} pasaron de 5</i>` : '')}</b></div><span class="lb">Llamadas de hoy</span><div class="kv"><span>Llamadas</span><b>${s.calls}</b></div>`);
   function dockTrialDraw(cl) {
     const $ = dk.$;
     $('dk').classList.add('tr'); $('cl').hidden = false;
-    const a = dk.root.activeElement, keep = !!(a && (a.id === 'cmin' || a.id === 'cad'));
+    const a = dk.root.activeElement, keep = !!(a && (a.id === 'cmin' || a.id === 'cad' || a.id === 'agt'));
     if (!keep) $('clh').innerHTML = dockTrialHTML(cl) + dockStatsHTML(dock.stats);
     $('clc').innerHTML = ''; // (el depósito ya no está en la mini ficha: #payb no existe; borrarlo tiraba un error en cada dibujo de la prueba)
     if (dk.clId !== (cl ? cl.id : '')) { dk.clId = cl ? cl.id : ''; dCamp = { id: '', open: false }; }
@@ -889,6 +907,13 @@
       const r = await send({ type: 'dock-act', a: b.dataset.t });
       if (!r || !r.ok) { dockDraw(); dk.$('tu').insertAdjacentHTML('beforeend', '<p class="note warn">Abrí Vitalis para marcarlo.</p>'); }
       else setTimeout(() => { if (dk) for (const x of dk.root.querySelectorAll('[data-t]')) x.disabled = false; }, 2500);
+      return;
+    }
+    if ((b.dataset.ag || b.hasAttribute('data-agh') || b.hasAttribute('data-agx')) && cl && dock && dock.trial) {
+      const due = b.hasAttribute('data-agx') ? 0 : agDue(b.dataset.ag || (dk.$('agt') ? dk.$('agt').value : ''));
+      if (!due && !b.hasAttribute('data-agx')) { const m = dk.$('agmsg'); if (m) { m.className = 'msg warn'; m.textContent = 'Elegí la hora.'; } return; }
+      b.disabled = true; const r = await send({ type: 'trial-agenda', id: cl.id, country: cl.country || '', due });
+      if (!r || !r.ok) { b.disabled = false; const m = dk.$('agmsg'); if (m) { m.className = 'msg err'; m.textContent = 'No pude agendar: recargá la página.'; } }
       return;
     }
     if (b.hasAttribute('data-ce') && cl) { dCamp = { id: cl.id, open: true }; dockDraw(); const i = dk.$('cmin'); if (i) i.focus(); return; }

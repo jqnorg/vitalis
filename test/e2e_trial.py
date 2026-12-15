@@ -93,6 +93,30 @@ async def main():
             calls = sql("select agent, client_id, line from public.trial_calls where desk = 'PRUEBA'")
             ok(calls == [{'agent': 'Pepe Rep', 'client_id': '661001', 'line': 'omega'}], f'el toque en Omega es una llamada de Pepe a ese cliente ({calls})')
             ok(sql("select first_call_by from public.trial_news where client_id = '661001'")[0]['first_call_by'] == 'Pepe Rep', 'y queda como la primera llamada al new')
+            # la línea que toca (15/12/2026): después de una por Omega, la 2ª también es Omega → borde en Omega, no en Gizat; se apaga desde el ícono
+            await C.wait_for_timeout(2500)
+            olo = "(t)=>{const b=[...document.querySelectorAll('.vb')].find(x=>x.textContent.includes(t));return b?b.style.getPropertyValue('outline'):''}"
+            ok('solid' in await C.evaluate(olo, 'Omega') and not await C.evaluate(olo, 'Gizat'), 'la línea que toca: borde en Omega (la 2ª llamada), no en Gizat')
+            await sw.evaluate("chrome.storage.local.set({lineOrder:false})"); await C.wait_for_timeout(800)
+            ok(not await C.evaluate(olo, 'Omega'), 'y apagado desde el ícono, sin borde')
+            await sw.evaluate("chrome.storage.local.set({lineOrder:true})")
+            # el mismo toque dos veces a la vez (un reintento) se guarda una sola vez
+            await sw.evaluate("Promise.all([rpc('trial_seen',{code:'PRUEBA',nm:'Pepe Rep',rows:[{id:'661003',ln:'voiso',at:new Date().toISOString()}]}),rpc('trial_seen',{code:'PRUEBA',nm:'Pepe Rep',rows:[{id:'661003',ln:'voiso',at:new Date().toISOString()}]})])")
+            ok(sql("select count(*)::int c from public.trial_calls where client_id = '661003'")[0]['c'] == 1, 'el mismo toque que llega dos veces a la vez cuenta una llamada')
+            # la agenda (15/12/2026): agendar desde la mini ficha, aviso a la hora y en el ícono
+            await C.locator('#vitalis-dock [data-ag="60"]').click(); await C.wait_for_timeout(1500)
+            its = [x for x in (await sw.evaluate("chrome.storage.local.get('items')")).get('items', []) if x.get('trial')]
+            ok(len(its) == 1 and its[0]['id'] == '661001' and 55 * 60e3 < its[0]['due'] - time.time() * 1000 < 61 * 60e3, f'"1 h" agenda al lead abierto ({its})')
+            ok('Agendado: hoy' in await C.evaluate(DK) or 'Agendado: mañana' in await C.evaluate(DK), 'y la mini ficha dice para cuándo')
+            await C.screenshot(path=OUT / 'tr_agent_agenda.png')
+            await sw.evaluate("mut((st)=>({items:st.items.map((x)=>x.trial?{...x,due:Date.now()-1000}:x)})).then(()=>trialAgendaCheck())"); await C.wait_for_timeout(800)
+            ok(any(x['k'] == 'tr:661001' and x['kind'] == 'agenda' for x in await sw.evaluate('liveNow()')), 'a la hora: la tarjeta de agenda con sonido')
+            await sw.evaluate("dismiss('tr:661001')")
+            # Almendra con reglas: un lead mal codificado avisa; apagada no
+            await sw.evaluate("trialAlm('661001',{st:'No Answer',cm:[['2026-12-01 10:00','omega',5,'','c'],['2026-12-02 10:00','omega',5,'','c']]})")
+            ok(any(x['k'] == 'alm:cl:661001' for x in await sw.evaluate('liveNow()')), 'Almendra avisa del lead mal codificado (No Answer con 2 días de llamadas)')
+            await sw.evaluate("dismiss('alm:cl:661001').then(()=>chrome.storage.local.set({almOn:false})).then(()=>trialAlm('661002',{st:'No Answer',cm:[['2026-12-01 10:00','omega',5,'','c'],['2026-12-02 10:00','omega',5,'','c']]}))")
+            ok(not any(x['k'].startswith('alm:') for x in await sw.evaluate('liveNow()')), 'y apagada desde el ícono, no avisa')
             # "Actualizar esta pestaña": la lista se refresca sola y avisa de un new nuevo
             await pnl.locator('#wbtn').click(); await C.wait_for_timeout(500)
             ok('se actualiza sola' in await pnl.locator('#wst').inner_text(), 'la pestaña de news se actualiza sola')
@@ -110,7 +134,10 @@ async def main():
             # el ícono con los números del día
             await P.reload(); await P.wait_for_timeout(2500)
             tp = await P.locator('#trial').inner_text()
-            ok('Mesa Norte' in tp and 'Te llegaron' in tp and 'en New' in tp, f'el ícono del agente: sus news en New y sus números de hoy')
+            ok('Mesa Norte' in tp and 'Te llegaron' in tp and 'En New' in tp, f'el ícono del agente: sus news en New y sus números de hoy')
+            ok('llamadas hoy' in tp and 'Tu agenda' in tp and '661001' in tp.split('Tu agenda')[1].split('En New')[0], 'y arriba: cuántas llamadas vas y tu agenda')
+            ok(await P.locator('#tLo').is_visible() and await P.locator('#tAlm').is_visible() and not await P.locator('#tAlm').is_checked(), 'y las opciones: borde de la línea y Almendra (apagada)')
+            await P.screenshot(path=OUT / 'tr_agent_popup_agenda.png', full_page=True)
             await P.screenshot(path=OUT / 'tr_agent_popup2.png')
             await ctx.close()
 

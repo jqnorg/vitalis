@@ -2605,6 +2605,8 @@ begin
     ln := r->>'ln';
     if ln in ('omega', 'gizat', 'voiso') then -- una llamada
       at_ := case when r->>'at' ~ '^\d{4}-\d\d-\d\dT' then least((r->>'at')::timestamptz, now() + interval '1 minute') else now() end;
+      -- de a uno por agente, lead y línea: si el mismo toque llega dos veces a la vez (un reintento), el segundo ya ve al primero y no se guarda (15/12/2026)
+      perform pg_advisory_xact_lock(hashtext('trial_call|' || d || '|' || n || '|' || cid || '|' || ln));
       if not exists (select 1 from public.trial_calls c where c.desk = d and c.agent = n and c.client_id = cid and c.line = ln and abs(extract(epoch from c.at - at_)) < 30) then
         insert into public.trial_calls (desk, agent, brand, client_id, line, at) values (d, n, br, cid, ln, at_);
         update public.trial_news set first_call_at = least(coalesce(first_call_at, at_), at_), first_call_by = coalesce(first_call_by, n) where desk = d and brand = br and client_id = cid;

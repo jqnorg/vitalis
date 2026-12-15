@@ -26,7 +26,8 @@ const sess = {
 
 /* ---------- modo prueba: la extensión sola, sin Vitalis (vTL y vAgente) ----------
    El zip de prueba trae prueba.json {role, url, key}: todo va directo a la base con el código de la mesa y el nombre (como aparece en el CRM).
-   Solo lee el CRM: los news (New y Talking), las llamadas (Omega/Gizat/Voiso) y la info de la campaña. Nada de Vitalis, snippets ni agenda. */
+   Solo lee el CRM: los news (New y Talking), las llamadas (Omega/Gizat/Voiso) y la info de la campaña. Nada de Vitalis ni snippets.
+   La agenda de la prueba (15/12/2026) vive solo en este Chrome (`items` con k 'tr:<ID>', las mismas alarmas y tarjetas que la de Vitalis). */
 let TRIAL = null;
 const trialReady = fetch(chrome.runtime.getURL('prueba.json')).then((r) => (r.ok ? r.json() : null)).then((c) => { TRIAL = c && c.url && c.key ? { role: c.role === 'tl' ? 'tl' : 'agent', url: String(c.url).replace(/\/$/, ''), key: c.key } : null; return TRIAL; }).catch(() => null);
 const trialCfg = () => trialReady;
@@ -71,6 +72,7 @@ async function trialDeliver() {
 async function trialFresh(fresh) { // un new mío que vio otra pestaña (la del team leader): avisar como si lo hubiera visto yo
   const now = Date.now(), shown = new Set((await liveNow()).map((x) => x.k));
   for (const c of fresh.filter((c) => !shown.has('crm:id:' + c.id)).slice(0, 5)) {
+    if (!(await newOnce(c.id))) continue;
     await alertCard({ k: 'crm:id:' + c.id, kind: 'crm', title: 'Lead new: llamalo ya', id: c.id, kw: '', meta: [c.country, 'entró ' + hm(now)].filter(Boolean).join(' · '), btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, 'crm', `Lead new: ${c.id}`, [c.country].filter(Boolean).join(' · '));
   }
 }
@@ -104,19 +106,22 @@ async function trialBoardTick(force) {
     let b; try { b = await rpc('trial_board', { code: me.code }); } catch (e) { return; }
     if (!b || !b.ok) return;
     await sess.set('trialBoard', { ...b, at: Date.now() });
-    if (me.role === 'tl') {
-      const late = b.news.filter((x) => !x.called && !x.talking && x.min >= TR_SLOW), lateK = new Set(late.map((x) => 'crm:tl:' + x.id)), shown = new Set((await liveNow()).map((x) => x.k));
-      for (const x of late.filter((x) => !shown.has('crm:tl:' + x.id)).slice(0, 6)) {
-        await alertCard({ k: 'crm:tl:' + x.id, kind: 'crm', lvl: 'urg', title: 'New sin llamar', id: x.id, kw: [x.agent || 'sin agente', x.name].filter(Boolean).join(' · '), meta: `hace ${trMin(x.min)}${x.country ? ' · ' + x.country : ''}`, btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, 'crm', `New sin llamar: ${x.id}`, `${x.agent || 'sin agente'} · hace ${trMin(x.min)}`);
-      }
-      for (const k of shown) if (k.startsWith('crm:tl:') && !lateK.has(k)) await dismiss(k); // ya lo llamaron (o dejó de ser new)
+    // el team leader: lo mismo que en Vitalis (tlCards): una vez por lead (cerrada con Ok no vuelve cada 30 s), varios juntos en una, sin nombres
+    if (me.role === 'tl') await tlCards({ news: (b.news || []).map((x) => ({ id: x.id, agent: x.agent, country: x.country, min: x.min, talking: x.talking, wait: !x.called })) });
+    else {
+      // un new mío que entró hace poco y nadie me avisó (lo vio primero otra pestaña, la del team leader o una que no es la mía): aviso igual
+      const low = (s) => String(s || '').trim().toLowerCase(), now = Date.now();
+      const nu = (b.news || []).filter((x) => low(x.agent) === low(me.name) && !x.talking && !x.called && x.since && now - new Date(x.since) < 20 * 6e4);
+      if (nu.length) await trialFresh(nu.map((x) => ({ id: x.id, country: x.country })));
+      await trialNoWatch();
     }
     await trialDockPush();
   } finally { trialTicking = false; if (trialAgain) setTimeout(() => trialBoardTick(), 500); }
 }
 const trMin = (m) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${z(m % 60)}` : `${Math.round(m / 1440)} días`);
-async function trialCurrent(id, name) { // el cliente abierto en el CRM: lo que sé de él y la info de su campaña
+async function trialCurrent(id, name, info) { // el cliente abierto en el CRM: lo que sé de él y la info de su campaña
   const me = await trialMe(); if (!me) return dockSet({ off: 1 });
+  if (info && me.role !== 'tl') trialAlm(id, info).catch(() => {});
   const cl = { id, name: name || '', ...((await sess.get('trialCl', {}))[id] || {}) };
   try {
     const r = await rpc('trial_camp', { code: me.code, aff_: cl.aff || null, camp_: cl.camp || null, country_: cl.country || null, cid_: id });
@@ -132,7 +137,66 @@ async function trialDockPush() {
   const b = await sess.get('trialBoard', null), cur = await sess.get('trialCur', null), low = (s) => String(s || '').trim().toLowerCase();
   const mine = b ? b.news.filter((x) => low(x.agent) === low(me.name) && !x.talking).sort((a, c) => c.min - a.min) : [];
   const st = b ? (b.agents || []).find((a) => low(a.name) === low(me.name)) : null;
-  await dockSet({ trial: 1, me: { name: me.name, desk: me.desk }, cl: cur, next: mine.slice(0, 20).map((x) => ({ id: x.id, name: x.name, why: `En New: llamalo ya · hace ${trMin(x.min)}` })), stats: st ? { news: st.news, called: st.called, calls: st.calls, med: st.med, slow: st.slow } : null, inNew: mine.length });
+  const ag = cur ? ((await state()).items.find((x) => x.k === 'tr:' + cur.id) || null) : null;
+  await dockSet({ trial: 1, me: { name: me.name, desk: me.desk }, cl: cur, ag: ag ? { due: ag.due } : null, next: mine.slice(0, 20).map((x) => ({ id: x.id, name: x.name, why: `En New: llamalo ya · hace ${trMin(x.min)}` })), stats: st ? { news: st.news, called: st.called, calls: st.calls, med: st.med, slow: st.slow } : null, inNew: mine.length });
+}
+
+// Almendra en la prueba (15/12/2026; el dueño: "¿Querés Almendra en la prueba?" → "Ok", solo avisos con reglas, sin IA): la misma regla
+// que almFichaVer en la app (almficha.js): el día de contacto del status (No Answer, NA-2…NA-5, "NA - DAY4") contra los días distintos con
+// llamadas en Communications. Avisa solo si está atrasado (se lo llamó más días antes de hoy que lo que dice el status), una vez por lead,
+// día y por lo mismo. Nada va a la base.
+const ALM_NA_MAX = 5;
+const almNaDay = (st) => { st = String(st || '').trim(); if (/^no\s*answer$/i.test(st)) return 1; const m = st.match(/^na\s*-?\s*(?:day\s*)?(\d+)$/i) || st.match(/day\s*(\d+)/i); return m ? +m[1] : 0; };
+const almNaTxt = (n) => (n <= 1 ? 'No Answer' : 'NA-' + n);
+async function trialAlm(id, info) {
+  if ((await chrome.storage.local.get('almOn')).almOn === false) return; // apagada desde el ícono (el dueño, 15/12/2026)
+  const st = String(info.st || '').trim(), day = almNaDay(st), k = 'alm:cl:' + String(id).slice(0, 40); if (!day) return;
+  const cm = Array.isArray(info.cm) ? info.cm : [];
+  const dias = [...new Set(cm.filter((v) => Array.isArray(v) && v[4] !== 'n' && /^\d{4}-\d\d-\d\d/.test(String(v[0]))).map((v) => String(v[0]).slice(0, 10)))];
+  if (!dias.length) return;
+  const te = dayKey(new Date()), antes = dias.filter((d) => d < te).length, total = antes + (dias.some((d) => d >= te) ? 1 : 0);
+  if (!(day < antes && day < ALM_NA_MAX && total <= ALM_NA_MAX)) { if ((await liveNow()).some((x) => x.k === k)) await dismiss(k); return; } // ya lo corrigió
+  const said = (await chrome.storage.local.get('almSaid')).almSaid || {}, sig = te + '|' + id + '|' + total + '|' + st;
+  if (said[sig]) return;
+  for (const x in said) if (!x.startsWith(te)) delete said[x];
+  said[sig] = 1; await chrome.storage.local.set({ almSaid: said });
+  await alertCard({ k, kind: 'crm', title: 'Almendra · mal codificado', id: 'lead ' + id, kw: `Se lo llamó ${total} ${total === 1 ? 'día distinto' : 'días distintos'} y el status sigue en "${st}": tendría que estar en ${almNaTxt(total)}.`, meta: '', btns: [['close', 'Ok', 1]] }, 'social');
+}
+
+// la agenda de la prueba (el dueño, 15/12/2026: "Que también tenga la agenda. Que al tocar la extensión te diga: cuantas llamadas vas y
+// una lista con tu agenda"): se agenda desde la mini ficha, avisa a la hora con la misma tarjeta, sonido y notificación que la de Vitalis
+// (alertItem) y se ve en el ícono. Solo en este Chrome: no va a la base (son del agente, como la agenda de Vitalis).
+// sin una pestaña de news que se actualice no llega ningún aviso: en horario, si el agente entró y no eligió ninguna, se lo recuerdo
+// (una vez cada 30 min; antes solo avisaba si se soltaba sola)
+async function trialNoWatch() {
+  if (Object.keys(await allW()).length || !(await stHours())) return;
+  if (!(await chrome.tabs.query({ url: await crmUrls() })).length) return; // sin el CRM abierto todavía, no molesto
+  const last = await sess.get('noWatchAt', 0); if (Date.now() - last < 30 * 6e4) return;
+  await sess.set('noWatchAt', Date.now());
+  await alertCard({ k: 'crm:nowatch', kind: 'crm', title: 'No te puedo avisar de tus news', id: 'Elegí tu lista de news', kw: 'En el CRM, abrí tu lista de news y tocá "Actualizar esta pestaña" en el botón de Vitalis.', meta: hm(Date.now()), btns: [['crm', 'Ir al CRM', 1], ['close', 'Ok']] }, 'social');
+}
+// un mismo new avisa una sola vez, lo vea mi pestaña o la del team leader (antes podían llegar dos tarjetas del mismo)
+function newOnce(id) {
+  const k = String(id || '').replace(/\D/g, ''); if (!k) return Promise.resolve(true);
+  return lock('nsaid', async () => {
+    const m = await sess.get('newSaid', {}), now = Date.now(); if (m[k] && now - m[k] < 12 * 36e5) return false;
+    m[k] = now; for (const x in m) if (now - m[x] > 12 * 36e5) delete m[x]; await sess.set('newSaid', m); return true;
+  });
+}
+async function trialAgendaSet(id, country, due) {
+  id = String(id || '').slice(0, 60); if (!id) return { ok: false };
+  const k = 'tr:' + id;
+  await chrome.alarms.clear('p:' + k); await chrome.alarms.clear('s:' + k);
+  if ((await liveNow()).some((x) => x.k === k)) await dismiss(k);
+  await mut((st) => ({ items: [...st.items.filter((x) => x.k !== k), ...(due ? [{ k, id, kw: String(country || '').slice(0, 60), due: +due, trial: 1 }] : [])].sort((a, b) => a.due - b.due).slice(-200) }));
+  if (due && due > Date.now()) await chrome.alarms.create('p:' + k, { when: +due });
+  await trialDockPush();
+  return { ok: true };
+}
+async function trialAgendaCheck() { // por si Chrome perdió una alarma (se reinició, se durmió): lo vencido sin avisar avisa ahora
+  const st = await state(), now = Date.now();
+  for (const it of st.items) if (it.trial && it.due <= now && now - it.due < MAX_LATE && !st.fired[keyOf(it)]) await alertItem(it);
+  for (const it of st.items) if (it.trial && it.due > now && !(await chrome.alarms.get('p:' + it.k))) await chrome.alarms.create('p:' + it.k, { when: it.due });
 }
 
 // Lo guardado se lee, se cambia y se vuelve a escribir: si dos cosas lo hacen a la vez, una pisa a la otra.
@@ -316,14 +380,14 @@ async function alertItem(it, { snooze = false } = {}) {
   const late = Date.now() - it.due > 5 * 6e4;
   const tag = snooze ? 'recordatorio' : late ? 'atrasado' : '';
   const info = { k: it.k, kind: 'agenda', title: 'Hora de contactar', id: it.id, kw: it.kw || '(sin palabra clave)', meta: `${dayTxt(it.due)}${tag ? ', ' + tag : ''}`,
-    btns: [['done', 'Hecho', 1], ['snooze', '+15 min'], ['open', 'Abrir Vitalis']] };
+    btns: [['done', 'Hecho', 1], ['snooze', '+15 min'], it.trial ? ['crm', 'Ver en el CRM'] : ['open', 'Abrir Vitalis']] };
   await liveSet((l) => [...l.filter((x) => x.k !== it.k), info]);
   const sound = await playSound('agenda');
   const where = await showNow();
   const sys = await createN('n|' + Date.now() + '|' + it.k, {
     type: 'basic', iconUrl: 'icons/128.png', title: `Contactar ${it.id}`, message: info.kw,
     contextMessage: info.meta,
-    priority: 2, requireInteraction: true, buttons: [{ title: 'Abrir Vitalis' }, { title: 'Recordar en 15 min' }],
+    priority: 2, requireInteraction: true, buttons: [{ title: it.trial ? 'Ver en el CRM' : 'Abrir Vitalis' }, { title: 'Recordar en 15 min' }],
   });
   return { where, sound, sys };
 }
@@ -597,6 +661,7 @@ async function crmClients(tabId, m) {
   if (!(await trialCfg())) for (const c of fresh.slice(0, 10)) if (c.id) await sendCmd({ cmd: 'nuevo', k: String(c.id).slice(0, 60), at: now }); // en Vitalis se abre la ficha
   const shown = new Set((await liveNow()).map((x) => x.k)); // Vitalis ya avisó por la estación: no repito tarjeta ni sonido
   for (const c of fresh.filter((c) => !shown.has('crm:' + c.key)).slice(0, 5)) {
+    if ((await trialCfg()) && !(await newOnce(c.id))) continue;
     await alertCard({ k: 'crm:' + c.key, kind: 'crm', title: 'Lead nuevo en el CRM', id: c.id || '', kw: '', meta: [c.country, 'entró ' + hm(now)].filter(Boolean).join(' · '),
       btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, 'crm', `Lead nuevo: ${c.id || ''}`, [c.country].filter(Boolean).join(' · '));
   }
@@ -896,6 +961,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'trial-get') { Promise.all([trialCfg(), trialMe(), sess.get('trialBoard', null)]).then(([T, me, board]) => reply({ trial: T ? { role: T.role } : null, me, board })); return true; }
   if (msg.type === 'trial-join') { trialJoin(msg.code, msg.name).then(reply, (e) => reply({ ok: false, err: String(e && e.message || e) })); return true; }
   if (msg.type === 'trial-out') { trialOut().then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
+  if (msg.type === 'trial-agenda') { trialAgendaSet(msg.id, msg.country, msg.due ? Math.max(Date.now() + 6e4, +msg.due) : 0).then(reply, () => reply({ ok: false })); return true; }
   if (msg.type === 'trial-board') { trialBoardTick(true).then(() => sess.get('trialBoard', null)).then(reply, () => reply(null)); return true; }
   if (msg.type === 'dock-camp-set' && msg.aff && msg.camp) {
     (async () => {
@@ -916,7 +982,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'station-off') { stationOff().then(reply).catch(() => reply(null)); return true; }
   if (msg.type === 'crm-current' && msg.id) { // el cliente abierto en el CRM: Vitalis lo muestra como cliente actual (en la cola queda solo el último)
     (async () => {
-      if (await trialCfg()) { await trialCurrent(String(msg.id).slice(0, 60), String(msg.name || '').slice(0, 120)); await chrome.storage.local.set({ curLast: { id: String(msg.id).slice(0, 60), sent: true, at: Date.now() } }); return true; }
+      if (await trialCfg()) { await trialCurrent(String(msg.id).slice(0, 60), String(msg.name || '').slice(0, 120), msg.info && typeof msg.info === 'object' ? msg.info : null); await chrome.storage.local.set({ curLast: { id: String(msg.id).slice(0, 60), sent: true, at: Date.now() } }); return true; }
       const i = msg.info && typeof msg.info === 'object' ? Object.fromEntries(['aff', 'camp', 'country'].filter((k) => msg.info[k]).map((k) => [k, String(msg.info[k]).slice(0, 80)])) : {};
       if (msg.info && typeof msg.info === 'object') { // Almendra: status, KYC y depósito de la ficha, y las llamadas de Communications (fecha, línea, segundos, motivo; sin nombres)
         for (const k of ['st', 'kyc', 'dep']) if (msg.info[k]) i[k] = String(msg.info[k]).slice(0, 60);
@@ -972,10 +1038,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       if (msg.a === 'done') {
         await mut((st) => ({ items: st.items.filter((x) => x.k !== msg.k) }));
         await chrome.alarms.clear('p:' + msg.k); await chrome.alarms.clear('s:' + msg.k);
-        await sendCmd({ cmd: 'done', k: msg.k, at: Date.now() });
+        if (msg.k.startsWith('tr:')) await trialDockPush(); else await sendCmd({ cmd: 'done', k: msg.k, at: Date.now() });
       } else if (msg.a === 'snooze') {
         await chrome.alarms.create('s:' + msg.k, { when: Date.now() + 15 * 6e4 });
       } else if (msg.a === 'open') await openPanel();
+      else if (msg.a === 'crm') await focusCrm();
     })();
     return false;
   }
@@ -1000,7 +1067,7 @@ async function tickVitalis() {
   if (st.crmQ.length) deliverSeen();
   if (st.leadQ.length) deliverLeads();
   if ((await liveNow()).length) { const { tab } = await cardTab(); if (tab) injectInto(tab.id); }
-  if (await trialCfg()) return trialBoardTick();
+  if (await trialCfg()) { trialAgendaCheck().catch(() => {}); return trialBoardTick(); }
   stFlush(); // la estación (si esta compu lo es): el latido
 }
 chrome.alarms.get('vt').then((a) => { if (!a) chrome.alarms.create('vt', { periodInMinutes: 0.5 }); });
@@ -1031,13 +1098,13 @@ async function openPanel() {
 }
 const kOf = (nid) => nid.split('|').slice(2).join('|');
 
-chrome.notifications.onClicked.addListener((nid) => { chrome.notifications.clear(nid); const k = kOf(nid); if (k.startsWith('crm:')) { dismiss(k); focusCrm(); } else openPanel(); });
+chrome.notifications.onClicked.addListener((nid) => { chrome.notifications.clear(nid); const k = kOf(nid); if (k.startsWith('crm:') || k.startsWith('tr:')) { dismiss(k); focusCrm(); } else openPanel(); });
 chrome.notifications.onButtonClicked.addListener(async (nid, btn) => {
   chrome.notifications.clear(nid);
   const k = kOf(nid);
   if (k) await dismiss(k);
   if (k.startsWith('crm:')) return focusCrm();
-  if (btn === 0) return openPanel();
+  if (btn === 0) return k.startsWith('tr:') ? focusCrm() : openPanel();
   if (k && k !== 'test') await chrome.alarms.create('s:' + k, { when: Date.now() + 15 * 6e4 });
 });
 

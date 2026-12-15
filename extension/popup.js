@@ -85,12 +85,24 @@ async function renderCrm() { // en un sitio https que no es Vitalis: ofrecer usa
 const esc = (v) => String(v == null ? '' : v).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const trMin = (m) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${z(m % 60)}` : `${Math.round(m / 1440)} días`);
 let trT = null;
+const agWhen = (t) => { const d = new Date(t), n = new Date(), td = new Date(n.getFullYear(), n.getMonth(), n.getDate()), dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - td) / 864e5); return (dd === 0 ? 'hoy ' : dd === 1 ? 'mañana ' : `${d.getDate()}/${d.getMonth() + 1} `) + z(d.getHours()) + ':' + z(d.getMinutes()); };
+// en la prueba, el agente apaga el borde de la línea que toca y Almendra (el dueño, 15/12/2026: "que sea deshabilitable", "que también se pueda
+// deshabilitar almendra desde la extensión"); el team leader no llama, no los ve
+async function trialOpts(show) {
+  const O = document.getElementById('trialOpts'); if (!O) return; O.hidden = !show; if (!show || O.dataset.ok) return; O.dataset.ok = '1';
+  const { lineOrder, almOn } = await chrome.storage.local.get(['lineOrder', 'almOn']);
+  O.innerHTML = `<label class="st box row" style="display:flex;align-items:center;gap:10px;cursor:pointer"><span style="flex:1">Marcar en el CRM con qué línea toca llamar <span class="dim">(Omega, Omega, Voiso, Gizat)</span></span><input type="checkbox" id="tLo" style="width:18px;height:18px;accent-color:#7c5cf5"></label>
+    <label class="st box row" style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:8px"><span style="flex:1">Avisos de Almendra <span class="dim">(leads mal codificados)</span></span><input type="checkbox" id="tAlm" style="width:18px;height:18px;accent-color:#7c5cf5"></label>`;
+  const a = document.getElementById('tLo'), m = document.getElementById('tAlm'); a.checked = lineOrder !== false; m.checked = almOn !== false;
+  a.onchange = () => chrome.storage.local.set({ lineOrder: a.checked }); m.onchange = () => chrome.storage.local.set({ almOn: m.checked });
+}
 async function renderTrial() {
   const r = await new Promise((ok) => chrome.runtime.sendMessage({ type: 'trial-get' }, (x) => ok(chrome.runtime.lastError ? null : x)));
   if (!r || !r.trial) return false;
   const T = document.getElementById('trial'); T.hidden = false; document.getElementById('main').hidden = true; document.querySelector('footer').hidden = true; document.getElementById('crmBox').hidden = true;
   document.getElementById('who').textContent = r.trial.role === 'tl' ? 'Prueba · team leader' : 'Prueba · agente';
   if (!r.me) {
+    trialOpts(false);
     T.innerHTML = `<p class="lead">Extensión de prueba de Vitalis. Entrá con el código de tu mesa y tu nombre <b>tal como aparece en el CRM</b> (Sales Rep).</p>
       <label for="tCode">Código de la mesa</label><input id="tCode" class="code" maxlength="6" autocomplete="off" spellcheck="false" placeholder="ABC123">
       <label for="tName">Tu nombre en el CRM</label><input id="tName" maxlength="80" autocomplete="off" placeholder="Nombre Apellido">
@@ -119,13 +131,19 @@ async function renderTrial() {
     h += `<h3>Hoy por agente</h3><table><tr><th>Agente</th><th class="n">News</th><th class="n">Llamados</th><th class="n">Llam.</th><th class="n">Al new en</th></tr>${ag.length ? ag.map((a) => `<tr><td>${esc(a.name)}</td><td class="n">${a.news}</td><td class="n${a.news && a.called < a.news ? ' hot' : ''}">${a.called}</td><td class="n">${a.calls}</td><td class="n${a.med != null && a.med > 5 ? ' hot' : ''}">${a.med == null ? '—' : Math.round(a.med) + ' min'}${a.slow ? ` <small>(${a.slow} >5)</small>` : ''}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">Todavía nadie entró con la extensión de agente.</td></tr>'}</table>
       <p class="lead" style="margin-top:8px">Te aviso con una tarjeta y sonido por cada New que pasa de 5 min sin llamar. Código de la mesa: <b>${esc(me.code)}</b>.</p>`;
   } else {
+    // el agente (el dueño, 15/12/2026: "Que al tocar la extensión te diga: cuantas llamadas vas y una lista con tu agenda")
     const st = (b.agents || []).find((a) => low(a.name) === low(me.name)), mine = b.news.filter((x) => low(x.agent) === low(me.name) && !x.talking).sort((p, q) => q.min - p.min);
-    h += `<div class="big">${mine.length} <small style="font-size:13px;font-weight:500;color:var(--dim)">en New: llamalos ya</small></div>`;
-    if (mine.length) h += `<table>${mine.slice(0, 15).map((x) => `<tr><td class="i">${esc(x.id)}</td><td>${esc(x.name || '')}</td><td class="n${!x.called && x.min >= 5 ? ' hot' : ''}">${trMin(x.min)}</td></tr>`).join('')}</table>`;
-    h += `<h3>Tus news de hoy</h3><table><tr><td>Te llegaron</td><td class="n">${st ? st.news : 0}</td></tr><tr><td>Llamados</td><td class="n">${st ? st.called : 0}</td></tr><tr><td>Llamadas</td><td class="n">${st ? st.calls : 0}</td></tr><tr><td>Al new en (mediana)</td><td class="n">${st && st.med != null ? Math.round(st.med) + ' min' : '—'}</td></tr></table>
+    const ag = ((await chrome.storage.local.get('items')).items || []).filter((x) => x.trial).sort((p, q) => p.due - q.due), now = Date.now();
+    h += `<div class="big">${st ? st.calls : 0} <small style="font-size:13px;font-weight:500;color:var(--dim);letter-spacing:0">llamadas hoy</small></div>`;
+    h += `<h3>Tu agenda</h3>` + (ag.length ? `<table>${ag.slice(0, 40).map((x) => `<tr><td class="n${x.due <= now ? ' hot' : ''}" style="text-align:left;width:92px">${agWhen(x.due)}</td><td class="i">${esc(x.id)}</td><td>${esc(x.kw || '')}</td><td class="n"><button class="out" type="button" data-agd="${esc(x.id)}" title="Ya lo llamé: sacarlo de la agenda">hecho</button></td></tr>`).join('')}</table>`
+      : '<p class="lead">No tenés nada agendado. Agendá desde la mini ficha del lead en el CRM.</p>');
+    h += `<h3>En New: llamalos ya</h3>` + (mine.length ? `<table>${mine.slice(0, 15).map((x) => `<tr><td class="i">${esc(x.id)}</td><td>${esc(x.country || '')}</td><td class="n${!x.called && x.min >= 5 ? ' hot' : ''}">${trMin(x.min)}</td></tr>`).join('')}</table>` : '<p class="lead">Ninguno ahora.</p>');
+    h += `<h3>Tus news de hoy</h3><table><tr><td>Te llegaron</td><td class="n">${st ? st.news : 0}</td></tr><tr><td>Llamados</td><td class="n">${st ? st.called : 0}</td></tr><tr><td>Al new en (mediana)</td><td class="n">${st && st.med != null ? Math.round(st.med) + ' min' : '—'}</td></tr></table>
       <p class="lead" style="margin-top:8px">En el CRM, elegí tu lista de news con "Actualizar esta pestaña": así te aviso de cada new con sonido.</p>`;
   }
   T.innerHTML = h;
+  T.querySelectorAll('[data-agd]').forEach((x) => { x.onclick = () => chrome.runtime.sendMessage({ type: 'trial-agenda', id: x.dataset.agd, due: 0 }, () => renderTrial()); });
+  trialOpts(me.role !== 'tl');
   document.getElementById('tOut').onclick = () => chrome.runtime.sendMessage({ type: 'trial-out' }, () => renderTrial());
   if (!b) chrome.runtime.sendMessage({ type: 'trial-board' }, () => renderTrial());
   else { clearTimeout(trT); trT = setTimeout(() => chrome.runtime.sendMessage({ type: 'trial-board' }, () => renderTrial()), 30000); }
