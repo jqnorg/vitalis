@@ -306,6 +306,7 @@ async def main():
             await A.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('vitalis.almDia')).forEach(k=>localStorage.removeItem(k));almD={d:'',r:null,ia:false,busy:false};go('home')"); await A.wait_for_timeout(1500)
             ok(await A.is_visible('#iAlm') and 'tu resumen de hoy' in await A.inner_text('#iAlm'), 'Almendra: el resumen del día arriba de home')
             ok(await A.evaluate("Array.isArray(almAvisos())"), 'los avisos de Almendra se calculan')
+            ok(await A.evaluate("(()=>{const t=todayS(),F=floor.slice();for(let i=0;i<4;i++)floor.push({date:t,time:'15:'+(10+i),id:'P'+i,country:'Perú',aff:'pisoaff',camp:'Camp Piso',brand:'Novara Markets',reg:t,piso:true});const L=almPiso(),A=almAvisos();floor=F;return Array.isArray(L)&&A.every(a=>a.razon)})()"), 'lo que el piso vende y la mesa no se calcula sin romper')
             ok(await A.evaluate("Array.isArray(almAgenda())&&typeof almExtMsg==='function'"), 'los lates para llamar en agenda se calculan')
             await A.screenshot(path=OUT / 'k10_almendra_dia.png')
             await A.evaluate("almCierreCheck(true)"); await A.wait_for_timeout(1500)
@@ -1328,19 +1329,13 @@ async def main():
             ok(br and br['k'] == 30 and 24 <= br['m'] <= 25, f'"sí, en la media": un descanso de 30\' hacia atrás ({br})')
             if sh0: sql(f"update public.shifts s set data = $1::jsonb from public.profiles p where p.id=s.user_id and p.name='Joaquín Or' and s.date='{te}'", [json.dumps(sh0[0]['data'])])
             await A.evaluate("(()=>{const t=openTurno()||turnos[todayS()];if(t)t.breaks=t.breaks.filter(b=>!b.v)})();localStorage.removeItem('vitalis.afk');pass++;refresh()")
-            # el horario (el dueño, 7/12/2026: "hoy marqué 8:57 y me dijo que mi horario de salida era 16:27. eso está mal. entre a la hora que entre mi horario es mi horario")
-            ho = await A.evaluate("""(()=>{const c=cfg.entrada,T=turnos,te=todayS(),t={date:te,in:msAt(te,'08:57'),out:null,breaks:[]},r={jor:jorMs()/6e4};
-              cfg.entrada='';turnos={};pass++;r.def=[horarioIn(),hhmm(salidaDe(t))];
-              turnos={};for(const [d,h] of [['2026-11-20','09:01'],['2026-11-23','09:58'],['2026-11-24','10:02'],['2026-11-25','09:59']])turnos[d]={date:d,in:msAt(d,h),out:null,breaks:[]};pass++;r.learn=horarioIn();
-              cfg.entrada='10:00';turnos=T;pass++;r.set=[horarioIn(),hhmm(salidaDe(t))];
-              r.otro=salidaDe(t,'otro')===t.in+jorMs();const tl={date:te,in:msAt(te,'18:00'),out:null,breaks:[]};r.tarde=salidaDe(tl)===tl.in+jorMs();
-              cfg.entrada='99:99';pass++;r.mal=horarioIn();
-              cfg.entrada=c;turnos=T;pass++;return r})()""")
-            hm_ = lambda m: f"{int(m)//60:02d}:{int(m)%60:02d}"
-            ok(ho['def'] == ['09:00', hm_(540 + ho['jor'])], f'entrar a las 8:57 no adelanta la salida: es la de tu horario (9:00 + la jornada) ({ho!r})')
-            ok(ho['learn'] == '10:00' and ho['set'] == ['10:00', hm_(600 + ho['jor'])], f'el horario sale de tus días (el que más se repite, a la hora) o de Ajustes ({ho!r})')
-            ok(ho['otro'] and ho['tarde'] and ho['mal'] != '99:99', f'el horario es el mío (de otro agente, su entrada + la jornada); si entré después de mi salida, desde mi entrada; uno inválido no se usa ({ho!r})')
-            ok(await A.locator('[data-c="entrada"]').count() == 1, 'en Ajustes: "entrás a las (tu horario)"')
+            # la salida (el dueño, 15/12/2026: "El horario de salida deben ser 7:30hs después de la primer llamada")
+            ho = await A.evaluate("""(()=>{const C=calls,te=todayS(),t={date:te,in:msAt(te,'08:57'),out:null,breaks:[]},r={};
+              calls=C.filter(c=>c.uid!==me);r.sin=hhmm(salidaDe(t));
+              calls=[...calls,{uid:me,id:'SAL1',brand:'Novara Markets',line:'omega',at:msAt(te,'09:12'),dur:null,res:''},{uid:me,id:'SAL2',brand:'Novara Markets',line:'omega',at:msAt(te,'11:00'),dur:null,res:''}];r.con=hhmm(salidaDe(t));
+              calls=C;pass++;return r})()""")
+            ok(ho['sin'] == '16:27' and ho['con'] == '16:42', f'la salida es 7:30 después de la primera llamada del día (sin llamadas, de la entrada) ({ho!r})')
+            ok(await A.locator('[data-c="entrada"]').count() == 0, 'en Ajustes ya no está "entrás a las (tu horario)": la salida sale de la primera llamada')
             # los descansos terminan con la siguiente llamada; las aperturas también (el dueño, 7/12/2026)
             bv = await A.evaluate("""(async()=>{let t0=openTurno();if(!t0)return 'sin turno';const orig=JSON.parse(JSON.stringify(t0)),C=calls,CF=window.callsFetch;calls=calls.filter(c=>c.uid!==me);window.callsFetch=async()=>null; // sin mis llamadas de la prueba de los últimos minutos (y que la puesta al día no las traiga de vuelta en el medio)
               await marcar('d30',hhmm(Date.now()-4*6e4));const b=breakAbierto(openTurno());if(!b)return 'sin descanso';const add=(id,uid,at)=>callAdd({uid,id,brand:'Novara Markets',line:'omega',at,dur:null,res:''});
@@ -2324,8 +2319,18 @@ async def main():
             await D.click('#anBody .an-t tr.an-row:has-text("Elias")'); await D.wait_for_timeout(800)
             ok('dónde puede mejorar' in (await D.inner_text('#anBody')).lower(), 'y toca uno para ver su análisis completo')
             # el coaching de la semana (2/12/2026): el team leader charla un punto con cada uno y anota lo que acordaron
+            srv_post('/__ia', {'key': True})
             await D.wait_for_timeout(800); await D.click('#anBody [data-coach]'); await D.wait_for_timeout(600)
             ok(await D.locator('.co-op').count() >= 2, 'lo hablamos: elige el punto del análisis')
+            # Almendra en el coaching (14/12/2026): propone un punto, el porqué, cómo decirlo y qué acordar; "usar esto" llena los campos
+            await D.wait_for_selector('#coAlm #coUse', timeout=8000)
+            last = json.loads(urllib.request.urlopen(f'http://localhost:{PORT}/__ia').read())
+            ok(last.get('modo') == 'coaching' and last['datos'].get('puntos_flojos') and not re.search(r'\d{5,}', json.dumps(last['datos'])), 'a Almendra le va la semana del agente, sin clientes')
+            ok('punto de prueba de Almendra' in await D.inner_text('#coAlm'), 'Almendra propone el punto')
+            await D.screenshot(path=OUT / 'an3b_coaching_almendra.png')
+            await D.click('#coUse'); await D.wait_for_timeout(200)
+            ok(await D.input_value('#coPunto') == 'punto de prueba de Almendra' and await D.input_value('#coAc') == 'acuerdo de prueba' and await D.locator('[name=coOp][value="0"]:checked').count() == 1, '"usar esto" llena los campos y marca el punto')
+            srv_post('/__ia', {'key': False})
             await D.fill('#coAc', 'llamar primero los news de Camp Caliente'); await D.click('.mbox .mf .pri'); await D.wait_for_timeout(1800)
             r = sql("select kind, punto, acuerdo from public.coaching")
             ok(len(r) == 1 and r[0]['kind'] in ('camp', 'pais') and r[0]['acuerdo'] == 'llamar primero los news de Camp Caliente', f'queda anotado ({r!r})')

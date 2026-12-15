@@ -189,6 +189,7 @@ function coachModal(uid,w){
   const o0=sel>=0?opts[sel]:null;
   modal({title:`coaching con ${esc(memberName(uid))}`,
     body:`<p class="mp">un punto, 10 minutos. Lo que anoten le llega a ${esc(first(uid))} por privado, y la semana que viene se ve si mejoró.</p>
+      <div class="co-alm" id="coAlm" hidden></div>
       <div class="co-ops">${opts.map((o,i)=>`<label class="co-op"><input type="radio" name="coOp" value="${i}"${i===sel?' checked':''}><span>${esc(o.t)}</span></label>`).join('')}<label class="co-op"><input type="radio" name="coOp" value="-1"${sel===-1?' checked':''}><span>otra cosa</span></label></div>
       <label class="fld"><span>¿de qué hablaron?</span><textarea id="coPunto" rows="2" maxlength="400">${esc(was?was.punto:o0?o0.t:'')}</textarea></label>
       <label class="fld"><span>¿qué acordaron?</span><textarea id="coAc" rows="3" maxlength="600" placeholder="lo concreto para esta semana">${esc(was?was.acuerdo||'':o0?o0.hacer:'')}</textarea></label><div class="ebox" id="coE"></div>`,
@@ -197,7 +198,7 @@ function coachModal(uid,w){
         const i=+((api.box.querySelector('[name=coOp]:checked')||{}).value??-1),o=i>=0?opts[i]:null,punto=api.q('#coPunto').value.trim();
         if(!punto){api.q('#coE').textContent='Escribí de qué hablaron.';return false}
         return await coachSave(w,uid,{kind:o?o.kind:'otro',k:o?o.k:'',punto,acuerdo:api.q('#coAc').value.trim()})?undefined:false}}],
-    onOpen:api=>{let edited=false;api.q('#coAc').addEventListener('input',()=>{edited=true});
+    onOpen:api=>{let edited=false;api.q('#coAc').addEventListener('input',()=>{edited=true});if(typeof almCoach==='function')almCoach(api,A,W,opts);
       api.box.addEventListener('change',e=>{if(e.target.name!=='coOp')return;const o=opts[+e.target.value];api.q('#coPunto').value=o?o.t:'';if(!edited)api.q('#coAc').value=o?o.hacer:'';if(!o)api.q('#coPunto').focus()})}});
 }
 async function coachSave(w,uid,c){

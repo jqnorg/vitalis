@@ -158,6 +158,7 @@ const srv = http.createServer(async (req, res) => {
       if (body && body.modo === 'charla') return send(res, 200, { texto: 'respuesta de prueba: llevás **' + ((body.datos && body.datos.mesa && body.datos.mesa.ftds_del_mes) ?? '?') + '** en la mesa', columnas: ['ahora', 'antes', 'diferencia'], filas: [{ dato: 'FTDs', valores: ['3', '2', '+1'] }] });
       if (body && body.modo === 'dia') return send(res, 200, { saludo: 'buen día de prueba', mesa: 'la mesa de prueba', atacar: 'atacá la de prueba', lates: '' });
       if (body && body.modo === 'cierre') return send(res, 200, { texto: 'cierre de prueba\nrenglón 2' });
+      if (body && body.modo === 'coaching') return send(res, 200, { n: 1, punto: 'punto de prueba de Almendra', porque: 'porque de prueba', como_decirlo: 'empezá por lo bueno', para_la_semana: 'acuerdo de prueba' });
       if (body && body.modo === 'razones') return send(res, 200, { items: (body.filas || []).map((_, i) => ({ n: i + 1, veredicto: 'lates', razon: 'razón de prueba ' + (i + 1), consejo: 'consejo de prueba' })).reverse().concat([{ n: 99, veredicto: 'ya', razon: 'inventada', consejo: '' }]) });
       const pais = (body && body.opc && body.opc.paises && body.opc.paises[0]) || '';
       return send(res, 200, { f: { periodo: 'mes', desde: '', hasta: '', marca: '', afiliador: '', campana: 'Campaña que no existe', pais, tipo: 'new', quien: /mesa/.test(String(body && body.q)) ? 'all' : '' } }); // como Haiku: si no dice de quién, vacío

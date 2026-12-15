@@ -8,6 +8,7 @@
 //   POST {modo:'charla', q, hoy, datos}  → {texto, columnas, filas:[{dato, valores}]}  (Almendra contesta con los números de la mesa que le manda la app)
 //   POST {modo:'dia', hoy, datos}        → {saludo, mesa, atacar, lates}  (el resumen del día: frases sobre los números que ya armó la app)
 //   POST {modo:'cierre', hoy, datos}     → {texto}  (el cierre de la jornada para el chat de la mesa)
+//   POST {modo:'coaching', hoy, datos}   → {n, punto, porque, como_decirlo, para_la_semana}  (el coaching de un agente para el team leader)
 //   En los tres, `datos` son sumas armadas por la app (FTDs, lates, news, campañas, países, nombres de la mesa): nunca clientes ni IDs.
 //   sin clave: {nokey:true}  ·  si no se pudo: {error} (la app usa entonces su lector sin IA)
 import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
@@ -105,6 +106,15 @@ Armá el resumen del día para quien abre Vitalis a la mañana. Cada campo, una 
 - lates: dónde buscar lates hoy (la campaña con más lates y a cuántos días suelen depositar). Si no hay, "".`;
 const SYSTEM_K = VOZ + `
 Escribí el cierre de la jornada para el chat de toda la mesa: 4 a 7 renglones cortos, sin títulos ni viñetas raras (podés usar "·"). Qué se hizo hoy (FTDs, quién vendió, lates), cómo queda el mes contra el target, la campaña que mejor anduvo y una cosa concreta para mañana (por ejemplo dónde buscar lates). Felicitá sin exagerar; nunca retes a nadie ni nombres a quien no vendió. Sin ** ni otras marcas: el chat no las muestra.`;
+const SYSTEM_O = VOZ + `
+Ayudás al team leader con el coaching de la semana de un agente: 10 minutos, un solo punto. Te paso los números de la semana del agente contra la mesa (sumas, nunca leads) y sus puntos flojos numerados.
+- n: el número del punto flojo que elegís (el que más FTDs puede sumar y que el agente puede cambiar esta semana); 0 si ninguno sirve.
+- punto: el punto en una frase, en tercera persona, con su número contra la mesa (por ejemplo: "en México convierte 1,1 de cada 10 y la mesa 2,3").
+- porque: una o dos frases con el porqué probable, cruzando otros números (velocidad al new, minutos hablados, franja, campañas que la mesa vendió y él no, quién de la mesa lo hace mejor). Si algo es una suposición, decilo.
+- como_decirlo: cómo abrir la charla, para el team leader, empezando por algo que hizo bien si lo hay. Nunca retes ni compares para humillar.
+- para_la_semana: un acuerdo concreto y medible para esta semana.
+` + "Si hay pocos datos (menos de 8 news o 2 días), decilo en porque.";
+const SCHEMA_O = { type: 'object', properties: { n: { type: 'integer' }, punto: S, porque: S, como_decirlo: S, para_la_semana: S }, required: ['n', 'punto', 'porque', 'como_decirlo', 'para_la_semana'], additionalProperties: false };
 const SCHEMA_C = {
   type: 'object',
   properties: {
@@ -121,6 +131,7 @@ export const MODOS: Record<string, { system: string; schema: unknown; max: numbe
   charla: { system: SYSTEM_C, schema: SCHEMA_C, max: 2500 },
   dia: { system: SYSTEM_D, schema: SCHEMA_D, max: 1200 },
   cierre: { system: SYSTEM_K, schema: SCHEMA_K, max: 1200 },
+  coaching: { system: SYSTEM_O, schema: SCHEMA_O, max: 1500 },
 };
 export function armarDatos(b: any) {
   const hoy = /^\d{4}-\d{2}-\d{2}$/.test(b?.hoy) ? b.hoy : new Date().toISOString().slice(0, 10);
@@ -164,7 +175,7 @@ Deno.serve(async (req) => {
   const A = razones ? armarRazones(b) : null, D = M ? armarDatos(b) : null, F = razones || M ? null : armar(b);
   if (A ? !A.filas.length : D ? !D.ok : F!.q.length < 2) return json({ error: 'sin pregunta' }, 400);
   try {
-    const client = new Anthropic({ timeout: b?.modo === 'charla' ? 15000 : razones || M ? 11000 : 7000, maxRetries: 0 }); // el navegador espera 10 s (las razones, 12; las charlas, 16)
+    const client = new Anthropic({ timeout: b?.modo === 'charla' || b?.modo === 'coaching' ? 15000 : razones || M ? 11000 : 7000, maxRetries: 0 }); // el navegador espera 10 s (las razones, 12; las charlas, 16)
     const r = await client.messages.create({
       model: 'claude-haiku-5-5',
       max_tokens: M ? M.max : razones ? 4096 : 2048,
