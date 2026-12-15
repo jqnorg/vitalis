@@ -4,7 +4,8 @@
    círculos de siempre; si no, Almendra contesta en un globo y, si sirve, con una tablita (almCharla).
    Los números los arma Vitalis (almDatos) de lo que ya tiene cargado (`team`, `floor`, targets, la hora de cada país): sumas
    por período, por agente, por campaña y por país. A la función filtros-ia (modo charla) van esas sumas y la pregunta: nunca
-   clientes ni IDs. Sin IA, contesta lo más común sola (almSola: yo o la mesa, contra el mes pasado al mismo día).
+   clientes ni IDs. Las preguntas comunes las calcula Vitalis (almRegla) y se muestran igual como Almendra; una pregunta libre sin IA
+   pide que pruebe con una de las comunes.
    ============================================================ */
 const ALM_CAMP=/filtr|atac|sugeri|recomend|cual(es)? (llamo|busco|trabajo)|que (llamo|busco|trabajo)|que campa\w* (conviene|me conviene|hay)|campa\w* (para|que) (filtrar|llamar|trabajar)/;
 // la ventana de los círculos es para "qué filtro / qué ataco"; una pregunta concreta (la que más convierte, cuántos, por qué, cuándo) la contesta Almendra con los números
@@ -72,14 +73,88 @@ function almTend(te){
   for(const f of M){const d=D[parseYMD(f.date).getDay()];dw[d]=(dw[d]||0)+1;const h=parseInt(f.time,10);if(h>=0&&h<24){const k=`${z(h)} h`;hr[k]=(hr[k]||0)+1}}
   return {semanas:sem,ftds_por_dia_de_la_semana_8_semanas:dw,ftds_por_hora_uruguay_8_semanas:Object.fromEntries(Object.entries(hr).sort())};
 }
-// sin IA: yo (o la mesa, si pregunta por la mesa o es team leader) contra el mes pasado al mismo día
-function almSola(q){
-  const D=almDatos(),te=todayS(),ym=te.slice(0,7),m1=almMesAnt(ym),mesa=tlView()||/ mesa | equipo | todos /.test(' '+norm(q)+' ');
-  const A=D.periodos[`${almMes(ym)}_hasta_hoy`],B=D.periodos[`${almMes(m1)}_al_mismo_dia`],w=mesa?'mesa':'yo';
-  const a=A[w],b=B[w],dif=(x,y)=>{const d=x-y;return d>0?'+'+d:String(d)};
-  const al=`al ${+te.slice(8)}/${+te.slice(5,7)}`,bl=`al ${+B.hasta.slice(8)}/${+B.hasta.slice(5,7)}`;
-  const t=`${mesa?'la mesa va':'vas'} ${a.ftds>b.ftds?'mejor':a.ftds<b.ftds?'peor':'igual'}: ${al} ${mesa?'lleva':'llevás'} **${plural(a.ftds,'FTD')}** y ${bl} ${mesa?'tenía':'tenías'} **${b.ftds}**.${a.lates?` de esos, ${a.lates} ${a.lates===1?'fue late':'fueron lates'}.`:''}`;
-  return {texto:t,columnas:[al,bl,'diferencia'],filas:[{dato:'FTDs',valores:[String(a.ftds),String(b.ftds),dif(a.ftds,b.ftds)]},{dato:'lates',valores:[String(a.lates),String(b.lates),dif(a.lates,b.lates)]}]};
+// ---------- Vitalis calcula, Almendra pone las palabras (el dueño, 15/12/2026: "Hay algo de lo que hace Almendra que podría hacerlo
+// Vitalis sin IA?" y "Que almendra igual tenga la misma o mas participacion, aunque no este realmente detrás de lo que se está mostrando").
+// Las preguntas comunes (contra otro mes, la que más…, cuántos, a qué hora) las contesta Vitalis con sus cuentas: la respuesta y la tabla
+// (almRegla). A Almendra le va esa respuesta y un poco de contexto para que la diga con sus palabras; si dice un número que no le
+// mandamos (almNumsOk), queda el texto de Vitalis. Todo se muestra como Almendra.
+const almNumN=s=>String(+String(s).replace(',','.'));
+function almNumsOk(txt,datos){ // cada número del texto tiene que estar en lo que se le mandó: si inventa o hace una cuenta, no vale
+  const ok=new Set(['0','1','2','10']);
+  for(const m of JSON.stringify(datos??{}).match(/\d+(?:\.\d+)?/g)||[])ok.add(almNumN(m));
+  return (String(txt||'').match(/\d+(?:[.,]\d+)?/g)||[]).every(m=>ok.has(almNumN(m)));
+}
+const almSumP=(a,b,pais,hm)=>{ // FTDs y lates míos y de la mesa entre a y b (de un país; hm: solo hasta esa hora)
+  const ok=f=>f.date>=a&&f.date<=b&&!isArch(f.brand)&&(!pais||norm(paisOf(f.country))===norm(pais))&&(!hm||String(f.time||'')<=hm),M=team.filter(ok),yo=M.filter(f=>f.uid===me);
+  return {yo:{ftds:yo.length,lates:yo.filter(isLate).length},mesa:{ftds:M.length,lates:M.filter(isLate).length}};
+};
+const almDif=d=>d>0?'+'+d:String(d);
+const almDM=s=>`${+s.slice(8)}/${+s.slice(5,7)}`;
+function almMesQ(t){ // el mes que nombra la pregunta ("noviembre", "el mes pasado"), si no es este
+  const te=todayS(),ym=te.slice(0,7);
+  for(let i=0;i<12;i++){if(!t.includes(' '+PRE_MES[i]+' ')&&!(i===8&&t.includes(' setiembre ')))continue;
+    let y=+te.slice(0,4);if(i+1>+te.slice(5,7))y--;const m=`${y}-${z(i+1)}`;if(m!==ym)return m}
+  return / (mes pasado|otro mes|mes anterior) /.test(t)?almMesAnt(ym):null;
+}
+function almRegla(q,R){
+  const t=' '+norm(q).replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ')+' ',te=todayS(),ym=te.slice(0,7);
+  const mesa=tlView()||!team.some(f=>f.uid===me)||/ (mesa|equipo|todos|vamos|venimos|estamos|llevamos|hicimos|vendimos|hacemos) /.test(t),w=mesa?'mesa':'yo';
+  const quien=mesa?'la mesa':`yo (${memberName(me)})`,Q=almQue(q);
+  // de otra persona, por agente o por país como dimensión: eso lo contesta Almendra con todos los números
+  if(/ (quien|quienes|agente|agentes) /.test(t)||/ (que|cual|cuales|en que) (pais|paises|dia|dias) /.test(t))return null;
+  if((members||[]).some(m=>{if(m.id===me)return false;const w=norm(String(m.name||'').split(' ')[0]).trim();return w.length>2&&t.includes(' '+w+' ')}))return null;
+  const obj=/ (falta\w*|target|meta|objetivo) /.test(t);
+  // a qué hora caen los FTDs (8 semanas de la mesa; si nombra un país, de ese país)
+  if(/ (a )?que hora | hora | horas | horario | franja /.test(t)&&!/ (cuant\w*|campa\w*|afiliad\w*|news|lates?|esta hora) /.test(t)){
+    const a=addDays(te,-55),H=Array(24).fill(0);let n=0;
+    for(const f of team){if(f.date<a||f.date>te||isArch(f.brand)||(Q.pais&&norm(paisOf(f.country))!==norm(Q.pais)))continue;const h=parseInt(f.time,10);if(h>=0&&h<24){H[h]++;n++}}
+    if(!n)return {r:{texto:`no tengo FTDs${Q.pais?' de '+Q.pais:''} con hora en las últimas 8 semanas.`,columnas:[],filas:[]},datos:null};
+    let b=0,bh=0;for(let h=0;h<24;h++){const v=H[h]+(H[(h+1)%24]||0);if(v>b){b=v;bh=h}}
+    const ph=Q.pais?paisHora(bh,Q.pais):null,top=H.map((v,h)=>[h,v]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]).slice(0,5);
+    const texto=`los FTDs${Q.pais?' de '+Q.pais:' de la mesa'} caen más de **${bh} a ${(bh+2)%24} h** (hora de Uruguay${ph!=null&&ph!==bh?`; en ${Q.pais}, de ${ph} a ${(ph+2)%24} h`:''}): **${b} de ${n}** en las últimas 8 semanas.${n<8?' son pocos FTDs: tomalo como pista.':''}`;
+    const r={texto,columnas:['FTDs'],filas:top.map(([h,v])=>({dato:`${h} a ${(h+1)%24} h`,valores:[String(v)]}))};
+    return {r,datos:{tipo:'a_que_hora',pais:Q.pais||null,respuesta:{texto,tabla:r.filas},ftds_por_hora_uruguay_8_semanas:Object.fromEntries(H.map((v,h)=>[`${h} h`,v]).filter(x=>x[1])),ftds_por_dia_de_la_semana_8_semanas:almTend(te).ftds_por_dia_de_la_semana_8_semanas}};
+  }
+  // la que más… (convierte, vende, lates, news), de un país o por afiliador
+  const sup=/ (mas|mejor|peor|menos|mayor|top) /.test(t);
+  if((sup||Q.por)&&/ (campa\w*|afiliad\w*|convierte|conversion|anda|rinde|vende) /.test(t)&&R&&almOk(R)){
+    const por=Q.por||'ftds',P=ALM_POR[por],aff=/ afiliad/.test(t);
+    let L=almCalc(R,{pais:Q.pais,all:1});
+    if(aff){const m=new Map();for(const x of L){const k=x.aff||'sin afiliador',o=m.get(k)||m.set(k,{k,aff:k,camp:'',pais:Q.pais||'',news:0,dep:0,ftds:0,piso:0,lt:0,antes:0}).get(k);o.news+=x.news;o.dep+=x.dep;o.ftds+=x.ftds;o.piso+=x.piso;o.lt+=x.lt;o.antes+=x.antes}
+      L=[...m.values()].map(o=>({...o,rate:o.news?o.dep/o.news:null}))}
+    L.sort(P.cmp);if(/ (peor|menos) /.test(t))L=L.filter(x=>por!=='conv'||x.news>=TR_MIN).reverse();
+    const lab=almLab(R),que={conv:'convierte',late:'lates tiene',news:'news trae',ftds:'vende'}[por]+(/ (peor|menos) /.test(t)?' menos':' más');
+    if(!L.length){const texto=`no encontré ${aff?'afiliadores':'campañas'}${Q.pais?' de '+Q.pais:''} con news o FTDs de la mesa del ${lab}.`;return {r:{texto,columnas:[],filas:[]},datos:null}}
+    const [x,y]=L,nm=v=>aff?v.aff:almName(v);
+    const texto=`${aff?'el afiliador':'la campaña'} que ${que}${Q.pais&&!aff?'':Q.pais?' en '+Q.pais:''} (${lab}) es **${nm(x)}**: ${P.txt(x)}.${y?` le sigue **${nm(y)}** (${P.txt(y)}).`:''}${por==='conv'&&x.news<TR_MIN?` ojo: son pocos news para hablar de conversión.`:''}`;
+    const T=L.slice(0,5),r={texto,columnas:['news','de cada 10','FTDs','lates'],filas:T.map(v=>({dato:nm(v),valores:[String(v.news),de10t(v.rate),String(v.ftds+(v.piso||0)),String(v.lt)]}))};
+    return {r,datos:{tipo:'la_que_mas',por:que,pais:Q.pais||null,rango:{desde:R.from,hasta:R.to,se_compara_con:`${R.bfrom} a ${R.bto}`},respuesta:{texto,tabla:r.filas},
+      detalle:T.map(v=>({nombre:nm(v),news:v.news,depositaron:v.dep,de_cada_10:de10(v.rate),de_cada_10_antes:v.brate!=null?de10(v.brate):null,ftds_mesa:v.ftds,ftds_mesa_antes:v.antes,ftds_piso:v.piso,lates:v.lt,dias_hasta_el_late:v.ldias??null,hora_fuerte:v.hora!=null?`${v.hora} a ${(v.hora+2)%24} h`:null})),
+      nota:'FTDs de la tabla = mesa + piso; news y de_cada_10 son de la mesa'}};
+  }
+  // cuántos FTDs o lates (en el rango de la pregunta; si no dice, en el mes) contra los mismos días de antes
+  if(/ cuant/.test(t)&&/ (lates?|ftds?|ventas?|vend\w*|deposit\w*|depositos) /.test(t)&&!obj&&R){
+    const hoy=R.from===te&&R.to===te,hm=hoy?nowHM():'',lt=/ lates? /.test(t),u=lt?'lates':'ftds',U=lt?'late':'FTD',dp=Q.pais?' de '+Q.pais:'';
+    const A=almSumP(R.from,R.to,Q.pais)[w],B=almSumP(R.bfrom,R.bto,Q.pais,hm)[w]; // hoy: contra ayer hasta esta misma hora
+    const lab=R.from===R.to?(R.to===te?'hoy':`el ${almDM(R.to)}`):R.from===ym+'-01'&&R.to===te?'en el mes':`del ${almDM(R.from)} al ${almDM(R.to)}`;
+    const antes=hoy?'ayer a esta hora':R.n===1?'el día antes':`en los ${R.n} días de antes`;
+    const texto=`${mesa?'la mesa lleva':'llevás'} **${plural(A[u],U)}**${dp} ${lab}${lt?` (de ${plural(A.ftds,'FTD')})`:A.lates?` (${plural(A.lates,'late')})`:''}. ${antes}, ${B[u]}${hoy?'.':`: ${A[u]>B[u]?(mesa?'va mejor':'vas mejor'):A[u]<B[u]?(mesa?'va peor':'vas peor'):'igual'}.`}`;
+    const ca=R.from===R.to?almDM(R.to):`${almDM(R.from)} – ${almDM(R.to)}`,cb=hoy?`ayer a las ${hm}`:R.bfrom===R.bto?almDM(R.bto):`${almDM(R.bfrom)} – ${almDM(R.bto)}`;
+    const r={texto,columnas:[ca,cb,'diferencia'],filas:[{dato:'FTDs',valores:[String(A.ftds),String(B.ftds),almDif(A.ftds-B.ftds)]},{dato:'lates',valores:[String(A.lates),String(B.lates),almDif(A.lates-B.lates)]}]};
+    return {r,datos:{tipo:'cuantos',quien,pais:Q.pais||null,ahora:{desde:R.from,hasta:R.to,...A},antes:{desde:R.bfrom,hasta:R.bto,...B},respuesta:{texto,tabla:r.filas},semanas:almTend(te).semanas}};
+  }
+  // cómo voy (o cómo va la mesa) contra otro mes, al mismo día
+  if(obj||((/ (contra|compar\w*|vs|versus) /.test(t)||/ (como|que tal) (voy|vengo|va|viene|vamos|venimos|estoy|estamos|ando|anda) /.test(t))&&!Q.pais&&!/ (semana\w*|hoy|ayer|campa\w*|afiliad\w*|news) /.test(t))){
+    const m2=almMesQ(t)||almMesAnt(ym),d2=`${m2}-${z(Math.min(+te.slice(8),+monthEnd(m2).slice(8)))}`;
+    const A=almSum(ym+'-01',te)[w],B=almSum(m2+'-01',d2)[w],E=almSum(m2+'-01',monthEnd(m2))[w],al=`al ${almDM(te)}`,bl=`al ${almDM(d2)}`;
+    const S=mesaMes(ym),tg=mesa?S.T:utOf(me,ym);
+    let texto=`${mesa?'la mesa va':'vas'} ${A.ftds>B.ftds?'mejor':A.ftds<B.ftds?'peor':'igual'} que en ${almMes(m2)}: ${al} ${mesa?'lleva':'llevás'} **${plural(A.ftds,'FTD')}** y ${bl} ${mesa?'tenía':'tenías'} **${B.ftds}**. ${almMes(m2)} cerró con **${E.ftds}**.`;
+    if(tg)texto+=A.ftds>=tg?` el target del mes (${tg}) ya está.`:` para el target (${tg}) ${mesa?'faltan':'te faltan'} ${tg-A.ftds}.`;
+    const r={texto,columnas:[al,bl,'diferencia'],filas:[{dato:'FTDs',valores:[String(A.ftds),String(B.ftds),almDif(A.ftds-B.ftds)]},{dato:'lates',valores:[String(A.lates),String(B.lates),almDif(A.lates-B.lates)]}]};
+    return {r,datos:{tipo:'contra_otro_mes',quien,este_mes:{hasta:te,...A},[almMes(m2)+'_al_mismo_dia']:{hasta:d2,...B},[almMes(m2)+'_entero']:E,target_del_mes:tg||null,faltan:tg?Math.max(0,tg-A.ftds):null,
+      dias_habiles_que_quedan:S.quedan,respuesta:{texto,tabla:r.filas},semanas:almTend(te).semanas}};
+  }
+  return null;
 }
 const almMd=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'); // lo único que se toma del texto de Almendra: la negrita
 // lo que escribe Almendra vuelve con mayúscula en los nombres propios (países, gente de la mesa, marcas) y en las siglas (FTDs, KYC):
@@ -106,7 +181,7 @@ function almCharlaHTML(C){
     <div class="al-say"><svg class="al-ic"><use href="#i-almendra"/></svg><p>${almMd(r.texto||'')}</p></div>
     ${cols.length&&fil.length?`<div class="al-tb" style="grid-template-columns:auto repeat(${cols.length},minmax(70px,max-content))"><span></span>${cols.map(c=>`<span class="h">${esc(almCel(c))}</span>`).join('')}
       ${fil.map(f=>`<b>${esc(almCel(f.dato))}</b>${cols.map((_,i)=>dv((f.valores||[])[i])).join('')}`).join('')}</div>`:''}
-    <p class="p-sub al-foot">${C.ia?'lo dice Almendra con los números de Vitalis':'Almendra no está conectada: lo armó Vitalis con los números'}</p></div>
+    <p class="p-sub al-foot">${C.busy?'Almendra lo está pensando un poco más…':'Almendra, con los números de la mesa'}</p></div>
     <div class="al-ej">${ALM_EJ.map(x=>`<button type="button" class="chip" data-alq="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
 }
 const almChCache=new Map(); // pregunta → respuesta, 5 min (los números cambian con cada venta)
@@ -117,10 +192,19 @@ async function almCharla(q){
   let r=null;
   let R=null;try{R=almFechas(qa)||almRange();await almLoad(R)}catch(e){} // los news del CRM del rango (los mismos que usa la ventana de campañas)
   if(seq!==S.seq)return;
+  let loc=null;try{loc=almRegla(qa,R)}catch(e){}
+  if(loc){ // una pregunta común: la respuesta y la tabla las calcula Vitalis y se ven ya; Almendra solo la dice con sus palabras
+    S.ch={q,r:loc.r,ia:false,busy:!!loc.datos};almDraw();if(!loc.datos)return;
+    let t='';const t0=Date.now();try{const j=await fnPost('filtros-ia',{modo:'charla',q:qa,hoy:todayS(),datos:loc.datos},16000);
+      if(j&&typeof j.texto==='string'&&j.texto.trim()&&almNumsOk(j.texto,loc.datos)&&Date.now()-t0<6000)t=almProlijo(clip(j.texto.trim(),1400))}catch(e){}
+    if(seq!==S.seq)return;
+    const rr={...loc.r,texto:t||loc.r.texto};if(t)almChCache.set(k,{at:Date.now(),r:rr});
+    S.ch={q,r:rr,ia:!!t};almDraw();return;
+  }
   try{const j=await fnPost('filtros-ia',{modo:'charla',q:qa,hoy:todayS(),datos:almDatos(R)},16000);
     if(j&&typeof j.texto==='string'&&j.texto.trim())r={texto:almProlijo(clip(j.texto.trim(),1400)),columnas:Array.isArray(j.columnas)?j.columnas.map(String):[],filas:Array.isArray(j.filas)?j.filas:[]}}catch(e){}
   if(seq!==S.seq)return;
   if(r)almChCache.set(k,{at:Date.now(),r});
-  S.ch={q,r:r||almSola(q),ia:!!r};almDraw();
+  S.ch={q,r:r||{texto:'esa todavía no la sé contestar. probá con una de estas preguntas:',columnas:[],filas:[]},ia:!!r};almDraw();
 }
 const almFechasSolo=q=>/^(del?|desde|entre) /.test(norm(q).replace(/[¿?¡!]/g,'').trim()+' '); // "del 1 al 12": las campañas de esas fechas

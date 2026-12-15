@@ -6,8 +6,9 @@
    los círculos (x = news, y = de cada 10 depositan, tamaño = lates, color = qué hacer) y la lista numerada; a la derecha la
    ficha de la campaña tocada (la razón de Almendra, 4 datos, un consejo, el mínimo y qué ve). En pantalla angosta se apila.
    Los números salen de lo que ya hay (crm_clients con trFetch, `team` y `floor`), cada campaña contra el rango anterior del
-   mismo largo. Almendra (filtros-ia, modo razones) solo ordena y escribe el porqué: le van campañas y números, nunca clientes.
-   Sin la función o sin clave, el orden y las frases los arma la app (almLocal) y lo dice.
+   mismo largo. Almendra (filtros-ia, modo razones) escribe el porqué: le van campañas y números, nunca clientes.
+   El orden y el color los pone siempre Vitalis (almCalc, almVer); de Almendra solo se toman las razones que
+   coinciden (15/12/2026). Sin la función o sin clave, las frases las arma la app (almLocal), igual como Almendra.
    ============================================================ */
 let almS={q:'',R:null,items:[],sel:0,ia:false,seq:0,busy:false,ch:null},almApi=null;
 const ALM_V={ya:['filtrá ya','ok'],lates:['hay lates para buscar','acc'],despues:['dejala para después','dim']};
@@ -132,7 +133,7 @@ function almDraw(){
       <p class="p-sub al-cap">cada círculo es una campaña · más grande = más lates · tocá uno</p>
       <ol class="al-li">${S.items.map((y,i)=>`<li data-ali="${i}" class="${i===sel?'on':''}" tabindex="0"><span class="al-n al-${y.v}">${i+1}</span><span><b class="keep">${esc(almName(y))}</b><span class="dim"> — ${esc(y.corto)}</span></span></li>`).join('')}</ol></div>
     <div class="al-f al-f-${x.v}">${almFicha(x)}</div></div>
-    <p class="p-sub al-foot">${S.ia?'el orden y las razones son de Almendra':'Almendra no está conectada: el orden y las razones los armó Vitalis con los números'}${S.busy?' · pensando…':''} · contra ${esc(dm(S.R.bfrom))} – ${esc(dm(S.R.bto))}</p>`;
+    <p class="p-sub al-foot">el orden y las razones son de Almendra${S.busy?' · pensando…':''} · contra ${esc(dm(S.R.bfrom))} – ${esc(dm(S.R.bto))}</p>`;
 }
 const almCache=new Map(); // pregunta + rango → lo que dijo Almendra, 10 min (abrir y cerrar no vuelve a preguntar)
 async function almAsk(q){
@@ -146,15 +147,16 @@ async function almAsk(q){
   if(hit&&Date.now()-hit.at<10*6e4){const sel=(S.items[S.sel]||{}).k;S.items=hit.items.map(h=>Object.assign(L.find(x=>x.k===h.k)||{},h)).filter(x=>x.k);S.ia=true;S.sel=Math.max(0,S.items.findIndex(x=>x.k===sel));if(Q.por){S.items.sort(ALM_POR[Q.por].cmp);S.sel=0}S.busy=false;almDraw();return}
   if(L.length){
     try{
-      const filas=L.map(x=>({campana:campTxt(x.aff,x.camp,x.pais),pais:x.pais,news:x.news,dep_de_10:de10(x.rate),antes_de_10:de10(x.brate),ftds_mesa:x.ftds,ftds_piso:x.piso,lates:x.lt,ftds_antes:x.antes,hora:x.hora!=null?`${x.hora} a ${(x.hora+2)%24} h (hora de Uruguay)`:''}));
+      const filas=L.map(x=>({campana:campTxt(x.aff,x.camp,x.pais),pais:x.pais,veredicto:x.v,news:x.news,dep_de_10:de10(x.rate),antes_de_10:de10(x.brate),ftds_mesa:x.ftds,ftds_piso:x.piso,lates:x.lt,ftds_antes:x.antes,hora:x.hora!=null?`${x.hora} a ${(x.hora+2)%24} h (hora de Uruguay)`:''}));
       const j=await fnPost('filtros-ia',{modo:'razones',q:S.q.replace(/\d{4,}/g,' '),hoy:todayS(),desde:R.from,hasta:R.to,filas},12000);
       if(seq!==S.seq)return;
       if(j&&Array.isArray(j.items)&&j.items.length){
-        const seen=new Set(),out=[];
-        for(const it of j.items){const n=+it.n-1;if(!(n>=0&&n<L.length)||seen.has(n)||!Object.hasOwn(ALM_V,String(it.veredicto)))continue;seen.add(n);
-          const s=v=>String(v||'').replace(/\s+/g,' ').trim();out.push(Object.assign(L[n],{v:it.veredicto,razon:clip(s(it.razon),320)||L[n].razon,consejo:clip(s(it.consejo),180)||L[n].consejo}))}
-        L.forEach((x,i)=>{if(!seen.has(i))out.push(x)});
-        if(seen.size){almCache.set(ck,{at:Date.now(),items:out.map(x=>({k:x.k,v:x.v,razon:x.razon,consejo:x.consejo}))});const k=(S.items[S.sel]||{}).k;S.items=out;S.ia=true;const i=out.findIndex(x=>x.k===k);S.sel=i>=0?i:0} // lo que tocaste sigue elegido
+        // el orden y el color (qué hacer) los pone Vitalis (almCalc, almVer: el dueño, 15/12/2026, "los 3 primeros"); de Almendra se toman
+        // la razón y el consejo de cada campaña, si dice lo mismo que Vitalis y no usa números que no le mandamos
+        const s=v=>String(v||'').replace(/\s+/g,' ').trim();let n=0;
+        for(const it of j.items){const i=+it.n-1,x=L[i];if(!x||it.veredicto!==x.v||!almNumsOk(s(it.razon)+' '+s(it.consejo),filas[i]))continue;
+          const ra=clip(s(it.razon),320),co=clip(s(it.consejo),180);if(ra){x.razon=almProlijo(ra);n++}if(co)x.consejo=almProlijo(co)}
+        if(n){almCache.set(ck,{at:Date.now(),items:L.map(x=>({k:x.k,v:x.v,razon:x.razon,consejo:x.consejo}))});const k=(S.items[S.sel]||{}).k;S.items=L;S.ia=true;const i=L.findIndex(x=>x.k===k);S.sel=i>=0?i:0}
       }
     }catch(e){}
   }
