@@ -21,7 +21,7 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 | `docs/claude/agenda-tareas.md` | Agendar, la hora de cada país, agendas vencidas, tareas |
 | `docs/claude/analisis.md` | La mesa, Gerencia, historial, análisis de la semana, la previa, coaching, filtros |
 | `docs/claude/campanas.md` | Campañas (afiliador · campaña · país), **el 🔥: qué campaña filtrar ahora y por qué (para traer lates)**, el Radar y la hora de cada país |
-| `docs/claude/almendra.md` | **Almendra** (la IA): resumen del día en home, avisos de campañas, preguntas con números, lates para llamar en agenda, cierre en Toda la mesa |
+| `docs/claude/almendra.md` | **Almendra** (la IA): resumen del día en home, avisos de campañas, preguntas con números, agendados que pueden depositar, cierre en Toda la mesa |
 | `docs/claude/chat.md` | Chat, encuestas, GIFs y audios, compartir, social, Vitalis (el bot) |
 | `docs/claude/banking.md` | ¿Cómo paga el cliente?, procesadores, bancos, efectivo, carpetas, fallas |
 | `docs/claude/docs-legal.md` | Docs (POI/POR) y el cuestionario de la plataforma |

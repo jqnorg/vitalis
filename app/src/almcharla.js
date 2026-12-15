@@ -17,7 +17,7 @@ const almMesAnt=(ym,n=1)=>{const d=parseYMD(ym+'-01');d.setMonth(d.getMonth()-n)
 // el mismo día del mes anterior (el 31 de un mes de 30 días = el 30)
 const almMismoDia=(te,n=1)=>{const ym=almMesAnt(te.slice(0,7),n),fin=+monthEnd(ym).slice(8);return `${ym}-${z(Math.min(+te.slice(8),fin))}`};
 function almSum(a,b){ // FTDs y lates de un tramo: míos, de la mesa y del piso
-  const ok=f=>f.date>=a&&f.date<=b&&!isArch(f.brand),M=team.filter(ok),P=floor.filter(ok);
+  const ok=f=>f.date>=a&&f.date<=b,M=team.filter(ok),P=floor.filter(ok); // las cuentas van con todas las marcas (como el sueldo y la mesa)
   const yo=M.filter(f=>f.uid===me);
   return {desde:a,hasta:b,yo:{ftds:yo.length,lates:yo.filter(isLate).length},mesa:{ftds:M.length,lates:M.filter(isLate).length},piso:{ftds:P.length}};
 }
@@ -30,10 +30,11 @@ function almDatos(R){ // R: el rango de la pregunta, con los news del CRM ya tra
     [`${almMes(ym)}_hasta_hoy`]:almSum(ym+'-01',te),[`${almMes(m1)}_al_mismo_dia`]:almSum(m1+'-01',almMismoDia(te)),
     [`${almMes(m1)}_entero`]:almSum(m1+'-01',monthEnd(m1)),[`${almMes(m2)}_al_mismo_dia`]:almSum(m2+'-01',almMismoDia(te,2)),[`${almMes(m2)}_entero`]:almSum(m2+'-01',monthEnd(m2))};
   const inM=(f,a)=>f.date.slice(0,7)===a&&!isArch(f.brand);
-  const ag=a=>sellers(team.filter(f=>inM(f,a))).map(m=>{const L=team.filter(f=>f.uid===m.id&&inM(f,a));return {nombre:m.name,ftds:L.length,lates:L.filter(isLate).length}}).filter(x=>x.ftds).sort((a,b)=>b.ftds-a.ftds).slice(0,16);
+  const inT=(f,a)=>f.date.slice(0,7)===a; // por agente: todas las marcas (el dueño, 15/12/2026: Dahiana hizo 17 en noviembre, 11 de Trade24Seven)
+  const ag=a=>sellers(team.filter(f=>inT(f,a))).map(m=>{const L=team.filter(f=>f.uid===m.id&&inT(f,a));return {nombre:m.name,ftds:L.length,lates:L.filter(isLate).length}}).filter(x=>x.ftds).sort((a,b)=>b.ftds-a.ftds).slice(0,16);
   const cm=new Map();for(const f of [...team,...floor]){if(!inM(f,ym)||(!f.aff&&!camN(f.camp)))continue;const k=comboKey(f.aff,f.camp,f.country);
     const o=cm.get(k)||cm.set(k,{campana:campTxt(f.aff,f.camp,f.country),mesa:0,yo:0,piso:0,lates_mesa:0}).get(k);if(f.piso)o.piso++;else{o.mesa++;if(f.uid===me)o.yo++;if(isLate(f))o.lates_mesa++}}
-  const pa=(a,b,who)=>{const m=new Map();for(const f of team){if(f.date<a||f.date>b||isArch(f.brand)||(who&&f.uid!==who))continue;const p=paisOf(f.country)||'sin país';m.set(p,(m.get(p)||0)+1)}return Object.fromEntries([...m].sort((x,y)=>y[1]-x[1]).slice(0,10))};
+  const pa=(a,b,who)=>{const m=new Map();for(const f of team){if(f.date<a||f.date>b||(who&&f.uid!==who))continue;const p=paisOf(f.country)||'sin país';m.set(p,(m.get(p)||0)+1)}return Object.fromEntries([...m].sort((x,y)=>y[1]-x[1]).slice(0,10))};
   const hs={};try{for(const o of [...hourBy().values()].filter(o=>o.n>=HOUR_MIN).sort((a,b)=>b.n-a.n).slice(0,8))hs[o.p]=`${o.top} a ${(o.top+2)%24} h (hora de Uruguay)`}catch(e){}
   return {
     yo:{nombre:memberName(me),rol:tlView()?'team leader (no vende)':isLeader()?'admin':'agente',target_del_mes:utOf(me,ym)||null},
@@ -67,7 +68,7 @@ function almDetalle(R){
 }
 // tendencias de la mesa: las últimas 6 semanas, el día de la semana y la hora en que caen los FTDs (8 semanas)
 function almTend(te){
-  const ws=weekStart(te),ok=f=>!isArch(f.brand),sem=[];
+  const ws=weekStart(te),ok=f=>true,sem=[]; // todas las marcas, como la mesa
   for(let i=5;i>=0;i--){const a=addDays(ws,-7*i),b=addDays(a,6),M=team.filter(f=>ok(f)&&f.date>=a&&f.date<=b);sem.push({semana_del:a,ftds:M.length,lates:M.filter(isLate).length,piso:floor.filter(f=>ok(f)&&f.date>=a&&f.date<=b).length})}
   const a8=addDays(te,-56),M=team.filter(f=>ok(f)&&f.date>=a8&&f.date<=te),D=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],dw={},hr={};
   for(const f of M){const d=D[parseYMD(f.date).getDay()];dw[d]=(dw[d]||0)+1;const h=parseInt(f.time,10);if(h>=0&&h<24){const k=`${z(h)} h`;hr[k]=(hr[k]||0)+1}}
@@ -84,8 +85,14 @@ function almNumsOk(txt,datos){ // cada número del texto tiene que estar en lo q
   for(const m of JSON.stringify(datos??{}).match(/\d+(?:\.\d+)?/g)||[])ok.add(almNumN(m));
   return (String(txt||'').match(/\d+(?:[.,]\d+)?/g)||[]).every(m=>ok.has(almNumN(m)));
 }
+// si Vitalis dijo "mejor", Almendra no puede decir "peor" (y al revés): los lates son buenos, más lates es mejor (el dueño, 15/12/2026)
+function almSentidoOk(txt,base){
+  const b=norm(base||''),t=norm(txt),m=/\bmejor\b/.test(b),p=/\bpeor\b/.test(b);
+  if(/lates? menos[^.]{0,60}\bmejor\b|\bmejor\b[^.]{0,60}(lates? menos|menos lates?)|(mas lates?|lates? mas)[^.]{0,60}\bpeor\b|\bpeor\b[^.]{0,60}(mas lates?|lates? mas)/.test(t))return false;
+  return !(m&&!p&&/\bpeor\b/.test(t))&&!(p&&!m&&/\bmejor\b/.test(t));
+}
 const almSumP=(a,b,pais,hm)=>{ // FTDs y lates míos y de la mesa entre a y b (de un país; hm: solo hasta esa hora)
-  const ok=f=>f.date>=a&&f.date<=b&&!isArch(f.brand)&&(!pais||norm(paisOf(f.country))===norm(pais))&&(!hm||String(f.time||'')<=hm),M=team.filter(ok),yo=M.filter(f=>f.uid===me);
+  const ok=f=>f.date>=a&&f.date<=b&&(!pais||norm(paisOf(f.country))===norm(pais))&&(!hm||String(f.time||'')<=hm),M=team.filter(ok),yo=M.filter(f=>f.uid===me);
   return {yo:{ftds:yo.length,lates:yo.filter(isLate).length},mesa:{ftds:M.length,lates:M.filter(isLate).length}};
 };
 const almDif=d=>d>0?'+'+d:String(d);
@@ -107,7 +114,7 @@ function almRegla(q,R){
   // a qué hora caen los FTDs (8 semanas de la mesa; si nombra un país, de ese país)
   if(/ (a )?que hora | hora | horas | horario | franja /.test(t)&&!/ (cuant\w*|campa\w*|afiliad\w*|news|lates?|esta hora) /.test(t)){
     const a=addDays(te,-55),H=Array(24).fill(0);let n=0;
-    for(const f of team){if(f.date<a||f.date>te||isArch(f.brand)||(Q.pais&&norm(paisOf(f.country))!==norm(Q.pais)))continue;const h=parseInt(f.time,10);if(h>=0&&h<24){H[h]++;n++}}
+    for(const f of team){if(f.date<a||f.date>te||(Q.pais&&norm(paisOf(f.country))!==norm(Q.pais)))continue;const h=parseInt(f.time,10);if(h>=0&&h<24){H[h]++;n++}}
     if(!n)return {r:{texto:`no tengo FTDs${Q.pais?' de '+Q.pais:''} con hora en las últimas 8 semanas.`,columnas:[],filas:[]},datos:null};
     let b=0,bh=0;for(let h=0;h<24;h++){const v=H[h]+(H[(h+1)%24]||0);if(v>b){b=v;bh=h}}
     const ph=Q.pais?paisHora(bh,Q.pais):null,top=H.map((v,h)=>[h,v]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]).slice(0,5);
@@ -196,13 +203,13 @@ async function almCharla(q){
   if(loc){ // una pregunta común: la respuesta y la tabla las calcula Vitalis y se ven ya; Almendra solo la dice con sus palabras
     S.ch={q,r:loc.r,ia:false,busy:!!loc.datos};almDraw();if(!loc.datos)return;
     let t='';const t0=Date.now();try{const j=await fnPost('filtros-ia',{modo:'charla',q:qa,hoy:todayS(),datos:loc.datos},16000);
-      if(j&&typeof j.texto==='string'&&j.texto.trim()&&almNumsOk(j.texto,loc.datos)&&Date.now()-t0<6000)t=almProlijo(clip(j.texto.trim(),1400))}catch(e){}
+      if(j&&typeof j.texto==='string'&&j.texto.trim()&&almNumsOk(j.texto,loc.datos)&&almSentidoOk(j.texto,loc.r.texto)&&Date.now()-t0<6000)t=almProlijo(clip(j.texto.trim(),1400))}catch(e){}
     if(seq!==S.seq)return;
     const rr={...loc.r,texto:t||loc.r.texto};if(t)almChCache.set(k,{at:Date.now(),r:rr});
     S.ch={q,r:rr,ia:!!t};almDraw();return;
   }
   try{const j=await fnPost('filtros-ia',{modo:'charla',q:qa,hoy:todayS(),datos:almDatos(R)},16000);
-    if(j&&typeof j.texto==='string'&&j.texto.trim())r={texto:almProlijo(clip(j.texto.trim(),1400)),columnas:Array.isArray(j.columnas)?j.columnas.map(String):[],filas:Array.isArray(j.filas)?j.filas:[]}}catch(e){}
+    if(j&&typeof j.texto==='string'&&j.texto.trim()&&almSentidoOk(j.texto))r={texto:almProlijo(clip(j.texto.trim(),1400)),columnas:Array.isArray(j.columnas)?j.columnas.map(String):[],filas:Array.isArray(j.filas)?j.filas:[]}}catch(e){}
   if(seq!==S.seq)return;
   if(r)almChCache.set(k,{at:Date.now(),r});
   S.ch={q,r:r||{texto:'esa todavía no la sé contestar. probá con una de estas preguntas:',columnas:[],filas:[]},ia:!!r};almDraw();
