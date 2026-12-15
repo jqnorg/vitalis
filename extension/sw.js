@@ -700,7 +700,7 @@ async function stGet() { return (await chrome.storage.local.get('station')).stat
 const stUpd = (fn) => lock('station', async () => { const s = await stGet(), n = fn(s); if (n && n !== s) await chrome.storage.local.set({ station: n }); return n || s; }); // fn devuelve la nueva (o null si no cambia)
 const stRun = (v, patch) => lock('stRuns', async () => { const all = await sess.get('stRuns', {}); all[v] = { ...(all[v] || {}), ...patch }; await sess.set('stRuns', all); return all[v]; });
 // "Hoy trabajo" (12/12/2026): un sábado o domingo que a alguien le toca trabajar, lo marca en el panel del CRM (workDay = la fecha de hoy,
-// en este Chrome). Vale solo ese día y en el mismo horario de siempre (9:00–17:30); al otro día ya no cuenta.
+// en este Chrome). Vale solo ese día y en el horario de la mesa; al otro día ya no cuenta.
 const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 // el horario de la mesa (lo manda Vitalis en desk.hours, 15/12/2026: Toty trabaja hasta las 00:00); stationHours es el de las pruebas
 const hoursOf = (s) => s.stationHours || (s.desk && s.desk.hours ? { days: ST_HOURS.days, ...s.desk.hours } : ST_HOURS);

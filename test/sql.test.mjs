@@ -79,6 +79,20 @@ R = await setPin(B, '1357');
 ok(R.ok && R.role === 'agent', 'el segundo queda como agente');
 R = await setPin(M, '2468');
 ok(R.ok && R.role === 'leader', 'el team leader sigue de team leader');
+{ // otra mesa sin admin (como Toty): el team leader no pasa a admin, y con un admin global tampoco el agente
+  const t2 = (await db.query("insert into public.teams (name, slug, invite_code) values ('Mesa Pin', 'mesapin', 'MESAPIN-1') returning id")).rows[0].id;
+  const ids = [];
+  for (const [nm, rl] of [['Lider Dos', 'leader'], ['Agente Dos', 'agent']]) {
+    await db.query('select public._new_seat($1, $2, $3)', [t2, nm, rl]);
+    ids.push((await db.query('select id from public.profiles where team_id = $1 and name = $2', [t2, nm])).rows[0].id);
+  }
+  await db.query("update public.profiles set global = true where id = $1", [A]);
+  R = await setPin(ids[0], '2580'); ok(R.ok && R.role === 'leader', 'en una mesa nueva, el team leader sigue de team leader (no pasa a admin)');
+  R = await setPin(ids[1], '2580'); ok(R.ok && R.role === 'agent', 'y con el dueño como admin global, el primer agente tampoco');
+  await db.query("update public.profiles set global = false where id = $1", [A]);
+  await db.query('delete from auth.users where id = any($1::uuid[])', [ids]); // que no cuente en las pruebas de varias mesas
+  await db.query('delete from public.teams where id = $1', [t2]);
+}
 R = await login('Joaquín Or', '0000');
 ok(R.ok === false, 'después de crear el PIN, 0000 ya no entra');
 R = await login('Joaquín Or', '4821');
@@ -1232,6 +1246,12 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   R = await rpc(null, `select public.trial_board('${CODE}') j`);
   const pepe = (R.agents || []).find((a) => a.name === 'Pepe Rep');
   ok(R.ok && R.desk === 'Mesa Prueba' && R.news.length === 1 && R.news[0].id === 'T1' && R.news[0].called && typeof R.news[0].min === 'number', `el tablero: los que siguen en New, llamados o no, y hace cuánto (${JSON.stringify(R.news)})`);
+  ok(R.hours && R.hours.from === 540 && R.hours.to === 1050, `el tablero trae el horario de la mesa (${JSON.stringify(R.hours)})`);
+  await db.query('update public.trial_desks set hours_to = 1440 where code = $1', [CODE]);
+  R = await rpc(null, `select public.trial_board('${CODE}') j`);
+  ok(R.hours && R.hours.to === 1440, 'y si la mesa trabaja hasta las 00:00, lo dice');
+  await db.query('update public.trial_desks set hours_to = 1050 where code = $1', [CODE]);
+  R = await rpc(null, `select public.trial_board('${CODE}') j`);
   ok(pepe && pepe.news === 3 && pepe.called === 3 && pepe.calls === 2 && pepe.med != null, `y por agente: news de hoy, llamados, llamadas y la velocidad al new (${JSON.stringify(pepe)})`);
   // la info de la campaña: compartida entre todas las mesas (Team Matías la ve, y lo que cargan las de prueba también)
   await as(A, "insert into public.campaign_info (aff, camp, country, min_amount, ad_text) values ('97275', 'Banamex', 'México', '250 USD', 'Invertí con el banco')");

@@ -4,7 +4,7 @@
 // (station_beat); acá se ve hace cuánto se leyó cada vista y se avisa a team leader y admin si algo anda mal.
 const ST_VIEWS=[['news','News',10],['trx','Transactions',15],['leads','Leads',900]]; // leads (9/12/2026): la lista entera de leads de la mesa, se recorre sola cada 15 min (hoy y ayer) y cada 2 h (el mes)
 const stName=v=>(ST_VIEWS.find(x=>x[0]===v)||[0,v])[1];
-const ST_HOURS={days:[1,2,3,4,5],from:9*60,to:17*60+30}; // lunes a viernes, 9:00 a 17:30 (igual que la extensión)
+const ST_HOURS={days:[1,2,3,4,5],from:9*60,to:17*60+30}; // lunes a viernes, 9:00 a 17:30: el de una mesa sin horario propio (stHrs usa teams.hours_from/to)
 const ST_QUIET=3*6e4; // sin latido en horario: la estación se calló
 let stRows=[],stAt=0,stSent=0,stOkErr=0,stLoaded=false;
 const stHrs=()=>teamInfo&&teamInfo.hours_to?{days:ST_HOURS.days,from:+teamInfo.hours_from,to:+teamInfo.hours_to}:ST_HOURS; // el de la mesa (teams.hours_from/to, 15/12/2026: Toty hasta las 00:00)

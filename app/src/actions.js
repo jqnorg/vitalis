@@ -516,7 +516,7 @@ function syncExt(){
   const known={ids:team.map(f=>norm(f.brand||'')+'|'+norm(f.id)),txs:team.filter(f=>f.tx).map(f=>norm(f.brand||'')+'|'+f.tx)};
   const snips=activeSnips().map(s=>({s:s.shortcut,t:s.title||'',b:s.body}));
   const leadIds=leads.map(l=>norm(l.id)); // clientes new que ya están en la mesa
-  const sig=JSON.stringify(items)+'#'+known.ids.length+'#'+known.ids.join(',').length+'#'+known.txs.length+'#'+JSON.stringify(snips)+'#'+leadIds.length+'#'+profile.role+'#'+callOrder().join()+'#'+members.map(m=>m.id+(m.crm_name||'')+m.active).join(),beat=extOk&&Date.now()-extBeat>6e4;
+  const sig=JSON.stringify(items)+'#'+known.ids.length+'#'+known.ids.join(',').length+'#'+known.txs.length+'#'+JSON.stringify(snips)+'#'+leadIds.length+'#'+profile.role+'#'+callOrder().join()+'#'+(teamInfo?teamInfo.hours_from+'-'+teamInfo.hours_to:'')+'#'+members.map(m=>m.id+(m.crm_name||'')+m.active).join(),beat=extOk&&Date.now()-extBeat>6e4;
   if(sig===extSig&&!beat)return;
   extSig=sig;extBeat=Date.now();
   const desk={role:profile.role,me,members:members.filter(m=>m.active||m.former).map(m=>({id:m.id,name:m.name,crm:m.crm_name||'',act:!!m.active})),order:callOrder(),...(teamInfo&&teamInfo.hours_to?{hours:{from:+teamInfo.hours_from,to:+teamInfo.hours_to}}:{})}; // para el botón del CRM del team leader; order: el orden de las líneas (los bordes en la ficha)

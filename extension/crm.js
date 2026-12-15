@@ -223,7 +223,7 @@
     if (ch.stationHours) stHoursCfg = ch.stationHours.newValue || null;
     if (ch.desk) deskHrs = (ch.desk.newValue && ch.desk.newValue.hours) || null;
     if (ch.workDay) workDay = ch.workDay.newValue || '';
-    if (ch.known || ch.importQ || ch.watches || ch.station || ch.stationHours || ch.workDay) refresh();
+    if (ch.known || ch.importQ || ch.watches || ch.station || ch.stationHours || ch.workDay || ch.desk) refresh();
     if (ch.dockMin && TOP) { dMin = !!ch.dockMin.newValue; dockDraw(); } // minimizada en una pestaña, minimizada en todas
   });
   const isKnown = (s) => { if (!known) return false; prep(); const b = norm(s.brand); return (s.tx && known.txSet.has(b + '|' + s.tx)) || known.idSet.has(b + '|' + norm(s.id)); };
