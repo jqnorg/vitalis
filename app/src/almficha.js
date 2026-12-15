@@ -54,6 +54,6 @@ function almFichaCrm(cl){
   if(ks.includes(sig))return;local.set(K,{d:te,k:[...ks,sig].slice(-200)});
   let tip='';try{const c=(cl.info.country||'').trim(),b=c&&hourBest(c);if(b){const ph=paisHora(b.h,c);tip=`${b.p} deposita más de ${ph!=null&&ph!==b.h?`${ph} a ${(ph+2)%24} h de allá`:`${b.h} a ${(b.h+2)%24} h`}.`}}catch(e){}
   const txt=L.map(x=>x.t).join(' ');
-  extSocial({k:'alm:cl:'+String(cl.id).slice(0,40),lvl:'imp',title:'Almendra',id:`cliente ${cl.id}`,kw:clip(txt,200),meta:clip(tip,80),btns:[['open','Ver en Vitalis'],['close','Ok',1]]});
+  extSocial({k:'alm:cl:'+String(cl.id).slice(0,40),lvl:'imp',title:'Almendra',id:`lead ${cl.id}`,kw:clip(txt,200),meta:clip(tip,80),btns:[['open','Ver en Vitalis'],['close','Ok',1]]});
 }
 let almFiT=null;const almFichaSoon=()=>{clearTimeout(almFiT);almFiT=setTimeout(()=>{try{almFichaCrm(curCl)}catch(e){}},1500)};

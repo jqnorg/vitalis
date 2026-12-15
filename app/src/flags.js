@@ -16,4 +16,4 @@ const flKey=p=>{const n=norm(p||'').trim();if(n==='brazil')return 'Brasil';for(c
 function bandera(p){const k=flKey(p);return k?`<svg class="fl" viewBox="0 0 30 20" aria-hidden="true">${FLAGS[k]}</svg>`:'<svg class="ic fl-x" aria-hidden="true"><use href="#i-globe"/></svg>'}
 const ico=(n,c='')=>`<svg class="ic${c?' '+c:''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 // "en Colombia son las 17:45": la hora del cliente apenas se elige el país (cliTime, de ahora.js)
-function allaHora(p){const t=flKey(p)&&cliTime(p);return t?`<span class="tz-pill" title="La hora del cliente">${bandera(p)}en ${esc(p)} son las <b class="num">${t}</b></span>`:''}
+function allaHora(p){const t=flKey(p)&&cliTime(p);return t?`<span class="tz-pill" title="La hora del lead">${bandera(p)}en ${esc(p)} son las <b class="num">${t}</b></span>`:''}

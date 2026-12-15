@@ -73,7 +73,7 @@ const shTitle=el=>{
   t=String(t).replace(/\s+/g,' ').trim();
   return clip(t,120);
 };
-const VTITLE={inicio:'Inicio',sueldo:'Sueldo',turnos:'Turnos',historial:'Historial',clientes:'Campañas',ventas:'Ventas',filtros:'Filtros',radar:'Radar',equipo:'Equipo',cliente:'Cliente',banking:'Banking'};
+const VTITLE={inicio:'Inicio',sueldo:'Sueldo',turnos:'Turnos',historial:'Historial',clientes:'Campañas',ventas:'Ventas',filtros:'Filtros',radar:'Radar',equipo:'Equipo',cliente:'Lead',banking:'Banking'};
 
 // el botón Compartir en cada tarjeta de datos (se pone solo cuando una sección se dibuja)
 function shMark(){

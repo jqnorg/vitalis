@@ -45,7 +45,7 @@ function cmData(){
   // con uno en Talking no se llama a otro (lo dijo el dueño, 27/11/2026): un toque en Omega/Gizat/Voiso a otro cliente mientras tiene uno en Talking es un aviso. El primer contacto puede durar lo que sea.
   {const byU=new Map();for(const x of cur)if(x.talk&&x.u&&x.r.since){const s=Date.parse(x.r.since);const o=byU.get(x.u);if(!o||s>o.s)byU.set(x.u,{x,s})}
     for(const [u,{x,s}] of byU){const others=calls.filter(c=>c.uid===u&&c.at>s&&norm(c.id)!==norm(x.r.id));if(!others.length)continue;const ids=[...new Set(others.map(c=>c.id))],last=Math.max(...others.map(c=>c.at));
-      al.push({w:2,k:'talk',uid:u,key:'talk:'+u+':'+norm(x.r.id)+':'+ids.join(','),msg:`Tenés a ${x.r.id} en Talking y llamaste a ${ids.join(', ')}. Con uno en Talking no se llama a otro: cerralo primero.`,id:x.r.id,t:`${memberName(u)}: ${x.r.id} en Talking ${cmHace(now-s)} y llamó a ${ids.length===1?ids[0]:ids.length+' más'}`,html:`<b>${esc(memberName(u))}</b> tiene a <b>${esc(x.r.id)}</b> en <b>Talking</b> ${cmHace(now-s)} y llamó a ${ids.length===1?`<b>${esc(ids[0])}</b>`:`<b>${ids.length}</b> clientes más`} (${cmHace(now-last)}): con uno en Talking no se llama a otro`})}}
+      al.push({w:2,k:'talk',uid:u,key:'talk:'+u+':'+norm(x.r.id)+':'+ids.join(','),msg:`Tenés a ${x.r.id} en Talking y llamaste a ${ids.join(', ')}. Con uno en Talking no se llama a otro: cerralo primero.`,id:x.r.id,t:`${memberName(u)}: ${x.r.id} en Talking ${cmHace(now-s)} y llamó a ${ids.length===1?ids[0]:ids.length+' más'}`,html:`<b>${esc(memberName(u))}</b> tiene a <b>${esc(x.r.id)}</b> en <b>Talking</b> ${cmHace(now-s)} y llamó a ${ids.length===1?`<b>${esc(ids[0])}</b>`:`<b>${ids.length}</b> leads más`} (${cmHace(now-last)}): con uno en Talking no se llama a otro`})}}
   for(const p of rows){
     const nm=`<b>${esc(p.m.name)}</b>`;
     if(p.tu.ex)al.push({w:2,k:'rest',uid:p.m.id,key:'rest:'+p.m.id+':'+(p.tu.at||''),msg:`Llevás ${cmAgo(p.tu.d)} en un descanso de ${p.tu.b.k} min. ¿Volvés?`,t:`${p.m.name}: ${cmAgo(p.tu.d)} en un descanso de ${p.tu.b.k} min`,html:`${nm} lleva ${cmAgo(p.tu.d)} en un descanso de ${p.tu.b.k}'`});
@@ -65,7 +65,7 @@ V.callman={
   render(){
     const body=$('#cmBody');if(!body||!isLeader())return;
     $('#cmSub').textContent=`la mesa en vivo · ${hhmm(Date.now())}`;$('#cmSub').hidden=false;
-    if(crm.ok===false){body.innerHTML='<div class="card"><div class="p-empty">Sin clientes del CRM todavía: hace falta la estación o la extensión.</div></div>';return}
+    if(crm.ok===false){body.innerHTML='<div class="card"><div class="p-empty">Sin leads del CRM todavía: hace falta la estación o la extensión.</div></div>';return}
     const D=cmData(),op=openKeys(body);
     const k=kpi('En new ahora',`${D.newN}`,D.wait?`<span class="hot b">${D.wait} sin gestionar hace +5 min</span>`:'nadie espera','')+kpi('Talking',`${D.talk}`,'ya lo tiene un agente')+
       kpi('News de hoy',`${D.hoyMesa}`,'registrados hoy en la mesa')+kpi('Llamadas de hoy',`${nf(D.callsN)}`,`mínimo ${minCalls()} por agente`)+
@@ -76,7 +76,7 @@ V.callman={
     const nRow=x=>`<tr class="${x.wait?'cm-wait':''}"><td>${cli(x.r)}</td><td>${who(x)}</td><td>${x.a?`<span class="${x.wait?'hot b':''}">${cmHace(D.now-x.a)}</span>`:'—'}</td></tr>`;
     const tRow=x=>{const s=x.r.since?Date.parse(x.r.since):0;return `<tr><td>${cli(x.r)}</td><td>${who(x)}</td><td>${s?cmHace(D.now-s):'—'}</td></tr>`};
     const lista=(t,sub,rows,row,th,empty)=>`<section class="card"><div class="card-h"><h3>${t}</h3><span class="p-sub">${sub}</span></div>
-      ${rows.length?`<div class="p-tablewrap"><table class="pt cm-t"><thead><tr><th>Cliente</th><th>Agente</th><th>${th}</th></tr></thead><tbody>${rows.slice(0,60).map(row).join('')}</tbody></table></div>${rows.length>60?`<p class="p-sub" style="margin:8px 2px 0">Y ${rows.length-60} más.</p>`:''}`:`<div class="p-empty">${empty}</div>`}</section>`;
+      ${rows.length?`<div class="p-tablewrap"><table class="pt cm-t"><thead><tr><th>Lead</th><th>Agente</th><th>${th}</th></tr></thead><tbody>${rows.slice(0,60).map(row).join('')}</tbody></table></div>${rows.length>60?`<p class="p-sub" style="margin:8px 2px 0">Y ${rows.length-60} más.</p>`:''}`:`<div class="p-empty">${empty}</div>`}</section>`;
     const nws=D.cur.filter(x=>!x.talk),tks=D.cur.filter(x=>x.talk).sort((a,b)=>(Date.parse(b.r.since)||0)-(Date.parse(a.r.since)||0));
     const cur=lista(`En New <span class="d">${nws.length}</span>`,'sin gestionar · primero los más viejos',nws,nRow,'Sin gestionar hace','Nadie en New ahora.')+
       lista(`En Talking <span class="d">${tks.length}</span>`,'lo está gestionando su agente',tks,tRow,'Gestionando hace','Nadie en Talking ahora.');

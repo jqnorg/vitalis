@@ -47,7 +47,7 @@ function stState(r){
 function stationCard(){
   if(!isLeader())return '';
   const head=`<div class="card-h"><h3>Estación</h3><span class="p-sub">las pestañas del CRM que lee el Chrome del team leader</span></div>`;
-  const how='tres pestañas del CRM: <b>News</b> (filtrada en New y Talking, con la columna Sales Status), <b>Transactions</b> y <b>Leads</b> (la lista de clientes de la mesa con todos los status, la más nueva arriba, 100 por página). Elegí cada una en el botón de Vitalis del CRM';
+  const how='tres pestañas del CRM: <b>News</b> (filtrada en New y Talking, con la columna Sales Status), <b>Transactions</b> y <b>Leads</b> (la lista de leads de la mesa con todos los status, la más nueva arriba, 100 por página). Elegí cada una en el botón de Vitalis del CRM';
   if(!stRows.length)return head+`<p class="p-sub" style="margin:4px 2px 0">Sin estación. En el Chrome del team leader, abrí ${how}. Desde ahí se actualizan solas, solo en horario.</p>`;
   const by=Object.fromEntries(stRows.map(r=>[r.vista,r]));
   const line=!stInHours()?'<span class="d">Fuera de horario: quieta hasta el próximo día hábil a las 9.</span>'
