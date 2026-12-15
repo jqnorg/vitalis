@@ -802,7 +802,7 @@ function resumen(list){
     meses,porMes:meses?n/meses:0,best};
 }
 const DIMS={
-  campanas:{f:'camp',t:'Campañas',k:x=>x.camp||'(sin campaña)'},
+  campanas:{f:'camp',t:'Campañas',k:x=>`${String(x.aff||'')||'sin afiliador'} · ${x.camp||'sin campaña'}`}, // siempre con el afiliador: hay campañas con el mismo nombre en distintos afiliadores (15/12/2026)
   afiliados:{f:'aff',t:'Afiliadores',k:x=>String(x.aff||'—')},
   paises:{f:'pais',t:'Países',k:x=>x.country||'—',norm:1},
   marcas:{f:'marca',t:'Marcas',k:x=>x.brand||'—'},
@@ -810,7 +810,7 @@ const DIMS={
 };
 function groupBy(list,dim){
   const D=DIMS[dim],m=new Map();
-  for(const x of list){const lab=D.k(x),key=D.norm?norm(lab):lab;let g=m.get(key);if(!g){g={k:lab,n:0,monto:0,lates:0};m.set(key,g)}g.n++;g.monto+=+x.amount||0;if(isLate(x))g.lates++}
+  for(const x of list){const lab=D.k(x),key=D.norm?norm(lab):lab;let g=m.get(key);if(!g){g={k:lab,x0:x,n:0,monto:0,lates:0};m.set(key,g)}g.n++;g.monto+=+x.amount||0;if(isLate(x))g.lates++}
   return [...m.values()].sort((a,b)=>b.n-a.n||b.monto-a.monto||String(a.k).localeCompare(String(b.k)));
 }
 function mesesRango(list,f){

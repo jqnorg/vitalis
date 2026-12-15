@@ -1110,6 +1110,8 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(R.ok && R.added === 4, `calls_add guarda cada línea; el mismo toque a la misma línea en menos de 30 s cuenta uno; otra línea sí cuenta (${JSON.stringify(R)})`);
   R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([{ id: '70370', line: 'omega', at: iso(60000) }])]);
   ok(R.added === 1, 'pasados los 30 s, otra llamada a la misma línea cuenta');
+  R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([{ id: '70370', line: 'omega', at: iso(17) }])]);
+  ok(R.ok && R.added === 0, 'el mismo toque mandado otra vez aparte (otra pestaña, un reintento) no se guarda dos veces');
   // lo que dice el CRM de la llamada (duración real y resultado) se pega al toque más cercano; sin toque, entra sola
   R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([
     { id: '70370', line: 'gizat', at: iso(50000), dur: 25, res: 'Hang Up' }, { id: '70370', line: 'voiso', at: iso(-400000), dur: 0, res: 'No Answer' }, { id: '70370', line: 'omega', at: iso(3000), dur: 'x' }])]);
@@ -1132,6 +1134,17 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   q = await as(B, 'select min_calls from public.teams');
   ok(R.ok && q.rows[0].min_calls === 200, 'el team leader fija el mínimo de llamadas');
   await rpc(M, 'select public.set_min_calls(250) j');
+  // el orden de las líneas (14/12/2026): lo elige solo el admin, la mesa lo lee
+  q = await as(B, 'select call_order from public.teams');
+  ok(q.rows[0].call_order.join() === 'omega,omega,voiso,gizat', 'el orden de las líneas arranca en Omega, Omega, Voiso, Gizat');
+  R = await rpc(M, "select public.set_call_order(array['voiso','omega']) j");
+  ok(!!R.error, 'el team leader no cambia el orden de las líneas');
+  R = await rpc(A, "select public.set_call_order(array['voiso','pepe']) j");
+  ok(!!R.error, 'solo Omega, Gizat o Voiso');
+  R = await rpc(A, "select public.set_call_order(array['voiso','omega','gizat']) j");
+  q = await as(B, 'select call_order from public.teams');
+  ok(R.ok && q.rows[0].call_order.join() === 'voiso,omega,gizat', 'el admin cambia el orden y la mesa lo ve');
+  await rpc(A, "select public.set_call_order(array['omega','omega','voiso','gizat']) j");
 }
 
 // ---------- palabra clave de confidencialidad del cliente ----------
@@ -1242,6 +1255,16 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(!!r.error || r.rows.length === 0, 'anon no lee las tablas de prueba directo');
   r = await as(B, 'select * from public.trial_calls');
   ok(!!r.error || r.rows.length === 0, 'ni un agente');
+  // las transacciones del team leader de prueba (15/12/2026): solo él las sube; el FTD saca al lead de New; sin repetir
+  const fx = JSON.stringify([{ id: 'T1', tx: 'TX9', date: te, time: '11:00', amount: 250, country: 'Peru', aff: '97275', camp: 'Finvera AI', agent: 'Pepe Rep' }]);
+  R = await rpc(null, `select public.trial_ftds('${CODE}', 'Pepe Rep', $1::jsonb) j`, [fx]);
+  ok(R.ok === false, 'un agente de prueba no sube transacciones');
+  R = await rpc(null, `select public.trial_ftds('${CODE}', 'Lider Prueba', $1::jsonb) j`, [fx]);
+  const R2 = await rpc(null, `select public.trial_ftds('${CODE}', 'Lider Prueba', $1::jsonb) j`, [fx]);
+  r = await db.query("select (select count(*)::int from public.trial_ftds where desk = $1) n, (select status from public.trial_news where desk = $1 and client_id = 'T1') st, (select left_new_at is not null from public.trial_news where desk = $1 and client_id = 'T1') l", [CODE]);
+  ok(R.ok && R.new === 1 && R2.new === 0 && r.rows[0].n === 1 && r.rows[0].st === 'FTD' && r.rows[0].l, `el team leader de prueba sube el FTD una vez y saca al lead de New (${JSON.stringify(r.rows[0])})`);
+  r = await as(null, 'select * from public.trial_ftds');
+  ok(!!r.error || r.rows.length === 0, 'y nadie lee las transacciones de prueba directo');
   await db.query("update public.profiles set global = false where id = $1", [A]);
   await db.query("delete from public.trial_desks where code = $1", [CODE]);
   await db.query("delete from public.campaign_info where aff = '97275'");

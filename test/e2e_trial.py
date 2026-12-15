@@ -88,11 +88,42 @@ async def main():
             ok(len(ci) == 1 and ci[0]['min_amount'] == '250 USD' and ci[0]['country'] == 'Mexico', f'"Agregar" guarda la info de la campaña, compartida ({ci})')
             t = await C.evaluate(DK)
             ok('mínimo 250 usd' in t.lower() and 'Invertí con IA desde 250' in t, 'y la ficha la muestra enseguida')
+            # agrandar la ficha (la C, 15/12/2026): un botón, queda elegido
+            w0 = await C.evaluate("document.getElementById('vitalis-dock').shadowRoot.getElementById('box').getBoundingClientRect().width")
+            await C.locator('#vitalis-dock #dbig').click(); await C.wait_for_timeout(400)
+            w1 = await C.evaluate("document.getElementById('vitalis-dock').shadowRoot.getElementById('box').getBoundingClientRect().width")
+            ok(w1 > w0 + 150 and await C.locator('#vitalis-dock #dbig').inner_text() == 'achicar' and (await sw.evaluate("chrome.storage.local.get('dockBig')")).get('dockBig') is True, f'"agrandar" agranda la ficha y queda elegido ({w0} → {w1})')
+            await C.screenshot(path=OUT / 'tr_agent_dock_grande.png')
+            await C.locator('#vitalis-dock #dbig').click(); await C.wait_for_timeout(300)
             # una llamada
             await C.locator('.vb:has-text("Omega")').dispatch_event('click'); await C.wait_for_timeout(2500) # la mini ficha de prueba tapa el botón en la página de mentira
             calls = sql("select agent, client_id, line from public.trial_calls where desk = 'PRUEBA'")
             ok(calls == [{'agent': 'Pepe Rep', 'client_id': '661001', 'line': 'omega'}], f'el toque en Omega es una llamada de Pepe a ese cliente ({calls})')
             ok(sql("select first_call_by from public.trial_news where client_id = '661001'")[0]['first_call_by'] == 'Pepe Rep', 'y queda como la primera llamada al new')
+            # la línea que toca (15/12/2026): después de una por Omega, la 2ª también es Omega → borde en Omega, no en Gizat; se apaga desde el ícono
+            await C.wait_for_timeout(2500)
+            olo = "(t)=>{const b=[...document.querySelectorAll('.vb')].find(x=>x.textContent.includes(t));return b?b.style.getPropertyValue('outline'):''}"
+            ok('solid' in await C.evaluate(olo, 'Omega') and not await C.evaluate(olo, 'Gizat'), 'la línea que toca: borde en Omega (la 2ª llamada), no en Gizat')
+            await sw.evaluate("chrome.storage.local.set({lineOrder:false})"); await C.wait_for_timeout(800)
+            ok(not await C.evaluate(olo, 'Omega'), 'y apagado desde el ícono, sin borde')
+            await sw.evaluate("chrome.storage.local.set({lineOrder:true})")
+            # el mismo toque dos veces a la vez (un reintento) se guarda una sola vez
+            await sw.evaluate("Promise.all([rpc('trial_seen',{code:'PRUEBA',nm:'Pepe Rep',rows:[{id:'661003',ln:'voiso',at:new Date().toISOString()}]}),rpc('trial_seen',{code:'PRUEBA',nm:'Pepe Rep',rows:[{id:'661003',ln:'voiso',at:new Date().toISOString()}]})])")
+            ok(sql("select count(*)::int c from public.trial_calls where client_id = '661003'")[0]['c'] == 1, 'el mismo toque que llega dos veces a la vez cuenta una llamada')
+            # la agenda (15/12/2026): agendar desde la mini ficha, aviso a la hora y en el ícono
+            await C.locator('#vitalis-dock [data-ag="60"]').click(); await C.wait_for_timeout(1500)
+            its = [x for x in (await sw.evaluate("chrome.storage.local.get('items')")).get('items', []) if x.get('trial')]
+            ok(len(its) == 1 and its[0]['id'] == '661001' and 55 * 60e3 < its[0]['due'] - time.time() * 1000 < 61 * 60e3, f'"1 h" agenda al lead abierto ({its})')
+            ok('Agendado: hoy' in await C.evaluate(DK) or 'Agendado: mañana' in await C.evaluate(DK), 'y la mini ficha dice para cuándo')
+            await C.screenshot(path=OUT / 'tr_agent_agenda.png')
+            await sw.evaluate("mut((st)=>({items:st.items.map((x)=>x.trial?{...x,due:Date.now()-1000}:x)})).then(()=>trialAgendaCheck())"); await C.wait_for_timeout(800)
+            ok(any(x['k'] == 'tr:661001' and x['kind'] == 'agenda' for x in await sw.evaluate('liveNow()')), 'a la hora: la tarjeta de agenda con sonido')
+            await sw.evaluate("dismiss('tr:661001')")
+            # Almendra con reglas: un lead mal codificado avisa; apagada no
+            await sw.evaluate("trialAlm('661001',{st:'No Answer',cm:[['2026-12-01 10:00','omega',5,'','c'],['2026-12-02 10:00','omega',5,'','c']]})")
+            ok(any(x['k'] == 'alm:cl:661001' for x in await sw.evaluate('liveNow()')), 'Almendra avisa del lead mal codificado (No Answer con 2 días de llamadas)')
+            await sw.evaluate("dismiss('alm:cl:661001').then(()=>chrome.storage.local.set({almOn:false})).then(()=>trialAlm('661002',{st:'No Answer',cm:[['2026-12-01 10:00','omega',5,'','c'],['2026-12-02 10:00','omega',5,'','c']]}))")
+            ok(not any(x['k'].startswith('alm:') for x in await sw.evaluate('liveNow()')), 'y apagada desde el ícono, no avisa')
             # "Actualizar esta pestaña": la lista se refresca sola y avisa de un new nuevo
             await pnl.locator('#wbtn').click(); await C.wait_for_timeout(500)
             ok('se actualiza sola' in await pnl.locator('#wst').inner_text(), 'la pestaña de news se actualiza sola')
@@ -110,7 +141,10 @@ async def main():
             # el ícono con los números del día
             await P.reload(); await P.wait_for_timeout(2500)
             tp = await P.locator('#trial').inner_text()
-            ok('Mesa Norte' in tp and 'Te llegaron' in tp and 'en New' in tp, f'el ícono del agente: sus news en New y sus números de hoy')
+            ok('Mesa Norte' in tp and 'Te llegaron' in tp and 'En New' in tp, f'el ícono del agente: sus news en New y sus números de hoy')
+            ok('llamadas hoy' in tp and 'Tu agenda' in tp and '661001' in tp.split('Tu agenda')[1].split('En New')[0], 'y arriba: cuántas llamadas vas y tu agenda')
+            ok(await P.locator('#tLo').is_visible() and await P.locator('#tAlm').is_visible() and not await P.locator('#tAlm').is_checked(), 'y las opciones: borde de la línea y Almendra (apagada)')
+            await P.screenshot(path=OUT / 'tr_agent_popup_agenda.png', full_page=True)
             await P.screenshot(path=OUT / 'tr_agent_popup2.png')
             await ctx.close()
 
@@ -127,6 +161,21 @@ async def main():
             G = await ctx.new_page(); await G.goto('https://crmnovaramarkets.com/clients'); await G.bring_to_front(); await G.wait_for_timeout(2500); await G.screenshot(path=OUT / 'tr_tl_card.png'); await G.close()
             C = await ctx.new_page(); await C.goto('https://crmnovaramarkets.com/clients'); await C.wait_for_timeout(3000)
             ok(await C.locator('#vitalis-dock').count() == 0, 'el team leader no tiene mini ficha')
+            # la estación del team leader de prueba (15/12/2026): News y Transactions (sin Leads), y las transacciones van a la base
+            opts = await C.locator('#ftd-crm-button #stv option').evaluate_all('o=>o.map(x=>x.value)')
+            ok('news' in opts and 'trx' in opts and 'leads' not in opts, f'el team leader de prueba tiene estación: News y Transactions ({opts})')
+            TRX = '''<!doctype html><meta charset="utf-8"><title>CRM · Transactions</title><body style="font:14px system-ui;padding:20px"><h3>Transactions</h3>
+<table border="1" cellpadding="6"><thead><tr><th>Status</th><th>Time of FTD</th><th>User ID</th><th>Full Name</th><th>Country</th><th>Amount</th><th>Transaction ID</th><th>Sales Rep</th></tr></thead><tbody>
+<tr><td>Approved</td><td>%s 11:15</td><td>661002</td><td>Jorge Trial</td><td>Chile</td><td>250</td><td>TX661002</td><td>Otro Rep</td></tr>
+<tr><td>Declined</td><td>%s 11:30</td><td>661003</td><td>Ana Trial</td><td>Mexico</td><td>100</td><td>TX661003</td><td>Pepe Rep</td></tr></tbody></table></body>''' % (HOY, HOY)
+            await ctx.route('https://crmnovaramarkets.com/transactions', lambda r: r.fulfill(status=200, content_type='text/html', body=TRX))
+            X = await ctx.new_page(); await X.goto('https://crmnovaramarkets.com/transactions'); await X.wait_for_timeout(3500)
+            await X.locator('#ftd-crm-button #stv').select_option('trx'); await X.wait_for_timeout(1500)
+            fx = sql("select client_id, tx, amount::text a, agent from public.trial_ftds where desk = 'PRUEBA'")
+            ok(fx == [{'client_id': '661002', 'tx': 'TX661002', 'a': '250', 'agent': 'Otro Rep'}], f'las transacciones aprobadas se guardan, sin nombres ({fx})')
+            ok(sql("select status from public.trial_news where client_id = '661002'")[0]['status'] == 'FTD', 'y el FTD saca al lead de New')
+            ok('transactions' in (await sw.evaluate("stGet()"))['views'].get('trx', {}).get('url', ''), 'y esa pestaña queda como la de Transactions de la estación')
+            await X.screenshot(path=OUT / 'tr_tl_trx.png'); await X.close()
             d = await sw.evaluate("chrome.storage.local.get('trial')")
             await sw.evaluate("chrome.runtime.sendMessage ? trialOut() : trialOut()"); await P.wait_for_timeout(500)
             ok(not (await sw.evaluate("chrome.storage.local.get('trial')")).get('trial'), '"Salir" borra el código y el nombre')

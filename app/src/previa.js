@@ -40,7 +40,7 @@ function previaData(d,y,rmo,ys){ // ys: los días de "ayer" cuando se trabajó u
     const c=new Map();for(const f of F)c.set(f.uid,(c.get(f.uid)||0)+1);
     const S=[...c].sort((a,b)=>b[1]-a[1]),[top,tn]=S[0];
     D.by=S.slice(0,8).map(([u,n])=>({nm:memberName(u),f:first(u),n}));
-    if(tn>1&&(!S[1]||S[1][1]<tn)){const cs=[...new Set(F.filter(f=>f.uid===top).map(f=>camN(f.camp)?`${camN(f.camp)} · ${paisOf(f.country)}`:paisOf(f.country)).filter(Boolean))];D.best={nm:memberName(top),f:first(top),n:tn,camps:cs.slice(0,2)}}
+    if(tn>1&&(!S[1]||S[1][1]<tn)){const cs=[...new Set(F.filter(f=>f.uid===top).map(f=>campNom(f.aff,f.camp,f.country)).filter(Boolean))];D.best={nm:memberName(top),f:first(top),n:tn,camps:cs.slice(0,2)}}
   }
   {const sm=new Map();for(const x of rmo||[]){if(!inY(x.date)&&ys.length>1)continue;const o=sm.get(x.user_id)||sm.set(x.user_id,{user_id:x.user_id,n:0}).get(x.user_id);o.n+=+x.n||0} // varios días: la suma de cada uno
    const r=[...sm.values()].filter(x=>!isLeadUid(x.user_id)).sort((a,b)=>(b.n||0)-(a.n||0))[0];if(r&&r.n>=50)D.calls={nm:memberName(r.user_id),f:first(r.user_id),n:r.n}}
@@ -90,7 +90,7 @@ setInterval(()=>previaCheck(),6e4);
 const pvIc=(ic,t)=>`<span class="h-ic ${t}"><svg class="ic" aria-hidden="true"><use href="#i-${ic}"/></svg></span>`;
 const pvAvs=D=>D.by.slice(0,6).map(b=>`<span class="pv-av" title="${esc(b.nm)}">${avatar(b.nm)}<b>${b.n}</b></span>`).join('');
 const pvK=x=>`<span class="keep">${esc(x)}</span>`;
-const pvHot=D=>D.hot?{t:`${pvK(D.hot.camp||'sin campaña')} · ${esc(D.hot.pais||'')}`,s:`${pvK(D.hot.aff)} · ${plural(D.hot.n,'FTD')} ${esc(D.yT)}${D.hot.piso?` (${D.hot.piso} en el piso)`:''} · si te entra un new de ahí, llamalo primero`}:null;
+const pvHot=D=>D.hot?{t:`${pvK(D.hot.aff||'sin afiliador')} · ${pvK(D.hot.camp||'sin campaña')}`,s:`${esc(D.hot.pais||'sin país')} · ${plural(D.hot.n,'FTD')} ${esc(D.yT)}${D.hot.piso?` (${D.hot.piso} en el piso)`:''} · si te entra un new de ahí, llamalo primero`}:null;
 function pvB(D){
   const S=D.mes,pc=S.T?Math.min(100,Math.round(S.n/S.T*100)):0,H=pvHot(D);
   const head=S.T?(S.falta?`faltan ${S.falta} FTDs`:'¡target cumplido!'):`${plural(S.n,'FTD')} en el mes`;

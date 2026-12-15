@@ -276,6 +276,19 @@ async def main():
             sql("update public.crm_clients set aff='88843', camp='Finvera AI' where client_id='68700'")
             await A2.evaluate("Promise.all([kwLoad(true),bkLoad(true),crmLoad(true)]).then(()=>{fichaCache.clear();dockSync()})"); await Nv.wait_for_timeout(2500)
             DKT = "(document.getElementById('vitalis-dock')||{shadowRoot:{textContent:''}}).shadowRoot.textContent"
+            # de la de prueba a la oficial (15/12/2026): agrandar la ficha y apagar Almendra desde el ícono
+            bw = "document.getElementById('vitalis-dock').shadowRoot.getElementById('box').getBoundingClientRect().width"
+            w0 = await Nv.evaluate(bw); await Nv.locator('#vitalis-dock #dbig').click(); await Nv.wait_for_timeout(300); w1 = await Nv.evaluate(bw)
+            ok(w1 > w0 + 150 and await Nv.locator('#vitalis-dock #dbig').inner_text() == 'achicar', f'la mini ficha se agranda con un botón ({w0} → {w1})')
+            await Nv.locator('#vitalis-dock #dbig').click(); await Nv.wait_for_timeout(200)
+            await sw.evaluate("chrome.storage.local.set({almOn:false})")
+            almc = lambda k: "window.postMessage({type:'ftd-agenda-social',v:1,card:{k:'%s',kind:'so',title:'Almendra · mal codificado',id:'lead 99',kw:'x',btns:[['close','Ok',1]]}},'*')" % k
+            await A2.evaluate(almc('alm:cl:99')); await Nv.wait_for_timeout(1200)
+            ok(not any(x['k'] == 'alm:cl:99' for x in await sw.evaluate('liveNow()')), 'Almendra apagada desde el ícono: sus tarjetas no salen')
+            await sw.evaluate("chrome.storage.local.set({almOn:true})")
+            await A2.evaluate(almc('alm:cl:98')); await Nv.wait_for_timeout(1200)
+            ok(any(x['k'] == 'alm:cl:98' for x in await sw.evaluate('liveNow()')), 'y prendida, sí')
+            await sw.evaluate("dismiss('alm:cl:98')")
             t = await Nv.evaluate(DKT)
             ok('68700' in t and 'Marta Gomez' not in t and 'Montevideo' not in t and 'cobra el viernes' not in t and 'New: llamalo ya' in t and 'Comentario' not in t and 'Depósito' not in t, f'la mini ficha muestra al cliente y su status, sin palabra clave, comentarios, comentario para el CRM ni depósito (el dueño, 27/11/2026) ({t[:300]!r})')
             ok('campaña' in t.lower() and 'afiliador' in t.lower() and '88843' in t and 'Finvera AI' in t and 'México' in t and 'Todavía no sabemos' in t, f'y su campaña: afiliador · campaña · país, sin mínimo ni anuncio todavía ({t[:300]!r})')
@@ -334,8 +347,18 @@ async def main():
             ok(await A2.evaluate("curCl&&curCl.id") == '70759', f'la ficha del CRM real (adentro de un componente con shadow DOM, en un cajón que entra de costado): la toma ({await A2.evaluate("curCl&&curCl.id")})')
             ok('70759' in await Nv.evaluate(DKT), 'y la mini ficha muestra a ese cliente')
             ok(await A2.evaluate("curCl&&curCl.name") == '', f'sin el nombre (no se guardan nombres de clientes) ({await A2.evaluate("curCl&&curCl.name")!r})')
+            # el orden de llamada (14/12/2026): Omega, Omega, Voiso, Gizat. Solo el que toca, con un borde finito; se apaga desde el ícono (lineOrder)
+            LOJ = "()=>[...document.querySelector('#drw2 client-card').shadowRoot.querySelectorAll('button')].map(b=>b.style.outline?1:0)"
+            ok(await Nv.evaluate(LOJ) == [1, 0, 0], f'sin llamadas, solo Omega tiene el borde ({await Nv.evaluate(LOJ)})')
+            await sw.evaluate("chrome.storage.local.set({lineOrder:false})"); await Nv.wait_for_timeout(600)
+            ok(await Nv.evaluate(LOJ) == [0, 0, 0], f'apagado desde el ícono, los botones quedan como en el CRM ({await Nv.evaluate(LOJ)})')
+            await sw.evaluate("chrome.storage.local.set({lineOrder:true})"); await Nv.wait_for_timeout(600)
+            ok(await Nv.evaluate(LOJ) == [1, 0, 0], 'y al prenderlo vuelve')
             await Nv.locator('#drw2 client-card button >> nth=0').click(); await Nv.wait_for_timeout(2500)
             ok(sql("select count(*)::int n from public.calls where client_id='70759' and line='omega'")[0]['n'] == 1, 'el toque en Omega adentro de la ficha cuenta la llamada')
+            ok(await Nv.evaluate(LOJ) == [1, 0, 0], f'después de la 1ª, la 2ª también es Omega ({await Nv.evaluate(LOJ)})')
+            await Nv.locator('#drw2 client-card button >> nth=0').click(); await Nv.wait_for_timeout(800)
+            ok(await Nv.evaluate(LOJ) == [0, 0, 1], f'después de dos Omega, toca Voiso ({await Nv.evaluate(LOJ)})')
             # pasar al cliente siguiente con las flechas del cajón: cambia solo lo de adentro del componente
             await Nv.evaluate('''()=>{const sr=document.querySelector('#drw2 client-card').shadowRoot;sr.querySelector('.user-id').textContent=' ID 70760 ';sr.querySelector('.user-name').textContent='Pedro Siguiente'}''')
             await A2.wait_for_function("curCl&&curCl.id==='70760'", timeout=4000)
@@ -358,7 +381,17 @@ async def main():
             await A2.wait_for_function("curCl&&curCl.info&&curCl.info.st==='NA - DAY4'", timeout=8000)
             fi = await A2.evaluate("JSON.stringify(curCl.info)")
             ok('"kyc":"No Kyc"' in fi and fi.count('"c"]') >= 3 and 'Mateo' not in fi and 'Sofia' not in fi, f'Almendra recibe el status, el KYC y las llamadas de Communications (de todos, sin nombres) ({fi[:300]})')
-            ok(await A2.evaluate("Array.isArray(almFichaVer(curCl.info,curCl.id))"), 'Almendra cruza la ficha')
+            # solo avisa lo mal codificado (el dueño, 15/12/2026): DAY4 con llamadas solo de hoy puede tener páginas sin ver: no se avisa
+            ok(await A2.evaluate("almFichaVer(curCl.info,curCl.id).length===0"), 'Almendra no avisa lo que no puede asegurar (pudo faltar una página)')
+            await Nv.wait_for_timeout(2500)
+            ok(await Nv.locator('#ftd-agenda-overlay .card[data-k^="alm:cl:"]').count() == 0, 'sin nada mal codificado, no hay mensaje en el CRM')
+            v = await A2.evaluate("""()=>{const d=n=>addDays(todayS(),-n)+' 10:0'+n,c=n=>[d(n),'omega',5,'no answer','c'];
+              const atr=almFichaVer({st:'NA - DAY1',cm:[c(3),c(2),c(1)]},'1'),bien=almFichaVer({st:'NA - DAY3',cm:[c(3),c(2),c(1)]},'1'),
+                ade=almFichaVer({st:'NA - DAY5',cm:[c(2),c(1)]},'1'),sinDay=almFichaVer({st:'Call Again',cm:[c(3),c(2),c(1)]},'1'),
+                noa=almFichaVer({st:'No Answer',cm:[c(3),c(2),c(1)]},'1'),na2=almFichaVer({st:'NA-2',cm:[c(2),c(1)]},'1'),na5=almFichaVer({st:'NA-5',cm:[c(7),c(6),c(5),c(4),c(3),c(2),c(1)]},'1');
+              return JSON.stringify({a:atr.map(x=>x.k+x.n),b:bien.length,e:ade.length,s:sinDay.length,t:atr[0]&&atr[0].t,noa:noa.map(x=>x.t),na2:na2.length,na5:na5.length})}""")
+            ok('"a":["atras3"]' in v and '"b":0' in v and '"e":0' in v and '"s":0' in v and 'estar en NA-3' in v and '"na2":0' in v and '"na5":0' in v and 'No Answer\\": tendría que estar en NA-3' in v, f'llamado 3 días y en NA - DAY1: mal codificado; lo que cuadra o no se puede saber, nada ({v})')
+            await A2.evaluate("""()=>{const d=n=>addDays(todayS(),-n)+' 10:0'+n,c=n=>[d(n),'omega',5,'no answer','c'];almFichaCrm({id:curCl.id,info:{st:'NA - DAY1',cm:[c(3),c(2),c(1)]}})}""")
             await Nv.wait_for_timeout(2500)
             ok(await Nv.locator('#ftd-agenda-overlay .card[data-k^="alm:cl:"]').count() == 1, 'Almendra lo dice como mensaje en el CRM')
             await A2.evaluate("postTop({type:'ftd-agenda-social-close',v:1,k:'alm:cl:'+curCl.id})"); await Nv.wait_for_timeout(800)

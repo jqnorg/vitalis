@@ -7,6 +7,9 @@ let calls=[],callsOk=null,callsDay='',stLog=[]; // stLog: los cambios de status 
 const LINES={omega:'Omega',gizat:'Gizat',voiso:'Voiso'};
 const C2C=r=>({cid:r.id,uid:r.user_id,id:String(r.client_id),brand:r.brand,line:r.line,at:+new Date(r.at),dur:r.dur==null?null:+r.dur,res:r.res||''}); // dur: la duración real que dice el CRM (segundos; null = no se sabe)
 const minCalls=()=>+(teamInfo&&teamInfo.min_calls)||250;
+// el orden de las líneas para llamar a cada cliente (teams.call_order, 14/12/2026): lo elige el admin; la extensión pinta el botón que toca
+const callOrder=()=>{const o=teamInfo&&teamInfo.call_order;return Array.isArray(o)&&o.length?o.filter(x=>LINES[x]):['omega','omega','voiso','gizat']};
+const callOrderOk=()=>!!(teamInfo&&'call_order' in teamInfo); // la migración se atrasa: no se ofrece
 async function callsFetch(){ // las de hoy de toda la mesa
   const day=todayS(),from=parseYMD(day).toISOString();
   const page=i=>Q(sb.from('calls').select('id,user_id,client_id,brand,line,at,dur,res').gte('at',from).order('at').order('id').range(i*1000,i*1000+999));
@@ -41,7 +44,8 @@ async function callsCatch(){
     return n>0}
   catch(e){return false}
 }
-function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;callsFullAt=Date.now();calls=x.day===todayS()?x.rows.map(C2C):[];stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}));autoEntrada()}
+// la copia del mismo toque que la base guardó dos veces (mismo segundo, antes del arreglo del 15/12/2026) cuenta una
+function callsApply(x){if(!x){callsOk=false;return}callsOk=true;callsDay=x.day;callsFullAt=Date.now();calls=[];if(x.day===todayS()){const last=new Map();for(const r of x.rows){const c=C2C(r),k=c.uid+'|'+norm(c.id)+'|'+c.line,p=last.get(k);if(p&&Math.abs(c.at-p.at)<5e3){if(c.dur!=null){p.dur=c.dur;p.res=c.res}continue}last.set(k,c);calls.push(c)}}stLog=(x.log||[]).map(l=>({id:norm(l.client_id),grp:l.new_group||'',st:norm(l.new_status),at:+new Date(l.seen_at)}));autoEntrada()}
 const sameCall=(a,b)=>a.uid===b.uid&&norm(a.id)===norm(b.id)&&a.line===b.line&&Math.abs(a.at-b.at)<30e3;
 function callAdd(c){
   if(c.dur!=null){ // lo que dice el CRM: va al toque más cercano (±3 min) o entra solo
@@ -53,7 +57,7 @@ function callAdd(c){
 }
 function callLive(p){
   if(!p.new||p.new.team_id!==profile.team_id)return;
-  if(p.eventType==='UPDATE'){const c=C2C(p.new),x=calls.find(y=>y.cid===c.cid)||calls.find(y=>y.uid===c.uid&&norm(y.id)===norm(c.id)&&y.line===c.line&&Math.abs(y.at-c.at)<1000);if(!x||(x.dur===c.dur&&x.res===c.res))return;x.dur=c.dur;x.res=c.res;x.cid=c.cid;refresh();return}
+  if(p.eventType==='UPDATE'){const c=C2C(p.new),byId=calls.find(y=>y.cid===c.cid),x=byId||calls.find(y=>y.uid===c.uid&&norm(y.id)===norm(c.id)&&y.line===c.line&&Math.abs(y.at-c.at)<5e3);if(!x||(x.dur===c.dur&&x.res===c.res))return;x.dur=c.dur;x.res=c.res;if(byId||!x.cid)x.cid=c.cid;refresh();return} // sin id: la copia del mismo toque (5 s, como callsApply) le pasa la duración
   if(p.eventType!=='INSERT')return;
   const c=C2C(p.new);if(!(c.at>=+parseYMD(todayS())))return; // el historial del CRM trae llamadas de días anteriores: no son de hoy
   if(callAdd(c)){if(p.new.user_id===me)autoEntrada();refresh()}
@@ -318,9 +322,16 @@ function callsMesaCard(){
   const on=all.filter(x=>x.pc.n||(x.P&&x.P.total)),off=all.filter(x=>!(x.pc.n||(x.P&&x.P.total)));
   const row=({m,pc,P})=>{const R=ritmo(m.id),sp2=crm.ok?newSpeedOf(m.id,todayS(),todayS()):null;return `<tr><td><span class="eq-who">${avatar(m.name)}<b>${esc(m.name)}</b></span></td><td><b class="${R&&pc.n>=R.req?'ok':''}">${pc.n}</b><span class="d">/${R?R.req:pc.min}</span>${R?` <span class="d">· <b class="${R.talkOk?'ok':''}">${esc(minsTxt(R.talk))}</b> hablados</span>${estTag(R)}`:''}</td><td>${crmPct(R)}</td>
     <td>${R?`<button type="button" class="lnkp" data-hy="ritmo" data-uid="${esc(m.id)}" title="Ver qué pasó">${esc(minsTxt(R.dead))}</button>`:'<span class="d">—</span>'}</td><td>${qBadge(R)}</td><td>${P?`${P.done}<span class="d">/${P.total}</span>`:''}</td><td>${P&&P.due.length?sp('hot b',String(P.due.length)):'<span class="d">—</span>'}</td><td title="De que lo tiene el agente a Talking (mediana de los news de hoy)">${sp2&&sp2.n?`<b class="${sp2.med>5?'hot':'ok'}">${esc(minTxt2(sp2.med))}</b>`:'<span class="d">—</span>'}</td></tr>`};
-  return `<div class="card-h"><h3>Llamadas de hoy</h3><span class="p-sub">llamadas, tiempo muerto y franja: Q1 menos de 30 min muertos en el día · Q2 hasta 1 h · Q3 más</span><span class="grow"></span>${isLeader()?`<button type="button" class="btn sm" data-hy="min" title="Llamadas mínimas por día">Mínimo ${minCalls()} ✎</button>`:''}</div>
+  return `<div class="card-h"><h3>Llamadas de hoy</h3><span class="p-sub">llamadas, tiempo muerto y franja: Q1 menos de 30 min muertos en el día · Q2 hasta 1 h · Q3 más</span><span class="grow"></span>${isAdmin()&&callOrderOk()?`<button type="button" class="btn sm" data-hy="orden" title="En qué orden se llama a cada lead: ${esc(callOrder().map(x=>LINES[x]).join(', '))}. La extensión marca en el CRM la línea que toca.">Orden ✎</button> `:''}${isLeader()?`<button type="button" class="btn sm" data-hy="min" title="Llamadas mínimas por día">Mínimo ${minCalls()} ✎</button>`:''}</div>
     ${on.length?`<div class="p-tablewrap"><table class="pt eq-calls"><thead><tr><th>Agente</th><th>Llamadas</th><th title="De sus intentos de hoy, cuántos traen la duración real del CRM. Si es poco, lo hablado y el tiempo muerto son estimados: hay que actualizar su extensión o que abra la ficha del lead.">Del CRM</th><th title="RMO: tiempo muerto del día">Muerto</th><th title="RMO: franja del día (Q1 la mejor, Q3 la peor)">RMO</th><th title="De sus news de hoy, cuántos ya pasó a Talking">News de hoy gestionados</th><th>En New</th><th title="Velocidad al new: de que lo tiene el agente a Talking">Al new en</th></tr></thead><tbody>${on.map(row).join('')}</tbody></table></div>`:'<div class="p-empty">Todavía nadie llamó hoy.</div>'}
     ${off.length&&on.length?`<p class="p-sub" style="margin:10px 2px 0">Sin llamadas ni pool todavía: ${off.map(x=>esc(first(x.m.id))).join(', ')}</p>`:''}`;
+}
+function orderModal(){
+  if(!isAdmin()||!callOrderOk())return;
+  const o=callOrder(),N=6,sel=i=>`<label class="fld" style="max-width:150px"><span>${i+1}ª llamada</span><select data-co="${i}"><option value="">—</option>${Object.entries(LINES).map(([k,n])=>`<option value="${k}"${o[i]===k?' selected':''}>${n}</option>`).join('')}</select></label>`;
+  modal({title:'Orden de las líneas',body:`<p class="mp">Con qué línea se llama a cada lead la 1ª vez, la 2ª… En el CRM, la extensión marca con un borde finito la que toca.</p><div style="display:flex;flex-wrap:wrap;gap:10px">${Array.from({length:N},(_,i)=>sel(i)).join('')}</div><div class="ebox" id="coE"></div>`,
+    actions:[{l:'Cancelar'},{l:'Guardar',cls:'pri',fn:async api=>{const a=[...api.box.querySelectorAll('[data-co]')].map(x=>x.value),n=a.indexOf(''),v=n<0?a:a.slice(0,n);if(!v.length){api.q('#coE').textContent='Elegí al menos la 1ª.';return false}if(a.slice(v.length).some(Boolean)){api.q('#coE').textContent='No dejes huecos: después de un — van todos —.';return false}
+      const r=await B.rpc('set_call_order',{o:v});if(!r)return false;teamInfo.call_order=v;toast(`Orden: ${v.map(x=>LINES[x]).join(', ')}.`);refresh()}}]});
 }
 function minModal(){
   if(!isLeader())return;
@@ -333,6 +344,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.hy||b.dataset.hb;
   if(a==='ficha')return openFicha(b.dataset.id);
   if(a==='min')return minModal();
+  if(a==='orden')return orderModal();
   if(a==='ritmo')return ritmoModal(b.dataset.uid||me);
 });
 

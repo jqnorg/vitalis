@@ -57,7 +57,7 @@ async function setClientKw(id,brand,kw){
 }
 function campModal(d,camp,edit,rerender){
   const i=(d.camps.find(c=>norm(c.camp)===norm(camp))||{}).info;
-  modal({title:`${edit?'Editar':'Agregar'} campaña · ${esc(camp)}`,body:`<p class="mp">Afiliador ${esc(d.aff)}${d.pais?' · '+esc(d.pais):''}.</p>
+  modal({title:`${edit?'Editar':'Agregar'} campaña · ${esc(campNom(d.aff,camp,''))}`,body:`<p class="mp">Afiliador ${esc(d.aff)}${d.pais?' · '+esc(d.pais):''}.</p>
     <label class="fld"><span>Monto mínimo del anuncio</span><input id="caM" maxlength="60" value="${esc(i&&i.min_amount||'')}" placeholder="Ej.: 250 USD" autofocus></label>
     <label class="fld"><span>Qué ve la persona en el anuncio</span><textarea id="caA" rows="4" maxlength="2000" placeholder="Ej.: Invertí con IA desde 250 USD y…">${esc(i&&i.ad_text||'')}</textarea></label><div class="ebox" id="caE"></div>`,
     actions:[{l:'Cancelar'},{l:'Guardar',cls:'pri',fn:async api=>{
@@ -69,7 +69,7 @@ function campModal(d,camp,edit,rerender){
       toast(edit?'Campaña actualizada.':'Campaña cargada.');await rerender(true)}}]});
 }
 function campReqModal(d,camp){
-  modal({title:`Pedir un cambio · ${esc(camp)}`,body:`<p class="mp">Le llega al administrador y al team leader.</p><label class="fld"><span>¿Qué hay que cambiar?</span><textarea id="crB" rows="4" maxlength="1000" placeholder="Ej.: ahora el mínimo es 300 USD" autofocus></textarea></label><div class="ebox" id="crE"></div>`,
+  modal({title:`Pedir un cambio · ${esc(campNom(d.aff,camp,''))}`,body:`<p class="mp">Le llega al administrador y al team leader.</p><label class="fld"><span>¿Qué hay que cambiar?</span><textarea id="crB" rows="4" maxlength="1000" placeholder="Ej.: ahora el mínimo es 300 USD" autofocus></textarea></label><div class="ebox" id="crE"></div>`,
     actions:[{l:'Cancelar'},{l:'Pedir el cambio',cls:'pri',fn:async api=>{const body=api.q('#crB').value.trim();if(!body){api.q('#crE').textContent='Contá qué hay que cambiar.';return false}
       try{await Q(sb.from('campaign_requests').insert({aff:d.aff,camp,country:d.pais,body}));toast('Pedido enviado.')}catch(e){api.q('#crE').textContent=errMsg(e);return false}}}]});
 }
@@ -80,7 +80,7 @@ async function campReqPoll(quiet){
   try{const l=await Q(sb.from('campaign_requests').select('id,camp,aff,country,body,created_by,created_at').eq('done',false).order('created_at',{ascending:false}).limit(20));
     const fresh=l.filter(q=>+new Date(q.created_at)>reqSeen&&q.created_by!==me);
     if(l.length)reqSeen=Math.max(reqSeen,...l.map(q=>+new Date(q.created_at)));local.set('reqSeen',reqSeen);
-    if(!quiet)for(const q of fresh.slice(0,3))toast(`✏️ <b>${esc(first(q.created_by))}</b> pidió un cambio en la campaña <b>${esc(q.camp)}</b>: ${esc(clip(q.body,140))}`,'imp',{key:'cr'+q.id,ms:15000});
+    if(!quiet)for(const q of fresh.slice(0,3))toast(`✏️ <b>${esc(first(q.created_by))}</b> pidió un cambio en la campaña <b>${esc(campNom(q.aff,q.camp,q.country))}</b>: ${esc(clip(q.body,140))}`,'imp',{key:'cr'+q.id,ms:15000});
   }catch(e){}
 }
 

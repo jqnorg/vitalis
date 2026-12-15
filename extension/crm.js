@@ -370,8 +370,57 @@
     if (!m) return;
     const pc = panelClient().pick, id = idNear(b) || (pc && pc.id) || idInUrl(); if (!id || trialOff()) return;
     sendSure({ type: 'crm-seen', rows: [{ id, brand, ln: m[1].toLowerCase(), at: new Date().toISOString() }] });
+    { const k = String(id).replace(/\D/g, ''); loTaps.set(k, Math.max(loTaps.get(k) || 0, loCalls(k)) + 1); setTimeout(() => { if (live()) loPaint(); }, 50); } // el que sigue, enseguida
     curFrom = 'panel'; sendCurrent(id, pc && pc.id === id ? pc.name : '', true); // a quien llamás es tu cliente actual
   }, true);
+
+  // el orden en que la empresa pide llamar a cada cliente (el dueño, 14/12/2026: "1era vez Omega, 2da Omega, 3era Voiso, 4ta Gizat";
+  // "que primero se pinte el que va... el borde finito, que sea extremadamente discreto"): solo el botón de la línea que toca según las
+  // llamadas a ese cliente (las de Communications de la ficha, de cualquier agente, o los toques en esta pestaña si todavía no aparecieron),
+  // con un borde finito por dentro (outline: no mueve nada). Hechas las 4, ninguno. No cambia nada del CRM; se apaga desde el ícono (lineOrder).
+  const LO_DEF = ['omega', 'omega', 'voiso', 'gizat'], LO_STYLE = '1px solid rgba(124, 92, 245, 0.75)';
+  const loTaps = new Map(); // id → toques en esta pestaña
+  let loOn = true; const loPainted = new Map(); // botón → su outline de antes
+  const loReady = new Set(), loAsk = new Set(); // IDs con sus llamadas guardadas ya cargadas (cmOf las trae de storage la primera vez)
+  const loCalls = (id) => {
+    const c = cmOf(id);
+    if (!loReady.has(id)) {
+      if (!loAsk.has(id)) { loAsk.add(id); chrome.storage.local.get('commsSeen').then(() => { loReady.add(id); if (live()) loPaint(); }).catch(() => loReady.add(id)); }
+      if (!c && !loTaps.get(id)) return -1;
+    }
+    return Math.max(c ? c.filter((v) => v[4] === 'c').length : 0, loTaps.get(id) || 0);
+  };
+  function loPaint() {
+    const want = new Set();
+    if (loOn && !stView && !(trial && (!trial.joined || trial.role === 'tl')) && live()) { // en la prueba también, para el agente (15/12/2026)
+      const order = desk && Array.isArray(desk.order) && desk.order.length ? desk.order : LO_DEF; // el que eligió el admin en Vitalis (teams.call_order)
+      const { ids, lines } = scanCur(); // una sola pasada: el ID de cada botón, con los mismos ids (sin idNear, que vuelve a recorrer todo)
+      if (lines.length) {
+        for (const c of ids) c.v = onTop(c.el);
+        const vis = ids.filter((c) => c.v), uid = idInUrl();
+        for (const { el } of lines) {
+          const m = (el.textContent || '').replace(/\s+/g, ' ').match(LINE_RE); if (!m) continue;
+          let id = '';
+          for (let e = el, k = 0; e && k < 14 && !id; e = upC(e), k++) { const h = vis.filter((c) => inC(e, c.el)); if (h.length) id = h.sort((a, b) => b.v - a.v)[0].id; }
+          id = String(id || uid || '').replace(/\D/g, ''); if (!id) continue;
+          const n = loCalls(id); if (n < 0) continue; // todavía cargando sus llamadas de antes: no marco nada (no la equivocada)
+          if (order[n] === m[1].toLowerCase()) want.add(el);
+        }
+      }
+    }
+    for (const [e, p] of [...loPainted]) if (!want.has(e)) { // le devuelvo lo que tenía
+      e.style.removeProperty('outline'); e.style.removeProperty('outline-offset');
+      if (p[0]) e.style.setProperty('outline', p[0], p[1]); if (p[2]) e.style.setProperty('outline-offset', p[2], p[3]);
+      loPainted.delete(e);
+    }
+    for (const el of want) {
+      if (loPainted.has(el) && el.style.getPropertyValue('outline')) continue;
+      if (!loPainted.has(el)) loPainted.set(el, [el.style.getPropertyValue('outline'), el.style.getPropertyPriority('outline'), el.style.getPropertyValue('outline-offset'), el.style.getPropertyPriority('outline-offset')]); // lo que tenía, para devolvérselo
+      el.style.setProperty('outline', LO_STYLE, 'important'); el.style.setProperty('outline-offset', '-1px', 'important');
+    }
+  }
+  chrome.storage.local.get('lineOrder').then((s) => { loOn = s.lineOrder !== false; loPaint(); }).catch(() => {});
+  try { chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.lineOrder) { loOn = ch.lineOrder.newValue !== false; if (live()) loPaint(); } }); } catch (e) {}
 
   // el historial de llamadas de la ficha (el dueño, 30/11/2026: "que todo salga del CRM"): cada fila dice agente · fecha y hora · línea ·
   // "Actual Call Duration: 00:00:25 Hang Up". Es la duración real de la llamada: con eso Vitalis sabe cuánto se habló sin depender del Talking.
@@ -382,9 +431,11 @@
   const logSent = new Set(); // cliente|línea|hora|dur ya mandados en esta pestaña
   let logAt = 0;
   function callLog() {
-    if (trialOff() || stView || (watched && tlOnly()) || !desk || !desk.me || !document.body || Date.now() - logAt < 2500) return;
+    // en la prueba solo se leen las llamadas de la ficha para la línea que toca y Almendra: no se manda nada (el dueño, 15/12/2026: "que no cuente
+    // el tiempo hablado"); las llamadas de la prueba son los toques en Omega/Gizat/Voiso
+    if (trialOff() || stView || (watched && tlOnly()) || !desk || (!trial && !desk.me) || !document.body || Date.now() - logAt < 2500) return;
     logAt = Date.now();
-    const meM = desk.members.find((m) => m.id === desk.me), myNames = meM ? [meM.crm, meM.name].filter(Boolean).map(nn) : []; if (!myNames.length) return;
+    const meM = trial ? null : desk.members.find((m) => m.id === desk.me), myNames = meM ? [meM.crm, meM.name].filter(Boolean).map(nn) : []; if (!myNames.length && !trial) return;
     const out = []; let cid = null; const cmNew = new Set();
     for (const n of textNodes(document.body)) {
       const t = (n.nodeValue || '').replace(/\s+/g, ' ').trim(); if (t.length < 20 || !/actual call duration/i.test(t)) continue;
@@ -400,6 +451,7 @@
       const id = idNear(row) || cid; if (!id) continue;
       const at = new Date(dt.date + 'T' + dt.time + ':00'), dur = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]), res = (m[4] || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40);
       if (cmAdd(id, dt.date + ' ' + dt.time, ln[1].toLowerCase(), dur, res)) cmNew.add(String(id).replace(/\D/g, '')); // para Almendra: todas, de cualquier agente (sin el nombre)
+      if (trial) continue;
       const tn = nn(txt); if (!myNames.some((x) => tn.includes(x))) continue; // la llamada de otro agente (el cliente rotó) no es mía
       if (!isFinite(at) || Date.now() - at > 7 * 864e5) continue;
       const k = id + '|' + ln[1].toLowerCase() + '|' + at.getTime() + '|' + dur; if (logSent.has(k)) continue;
@@ -460,6 +512,7 @@
 
   /* ================= botón ================= */
   const SEAL = '<svg class="mk" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="12" fill="#7c5cf5"/><path d="M14 19 23.4 34.6" stroke="#fff" stroke-opacity=".6" stroke-width="8" stroke-linecap="round"/><path d="M23.4 34.6 34.2 13.4" stroke="#fff" stroke-width="8" stroke-linecap="round"/></svg>';
+  let trSales = null, trFtdSig = '', trFtdAt = 0; // el team leader de prueba: las transacciones que sube
   let ui = null, busy = false, msg = null, msgT = null, sales = null, clients = null, seen = null, whoSel = '', stMsg = null, stMsgT = null;
   const isLeader = () => !!(desk && (desk.role === 'leader' || desk.role === 'admin'));
   const tlOnly = () => !!(desk && desk.role === 'leader'); // el team leader no gestiona clientes (el admin sí)
@@ -527,6 +580,7 @@
     const looksFtd = !trial && !sales && /bank|transaction/i.test(location.hash + location.pathname) && /transaction id/i.test(document.body ? document.body.innerText : '');
     ui.diag = looksFtd;
     if (trial) head.push(trial.joined ? trial.desk : 'Entrá con tu código (ícono de Vitalis)');
+    if (trSales) head.push(`${plural(trSales.length, 'FTD aprobado', 'FTDs aprobados')}: se guardan`);
     $('sSales').hidden = !sales && !looksFtd;
     if (looksFtd) { head.push('no encuentro la tabla de FTDs'); $('go').disabled = false; $('go').textContent = 'Copiar diagnóstico'; $('ids').textContent = ''; }
     else if (sales) {
@@ -561,11 +615,11 @@
     $('msg').innerHTML = msg ? msg.html : (sales && !known && !trial ? '<span class="warn">Abrí Vitalis una vez para saber cuáles ya están.</span>' : '');
     // vigilancia: una sola pestaña se actualiza; las demás suman clientes
     // estación: el team leader (o el admin) elige qué vista es esta pestaña; esa ya no hace falta elegirla para actualizarse
-    const stOk = !trial && isLeader() && !!(sales || seen || stView || rosPage);
+    const stOk = (!trial || trTL()) && isLeader() && !!(sales || seen || stView || rosPage || trSales); // en la prueba, el team leader: News y Transactions
     $('sStation').hidden = !stOk;
     if (stOk) {
       const other = new Set(Object.entries(station.views || {}).filter(([, c]) => c.tabId !== myTab).map(([k]) => k));
-      const opts = [['', 'No es parte de la estación'], ...SV.map(([k, n, e]) => [k, `${n}${e ? `, cada ${e < 60 ? e + ' s' : e / 60 + ' min'}` : ': se recorre sola'}${other.has(k) ? ' (ya hay una: la reemplaza)' : ''}`])];
+      const opts = [['', 'No es parte de la estación'], ...SV.filter(([k]) => !(trial && k === 'leads')).map(([k, n, e]) => [k, `${n}${e ? `, cada ${e < 60 ? e + ' s' : e / 60 + ' min'}` : ': se recorre sola'}${other.has(k) ? ' (ya hay una: la reemplaza)' : ''}`])];
       const sel = $('stv'), sig = opts.map((o) => o.join(':')).join('|');
       if (sel.dataset.sig !== sig) { sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${escH(l)}</option>`).join(''); sel.dataset.sig = sig; }
       sel.value = stView;
@@ -662,11 +716,15 @@
     .two{display:flex;gap:8px}.two>div:first-child{width:70px;flex:none}.two>div:last-child{flex:1;min-width:0}
     .pst{margin:5px 0 0;font-size:12.5px;color:#a9b6cc}.pst:empty{display:none}.pst b{color:#f4f4f4}
     .pf .row{margin-top:10px}
+    input[type=time]{box-sizing:border-box;flex:1;font:inherit;font-size:14px;border:1.5px solid #2f3b50;border-radius:8px;padding:7px 9px;color:#f4f4f4;background:#101927;color-scheme:dark;height:38px}input[type=time]:focus{outline:none;border-color:#a78bfa}
+    .op.ag b{color:#a78bfa}
     .tr #cmt,.tr #cmt+.row,.tr #pay,.tr .lb.cm,.tr #cmsg{display:none}
+    .ex{all:unset;display:inline-block;cursor:pointer;color:#a78bfa;font-weight:700;font-size:12.5px;margin-right:6px;background:#2a2550;border-radius:999px;padding:3px 12px}.ex:hover{background:#352e66}.big .box{width:600px;max-height:min(88vh,880px)}.big{font-size:15px}
+    .tr.big .box{width:640px;max-height:min(90vh,900px)}.tr.big{font-size:17px}.tr.big .kv{font-size:17px}.tr.big .cid b{font-size:28px}.tr.big .op{font-size:16px}.tr.big .opn{font-size:16px}.tr.big .note{font-size:15px}
     .tr .box{width:380px;max-height:min(72vh,720px)}.tr{font-size:15px}.tr .kv{font-size:15px;padding:7px 0}.tr .lb{font-size:13px;margin:12px 0 6px}.tr .cid b{font-size:22px}.tr .nm{font-size:15px;color:#8799b5}.tr .note{font-size:14px}.tr .op{font-size:14.5px}.tr .opn{font-size:14px}.tr .go{font-size:15px;padding:10px 12px}.tr .lnk{font-size:14px}.tr #nx .kv{font-size:15px}
     :focus-visible{outline:2px solid #a78bfa;outline-offset:2px}`;
   if (TOP) {
-    chrome.storage.local.get('dockMin').then((x) => { dMin = !!x.dockMin; dockDraw(); }).catch(() => {});
+    chrome.storage.local.get(['dockMin', 'dockBig']).then((x) => { dMin = !!x.dockMin; dBig = !!x.dockBig; dockDraw(); }).catch(() => {});
     send({ type: 'dock-get' }).then((r) => { if (r) { dock = r.d || null; dDrafts = r.drafts || {}; dockDraw(); } });
   }
   const dockShow = () => !!(TOP && dock && !dock.off && !stView && document.body && !loginPage());
@@ -677,7 +735,7 @@
     const camps = c.camps, mine = camps ? camps.find((x) => x.mine) : null, others = camps ? camps.filter((x) => !x.mine) : [];
     const ed = dCamp.id === c.id && dCamp.open;
     let h = `<div class="cid"><b>${escH(c.id)}</b>${c.country ? `<span class="nm">${escH(c.country)}</span>` : ''}</div>`;
-    return h + dockCampHTML(c);
+    return h + (trial && trial.role === 'tl' ? '' : dockAgHTML(dock.ag)) + dockCampHTML(c);
   }
   // la campaña del cliente: afiliador · campaña · país, el monto mínimo y qué ve en el anuncio (se ven y se escriben acá; lo pidió el dueño, 27/11/2026)
   function dockCampHTML(c) {
@@ -697,11 +755,24 @@
     }
     return h;
   }
+  // la agenda de la prueba (15/12/2026): agendar el lead abierto con un toque; avisa a la hora y queda en el ícono de la extensión
+  const agWhen = (t) => { const d = new Date(t), n = new Date(), hh = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; const td = new Date(n.getFullYear(), n.getMonth(), n.getDate()), dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - td) / 864e5); return (dd === 0 ? 'hoy ' : dd === 1 ? 'mañana ' : `${d.getDate()}/${d.getMonth() + 1} `) + hh; };
+  const dockAgHTML = (ag) => `<span class="lb">Agenda</span>` + (ag
+    ? `<div class="op ag"><b>Agendado: ${agWhen(ag.due)}</b></div><div class="row"><button class="go alt sm" data-agx="1">Quitar</button></div>`
+    : `<div class="tb3"><button class="tb" data-ag="30">30 min</button><button class="tb" data-ag="60">1 h</button><button class="tb" data-ag="120">2 h</button><button class="tb" data-ag="m">mañana 10:00</button></div>
+       <div class="row"><input type="time" id="agt" aria-label="hora"><button class="go sm" data-agh="1">Agendar</button></div><div class="msg" id="agmsg"></div>`);
+  function agDue(v) { // minutos desde ahora, "m" = el próximo día hábil a las 10, o la hora de hoy (si ya pasó, mañana)
+    const n = new Date();
+    if (v === 'm') { const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 10, 0); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); return d.getTime(); }
+    if (/^\d+$/.test(v)) return Date.now() + (+v) * 6e4;
+    const m = String(v).match(/^(\d{1,2}):(\d{2})$/); if (!m) return 0;
+    const d = new Date(n.getFullYear(), n.getMonth(), n.getDate(), +m[1], +m[2]); if (d.getTime() <= Date.now() + 6e4) { d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); } return d.getTime();
+  }
   const dockStatsHTML = (s) => (!s ? '' : `<span class="lb">Tus news de hoy</span><div class="kv"><span>Te llegaron</span><b>${s.news}</b></div><div class="kv"><span>Llamados</span><b>${s.called} de ${s.news}</b></div><div class="kv"><span>Al new en</span><b>${s.med == null ? '<i>—</i>' : (Math.round(s.med) + ' min') + (s.slow ? ` <i>· ${s.slow} pasaron de 5</i>` : '')}</b></div><span class="lb">Llamadas de hoy</span><div class="kv"><span>Llamadas</span><b>${s.calls}</b></div>`);
   function dockTrialDraw(cl) {
     const $ = dk.$;
     $('dk').classList.add('tr'); $('cl').hidden = false;
-    const a = dk.root.activeElement, keep = !!(a && (a.id === 'cmin' || a.id === 'cad'));
+    const a = dk.root.activeElement, keep = !!(a && (a.id === 'cmin' || a.id === 'cad' || a.id === 'agt'));
     if (!keep) $('clh').innerHTML = dockTrialHTML(cl) + dockStatsHTML(dock.stats);
     $('clc').innerHTML = ''; // (el depósito ya no está en la mini ficha: #payb no existe; borrarlo tiraba un error en cada dibujo de la prueba)
     if (dk.clId !== (cl ? cl.id : '')) { dk.clId = cl ? cl.id : ''; dCamp = { id: '', open: false }; }
@@ -722,7 +793,7 @@
     const root = h.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>${DK_CSS}</style><div class="dk" id="dk">
       <div class="pill" id="pill" role="button" tabindex="0" aria-label="Abrir la ficha de Vitalis">${SEAL}<b class="tag">vitalis</b><span id="pt"></span><span class="plus" aria-hidden="true">+</span></div>
-      <div class="box" id="box"><div class="h">${SEAL}<span class="tag">vitalis</span><span class="t" id="ht"></span><button class="x" id="dmin" title="Minimizar" aria-label="Minimizar">–</button></div>
+      <div class="box" id="box"><div class="h">${SEAL}<span class="tag">vitalis</span><span class="t" id="ht"></span><button class="ex" id="dbig" type="button" title="Agrandar o achicar la ficha">agrandar</button><button class="x" id="dmin" title="Minimizar" aria-label="Minimizar">–</button></div>
         <div class="bd"><div id="info"></div>
           <div id="cl"><div id="clh"></div><div class="msg" id="cmsg"></div><div id="clc"></div></div></div>
         <div class="ft" id="ft"><div id="nx"></div><div id="tu"></div></div></div></div>`;
@@ -735,13 +806,17 @@
     document.documentElement.appendChild(h);
     return { h, root, $, clId: '' };
   }
+  // agrandar la ficha (el dueño, 15/12/2026: "que se pueda extender el tamaño del panel… donde está la información de la campaña"; eligió
+  // la C de tres opciones en capturas: un solo botón agrandar / achicar). En la prueba y en la oficial ("lo que esté mejor de la de prueba también en la oficial"); queda elegido en ese Chrome (dockBig).
+  let dBig = false;
+  function dockBigSet(v) { dBig = v; try { chrome.storage.local.set({ dockBig: v }); } catch (e) {} dockDraw(); }
   function dockMin(v) { dMin = v; try { chrome.storage.local.set({ dockMin: v }); } catch (e) {} dockDraw(); }
   function dockDraw() {
     if (!TOP || !live()) return;
     if (!dockShow()) { if (dk) { dk.h.remove(); dk = null; } clearInterval(dTimer); dTimer = null; return; }
     if (!dk || !dk.h.isConnected) dk = dockBuild();
     const $ = dk.$, now = Date.now(), old = now - (dock.at || 0) > DK_OLD, lk = !!dock.locked, cl = lk ? null : dock.cl || null, tu = dock.tu || {};
-    $('dk').classList.toggle('min', dMin);
+    $('dk').classList.toggle('min', dMin); $('dk').classList.toggle('big', dBig); $('dbig').textContent = dBig ? 'achicar' : 'agrandar';
     $('pill').classList.toggle('stp', !!(cl && cl.stop === 'dnc'));
     $('pt').textContent = lk ? '· tapado' : cl ? `· ${cl.id}${cl.stop === 'dnc' ? ' · No llamar' : ''}` : '';
     $('ht').textContent = lk ? 'tapado' : old ? 'Vitalis no contesta' : '';
@@ -834,12 +909,20 @@
     const cl = dock && !dock.locked ? dock.cl : null;
     if (b.id === 'pill') return dockMin(false);
     if (b.id === 'dmin') return dockMin(true);
+    if (b.id === 'dbig') return dockBigSet(!dBig);
     if (b.dataset.a) { const r = await send({ type: 'dock-act', a: b.dataset.a, id: dk.clId || '', k: b.dataset.k || '' }); if (!r || !r.ok) cmsg('err', 'Abrí Vitalis.'); return; }
     if (b.dataset.t) { // baño, 10 min, 30 min, Volví: lo marca Vitalis (si está abierto)
       for (const x of dk.root.querySelectorAll('[data-t]')) x.disabled = true;
       const r = await send({ type: 'dock-act', a: b.dataset.t });
       if (!r || !r.ok) { dockDraw(); dk.$('tu').insertAdjacentHTML('beforeend', '<p class="note warn">Abrí Vitalis para marcarlo.</p>'); }
       else setTimeout(() => { if (dk) for (const x of dk.root.querySelectorAll('[data-t]')) x.disabled = false; }, 2500);
+      return;
+    }
+    if ((b.dataset.ag || b.hasAttribute('data-agh') || b.hasAttribute('data-agx')) && cl && dock && dock.trial) {
+      const due = b.hasAttribute('data-agx') ? 0 : agDue(b.dataset.ag || (dk.$('agt') ? dk.$('agt').value : ''));
+      if (!due && !b.hasAttribute('data-agx')) { const m = dk.$('agmsg'); if (m) { m.className = 'msg warn'; m.textContent = 'Elegí la hora.'; } return; }
+      b.disabled = true; const r = await send({ type: 'trial-agenda', id: cl.id, country: cl.country || '', due });
+      if (!r || !r.ok) { b.disabled = false; const m = dk.$('agmsg'); if (m) { m.className = 'msg err'; m.textContent = 'No pude agendar: recargá la página.'; } }
       return;
     }
     if (b.hasAttribute('data-ce') && cl) { dCamp = { id: cl.id, open: true }; dockDraw(); const i = dk.$('cmin'); if (i) i.focus(); return; }
@@ -1186,6 +1269,8 @@
     const T = tables();
     riLearn(T); // afiliador · campaña · país de cada fila, para la mini ficha
     sales = trial ? null : scanSales(T); // en la prueba no se pasan ventas
+    trSales = trTL() ? scanSales(T) : null; // el team leader de prueba sí sube las transacciones (FTD aprobados) a la base, sin pasarlas a nadie
+    if (trSales) trFtdSend(trSales);
     seen = scanAll(T);
     clients = scanClients(seen);
     const looksFtd = !sales && /bank|transaction/i.test(location.hash + location.pathname) && /transaction id/i.test(document.body ? document.body.innerText : '');
@@ -1200,8 +1285,9 @@
     if (stView) stReport();
     if (stView === 'news') fullReport(seen);
     callLog();
+    loPaint();
     dockVis();
-    if (!sales && !seen && !looksFtd && !rosPage) { if (ui) { ui.h.remove(); ui = null; } return; }
+    if (!sales && !seen && !looksFtd && !rosPage && !trSales) { if (ui) { ui.h.remove(); ui = null; } return; }
     if (!ui) ui = build();
     render();
     autoSales();
@@ -1270,8 +1356,18 @@
   }
   // ---- estación: lo que vio esta pestaña al leer (filas, status de cada una, si hay sesión, el total que dice el CRM) ----
   let stLast = '', stLastAt = 0;
+  // el team leader de prueba (el dueño, 15/12/2026: "que el teamleader pueda tener estación de new… y que pueda subir transactions, aunque aun
+  // no pueda ver nada dentro de Vitalis"): la estación con News y Transactions, y los FTD aprobados van a la base (trial_ftds), sin nombres
+  function trTL() { return !!(trial && trial.joined && trial.role === 'tl'); }
+  function trFtdSend(rows) {
+    const out = rows.slice(0, 500).map((x) => ({ id: x.id, tx: x.tx, date: x.date, time: x.time, amount: x.amount, country: x.country, aff: x.aff, camp: x.camp, reg: x.reg, brand: x.brand, agent: x.agent }));
+    const sig = JSON.stringify(out.map((x) => x.id + '|' + x.tx + '|' + x.agent));
+    if (!out.length || (sig === trFtdSig && Date.now() - trFtdAt < 10 * 6e4)) return; // lo mismo, como mucho cada 10 min
+    trFtdSig = sig; trFtdAt = Date.now();
+    send({ type: 'trial-ftds', rows: out }).then((r) => { if (!r || !r.ok) trFtdSig = ''; });
+  }
   function stReport() {
-    const trx = stView === 'trx', lds = stView === 'leads', list = trx ? sales : lds ? (rosPage && rosPage.rows) : seen, statuses = {};
+    const trx = stView === 'trx', lds = stView === 'leads', list = trx ? (trial ? trSales : sales) : lds ? (rosPage && rosPage.rows) : seen, statuses = {};
     if (!trx && !lds && seen) for (const c of seen) { const k = String(c.status || '').slice(0, 60); if (k) statuses[k] = (statuses[k] || 0) + 1; }
     const m = { type: 'station-scan', login: loginPage(), table: !!list, n: list ? list.length : 0, total: pagerTotal(), statuses };
     if (lds && rosPage) m.cols = !!(rosPage.cols.reg && rosPage.cols.agent && rosPage.cols.status); // sin registro, Sales Rep o Sales Status no se puede contar

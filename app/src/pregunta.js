@@ -39,6 +39,7 @@ function preLocal(q,O){ // sin IA: las palabras que se repiten
   if(f.afiliador&&f.afiliador===f.campana)f.afiliador='';
   return f;
 }
+const preAffs=c=>[...new Set(team.filter(f=>norm(String(f.camp||'').trim())===norm(c)).map(f=>String(f.aff||'')).filter(x=>x.trim()))]; // de qué afiliadores es una campaña (hay nombres repetidos)
 function preAplicar(f,O){ // de lo que vuelve al filtro de Ventas, solo con valores que existen
   const pick=(v,vals)=>{if(!v)return undefined;const n=norm(String(v).trim());return vals.find(x=>norm(x)===n)};
   const F={},per=String(f&&f.periodo||'');
@@ -46,6 +47,7 @@ function preAplicar(f,O){ // de lo que vuelve al filtro de Ventas, solo con valo
     if(!F.desde)F.hasta=undefined;else if(fRange(F).a>fRange(F).b)[F.desde,F.hasta]=[F.hasta,F.desde]}
   else if(per){const r=presetRange(per);if(r){F.desde=r[0];F.hasta=r[1]}}
   F.marca=pick(f.marca,O.marcas);F.aff=pick(f.afiliador,O.afs);F.camp=pick(f.campana,O.camps);F.pais=pick(f.pais,O.paises);
+  if(F.camp&&!F.aff){const a=preAffs(F.camp);if(a.length===1)F.aff=a[0]} // la campaña va con su afiliador: si es de uno solo, se elige ese (15/12/2026)
   F.late=f.tipo==='late'?'si':f.tipo==='new'?'no':undefined;
   for(const k in F)if(F[k]===undefined)delete F[k];
   const qn=norm(String(f&&f.quien||'').trim()),p=O.gente.find(m=>norm(m.name)===qn);
@@ -55,7 +57,7 @@ function preAplicar(f,O){ // de lo que vuelve al filtro de Ventas, solo con valo
 function preDice(F,who){ // "entendió: …" en palabras simples (si no dijo de quién, de quién se está viendo)
   if(!who)who=pWho;const per=PRESETS.find(([k])=>{const r=presetRange(k);return r&&r[0]===F.desde&&r[1]===F.hasta});
   const p=[who==='me'?'tus ventas':who==='all'?'toda la mesa':who?memberName(who):'',
-    F.late==='si'?'lates':F.late==='no'?'new':'',F.pais||'',F.camp?'campaña '+F.camp:'',F.aff?'afiliador '+F.aff:'',F.marca||'',
+    F.late==='si'?'lates':F.late==='no'?'new':'',F.pais||'',F.camp?'campaña '+F.camp+(F.aff?' de '+F.aff:(a=>a.length?' de '+a.join(' y '):'')(preAffs(F.camp))):'',F.aff&&!F.camp?'afiliador '+F.aff:'',F.marca||'',
     per?per[1]:F.desde?(F.desde===F.hasta?(F.desde.length===7?mLabel(F.desde):F.desde):`${F.desde} a ${F.hasta}`):''].filter(Boolean);
   return p.join(' · ');
 }
@@ -74,7 +76,7 @@ async function preAsk(q){
   const {F,who}=preAplicar(f,O),txt=preDice(F,who);
   if(!txt){out.hidden=false;out.innerHTML=`Almendra no entendió qué filtrar. probá con algo como <b>${esc(PRE_EJ[0])}</b>.`;return}
   const mesa=(who||pWho)==='me'&&!applyF(ftds,F).length?applyF(team,F).length:0; // vos no tenés, la mesa sí: que no parezca que no hubo
-  out.hidden=false;out.innerHTML=`<b>Almendra entendió:</b> ${esc(txt)}${ia?'':' <span class="p-sub">(sin IA)</span>'}${mesa?` · vos no tenés, la mesa tiene ${esc(plural(mesa,'FTD'))} <button type="button" class="chip" id="preMesa">ver la mesa</button>`:''}`;
+  out.hidden=false;out.innerHTML=`<b>Almendra entendió:</b> ${esc(txt)}${mesa?` · vos no tenés, la mesa tiene ${esc(plural(mesa,'FTD'))} <button type="button" class="chip" id="preMesa">ver la mesa</button>`:''}`;
   preHecho='';V.ventas.render(who?{f:F,who}:{f:F});preHecho=JSON.stringify([pF,pWho]);
 }
 let preHecho='';

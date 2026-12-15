@@ -220,7 +220,7 @@ function hoyMesaCard(){
   const show=hoyAll?L:L.slice(0,12);
   return head+`<div class="hv">${show.map(f=>{const nm=memberName(f.uid),mine=f.uid===me;
     return `<div class="hv-r${mine?' mine':''}"><span class="t">${esc(f.time||'—')}</span><button type="button" class="who-cell lnkp" data-prof="${esc(f.uid)}" title="Ver el perfil de ${esc(nm)}">${avatar(nm)}<span>${esc(mine?'Vos':nm.split(/\s+/)[0])}</span></button>
-      <span class="n" title="${f.camp?esc(f.camp):''}"><b>${esc(f.id)}</b><small>${esc(f.country)}${f.camp?' · '+esc(f.camp):''}</small></span><span class="m">${esc(money(f.amount))}</span><span class="b">${tipoBadge(f)}</span></div>`}).join('')}</div>`+
+      <span class="n" title="${f.camp||f.aff?esc(campNom(f.aff,f.camp,'')):''}"><b>${esc(f.id)}</b><small>${esc(f.country)}${f.camp||f.aff?' · '+esc(campNom(f.aff,f.camp,'')):''}</small></span><span class="m">${esc(money(f.amount))}</span><span class="b">${tipoBadge(f)}</span></div>`}).join('')}</div>`+
     (L.length>12?`<button type="button" class="btn sm hv-more" data-act="hoyMas">${hoyAll?'Ver menos':`Ver las ${L.length}`}</button>`:'');
 }
 
