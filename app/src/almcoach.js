@@ -9,15 +9,15 @@ function almCoachDatos(A,W){
   const pc=v=>v==null?null:Math.round(v*1000)/10,r1=v=>v==null?null:Math.round(v*10)/10,mn=ms=>ms==null?null:Math.round(ms/6e4);
   return {agente:first(A.uid),semana_del:A.w,
     ftds:A.ftd,ftds_semana_anterior:A.prev,promedio_por_agente_de_la_mesa:r1(A.ftdAvg),
-    conversion:{news:A.C.n,depositaron:A.C.d,agente_pct:pc(A.C.rate),mesa_pct:pc(A.CM.rate)},
-    por_pais:(A.paises||[]).slice(0,6).map(x=>({pais:x.k,news:x.n,depositaron:x.d,agente_pct:pc(x.rate),mesa_pct:pc(x.mesa),el_que_mejor_convierte_ahi:x.best?{nombre:first(x.best.uid),pct:pc(x.best.rate)}:null})),
-    campanas_que_vendio_la_mesa_y_el_no:(A.missed||[]).map(c=>({campana:campTxt(c.aff,c.camp,c.pais),news_suyos:c.news,ftds_mesa:c.mesa,ftds_piso:c.piso})),
+    conversion:{agente_pct:pc(A.C.rate),mesa_pct:pc(A.CM.rate)},
+    por_pais:(A.paises||[]).slice(0,6).map(x=>({pais:x.k,agente_pct:pc(x.rate),mesa_pct:pc(x.mesa),el_que_mejor_convierte_ahi:x.best?{nombre:first(x.best.uid),pct:pc(x.best.rate)}:null})),
+    campanas_que_vendio_la_mesa_y_el_no:(A.missed||[]).map(c=>({campana:campTxt(c.aff,c.camp,c.pais),ftds_mesa:c.mesa,ftds_piso:c.piso})),
     minutos_al_new:{agente:r1(A.S.med),mesa:r1(A.SM.med),veces_mas_de_5_min:A.S.slow},
     lates:{agente:A.lates,agente_pct:pc(A.lateRate),mesa_pct:pc(A.lateMesa)},
     ritmo_por_dia:{dias:A.rmo.days,dias_que_llego_al_minimo:A.rmo.ok,llamadas:r1(A.rmo.n),llamadas_mesa:r1(A.rmoM.n),hablado_min:mn(A.rmo.talk),hablado_min_mesa:mn(A.rmoM.talk),muerto_min:mn(A.rmo.dead),muerto_min_mesa:mn(A.rmoM.dead)},
     franja_fuerte_de_la_mesa:A.hb?{de:A.hb.h,a:A.hb.h+2,ftds_mesa:A.hb.n,ftds_suyos:A.hMine}:null,
     lo_que_hizo_bien:(W.good||[]).slice(0,4),
-    puntos_flojos:W.weakX.slice(0,4).map((x,i)=>({n:i+1,punto:x.t,para_la_semana:x.hacer}))};
+    puntos_flojos:W.weakX.slice(0,4).map((x,i)=>({n:i+1,punto:String(x.t).replace(/\b\d+ de \d+ news\b/g,'sus news').replace(/\b\d+ news\b/g,'news'),para_la_semana:x.hacer}))};
 }
 async function almCoach(api,A,W,opts){
   const box=api.q('#coAlm');if(!box||!W.weakX.length)return;

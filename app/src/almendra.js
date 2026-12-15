@@ -11,7 +11,7 @@
    coinciden (15/12/2026). Sin la función o sin clave, las frases las arma la app (almLocal), igual como Almendra.
    ============================================================ */
 let almS={q:'',R:null,items:[],sel:0,ia:false,seq:0,busy:false,ch:null},almApi=null;
-const ALM_V={ya:['filtrá ya','ok'],lates:['hay lates para buscar','acc'],despues:['dejala para después','dim']};
+const ALM_V={ya:['filtrá ya','ok'],lates:['deposita otro día','acc'],despues:['dejala para después','dim']};
 const ALM_MAX=6;
 const almDays=(a,b)=>Math.round((parseYMD(b)-parseYMD(a))/864e5)+1;
 function almRange(desde,hasta){
@@ -91,7 +91,7 @@ function almLocal(x){ // la razón, el consejo y la línea corta, sin IA
   if(v==='ya'){razon=`${x.news?`de cada 10 news depositan ${de10t(x.rate)}${x.brate!=null?` (antes ${de10t(x.brate)})`:''}. `:''}la mesa sacó ${plural(x.ftds,'FTD')}${x.piso?` y el piso ${x.piso}`:''} en estos días.`;
     consejo=x.hora!=null?`filtrala ahora y llamá sobre todo de ${x.hora} a ${(x.hora+2)%24} h.`:'filtrala ahora, mientras vende.';corto=[cmp,x.lt?plural(x.lt,'late'):plural(x.ftds+x.piso,'FTD')].filter(Boolean).join(' · ')}
   else if(v==='lates'){razon=`${x.lt} de sus ${plural(x.ftds,'FTD')} fueron lates${x.ldias?`, ${plural(x.ldias,'día')} después del registro`:''}: los news de días anteriores todavía pueden depositar.`;
-    consejo=`llamá primero a los registrados hace ${x.ldias&&x.ldias>1?`${x.ldias-1} o ${x.ldias}`:'1 o 2'} días: es cuando más depositan.`;corto=`${plural(x.news,'news','news')} · ${x.lt} de ${x.ftds} depositan otro día`}
+    consejo=`seguí filtrándola: sus leads depositan${x.ldias?` a los ${plural(x.ldias,'día')} del registro`:' otro día'}.`;corto=`${plural(x.news,'news','news')} · ${x.lt} de ${x.ftds} depositan otro día`}
   else{razon=x.antes>x.ftds?`bajando: ${plural(x.ftds,'FTD')} contra ${x.antes} antes.`:x.news?`pocos depósitos: ${x.dep} de ${plural(x.news,'news','news')}.`:'casi sin news de la mesa en estos días.';
     consejo='dejala para cuando termines con las otras.';corto=x.antes>x.ftds?`bajando: ${plural(x.ftds,'FTD')} contra ${x.antes} antes`:`${x.dep} de ${plural(x.news,'news','news')} depositaron`}
   return {v,razon,consejo,corto};
