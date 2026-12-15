@@ -1796,6 +1796,8 @@ begin
   if t is null or u is null then raise exception 'NO_SESSION: volvé a entrar'; end if;
   if rows is null or jsonb_typeof(rows) <> 'array' then raise exception 'BAD: se esperaba una lista'; end if;
   if jsonb_array_length(rows) > 500 then raise exception 'TOO_MANY: de a 500'; end if;
+  -- de a un lote por agente: dos guardados a la vez del mismo toque (dos pestañas o un reintento) no se saltan el chequeo de ±30 s (15/12/2026: 180 copias de una agente el 14/12)
+  perform pg_advisory_xact_lock(hashtextextended('calls_add|' || u::text, 0));
   for r in select * from jsonb_array_elements(rows) loop
     cid := public._clip(r->>'id', 60); ln := lower(coalesce(r->>'line', ''));
     if cid is null or ln not in ('omega', 'gizat', 'voiso') then continue; end if;
