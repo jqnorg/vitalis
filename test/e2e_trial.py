@@ -88,6 +88,13 @@ async def main():
             ok(len(ci) == 1 and ci[0]['min_amount'] == '250 USD' and ci[0]['country'] == 'Mexico', f'"Agregar" guarda la info de la campaña, compartida ({ci})')
             t = await C.evaluate(DK)
             ok('mínimo 250 usd' in t.lower() and 'Invertí con IA desde 250' in t, 'y la ficha la muestra enseguida')
+            # agrandar la ficha (la C, 15/12/2026): un botón, queda elegido
+            w0 = await C.evaluate("document.getElementById('vitalis-dock').shadowRoot.getElementById('box').getBoundingClientRect().width")
+            await C.locator('#vitalis-dock #dbig').click(); await C.wait_for_timeout(400)
+            w1 = await C.evaluate("document.getElementById('vitalis-dock').shadowRoot.getElementById('box').getBoundingClientRect().width")
+            ok(w1 > w0 + 150 and await C.locator('#vitalis-dock #dbig').inner_text() == 'achicar' and (await sw.evaluate("chrome.storage.local.get('dockBig')")).get('dockBig') is True, f'"agrandar" agranda la ficha y queda elegido ({w0} → {w1})')
+            await C.screenshot(path=OUT / 'tr_agent_dock_grande.png')
+            await C.locator('#vitalis-dock #dbig').click(); await C.wait_for_timeout(300)
             # una llamada
             await C.locator('.vb:has-text("Omega")').dispatch_event('click'); await C.wait_for_timeout(2500) # la mini ficha de prueba tapa el botón en la página de mentira
             calls = sql("select agent, client_id, line from public.trial_calls where desk = 'PRUEBA'")

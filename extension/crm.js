@@ -717,10 +717,12 @@
     input[type=time]{box-sizing:border-box;flex:1;font:inherit;font-size:14px;border:1.5px solid #2f3b50;border-radius:8px;padding:7px 9px;color:#f4f4f4;background:#101927;color-scheme:dark;height:38px}input[type=time]:focus{outline:none;border-color:#a78bfa}
     .op.ag b{color:#a78bfa}
     .tr #cmt,.tr #cmt+.row,.tr #pay,.tr .lb.cm,.tr #cmsg{display:none}
+    .ex{all:unset;display:none;cursor:pointer;color:#a78bfa;font-weight:700;font-size:12.5px;margin-right:6px;background:#2a2550;border-radius:999px;padding:3px 12px}.ex:hover{background:#352e66}.tr .ex{display:inline-block}
+    .tr.big .box{width:640px;max-height:min(90vh,900px)}.tr.big{font-size:17px}.tr.big .kv{font-size:17px}.tr.big .cid b{font-size:28px}.tr.big .op{font-size:16px}.tr.big .opn{font-size:16px}.tr.big .note{font-size:15px}
     .tr .box{width:380px;max-height:min(72vh,720px)}.tr{font-size:15px}.tr .kv{font-size:15px;padding:7px 0}.tr .lb{font-size:13px;margin:12px 0 6px}.tr .cid b{font-size:22px}.tr .nm{font-size:15px;color:#8799b5}.tr .note{font-size:14px}.tr .op{font-size:14.5px}.tr .opn{font-size:14px}.tr .go{font-size:15px;padding:10px 12px}.tr .lnk{font-size:14px}.tr #nx .kv{font-size:15px}
     :focus-visible{outline:2px solid #a78bfa;outline-offset:2px}`;
   if (TOP) {
-    chrome.storage.local.get('dockMin').then((x) => { dMin = !!x.dockMin; dockDraw(); }).catch(() => {});
+    chrome.storage.local.get(['dockMin', 'dockBig']).then((x) => { dMin = !!x.dockMin; dBig = !!x.dockBig; dockDraw(); }).catch(() => {});
     send({ type: 'dock-get' }).then((r) => { if (r) { dock = r.d || null; dDrafts = r.drafts || {}; dockDraw(); } });
   }
   const dockShow = () => !!(TOP && dock && !dock.off && !stView && document.body && !loginPage());
@@ -789,7 +791,7 @@
     const root = h.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>${DK_CSS}</style><div class="dk" id="dk">
       <div class="pill" id="pill" role="button" tabindex="0" aria-label="Abrir la ficha de Vitalis">${SEAL}<b class="tag">vitalis</b><span id="pt"></span><span class="plus" aria-hidden="true">+</span></div>
-      <div class="box" id="box"><div class="h">${SEAL}<span class="tag">vitalis</span><span class="t" id="ht"></span><button class="x" id="dmin" title="Minimizar" aria-label="Minimizar">–</button></div>
+      <div class="box" id="box"><div class="h">${SEAL}<span class="tag">vitalis</span><span class="t" id="ht"></span><button class="ex" id="dbig" type="button" title="Agrandar o achicar la ficha">agrandar</button><button class="x" id="dmin" title="Minimizar" aria-label="Minimizar">–</button></div>
         <div class="bd"><div id="info"></div>
           <div id="cl"><div id="clh"></div><div class="msg" id="cmsg"></div><div id="clc"></div></div></div>
         <div class="ft" id="ft"><div id="nx"></div><div id="tu"></div></div></div></div>`;
@@ -802,13 +804,17 @@
     document.documentElement.appendChild(h);
     return { h, root, $, clId: '' };
   }
+  // agrandar la ficha (el dueño, 15/12/2026: "que se pueda extender el tamaño del panel… donde está la información de la campaña"; eligió
+  // la C de tres opciones en capturas: un solo botón agrandar / achicar). Por ahora en la prueba; queda elegido en ese Chrome (dockBig).
+  let dBig = false;
+  function dockBigSet(v) { dBig = v; try { chrome.storage.local.set({ dockBig: v }); } catch (e) {} dockDraw(); }
   function dockMin(v) { dMin = v; try { chrome.storage.local.set({ dockMin: v }); } catch (e) {} dockDraw(); }
   function dockDraw() {
     if (!TOP || !live()) return;
     if (!dockShow()) { if (dk) { dk.h.remove(); dk = null; } clearInterval(dTimer); dTimer = null; return; }
     if (!dk || !dk.h.isConnected) dk = dockBuild();
     const $ = dk.$, now = Date.now(), old = now - (dock.at || 0) > DK_OLD, lk = !!dock.locked, cl = lk ? null : dock.cl || null, tu = dock.tu || {};
-    $('dk').classList.toggle('min', dMin);
+    $('dk').classList.toggle('min', dMin); $('dk').classList.toggle('big', dBig); $('dbig').textContent = dBig ? 'achicar' : 'agrandar';
     $('pill').classList.toggle('stp', !!(cl && cl.stop === 'dnc'));
     $('pt').textContent = lk ? '· tapado' : cl ? `· ${cl.id}${cl.stop === 'dnc' ? ' · No llamar' : ''}` : '';
     $('ht').textContent = lk ? 'tapado' : old ? 'Vitalis no contesta' : '';
@@ -901,6 +907,7 @@
     const cl = dock && !dock.locked ? dock.cl : null;
     if (b.id === 'pill') return dockMin(false);
     if (b.id === 'dmin') return dockMin(true);
+    if (b.id === 'dbig') return dockBigSet(!dBig);
     if (b.dataset.a) { const r = await send({ type: 'dock-act', a: b.dataset.a, id: dk.clId || '', k: b.dataset.k || '' }); if (!r || !r.ok) cmsg('err', 'Abrí Vitalis.'); return; }
     if (b.dataset.t) { // baño, 10 min, 30 min, Volví: lo marca Vitalis (si está abierto)
       for (const x of dk.root.querySelectorAll('[data-t]')) x.disabled = true;
