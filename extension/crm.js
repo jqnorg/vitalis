@@ -733,7 +733,7 @@
     const camps = c.camps, mine = camps ? camps.find((x) => x.mine) : null, others = camps ? camps.filter((x) => !x.mine) : [];
     const ed = dCamp.id === c.id && dCamp.open;
     let h = `<div class="cid"><b>${escH(c.id)}</b>${c.country ? `<span class="nm">${escH(c.country)}</span>` : ''}</div>`;
-    return h + dockAgHTML(dock.ag) + dockCampHTML(c);
+    return h + (trial && trial.role === 'tl' ? '' : dockAgHTML(dock.ag)) + dockCampHTML(c);
   }
   // la campaña del cliente: afiliador · campaña · país, el monto mínimo y qué ve en el anuncio (se ven y se escriben acá; lo pidió el dueño, 27/11/2026)
   function dockCampHTML(c) {
@@ -764,7 +764,7 @@
     if (v === 'm') { const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 10, 0); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); return d.getTime(); }
     if (/^\d+$/.test(v)) return Date.now() + (+v) * 6e4;
     const m = String(v).match(/^(\d{1,2}):(\d{2})$/); if (!m) return 0;
-    const d = new Date(n.getFullYear(), n.getMonth(), n.getDate(), +m[1], +m[2]); if (d.getTime() <= Date.now() + 6e4) d.setDate(d.getDate() + 1); return d.getTime();
+    const d = new Date(n.getFullYear(), n.getMonth(), n.getDate(), +m[1], +m[2]); if (d.getTime() <= Date.now() + 6e4) { d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); } return d.getTime();
   }
   const dockStatsHTML = (s) => (!s ? '' : `<span class="lb">Tus news de hoy</span><div class="kv"><span>Te llegaron</span><b>${s.news}</b></div><div class="kv"><span>Llamados</span><b>${s.called} de ${s.news}</b></div><div class="kv"><span>Al new en</span><b>${s.med == null ? '<i>—</i>' : (Math.round(s.med) + ' min') + (s.slow ? ` <i>· ${s.slow} pasaron de 5</i>` : '')}</b></div><span class="lb">Llamadas de hoy</span><div class="kv"><span>Llamadas</span><b>${s.calls}</b></div>`);
   function dockTrialDraw(cl) {

@@ -208,7 +208,7 @@ V.gerencia={
       const i=e.target.closest('[data-gerin]');if(i){mesaEntrar(i.dataset.gerin);return}
       const a=e.target.closest('[data-act=mesaNueva]');if(a){mesaNuevaModal();return}
       const tn=e.target.closest('[data-act=trialNueva]');if(tn){trialNuevaModal();return}
-      const cp=e.target.closest('[data-copy]');if(cp){navigator.clipboard.writeText(cp.dataset.copy).then(()=>toast('Código copiado.','ok'),()=>toast('No pude copiar.','err'));return}
+      const cp=e.target.closest('[data-copy]');if(cp){navigator.clipboard.writeText(cp.dataset.copy).then(()=>toast(/^https?:/.test(cp.dataset.copy)?'Link copiado.':'Código copiado.','ok'),()=>toast('No pude copiar.','err'));return}
       const m=e.target.closest('[data-germ]');if(m){gerP.ym=ymStep(gerP.ym,+m.dataset.germ);if(gerP.ym>ymNow())gerP.ym=ymNow();gerP.k='mes';this.render({})}});
     setInterval(()=>{if(ready&&cur==='gerencia'&&!document.hidden&&!quieto())this.render({})},6e4);
   },

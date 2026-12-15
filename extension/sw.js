@@ -47,7 +47,7 @@ async function trialJoin(code, name) {
   trialBoardTick(true);
   return { ok: true, trial };
 }
-async function trialOut() { await chrome.storage.local.remove(['trial', 'me', 'desk', 'watches']); await sess.set('trialBoard', null); await sess.set('trialCur', null); await dockSet({ off: 1 }); }
+async function trialOut() { await chrome.storage.local.remove(['trial', 'me', 'desk', 'watches']); await mut((st) => ({ items: st.items.filter((x) => !x.trial) })); for (const a of await chrome.alarms.getAll()) if (/^[ps]:tr:/.test(a.name)) await chrome.alarms.clear(a.name); /* la agenda del que sale no le suena al que entra */ await sess.set('trialBoard', null); await sess.set('trialCur', null); await dockSet({ off: 1 }); }
 // la entrega en modo prueba: la cola de clientes del CRM va a la base (trial_seen) en vez de a Vitalis
 const trialRow = ({ k, sig, ...r }) => r;
 async function trialDeliver() {
@@ -173,14 +173,14 @@ async function trialNoWatch() {
   if (!(await chrome.tabs.query({ url: await crmUrls() })).length) return; // sin el CRM abierto todavía, no molesto
   const last = await sess.get('noWatchAt', 0); if (Date.now() - last < 30 * 6e4) return;
   await sess.set('noWatchAt', Date.now());
-  await alertCard({ k: 'crm:nowatch', kind: 'crm', title: 'No te puedo avisar de tus news', id: 'Elegí tu lista de news', kw: 'En el CRM, abrí tu lista de news y tocá "Actualizar esta pestaña" en el botón de Vitalis.', meta: hm(Date.now()), btns: [['crm', 'Ir al CRM', 1], ['close', 'Ok']] }, 'social');
+  await alertCard({ k: 'crm:nowatch', kind: 'crm', title: 'No te puedo avisar de tus news', id: '', kw: 'Elegí tu lista de news: en el CRM, abrí tu lista de news y tocá "Actualizar esta pestaña" en el botón de Vitalis.', meta: hm(Date.now()), btns: [['crm', 'Ir al CRM', 1], ['close', 'Ok']] }, 'social');
 }
 // un mismo new avisa una sola vez, lo vea mi pestaña o la del team leader (antes podían llegar dos tarjetas del mismo)
 function newOnce(id) {
   const k = String(id || '').replace(/\D/g, ''); if (!k) return Promise.resolve(true);
   return lock('nsaid', async () => {
-    const m = await sess.get('newSaid', {}), now = Date.now(); if (m[k] && now - m[k] < 12 * 36e5) return false;
-    m[k] = now; for (const x in m) if (now - m[x] > 12 * 36e5) delete m[x]; await sess.set('newSaid', m); return true;
+    const m = (await chrome.storage.local.get('newSaid')).newSaid || {}, now = Date.now(); if (m[k] && now - m[k] < 12 * 36e5) return false; // en local: sobrevive al reinicio de Chrome
+    m[k] = now; for (const x in m) if (now - m[x] > 12 * 36e5) delete m[x]; await chrome.storage.local.set({ newSaid: m }); return true;
   });
 }
 async function trialAgendaSet(id, country, due) {
