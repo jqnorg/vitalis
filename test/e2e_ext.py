@@ -276,6 +276,19 @@ async def main():
             sql("update public.crm_clients set aff='88843', camp='Finvera AI' where client_id='68700'")
             await A2.evaluate("Promise.all([kwLoad(true),bkLoad(true),crmLoad(true)]).then(()=>{fichaCache.clear();dockSync()})"); await Nv.wait_for_timeout(2500)
             DKT = "(document.getElementById('vitalis-dock')||{shadowRoot:{textContent:''}}).shadowRoot.textContent"
+            # de la de prueba a la oficial (15/12/2026): agrandar la ficha y apagar Almendra desde el ícono
+            bw = "document.getElementById('vitalis-dock').shadowRoot.getElementById('box').getBoundingClientRect().width"
+            w0 = await Nv.evaluate(bw); await Nv.locator('#vitalis-dock #dbig').click(); await Nv.wait_for_timeout(300); w1 = await Nv.evaluate(bw)
+            ok(w1 > w0 + 150 and await Nv.locator('#vitalis-dock #dbig').inner_text() == 'achicar', f'la mini ficha se agranda con un botón ({w0} → {w1})')
+            await Nv.locator('#vitalis-dock #dbig').click(); await Nv.wait_for_timeout(200)
+            await sw.evaluate("chrome.storage.local.set({almOn:false})")
+            almc = lambda k: "window.postMessage({type:'ftd-agenda-social',v:1,card:{k:'%s',kind:'so',title:'Almendra · mal codificado',id:'lead 99',kw:'x',btns:[['close','Ok',1]]}},'*')" % k
+            await A2.evaluate(almc('alm:cl:99')); await Nv.wait_for_timeout(1200)
+            ok(not any(x['k'] == 'alm:cl:99' for x in await sw.evaluate('liveNow()')), 'Almendra apagada desde el ícono: sus tarjetas no salen')
+            await sw.evaluate("chrome.storage.local.set({almOn:true})")
+            await A2.evaluate(almc('alm:cl:98')); await Nv.wait_for_timeout(1200)
+            ok(any(x['k'] == 'alm:cl:98' for x in await sw.evaluate('liveNow()')), 'y prendida, sí')
+            await sw.evaluate("dismiss('alm:cl:98')")
             t = await Nv.evaluate(DKT)
             ok('68700' in t and 'Marta Gomez' not in t and 'Montevideo' not in t and 'cobra el viernes' not in t and 'New: llamalo ya' in t and 'Comentario' not in t and 'Depósito' not in t, f'la mini ficha muestra al cliente y su status, sin palabra clave, comentarios, comentario para el CRM ni depósito (el dueño, 27/11/2026) ({t[:300]!r})')
             ok('campaña' in t.lower() and 'afiliador' in t.lower() and '88843' in t and 'Finvera AI' in t and 'México' in t and 'Todavía no sabemos' in t, f'y su campaña: afiliador · campaña · país, sin mínimo ni anuncio todavía ({t[:300]!r})')

@@ -1253,6 +1253,16 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(!!r.error || r.rows.length === 0, 'anon no lee las tablas de prueba directo');
   r = await as(B, 'select * from public.trial_calls');
   ok(!!r.error || r.rows.length === 0, 'ni un agente');
+  // las transacciones del team leader de prueba (15/12/2026): solo él las sube; el FTD saca al lead de New; sin repetir
+  const fx = JSON.stringify([{ id: 'T1', tx: 'TX9', date: te, time: '11:00', amount: 250, country: 'Peru', aff: '97275', camp: 'Finvera AI', agent: 'Pepe Rep' }]);
+  R = await rpc(null, `select public.trial_ftds('${CODE}', 'Pepe Rep', $1::jsonb) j`, [fx]);
+  ok(R.ok === false, 'un agente de prueba no sube transacciones');
+  R = await rpc(null, `select public.trial_ftds('${CODE}', 'Lider Prueba', $1::jsonb) j`, [fx]);
+  const R2 = await rpc(null, `select public.trial_ftds('${CODE}', 'Lider Prueba', $1::jsonb) j`, [fx]);
+  r = await db.query("select (select count(*)::int from public.trial_ftds where desk = $1) n, (select status from public.trial_news where desk = $1 and client_id = 'T1') st, (select left_new_at is not null from public.trial_news where desk = $1 and client_id = 'T1') l", [CODE]);
+  ok(R.ok && R.new === 1 && R2.new === 0 && r.rows[0].n === 1 && r.rows[0].st === 'FTD' && r.rows[0].l, `el team leader de prueba sube el FTD una vez y saca al lead de New (${JSON.stringify(r.rows[0])})`);
+  r = await as(null, 'select * from public.trial_ftds');
+  ok(!!r.error || r.rows.length === 0, 'y nadie lee las transacciones de prueba directo');
   await db.query("update public.profiles set global = false where id = $1", [A]);
   await db.query("delete from public.trial_desks where code = $1", [CODE]);
   await db.query("delete from public.campaign_info where aff = '97275'");

@@ -161,6 +161,21 @@ async def main():
             G = await ctx.new_page(); await G.goto('https://crmnovaramarkets.com/clients'); await G.bring_to_front(); await G.wait_for_timeout(2500); await G.screenshot(path=OUT / 'tr_tl_card.png'); await G.close()
             C = await ctx.new_page(); await C.goto('https://crmnovaramarkets.com/clients'); await C.wait_for_timeout(3000)
             ok(await C.locator('#vitalis-dock').count() == 0, 'el team leader no tiene mini ficha')
+            # la estación del team leader de prueba (15/12/2026): News y Transactions (sin Leads), y las transacciones van a la base
+            opts = await C.locator('#ftd-crm-button #stv option').evaluate_all('o=>o.map(x=>x.value)')
+            ok('news' in opts and 'trx' in opts and 'leads' not in opts, f'el team leader de prueba tiene estación: News y Transactions ({opts})')
+            TRX = '''<!doctype html><meta charset="utf-8"><title>CRM · Transactions</title><body style="font:14px system-ui;padding:20px"><h3>Transactions</h3>
+<table border="1" cellpadding="6"><thead><tr><th>Status</th><th>Time of FTD</th><th>User ID</th><th>Full Name</th><th>Country</th><th>Amount</th><th>Transaction ID</th><th>Sales Rep</th></tr></thead><tbody>
+<tr><td>Approved</td><td>%s 11:15</td><td>661002</td><td>Jorge Trial</td><td>Chile</td><td>250</td><td>TX661002</td><td>Otro Rep</td></tr>
+<tr><td>Declined</td><td>%s 11:30</td><td>661003</td><td>Ana Trial</td><td>Mexico</td><td>100</td><td>TX661003</td><td>Pepe Rep</td></tr></tbody></table></body>''' % (HOY, HOY)
+            await ctx.route('https://crmnovaramarkets.com/transactions', lambda r: r.fulfill(status=200, content_type='text/html', body=TRX))
+            X = await ctx.new_page(); await X.goto('https://crmnovaramarkets.com/transactions'); await X.wait_for_timeout(3500)
+            await X.locator('#ftd-crm-button #stv').select_option('trx'); await X.wait_for_timeout(1500)
+            fx = sql("select client_id, tx, amount::text a, agent from public.trial_ftds where desk = 'PRUEBA'")
+            ok(fx == [{'client_id': '661002', 'tx': 'TX661002', 'a': '250', 'agent': 'Otro Rep'}], f'las transacciones aprobadas se guardan, sin nombres ({fx})')
+            ok(sql("select status from public.trial_news where client_id = '661002'")[0]['status'] == 'FTD', 'y el FTD saca al lead de New')
+            ok('transactions' in (await sw.evaluate("stGet()"))['views'].get('trx', {}).get('url', ''), 'y esa pestaña queda como la de Transactions de la estación')
+            await X.screenshot(path=OUT / 'tr_tl_trx.png'); await X.close()
             d = await sw.evaluate("chrome.storage.local.get('trial')")
             await sw.evaluate("chrome.runtime.sendMessage ? trialOut() : trialOut()"); await P.wait_for_timeout(500)
             ok(not (await sw.evaluate("chrome.storage.local.get('trial')")).get('trial'), '"Salir" borra el código y el nombre')

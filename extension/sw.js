@@ -707,6 +707,7 @@ const stationOf = (tabId) => (Object.entries(stCache.views || {}).find(([, c]) =
 async function stationSet(tab, view) { // "Esta pestaña es la de…" desde el botón del CRM ('' = ya no es parte de la estación)
   if (!['leader', 'admin'].includes(await deskRole())) return { err: 'Solo el team leader o el administrador' };
   if (view && !SVIEWS[view]) return { err: 'vista desconocida' };
+  if (view === 'leads' && (await trialCfg())) return { err: 'En la prueba la estación es News y Transactions' };
   const freed = [];
   await stUpd((s) => {
     const views = { ...s.views };
@@ -932,6 +933,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const card = msg.card;
     if (/^so:c:/.test(card.k) && card.lvl !== 'imp') card.exp = Date.now() + CHAT_MS; // mensaje común del chat: se va solo (si te nombran o es el team leader, queda)
     if (/^crm:id:/.test(card.k)) { alertCard({ ...card, kind: 'crm' }, 'crm', `Lead nuevo: ${card.id}`, [card.kw, card.meta].filter(Boolean).join(' · ')); return false; } // un new que Vitalis vio por la estación
+    if (/^alm:/.test(card.k)) { chrome.storage.local.get('almOn').then((s) => { if (s.almOn !== false) alertCard(card, 'social'); }); return false; } // Almendra se apaga desde el ícono (15/12/2026)
     alertCard(card, 'social'); return false;
   }
   if (msg.type === 'social-close' && msg.k) { dismiss(msg.k); return false; }
@@ -961,6 +963,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'trial-get') { Promise.all([trialCfg(), trialMe(), sess.get('trialBoard', null)]).then(([T, me, board]) => reply({ trial: T ? { role: T.role } : null, me, board })); return true; }
   if (msg.type === 'trial-join') { trialJoin(msg.code, msg.name).then(reply, (e) => reply({ ok: false, err: String(e && e.message || e) })); return true; }
   if (msg.type === 'trial-out') { trialOut().then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
+  if (msg.type === 'trial-ftds' && Array.isArray(msg.rows)) { (async () => { const me = await trialMe(); if (!me || me.role !== 'tl') return { ok: false }; try { return await rpc('trial_ftds', { code: me.code, nm: me.name, rows: msg.rows.slice(0, 500) }); } catch (e) { return { ok: false }; } })().then(reply, () => reply({ ok: false })); return true; }
   if (msg.type === 'trial-agenda') { trialAgendaSet(msg.id, msg.country, msg.due ? Math.max(Date.now() + 6e4, +msg.due) : 0).then(reply, () => reply({ ok: false })); return true; }
   if (msg.type === 'trial-board') { trialBoardTick(true).then(() => sess.get('trialBoard', null)).then(reply, () => reply(null)); return true; }
   if (msg.type === 'dock-camp-set' && msg.aff && msg.camp) {

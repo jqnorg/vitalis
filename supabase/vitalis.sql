@@ -2736,6 +2736,54 @@ create or replace function public.trial_desks_list() returns json
 revoke all on function public.trial_desks_list() from public, anon;
 grant execute on function public.trial_desks_list() to authenticated;
 -- las de la extensión: con la clave pública (el código es la llave)
+-- las transacciones que lee el team leader de prueba (el dueño, 15/12/2026: "que pueda subir transactions, aunque aun no pueda ver nada
+-- dentro de Vitalis"): solo los FTD aprobados de la tabla de Transactions, sin nombres. Se guardan para después; por ahora nadie las muestra.
+-- Un FTD de un lead que estaba en New lo saca de New (status FTD), como cuando se ve en una lista.
+create table if not exists public.trial_ftds (
+  desk       text not null references public.trial_desks(code) on delete cascade,
+  brand      text not null default 'Novara Markets',
+  client_id  text not null,
+  tx         text not null default '',
+  day        date not null,
+  tm         text,
+  amount     numeric,
+  country    text,
+  aff        text,
+  camp       text,
+  reg        text,
+  agent      text,
+  seen_by    text,
+  first_seen timestamptz not null default now(),
+  last_seen  timestamptz not null default now(),
+  primary key (desk, brand, client_id, tx)
+);
+alter table public.trial_ftds enable row level security;
+create or replace function public.trial_ftds(code text, nm text, rows jsonb) returns json
+  language plpgsql security definer set search_path = public as $$
+declare d text := public._trial_desk(code); r jsonb; cid text; br text; n_new int := 0; rg text; dy date;
+begin
+  if d is null then return json_build_object('ok', false, 'err', 'Ese código no existe'); end if;
+  if not exists (select 1 from public.trial_people p where p.desk = d and p.name = public._clip(nm, 80) and p.role = 'tl') then return json_build_object('ok', false, 'err', 'Solo el team leader de prueba'); end if;
+  if rows is null or jsonb_typeof(rows) <> 'array' or jsonb_array_length(rows) > 500 then raise exception 'BAD: de a 500'; end if;
+  for r in select * from jsonb_array_elements(rows) loop
+    cid := public._clip(r->>'id', 60); if cid is null then continue; end if;
+    if coalesce(r->>'date', '') !~ '^\d{4}-\d{2}-\d{2}$' then continue; end if;
+    dy := (r->>'date')::date; if dy > current_date + 1 or dy < current_date - 400 then continue; end if;
+    br := coalesce(public._clip(r->>'brand', 40), 'Novara Markets');
+    rg := public._clip(r->>'reg', 16); if rg is not null and rg !~ '^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$' then rg := null; end if;
+    insert into public.trial_ftds as f (desk, brand, client_id, tx, day, tm, amount, country, aff, camp, reg, agent, seen_by)
+      values (d, br, cid, coalesce(public._clip(r->>'tx', 80), ''), dy, public._clip(r->>'time', 8),
+              case when r->>'amount' ~ '^-?\d+(\.\d+)?$' then (r->>'amount')::numeric end,
+              public._clip(r->>'country', 60), public._clip(r->>'aff', 60), public._clip(r->>'camp', 120), rg, public._clip(r->>'agent', 80), public._clip(nm, 80))
+      on conflict (desk, brand, client_id, tx) do update set last_seen = now(), agent = coalesce(excluded.agent, f.agent), amount = coalesce(excluded.amount, f.amount);
+    if (select f.first_seen = f.last_seen from public.trial_ftds f where f.desk = d and f.brand = br and f.client_id = cid and f.tx = coalesce(public._clip(r->>'tx', 80), '')) then n_new := n_new + 1; end if;
+    update public.trial_news set left_new_at = coalesce(left_new_at, now()), status = 'FTD', first_call_at = coalesce(first_call_at, now()), first_call_by = coalesce(first_call_by, agent)
+      where desk = d and brand = br and client_id = cid and (left_new_at is null or status is distinct from 'FTD');
+  end loop;
+  return json_build_object('ok', true, 'new', n_new);
+end $$;
+revoke all on function public.trial_ftds(text, text, jsonb) from public;
+grant execute on function public.trial_ftds(text, text, jsonb) to anon, authenticated;
 grant execute on function public.trial_join(text, text, text, text), public.trial_seen(text, text, jsonb), public.trial_board(text), public.trial_camp(text, text, text, text, text), public.trial_camp_set(text, text, text, text, text, text, text), public.trial_invite() to anon, authenticated;
 revoke all on function public._trial_desk(text) from public, anon;
 

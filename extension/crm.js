@@ -512,6 +512,7 @@
 
   /* ================= botón ================= */
   const SEAL = '<svg class="mk" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="12" fill="#7c5cf5"/><path d="M14 19 23.4 34.6" stroke="#fff" stroke-opacity=".6" stroke-width="8" stroke-linecap="round"/><path d="M23.4 34.6 34.2 13.4" stroke="#fff" stroke-width="8" stroke-linecap="round"/></svg>';
+  let trSales = null, trFtdSig = '', trFtdAt = 0; // el team leader de prueba: las transacciones que sube
   let ui = null, busy = false, msg = null, msgT = null, sales = null, clients = null, seen = null, whoSel = '', stMsg = null, stMsgT = null;
   const isLeader = () => !!(desk && (desk.role === 'leader' || desk.role === 'admin'));
   const tlOnly = () => !!(desk && desk.role === 'leader'); // el team leader no gestiona clientes (el admin sí)
@@ -579,6 +580,7 @@
     const looksFtd = !trial && !sales && /bank|transaction/i.test(location.hash + location.pathname) && /transaction id/i.test(document.body ? document.body.innerText : '');
     ui.diag = looksFtd;
     if (trial) head.push(trial.joined ? trial.desk : 'Entrá con tu código (ícono de Vitalis)');
+    if (trSales) head.push(`${plural(trSales.length, 'FTD aprobado', 'FTDs aprobados')}: se guardan`);
     $('sSales').hidden = !sales && !looksFtd;
     if (looksFtd) { head.push('no encuentro la tabla de FTDs'); $('go').disabled = false; $('go').textContent = 'Copiar diagnóstico'; $('ids').textContent = ''; }
     else if (sales) {
@@ -613,11 +615,11 @@
     $('msg').innerHTML = msg ? msg.html : (sales && !known && !trial ? '<span class="warn">Abrí Vitalis una vez para saber cuáles ya están.</span>' : '');
     // vigilancia: una sola pestaña se actualiza; las demás suman clientes
     // estación: el team leader (o el admin) elige qué vista es esta pestaña; esa ya no hace falta elegirla para actualizarse
-    const stOk = !trial && isLeader() && !!(sales || seen || stView || rosPage);
+    const stOk = (!trial || trTL()) && isLeader() && !!(sales || seen || stView || rosPage || trSales); // en la prueba, el team leader: News y Transactions
     $('sStation').hidden = !stOk;
     if (stOk) {
       const other = new Set(Object.entries(station.views || {}).filter(([, c]) => c.tabId !== myTab).map(([k]) => k));
-      const opts = [['', 'No es parte de la estación'], ...SV.map(([k, n, e]) => [k, `${n}${e ? `, cada ${e < 60 ? e + ' s' : e / 60 + ' min'}` : ': se recorre sola'}${other.has(k) ? ' (ya hay una: la reemplaza)' : ''}`])];
+      const opts = [['', 'No es parte de la estación'], ...SV.filter(([k]) => !(trial && k === 'leads')).map(([k, n, e]) => [k, `${n}${e ? `, cada ${e < 60 ? e + ' s' : e / 60 + ' min'}` : ': se recorre sola'}${other.has(k) ? ' (ya hay una: la reemplaza)' : ''}`])];
       const sel = $('stv'), sig = opts.map((o) => o.join(':')).join('|');
       if (sel.dataset.sig !== sig) { sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${escH(l)}</option>`).join(''); sel.dataset.sig = sig; }
       sel.value = stView;
@@ -717,7 +719,7 @@
     input[type=time]{box-sizing:border-box;flex:1;font:inherit;font-size:14px;border:1.5px solid #2f3b50;border-radius:8px;padding:7px 9px;color:#f4f4f4;background:#101927;color-scheme:dark;height:38px}input[type=time]:focus{outline:none;border-color:#a78bfa}
     .op.ag b{color:#a78bfa}
     .tr #cmt,.tr #cmt+.row,.tr #pay,.tr .lb.cm,.tr #cmsg{display:none}
-    .ex{all:unset;display:none;cursor:pointer;color:#a78bfa;font-weight:700;font-size:12.5px;margin-right:6px;background:#2a2550;border-radius:999px;padding:3px 12px}.ex:hover{background:#352e66}.tr .ex{display:inline-block}
+    .ex{all:unset;display:inline-block;cursor:pointer;color:#a78bfa;font-weight:700;font-size:12.5px;margin-right:6px;background:#2a2550;border-radius:999px;padding:3px 12px}.ex:hover{background:#352e66}.big .box{width:600px;max-height:min(88vh,880px)}.big{font-size:15px}
     .tr.big .box{width:640px;max-height:min(90vh,900px)}.tr.big{font-size:17px}.tr.big .kv{font-size:17px}.tr.big .cid b{font-size:28px}.tr.big .op{font-size:16px}.tr.big .opn{font-size:16px}.tr.big .note{font-size:15px}
     .tr .box{width:380px;max-height:min(72vh,720px)}.tr{font-size:15px}.tr .kv{font-size:15px;padding:7px 0}.tr .lb{font-size:13px;margin:12px 0 6px}.tr .cid b{font-size:22px}.tr .nm{font-size:15px;color:#8799b5}.tr .note{font-size:14px}.tr .op{font-size:14.5px}.tr .opn{font-size:14px}.tr .go{font-size:15px;padding:10px 12px}.tr .lnk{font-size:14px}.tr #nx .kv{font-size:15px}
     :focus-visible{outline:2px solid #a78bfa;outline-offset:2px}`;
@@ -805,7 +807,7 @@
     return { h, root, $, clId: '' };
   }
   // agrandar la ficha (el dueño, 15/12/2026: "que se pueda extender el tamaño del panel… donde está la información de la campaña"; eligió
-  // la C de tres opciones en capturas: un solo botón agrandar / achicar). Por ahora en la prueba; queda elegido en ese Chrome (dockBig).
+  // la C de tres opciones en capturas: un solo botón agrandar / achicar). En la prueba y en la oficial ("lo que esté mejor de la de prueba también en la oficial"); queda elegido en ese Chrome (dockBig).
   let dBig = false;
   function dockBigSet(v) { dBig = v; try { chrome.storage.local.set({ dockBig: v }); } catch (e) {} dockDraw(); }
   function dockMin(v) { dMin = v; try { chrome.storage.local.set({ dockMin: v }); } catch (e) {} dockDraw(); }
@@ -1267,6 +1269,8 @@
     const T = tables();
     riLearn(T); // afiliador · campaña · país de cada fila, para la mini ficha
     sales = trial ? null : scanSales(T); // en la prueba no se pasan ventas
+    trSales = trTL() ? scanSales(T) : null; // el team leader de prueba sí sube las transacciones (FTD aprobados) a la base, sin pasarlas a nadie
+    if (trSales) trFtdSend(trSales);
     seen = scanAll(T);
     clients = scanClients(seen);
     const looksFtd = !sales && /bank|transaction/i.test(location.hash + location.pathname) && /transaction id/i.test(document.body ? document.body.innerText : '');
@@ -1283,7 +1287,7 @@
     callLog();
     loPaint();
     dockVis();
-    if (!sales && !seen && !looksFtd && !rosPage) { if (ui) { ui.h.remove(); ui = null; } return; }
+    if (!sales && !seen && !looksFtd && !rosPage && !trSales) { if (ui) { ui.h.remove(); ui = null; } return; }
     if (!ui) ui = build();
     render();
     autoSales();
@@ -1352,8 +1356,18 @@
   }
   // ---- estación: lo que vio esta pestaña al leer (filas, status de cada una, si hay sesión, el total que dice el CRM) ----
   let stLast = '', stLastAt = 0;
+  // el team leader de prueba (el dueño, 15/12/2026: "que el teamleader pueda tener estación de new… y que pueda subir transactions, aunque aun
+  // no pueda ver nada dentro de Vitalis"): la estación con News y Transactions, y los FTD aprobados van a la base (trial_ftds), sin nombres
+  function trTL() { return !!(trial && trial.joined && trial.role === 'tl'); }
+  function trFtdSend(rows) {
+    const out = rows.slice(0, 500).map((x) => ({ id: x.id, tx: x.tx, date: x.date, time: x.time, amount: x.amount, country: x.country, aff: x.aff, camp: x.camp, reg: x.reg, brand: x.brand, agent: x.agent }));
+    const sig = JSON.stringify(out.map((x) => x.id + '|' + x.tx + '|' + x.agent));
+    if (!out.length || (sig === trFtdSig && Date.now() - trFtdAt < 10 * 6e4)) return; // lo mismo, como mucho cada 10 min
+    trFtdSig = sig; trFtdAt = Date.now();
+    send({ type: 'trial-ftds', rows: out }).then((r) => { if (!r || !r.ok) trFtdSig = ''; });
+  }
   function stReport() {
-    const trx = stView === 'trx', lds = stView === 'leads', list = trx ? sales : lds ? (rosPage && rosPage.rows) : seen, statuses = {};
+    const trx = stView === 'trx', lds = stView === 'leads', list = trx ? (trial ? trSales : sales) : lds ? (rosPage && rosPage.rows) : seen, statuses = {};
     if (!trx && !lds && seen) for (const c of seen) { const k = String(c.status || '').slice(0, 60); if (k) statuses[k] = (statuses[k] || 0) + 1; }
     const m = { type: 'station-scan', login: loginPage(), table: !!list, n: list ? list.length : 0, total: pagerTotal(), statuses };
     if (lds && rosPage) m.cols = !!(rosPage.cols.reg && rosPage.cols.agent && rosPage.cols.status); // sin registro, Sales Rep o Sales Status no se puede contar
