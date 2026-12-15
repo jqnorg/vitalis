@@ -45,6 +45,7 @@ function almDatos(R){ // R: el rango de la pregunta, con los news del CRM ya tra
     hora_fuerte_por_pais:hs,
     ...almDetalle(R),
     tendencias:almTend(te),
+    piso_vende_y_la_mesa_no_14_dias:(typeof almPiso==='function'?almPiso():[]).map(o=>({campana:campTxt(o.aff,o.camp,o.pais),ftds_piso:o.piso,ftds_mesa:o.mesa,news_mesa:o.news||null,hora_fuerte_del_piso:o.hora!=null?`${o.hora} a ${(o.hora+2)%24} h`:null,ojo:o.piso<6?'pocos datos del piso':null})),
   };
 }
 // el detalle para contestar en serio (el dueño, 14/12/2026: "profundiza en las preguntas. que de información realmente increíble"):
