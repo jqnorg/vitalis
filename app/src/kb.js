@@ -132,7 +132,6 @@ function kbCrumbs(parts){return `<nav class="kb-crumbs" aria-label="Dónde está
 V.kb={
   build(){
     const v=$('#v-kb');
-    document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-kbimp]'))kbImport(e.target)});
     v.addEventListener('input',e=>{if(e.target.id==='kbQ'){kbQ=e.target.value;const r=$('#kbRes');if(r)r.innerHTML=kbSearchHTML()}});
     v.addEventListener('keydown',e=>{if(e.target.id==='kbQ'&&e.key==='Enter'){e.preventDefault();kbMode='search';this.render({});const i=$('#kbQ');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}return}
       const c=e.target.closest('.kb-car');if(c&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();kbCarMove(c.dataset.car,e.key==='ArrowLeft'?-1:1)}});
@@ -146,6 +145,7 @@ V.kb={
       const bl=e.target.closest('[data-kbbk]');if(bl){const ar=kbArt(bl.dataset.id),l=ar&&(ar.bk||[])[+bl.dataset.kbbk];if(l)kbBkGo(l);return}
       const toc=e.target.closest('[data-kbtoc]');if(toc){const h=document.getElementById(toc.dataset.kbtoc);if(h)h.scrollIntoView({behavior:'smooth',block:'start'});return}
       const a=e.target.closest('[data-kba]');if(!a)return;const act=a.dataset.kba,id=a.dataset.id;
+      if(act==='imp')return kbImpPick();
       if(act==='new')return kbEditOpen(null,kbCat||null);
       if(act==='edit')return kbEditOpen(kbArt(id));
       if(act==='cat')return kbCatModal(id?kbCatOf(id):null);
@@ -156,7 +156,7 @@ V.kb={
   },
   render(){
     kbLoad();
-    const ed=kbEd();$('#kbTools').innerHTML=ed&&kbMode!=='edit'?`<label class="btn sm" title="Una guía armada afuera (archivo .json): entra como borrador"><input type="file" accept=".json,application/json" hidden data-kbimp>Importar</label><button type="button" class="btn sm" data-kba="cat">Categoría</button><button type="button" class="btn sm pri" data-kba="new"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Artículo</button>`:'';
+    const ed=kbEd();$('#kbTools').innerHTML=ed&&kbMode!=='edit'?`<button type="button" class="btn sm" data-kba="imp" id="kbImpB" title="Una guía armada afuera (archivo .json): entra como borrador"${kbImporting?' disabled':''}>${kbImporting?esc(kbImpTxt):'Importar'}</button><button type="button" class="btn sm" data-kba="cat">Categoría</button><button type="button" class="btn sm pri" data-kba="new"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Artículo</button>`:'';
     const body=$('#kbBody');
     if(kb.ok===false){body.innerHTML='<section class="card"><div class="p-empty">El Knowledgebase se activa en un rato (falta actualizar la base).</div></section>';return}
     if(kb.ok==null){body.innerHTML='<section class="card"><div class="p-empty">Cargando…</div></section>';return}
@@ -359,7 +359,10 @@ async function kbEditSave(){
     const id=kbE.id;kbE=null;kbMode='art';await kbLoad(true);kbGo('art',id);toast(row.published?`<b>${esc(title)}</b> publicado.`:`<b>${esc(title)}</b> guardado como borrador.`)}
   catch(e){toast(esc(errMsg(e)),'err')}
 }
-let kbImporting=false;
+let kbImporting=false,kbImpTxt='';
+const kbImpShow=t=>{kbImpTxt=t;const b=$('#kbImpB');if(b){b.textContent=t||'Importar';b.disabled=!!t}};
+function kbImpPick(){ // el selector de archivos vive fuera de lo que se redibuja: si la sección se redibuja mientras se elige el archivo (al volver del diálogo, el tiempo real), no se pierde
+  let i=$('#kbImpFile');if(!i){i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.id='kbImpFile';i.hidden=true;i.addEventListener('change',()=>kbImport(i));document.body.appendChild(i)}i.click()}
 /* ---------- importar una guía armada afuera (.json con el texto y las capturas): entra como borrador y se abre el editor ---------- */
 async function kbImport(inp){
   const f=inp.files&&inp.files[0];inp.value='';if(!f||!kbEd()||kbImporting)return;if(f.size>20e6){toast('El archivo es muy grande (más de 20 MB).','err');return}let g,aid=null;
@@ -368,16 +371,18 @@ async function kbImport(inp){
   if(!g||g.vitalis_kb!==1||typeof g.title!=='string'||!g.title.trim()||typeof g.body!=='string'||!imgs||imgs.length>80||imgs.some(i=>!i||!/^image\/(webp|png|jpeg)$/.test(i.mime)||typeof i.data!=='string'||i.data.length>1.4e6||!/^[A-Za-z0-9+/=]+$/.test(i.data))){toast('Ese archivo no es una guía.','err');return}
   if(imgs.reduce((n,i)=>n+i.data.length,0)>15e6){toast('La guía pesa demasiado: más de 15 MB de capturas.','err');return}
   const cat=kb.cats.find(c=>norm(c.name)===norm(g.category||''));
-  toast(`Importando <b>${esc(g.title)}</b>…`);kbImporting=true;
+  toast(`Importando <b>${esc(g.title)}</b>… No cierres Vitalis hasta que termine.`);kbImporting=true;kbImpShow('Importando…');
   try{const r=await Q(sb.from('kb_articles').insert({title:g.title.trim().slice(0,120),summary:String(g.summary||'').trim().slice(0,300)||null,body:'',published:false,category_id:cat?cat.id:null}).select('id'));aid=r[0].id;
-    const ids=[];for(const i of imgs){const x=await Q(sb.from('kb_files').insert({article_id:aid,mime:i.mime,data:i.data,w:i.w|0||null,h:i.h|0||null}).select('id'));ids.push(x[0].id)}
+    const ids=[];let done=0,nx=0;kbImpShow(`Importando 0 de ${imgs.length}…`);
+    const up=async()=>{while(nx<imgs.length){const k=nx++,i=imgs[k];const x=await Q(sb.from('kb_files').insert({article_id:aid,mime:i.mime,data:i.data,w:i.w|0||null,h:i.h|0||null}).select('id'));ids[k]=x[0].id;kbImpShow(`Importando ${++done} de ${imgs.length}…`)}};
+    await Promise.all([up(),up(),up(),up()]); // de a cuatro: una guía con 50 capturas tarda menos y el botón muestra cuánto falta
     const body=kbClean(g.body.replace(/data-kbimg="img:(\d+)"/g,(m,n)=>ids[+n]?`data-kbimg="${ids[+n]}"`:''));
     const row={body,updated_by:me,updated_at:new Date().toISOString()};
     if(kbBkOk&&Array.isArray(g.bk))row.bk=g.bk.filter(l=>l&&(l.t==='banco'||l.t==='metodo')&&typeof l.n==='string'&&l.n.trim()).slice(0,30).map(l=>({t:l.t,n:l.n.trim().slice(0,80),c:typeof l.c==='string'?l.c.slice(0,40):''}));
     await Q(sb.from('kb_articles').update(row).eq('id',aid));
-    kbImporting=false;await kbLoad(true);const a=kbArt(aid);if(a&&kbMode!=='edit')kbEditOpen(a);toast(`<b>${esc(g.title)}</b> importada como borrador${cat?'':' (sin categoría)'}: revisala y publicala.`,'win')}
+    kbImporting=false;kbImpShow('');await kbLoad(true);const a=kbArt(aid);if(a&&kbMode!=='edit')kbEditOpen(a);toast(`<b>${esc(g.title)}</b> importada como borrador${cat?'':' (sin categoría)'}: revisala y publicala.`,'win')}
   catch(e){if(aid){try{await Q(sb.from('kb_articles').delete().eq('id',aid))}catch(_){}}toast(esc(errMsg(e)),'err')}
-  finally{kbImporting=false}
+  finally{kbImporting=false;kbImpShow('')}
 }
 async function kbEditClose(){ // cancelar: si se creó el borrador solo para subir capturas y no se guardó, se borra
   if(kbE&&kbE.createdDraft){try{await Q(sb.from('kb_articles').delete().eq('id',kbE.id))}catch(e){}}
