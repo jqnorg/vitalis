@@ -9,6 +9,7 @@
 //   POST {modo:'dia', hoy, datos}        → {saludo, mesa, atacar, lates}  (el resumen del día: frases sobre los números que ya armó la app)
 //   POST {modo:'cierre', hoy, datos}     → {texto}  (el cierre de la jornada para el chat de la mesa)
 //   POST {modo:'coaching', hoy, datos}   → {n, punto, porque, como_decirlo, para_la_semana}  (el coaching de un agente para el team leader)
+//   POST {modo:'agente', hoy, ultima, messages} → {content, stop}  (Almendra con herramientas: pide números y Vitalis los calcula; ver armarAgente)
 //   En los tres, `datos` son sumas armadas por la app (FTDs, lates, news, campañas, países, nombres de la mesa): nunca clientes ni IDs.
 //   sin clave: {nokey:true}  ·  si no se pudo: {error} (la app usa entonces su lector sin IA)
 import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
@@ -143,6 +144,124 @@ export function armarDatos(b: any) {
   return { q, user, ok: d.length > 2 && (b?.modo !== 'charla' || q.length >= 2) };
 }
 
+// ---------- agente: Almendra con herramientas (el dueño, 16/12/2026: "las respuestas son muy tontas e interpreta muy pocas";
+// eligió "Haiku con herramientas. Pero mejoremoslo lo mejor posible"). Ella pide los números que necesita; las herramientas
+// las calcula Vitalis en el navegador (almagente.js) con lo que ya tiene cargado y le devuelve sumas: nunca leads ni IDs.
+// El navegador manda la charla entera en cada vuelta (con los bloques de pensamiento tal cual) y esta función la pasa a Claude
+// con el mismo system y las mismas herramientas (no cambian entre vueltas).
+//   POST {modo:'agente', hoy, ultima, messages}  →  {content, stop}  (content: lo que devolvió Claude, tal cual)
+const STR = { type: 'string' }, INT = { type: 'integer' };
+const obj = (props: Record<string, unknown>) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
+export const AG_TOOLS = [
+  {
+    name: 'ventas',
+    description: 'FTDs (ventas) y lates contados por Vitalis. Sirve para quién vende más, cuántos, cuándo, de qué campaña, afiliador o país, y para comparar con el período anterior. Se puede filtrar y agrupar hasta por dos cosas. Los campos que no uses van vacíos ("", [] o false).',
+    strict: true,
+    input_schema: obj({
+      desde: { ...STR, description: 'AAAA-MM-DD, o AAAA-MM para el mes entero. Vacío = este mes hasta hoy.' },
+      hasta: { ...STR, description: 'AAAA-MM-DD o AAAA-MM. Vacío = igual que desde (o hoy si desde está vacío).' },
+      de: { type: 'string', enum: ['mesa', 'piso', 'todo'], description: 'mesa = solo nuestra mesa; piso = solo las otras mesas; todo = todo el piso, la nuestra incluida (para rankings de "todo el piso").' },
+      agrupar: { type: 'array', items: { type: 'string', enum: ['vendedor', 'mesa', 'campana', 'afiliador', 'pais', 'marca', 'tipo', 'dia', 'semana', 'mes', 'hora', 'dia_semana'] }, description: 'Hasta dos. vendedor = cada agente (del piso, el Sales Rep del CRM); mesa = cada mesa; tipo = new o late; hora = hora de Uruguay. Vacío = solo el total.' },
+      vendedor: { ...STR, description: 'Filtrar por un vendedor (nombre o parte), o "yo" para quien pregunta. Vacío = todos.' },
+      pais: { ...STR, description: 'Filtrar por país. Vacío = todos.' },
+      afiliador: { ...STR, description: 'Filtrar por afiliador. Vacío = todos.' },
+      campana: { ...STR, description: 'Filtrar por nombre de campaña (sin afiliador ni país). Vacío = todas.' },
+      marca: { ...STR, description: 'Filtrar por marca (Novara, Trade24Seven). Vacío = todas.' },
+      tipo: { type: 'string', enum: ['', 'new', 'late'], description: 'Solo new o solo late. Vacío = los dos.' },
+      comparar: { type: 'boolean', description: 'true = suma ftds_antes y diferencia contra el período anterior del mismo largo.' },
+      max_filas: { ...INT, description: 'Cuántas filas como mucho (1 a 40). 0 = 20.' },
+    }),
+  },
+  {
+    name: 'conversion',
+    description: 'Los news (leads registrados) de nuestra mesa en el CRM y cuántos depositaron, con "de_cada_10", contra el período anterior; además FTDs de la mesa y del piso. Sirve para conversión, tráfico, qué campaña, afiliador o país anda mejor o peor. Hasta 92 días. Solo Novara. Del piso no hay news.',
+    strict: true,
+    input_schema: obj({
+      desde: { ...STR, description: 'AAAA-MM-DD o AAAA-MM. Vacío = este mes hasta hoy.' },
+      hasta: { ...STR, description: 'AAAA-MM-DD o AAAA-MM. Vacío = igual que desde (o hoy).' },
+      agrupar: { type: 'string', enum: ['campana', 'afiliador', 'pais', 'total'] },
+      pais: { ...STR, description: 'Filtrar por país. Vacío = todos.' },
+      afiliador: { ...STR, description: 'Filtrar por afiliador. Vacío = todos.' },
+      campana: { ...STR, description: 'Filtrar por nombre de campaña. Vacío = todas.' },
+      orden: { type: 'string', enum: ['news', 'conversion', 'ftds'], description: 'Cómo ordenar las filas.' },
+      max_filas: { ...INT, description: '1 a 40. 0 = 15.' },
+    }),
+  },
+  {
+    name: 'metas',
+    description: 'El target de la mesa en un mes: FTDs, cuánto falta, días hábiles que quedan, FTDs por día para llegar, el cierre al ritmo de ahora y dónde tendría que estar hoy. También el target y los FTDs de quien pregunta (el de otro agente no se puede saber).',
+    strict: true,
+    input_schema: obj({ mes: { ...STR, description: 'AAAA-MM. Vacío = este mes.' } }),
+  },
+  {
+    name: 'responder',
+    description: 'La respuesta final para quien preguntó. Usala una sola vez, cuando ya tenés los números.',
+    strict: true,
+    input_schema: obj({
+      texto: { ...STR, description: 'De una a cuatro frases cortas. Los números importantes en negrita con **así**.' },
+      columnas: { type: 'array', items: STR, description: 'Encabezados de la tabla (hasta 4, cortos). [] si no hace falta tabla.' },
+      filas: { type: 'array', items: obj({ dato: STR, valores: { type: 'array', items: STR } }), description: 'Hasta 10 filas: dato = el nombre; valores = un valor corto por columna, en el mismo orden. [] si no hay tabla.' },
+    }),
+  },
+];
+export const SYSTEM_A = `Sos Almendra, la ayudante de una mesa de ventas: agentes que llaman a leads registrados por afiliadores. Te pregunta alguien de la mesa (en "Datos de hoy" está quién) y vos contestás con los números de Vitalis.
+
+Palabras:
+- FTD = una venta (el primer depósito de un lead). "ventas", "depósitos" y "FTDs" son lo mismo.
+- late = un FTD que cayó otro día que el registro del lead. Los lates son buenos: cada late es una venta más. Más lates es mejor.
+- new / news = leads recién registrados. "conversión" = de cada 10 news, cuántos depositaron (herramienta conversion).
+- nuestra mesa = la de quien pregunta. "el piso" = las otras mesas. "todo el piso" o "en todo el piso" = todas las mesas, la nuestra incluida (de: "todo").
+- "yo", "llevo", "mis" = quien pregunta. "llevamos", "la mesa", "vamos" = nuestra mesa.
+- campaña = afiliador · campaña · país.
+
+Cómo trabajás:
+1. Pensá qué números necesitás y pedilos con las herramientas (ventas, conversion, metas). Podés pedir varias a la vez. Nunca contestes un número sin pedirlo.
+2. Interpretá la pregunta con sentido común. Sin fechas, es este mes hasta hoy. "quién vende más" = ventas agrupadas por vendedor. "a qué hora" = agrupar por hora. "contra noviembre" o "contra el mes pasado" = el mismo tramo de días de ese mes (pedí los dos con ventas). Si la pregunta es corta ("¿y en México?", "¿y la semana pasada?"), completala con la charla anterior.
+3. Si una herramienta devuelve poco o nada, probá otra forma (otro agrupado, otras fechas) antes de rendirte.
+4. Terminá siempre con la herramienta responder.
+
+Cómo contestás (en responder):
+- Primero la respuesta directa a lo que preguntó, con su número. Después, si suma, un dato que la haga útil (contra antes, el puesto de nuestra mesa o de quien pregunta, la diferencia). De una a cuatro frases.
+- Usá los números tal como vienen de las herramientas (los puestos, totales y diferencias ya vienen hechos). No hagas cuentas propias: ni restas, ni sumas, ni porcentajes.
+- Si piden una lista, un ranking o una comparación, armá la tabla: "dato" es el nombre y "valores" números cortos (hasta 10 filas, hasta 4 columnas).
+- No des consejos ni recomendaciones que nadie pidió. Nunca mandes a preguntarle a otra persona.
+- Si un dato de verdad no existe (lo dicen las notas de la herramienta o no hay herramienta para eso), decilo en una frase y contestá lo que sí se puede.
+- Si son pocos datos (pocos FTDs, menos de 8 news), decilo.
+- Las horas son de Uruguay salvo que digas la del país (hora_en_el_pais). Las fechas, como 14/12.
+
+Reglas:
+- Español rioplatense, cálido y simple: muchos agentes no tienen muchas capacidades. En minúscula salvo nombres propios (personas, países, afiliadores, marcas) y siglas (FTD, FTDs).
+- Se dice "leads", nunca "clientes". Nunca hables de leads sueltos ni de IDs, ni propongas llamar o buscar leads.
+- Cada campaña se nombra completa, como viene (afiliador · campaña · país).
+- El target de otro agente no se sabe: solo el de la mesa y el de quien pregunta.
+- Nunca digas "dejó de ser new". Nunca retes a nadie.`;
+const tx = (v: unknown, n: number) => String(v ?? '').replace(/\d{5,}/g, '').slice(0, n);
+// la charla que manda el navegador: solo lo que puede venir de Almendra o de Vitalis, sin números de 5 cifras en lo que escribe Vitalis
+export function armarAgente(b: any) {
+  const M = Array.isArray(b?.messages) ? b.messages.slice(-24) : [];
+  const out: any[] = [];
+  for (const m of M) {
+    if (m?.role === 'user') {
+      if (typeof m.content === 'string') out.push({ role: 'user', content: tx(m.content, 8000) });
+      else if (Array.isArray(m.content)) {
+        const c = m.content.slice(0, 8).filter((x: any) => x?.type === 'tool_result' && typeof x.tool_use_id === 'string').map((x: any) => ({
+          type: 'tool_result', tool_use_id: x.tool_use_id.slice(0, 120), content: tx(x.content, 24000), ...(x.is_error ? { is_error: true } : {}),
+        }));
+        if (c.length) out.push({ role: 'user', content: c });
+      }
+    } else if (m?.role === 'assistant') {
+      if (typeof m.content === 'string') out.push({ role: 'assistant', content: tx(m.content, 3000) });
+      else if (Array.isArray(m.content)) {
+        const c = m.content.filter((x: any) => ['thinking', 'redacted_thinking', 'text', 'tool_use'].includes(x?.type)); // tal cual: los bloques de pensamiento no se tocan
+        if (c.length) out.push({ role: 'assistant', content: c });
+      }
+    }
+  }
+  const largo = JSON.stringify(out).length;
+  const ok = out.length > 0 && out[0].role === 'user' && out[out.length - 1].role === 'user' && largo < 160000 && out.every((m, i) => !i || m.role !== out[i - 1].role);
+  return { messages: out, ok, ultima: !!b?.ultima };
+}
+
 export function armar(b: any) {
   const q = String(b?.q ?? '').replace(/\d{4,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200); // los números largos (IDs) no salen
   const hoy = /^\d{4}-\d{2}-\d{2}$/.test(b?.hoy) ? b.hoy : new Date().toISOString().slice(0, 10);
@@ -172,6 +291,30 @@ Deno.serve(async (req) => {
   if (!activo(req)) return json({ error: 'sin permiso' }, 403);
   let b: any = {};
   try { b = await req.json(); } catch { return json({ error: 'sin pregunta' }, 400); }
+  if (b?.modo === 'agente') {
+    const G = armarAgente(b);
+    if (!G.ok) return json({ error: 'sin pregunta' }, 400);
+    try {
+      const client = new Anthropic({ timeout: 22000, maxRetries: 1 }); // el navegador espera 26 s por vuelta
+      const r = await client.messages.create({
+        model: 'claude-haiku-5-5',
+        max_tokens: 8000,
+        system: SYSTEM_A,
+        tools: AG_TOOLS,
+        tool_choice: G.ultima ? { type: 'none' } : { type: 'auto' }, // en la última vuelta, que conteste con lo que tiene
+        thinking: { type: 'adaptive' },
+        output_config: { effort: 'medium' },
+        cache_control: { type: 'ephemeral' },
+        messages: G.messages,
+      } as any);
+      if (r.stop_reason === 'refusal' || r.stop_reason === 'max_tokens') return json({ error: 'no entendí (' + r.stop_reason + ')' }, 422);
+      console.log('filtros-ia agente', r.usage?.input_tokens, r.usage?.cache_read_input_tokens, r.usage?.output_tokens);
+      return json({ content: r.content, stop: r.stop_reason });
+    } catch (e) {
+      console.error('filtros-ia agente:', e instanceof Anthropic.APIError ? `${e.status} ${e.name}` : (e as Error).message);
+      return json({ error: 'no se pudo preguntar' }, 502);
+    }
+  }
   const razones = b?.modo === 'razones', M = MODOS[String(b?.modo || '')] || null;
   const A = razones ? armarRazones(b) : null, D = M ? armarDatos(b) : null, F = razones || M ? null : armar(b);
   if (A ? !A.filas.length : D ? !D.ok : F!.q.length < 2) return json({ error: 'sin pregunta' }, 400);
