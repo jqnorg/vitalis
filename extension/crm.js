@@ -274,7 +274,7 @@
   let lastInput = 0, tapAt = 0;
   // después del toque se lee cuando el CRM termina de cargar (hasta 15 s), no a los 2,5 s con la lista vieja
   const LOADING = '.ant-btn-loading,.ant-table-wrapper .ant-spin-spinning,.ant-table-loading';
-  const afterTap = () => { const t0 = Date.now(); const go = () => { const busy = document.querySelector('.ant-btn-loading,.ant-table-wrapper .ant-spin-spinning,.ant-table-loading'); if (busy && Date.now() - t0 < 15000) return setTimeout(go, 700); refresh(true); }; setTimeout(go, 1500); };
+  const afterTap = () => { const t0 = Date.now(); const go = () => { const busy = document.querySelector('.ant-btn-loading,.ant-table-wrapper .ant-spin-spinning,.ant-table-loading'); if (busy && Date.now() - t0 < 15000) return setTimeout(go, 700); refresh(true); }; setTimeout(go, 1500); setTimeout(() => refresh(true), 10000); setTimeout(() => refresh(true), 16000); }; // el Refresh de Advanced (ng-table) no muestra spinner de ant: se lee también a los 10 y 16 s
   for (const ev of ['keydown', 'pointerdown', 'wheel']) addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
   chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (!live()) return false;
