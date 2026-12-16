@@ -172,7 +172,7 @@
 <section class="view" id="v-ventas" hidden>
   <div class="vh"><div><h1>Ventas</h1><p class="sub" id="pSub"></p></div><span class="grow"></span>
     <div class="tools"><button type="button" class="btn wr" data-act="importar">Importar CSV</button><button type="button" class="btn" data-act="exportar">Exportar CSV</button></div></div>
-  <div class="p-filters"><label>Vendedor<select id="pWho" aria-label="Vendedor"></select></label><label class="q">Buscar<input id="pQ" type="search" placeholder="Nombre, ID o transacción" autocomplete="off"></label><span id="pFilters" style="display:contents"></span></div>
+  <div class="p-filters"><label>Vendedor<select id="pWho" aria-label="Vendedor"></select></label><label class="q">Buscar<input id="pQ" type="search" placeholder="ID o transacción" autocomplete="off"></label><span id="pFilters" style="display:contents"></span></div>
   <div class="kpis" id="pKpis"></div>
   <section class="card">
     <div class="card-h"><h3 id="pChartH">FTDs por mes</h3><div class="legend"><span><i class="sw s1"></i>New</span><span><i class="sw s2"></i>Late</span></div><span class="grow"></span><button class="btn sm" type="button" id="pChartTblBtn">Ver tabla</button></div>
@@ -202,7 +202,7 @@
   </section>
   <section class="card">
     <p class="note" id="clSeen" style="margin:0 0 10px" hidden></p>
-    <div class="card-h"><h3 id="clListT">Registro</h3><span class="p-sub" id="clCount"></span><span class="grow"></span><input id="clQ" type="search" placeholder="Buscar nombre o ID" autocomplete="off" aria-label="Buscar cliente"></div>
+    <div class="card-h"><h3 id="clListT">Registro</h3><span class="p-sub" id="clCount"></span><span class="grow"></span><input id="clQ" type="search" placeholder="buscar por ID" autocomplete="off" aria-label="Buscar cliente"></div>
     <div class="p-tablewrap" id="clTable"></div>
     <button class="btn sm rk-more" type="button" id="clMore" hidden>Ver más</button>
   </section>
@@ -222,7 +222,7 @@
 
 <section class="view" id="v-historial" hidden>
   <div class="vh"><div><h1>Historial</h1><p class="sub" id="hiSub"></p></div><span class="grow"></span>
-    <div class="tools"><label hidden>De quién <select id="hiWho" aria-label="De quién"></select></label><input id="hiQ" type="search" placeholder="Buscar nombre, ID o país" autocomplete="off" aria-label="Buscar"></div></div>
+    <div class="tools"><label hidden>De quién <select id="hiWho" aria-label="De quién"></select></label><input id="hiQ" type="search" placeholder="ID o país" autocomplete="off" aria-label="Buscar"></div></div>
   <div class="kpis" id="hiKpis"></div>
   <div id="hiBody"></div>
 </section>
@@ -416,24 +416,6 @@
 <section class="view" id="v-gerencia" hidden>
   <div class="vh"><div><h1>Gerencia</h1><p class="sub">La mesa en números: por agente, el embudo y la calidad de los leads.</p></div></div>
   <div id="gerBody"></div>
-</section>
-
-<section class="view" id="v-equipo" hidden>
-  <div class="vh"><div><h1>Equipo</h1><p class="sub" id="eqSub"></p></div><span class="grow"></span>
-    <div class="tools"><button type="button" class="btn sm icon" id="eqPrev" aria-label="Mes anterior">‹</button><select id="eqMes" aria-label="Mes"></select><button type="button" class="btn sm icon" id="eqNext" aria-label="Mes siguiente">›</button></div></div>
-  <section class="card ms" id="eqTarget" aria-label="Target del mes"></section>
-  <div class="kpis" id="eqKpis"></div>
-  <div class="g-wide">
-    <section class="card"><div class="card-h"><h3>FTDs por agente</h3><span class="p-sub">Tocá uno para ver sus ventas</span></div><div id="eqRank"></div></section>
-    <section class="card"><div class="card-h"><h3>FTDs por día de la mesa</h3><div class="legend"><span><i class="sw s1"></i>New</span><span><i class="sw s2"></i>Late</span></div></div><div class="chart" id="eqChart"></div></section>
-  </div>
-  <section class="card" id="eqPron" aria-label="Pronóstico del mes" hidden></section>
-  <section class="card" id="eqDed" aria-label="Descuentos de hoy" hidden></section>
-  <section class="card" id="eqPool" aria-label="Llamadas de hoy de cada uno" hidden></section>
-  <section class="card" id="eqRmo" aria-label="RMO por día" hidden></section>
-  <section class="card" id="eqStation" aria-label="Estación del CRM" hidden></section>
-  <section class="card" id="eqCurva" aria-label="Curva del agente nuevo" hidden></section>
-  <section class="card"><div class="card-h"><h3>Agentes</h3><span class="p-sub" id="eqCount"></span><span class="grow"></span><span class="p-sub">Tocá <b>Ficha</b> para ver su agenda, turnos, clientes y tareas</span></div><div class="p-tablewrap" id="eqTable"></div></section>
 </section>
 
 </main>

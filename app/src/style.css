@@ -2495,3 +2495,23 @@ body.dark .sd-c,body.dark #sMe,body.dark #nav .nv,body.dark .mbox{border-radius:
 @media (max-width:900px){body.dark .card{padding:18px 16px;border-radius:18px!important}body.dark .vh h1{font-size:32px!important}}
 body.dark .tl .seg{border-radius:0!important}
 body.dark .step input{border-radius:0!important}
+
+/* ---------- la mesa + equipo en una (16/12/2026; el dueño eligió la A entre tres capturas: "una sola mesa") ---------- */
+.lm-pd{position:relative;margin-left:auto}
+.lm-pd>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.lm-pd>summary::-webkit-details-marker{display:none}
+.lm-pd>summary .d{font-size:11px}
+.lm-pd>.lm-pa{position:absolute;right:0;top:calc(100% + 8px);z-index:30;margin:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.25);width:max-content;max-width:min(560px,calc(100vw - 48px))}
+@media (max-width:760px){.lm-pd{margin-left:0}.lm-pd>.lm-pa{right:auto;left:0}}
+.lm-more{display:grid;gap:12px;margin-top:18px}
+.lm-more-h{margin:6px 0 0;font-size:15px;color:var(--dim);font-weight:600}
+details.lm-d>summary{cursor:pointer;font-weight:700;font-size:17px;list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+details.lm-d>summary::-webkit-details-marker{display:none}
+details.lm-d>summary::before{content:'›';display:inline-block;color:var(--dim);font-size:22px;line-height:1;transition:transform .15s}
+details.lm-d[open]>summary::before{transform:rotate(90deg)}
+details.lm-d>summary .legend{font-weight:500;font-size:13px;color:var(--dim)}
+details.lm-d>section{margin-top:14px}
+details.lm-d>section>.card-h>h3{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap} /* el título ya está en el pliegue (queda para lectores de pantalla y las pruebas) */
+details.lm-d>section>.card-h{margin-top:0}
+body.dark details.lm-d>summary{font-size:18px}
+#eqKpis{grid-template-columns:repeat(4,minmax(0,1fr))} /* los 4 números por agente: nunca uno huérfano */
+@media (max-width:1010px){#eqKpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

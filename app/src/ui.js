@@ -132,7 +132,7 @@ function colChart(el,data,o={}){
 }
 
 /* ---------- navegación ---------- */
-const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','cuest','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar','amigo','piso'];
+const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','cuest','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','tareas','filtros','radar','amigo','piso'];
 let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
@@ -145,7 +145,7 @@ const GROUPS=[
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},
   {g:'amigo',views:['amigo']}, // amigo invisible (8/12/2026): aparece en diciembre (amigo.js, aiVisible)
   {g:'rend',views:['inicio','historial','analisis'],tabs:['tu mes','historial','análisis']}, // rendimiento → mis números (el team leader: "por agente", sin "tu mes")
-  {g:'mesa',views:['lamesa','piso','equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','el piso','equipo','gerencia','ventas','clientes','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; equipo, gerencia y clientes son de team leader y admin)
+  {g:'mesa',views:['lamesa','piso','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','el piso','gerencia','ventas','clientes','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; gerencia y clientes son de team leader y admin)
   {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el cliente?','procesadores','bancos'],def:'banking'},
   {g:'legal',views:['legal']}, // docs (antes "legalizar"): legalizar la cuenta, qué POI y POR sirven (1/12/2026)
   {g:'kb',views:['kb']},
@@ -159,13 +159,14 @@ const GROUPS=[
 function navRoles(){$('#navGer').hidden=!isDirector();document.body.classList.toggle('dir',isDirector());$('#navMesa').dataset.v='lamesa';$('#navSueldo').hidden=tlView();const r=$('#navRend');if(r){r.querySelector('.nm').textContent=tlView()?'por agente':'yo';r.dataset.v=tlView()?'analisis':'inicio'}}
 const groupOf=v=>GROUPS.find(G=>G.views.includes(v))||GROUPS[0];
 let lastTab=local.get('tabs',{});
-function goGroup(g){const G=GROUPS.find(x=>x.g===g);if(!G)return;let v=lastTab[g];if(g==='rend'&&tlView()&&(!v||v==='inicio'))v='analisis';go(G.views.includes(v)?v:G.def||G.views[0])} // el team leader: "por agente" (su "tu mes" es el de la mesa, que ya está en home)
-const NAVKEYS={1:'home',2:'agenda',3:'tareas',4:'chat',5:'banking',6:'kb',7:'mesa',8:'legal',9:'rend',0:'ajustes'}; // grupos (las de antes no cambiaron; mis números en la 9); letras: B Banking, T Tareas, C Chat, F Filtros, E Equipo
+function goGroup(g){const G=GROUPS.find(x=>x.g===g);if(!G)return;let v=lastTab[g];if(v==='equipo'){lmVer='ag';v='lamesa'}if(g==='rend'&&tlView()&&(!v||v==='inicio'))v='analisis';go(G.views.includes(v)?v:G.def||G.views[0])} // el team leader: "por agente" (su "tu mes" es el de la mesa, que ya está en home)
+const NAVKEYS={1:'home',2:'agenda',3:'tareas',4:'chat',5:'banking',6:'kb',7:'mesa',8:'legal',9:'rend',0:'ajustes'}; // grupos (las de antes no cambiaron; mis números en la 9); letras: B Banking, T Tareas, C Chat, F Filtros, E la mesa por agente
 function go(v,opts){
+  if(v==='equipo'){lmVer='ag';if(lmP.k!=='mes')lmP={k:'mes',d:''};if(opts&&opts.open)lmOpenNext=opts.open;v='lamesa'} // la solapa equipo se unió a la mesa → ver por agente, siempre del mes (16/12/2026); opts.open abre un pliegue (lm-st…)
   pass++;
   if(v==='campanas'){lmVer='camp';v='lamesa'} // campañas y tráfico viven en la mesa (2/12/2026)
   if(v==='trafico'){lmP={k:'dia',d:trDay||ayerDate()};v='lamesa'}
-  if(!VIEWS.includes(v)||(v==='equipo'&&!isLeader())||(v==='gerencia'&&!isMgmt()))v=VIEWS.includes(v)&&v!=='gerencia'?'ventas':'home';
+  if(!VIEWS.includes(v)||(v==='gerencia'&&!isMgmt()))v=VIEWS.includes(v)&&v!=='gerencia'?'ventas':'home';
   if(v==='callman')v='home'; // el Manager vive en home
   if(isDirector()&&v!=='gerencia'&&v!=='config')v='gerencia'; // el director solo ve Gerencia (y sus Ajustes)
   if(v==='clientes'&&!isLeader())v='lamesa'; // la solapa Clientes es del team leader (y el admin)
@@ -176,7 +177,7 @@ function go(v,opts){
   const G=groupOf(v);lastTab[G.g]=v;local.set('tabs',lastTab);
   $$('#nav [data-g]').forEach(b=>{const on=b.dataset.g===G.g;b.classList.toggle('on',on);if(on){b.dataset.v=v;b.setAttribute('aria-current','page')}else b.removeAttribute('aria-current')});
   {const a=$('#navAjustes');if(a)a.classList.toggle('on',G.g==='ajustes')}
-  const sn=$('#subnav'),tabs=G.views.filter(x=>((x!=='equipo'&&x!=='clientes')||isLeader())&&(x!=='gerencia'||isMgmt())&&(x!=='inicio'||!tlView()));sn.hidden=tabs.length<2;
+  const sn=$('#subnav'),tabs=G.views.filter(x=>(x!=='clientes'||isLeader())&&(x!=='gerencia'||isMgmt())&&(x!=='inicio'||!tlView()));sn.hidden=tabs.length<2;
   sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===v}"${x===v?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>`).join('');
   try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
   $('#main').scrollTop=0;stuckSync();

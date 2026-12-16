@@ -132,7 +132,7 @@ function trHours(T){
    (el dueño, 2/12/2026: "lo que está en campañas no podríamos reubicarlo?" → la sección campañas y la solapa tráfico se juntaron acá)
    período: hoy · ayer · semana · mes (‹ › para atrás) · ver por: agente · campaña · afiliador · país · y los países.
    Cada grupo contra su "antes" (el día: los 10 días de trabajo anteriores; la semana: la anterior; el mes: el anterior). */
-let lmP={k:'mes',d:''},lmVer='camp',lmPais='';
+let lmP={k:'mes',d:''},lmVer='camp',lmPais='',lmOpenNext=''; // lmOpenNext: un pliegue de "más de la mesa" que go('equipo',{open}) pide abrir
 const LM_VER=[['ag','agente'],['camp','campaña'],['aff','afiliador'],['pais','país']];
 function lmRange(){
   const te=todayS();
@@ -156,6 +156,7 @@ function lmCalc(R){
   T.avg=T.bdays?BR.length/T.bdays:null;
   T.F=team.filter(f=>inR(f.date)&&!isArch(f.brand)&&inP(f.country)); // los FTDs de la mesa (también los late de registros anteriores)
   T.P=floor.filter(f=>inR(f.date)&&!isArch(f.brand)&&inP(f.country)); // los de las otras mesas (el piso)
+  T.FA=team.filter(f=>inR(f.date)&&inP(f.country)); // con el archivo (Trade24Seven): para "ver por agente", que es la mesa contra el target y cuenta todo
   return T;
 }
 // los FTDs por grupo: la misma clave que los news (campaña, país, afiliador, agente)
@@ -190,6 +191,71 @@ function lmTable(T,k){
     <div class="p-tablewrap"><table class="pt tr-t">${head}<tbody>${rows.slice(0,MAX).join('')}</tbody></table></div>
     ${rows.length>MAX?`<details class="ger-d" data-k="lm-${k}"><summary>${plural(rows.length-MAX,'más','más')}</summary><div class="p-tablewrap"><table class="pt tr-t">${head}<tbody>${rows.slice(MAX).join('')}</tbody></table></div></details>`:''}</section>`;
 }
+/* ---------- ver por agente, para team leader y admin: lo que era la solapa "equipo" (16/12/2026) ----------
+   El dueño eligió la A entre tres capturas (una sola mesa · dos preguntas · una página sin elegir): se va la solapa equipo y
+   "ver por agente" muestra el target, los números de la mesa, el ranking y la tabla por agente con ficha; pronóstico,
+   FTDs por día, llamadas, descuentos, RMO, estación y curva quedan plegados abajo. Los IDs (#eqTarget, #eqKpis, #eqTable…) se mantienen. */
+const lmAg=()=>cur==='lamesa'&&lmVer==='ag'&&isLeader();
+function lmEqData(T,R){
+  const list=T.FA,act=sellers(list),one=(m,l,last)=>({m,n:l.length,late:l.filter(isLate).length,monto:l.reduce((a,f)=>a+(+f.amount||0),0),last:last?l.reduce((a,f)=>!a||byDate(f,a)>0?f:a,null):null,cv:convPeriod(R.from,R.to,m.id)});
+  const per=act.map(m=>one(m,list.filter(f=>f.uid===m.id),true));
+  for(const uid of new Set(list.map(f=>f.uid)))if(!per.some(p=>p.m.id===uid))per.push(one({id:uid,name:memberName(uid)+' (desvinculado)'},list.filter(f=>f.uid===uid),false));
+  per.sort((a,b)=>b.n-a.n||b.monto-a.monto||a.m.name.localeCompare(b.m.name));
+  return {list,per,act,S:resumen(list)};
+}
+function lmEquipo(T,R){
+  const {list,per,act,S}=lmEqData(T,R),t=T.tot,b=T.btot,mes=R.k==='mes',ym=R.from.slice(0,7),now=ymNow(),Tg=mes?(targets[ym]||0):0,conV=per.filter(p=>p.n).length,te=todayS();
+  T.hoy=R.to>=te;
+  const days=Math.max(1,spanDays(R.from,minDate(R.to,te)));
+  const K=kpi('FTDs de la mesa',String(S.n),Tg?`de ${Tg} de target · ${pct(S.n/Tg)}`:`${S.n-S.lates} new · ${S.lates} late${T.P.length?` · el piso ${T.P.length}`:''}`,'hero')+
+    kpi('depositaron',String(t.dep),t.n?`${trPc(t.rate)} de ${plural(t.n,'news','news')}${b.n?` · antes ${trPc(b.rate)}`:''}`:'sin news en el período')+
+    kpi('al new en',minTxt2(t.spIn.length?quant(t.spIn,.5):t.med),t.sp.length?`mediana en horario · ${plural(t.slow,'de más de 5 min','de más de 5 min')}`:'sin datos')+
+    kpi('lates',`${S.lates} · ${pct(S.latePct)}`,S.lates?`prom ${nf(S.lateDias,1)} días`:'todos new');
+  const W=trWords(T,true),max=Math.max(1,...per.map(p=>p.n));
+  const rank=per.length?`<div class="rk" style="--vw:${Math.max(6,...per.map(p=>(`${p.n} · ${money(p.monto)}${p.late?' · '+p.late+' late':''}`).length))}ch">`+
+      per.map(p=>`<button type="button" class="rk-row" data-uid="${esc(p.m.id)}" title="${esc(p.m.name)}: ${p.n} FTDs · ${money(p.monto)} USD"><span class="rk-name">${esc(p.m.name)}${p.m.id===me?' <span class="dim">(vos)</span>':''}</span><span class="rk-track"><span class="rk-bar" style="width:${p.n/max*100}%${p.n?'':';min-width:0'}"></span></span><span class="rk-val">${p.n} <span class="m">· ${money(p.monto)}${p.late?' · '+p.late+' late':''}</span></span></button>`).join('')+'</div>':'<div class="p-empty">Todavía nadie vendió en este período.</div>';
+  const G=new Map(T.ag.map(g=>[g.k,g])),ut=mes&&utOk;
+  const rows=per.map(p=>{const act_=p.m.role!=null,th=act_?turnoHoy(p.m.id):{txt:'',cls:'d'},ag=act_?agStats(p.m.id):null,g=G.get(p.m.id);
+    return `<tr${p.m.id===me?' class="cur"':''}><td><button type="button" class="who-cell lnkp" data-prof="${esc(p.m.id)}" title="Ver perfil">${avatar(p.m.name)}${esc(p.m.name)}</button></td><td class="eq-hoy ${th.cls}">${esc(th.txt)}</td><td class="r">${p.n}</td>${ut?`<td>${act_?utCell(p.m.id,ym,p.n):''}</td>`:''}<td class="r">${p.n-p.late}</td><td class="r">${p.late}</td><td class="r">${money(p.monto)}</td><td class="r">${p.cv.leads}</td><td class="r">${p.cv.rate==null?'<span class="d">—</span>':pct(p.cv.rate)}</td><td class="r">${g&&g.spIn.length?`${minTxt2(quant(g.spIn,.5))}${g.slow?` <span class="d hot" title="más de 5 min">${g.slow}</span>`:''}`:'<span class="d">—</span>'}</td><td class="r">${ag?(ag.open?`${ag.open}${ag.venc?` · <span class="hot b">${ag.venc} venc.</span>`:''}`:'<span class="d">0</span>'):''}</td><td class="d">${p.last?`${dm(p.last.date)} ${esc(p.last.time||'')}, ${esc(p.last.id)}`:''}</td><td class="act">${act_?`<button type="button" class="btn sm" data-act="ficha" data-uid="${esc(p.m.id)}">Ficha</button>`:''}</td></tr>`}).join('');
+  const table=`<section class="card lm-t"><div class="card-h"><h3>por agente</h3><span class="p-sub" id="eqCount">${plural(conV,'agente')} con ventas · ${nf(S.n/days,2)} FTDs por día</span><span class="grow"></span><span class="p-sub">tocá <b>ficha</b> para ver su agenda, turnos, clientes y tareas</span></div>
+    <div class="p-tablewrap" id="eqTable"><table class="pt"><thead><tr><th>agente</th><th>hoy</th><th class="r">FTDs</th>${ut?'<th>target</th>':''}<th class="r">new</th><th class="r">late</th><th class="r">monto USD</th><th class="r" title="los news que le llegaron (del primero que lo llamó)">clientes new</th><th class="r" title="CR (%): de sus news, cuántos depositaron">CR (%)</th><th class="r" title="mediana del registro a la gestión, en horario; en rojo, cuántos pasaron de 5 min">al new en</th><th class="r">agenda</th><th>último FTD</th><th class="act"></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  // lo demás, plegado: solo lo que tiene algo para mostrar
+  const D=(k,l,id,html)=>html?`<details class="card lm-d" data-k="${k}"><summary>${l}</summary><section id="${id}">${html}</section></details>`:'';
+  const more=D('lm-pron','pronóstico del mes','eqPron',mes&&ym===now?pronCard():'')+
+    (mes?`<details class="card lm-d" data-k="lm-chart"><summary>FTDs por día de la mesa <span class="legend"><span><i class="sw s1"></i>new</span><span><i class="sw s2"></i>late</span></span></summary><section><div id="eqChart" class="chart"></div></section></details>`:'')+
+    D('lm-pool','llamadas de hoy','eqPool',T.hoy?callsMesaCard():'')+
+    D('lm-ded','descuentos de hoy','eqDed',T.hoy?dedCard():'')+
+    `<details class="card lm-d" data-k="lm-rmo" hidden><summary>RMO por día</summary><section id="eqRmo"></section></details>`+
+    `<details class="card lm-d" data-k="lm-st" hidden><summary>la estación del CRM</summary><section id="eqStation"></section></details>`+
+    D('lm-curva','curva del agente nuevo','eqCurva',mes&&ym===now?curvaCard():'');
+  return (mes?`<section class="card ms" id="eqTarget" aria-label="Target del mes">${eqTargetCard(ym)}</section>`:'')+
+    `<div class="kpis" id="eqKpis">${K}</div>
+    <div class="an-grid">
+      <section class="card"><div class="card-h"><h3>lo que hay que mirar</h3></div>${W.length?trList(W):'<div class="mv"><div class="mv-empty">Nada que se destaque.</div></div>'}</section>
+      <section class="card"><div class="card-h"><h3>FTDs por agente</h3><span class="p-sub">tocá uno para ver sus ventas</span></div><div id="eqRank">${rank}</div></section>
+    </div>
+    ${table}
+    <div class="lm-more"><h3 class="lm-more-h">más de la mesa${mes?' este mes':''}</h3>${more}</div>
+    <p class="p-sub" style="margin:12px 2px 0">"antes" es ${esc(T.btxt.replace(/^en /,''))}. Solo news de la mesa (con un agente de la mesa). Los FTDs y el target cuentan todas las marcas.</p>`;
+}
+function lmChart(T,R){ // los FTDs por día del mes (se dibuja al abrir: plegado no tiene ancho)
+  const el=$('#eqChart');if(!el||R.k!=='mes')return;
+  const ym=R.from.slice(0,7),[Y,M]=ym.split('-').map(Number),bd={};
+  for(const f of T.FA){const d=+f.date.slice(8,10),o=bd[d]||(bd[d]={a:0,b:0,m:0});if(isLate(f))o.b++;else o.a++;o.m+=+f.amount||0}
+  const data=[];for(let d=1;d<=new Date(Y,M,0).getDate();d++){const o=bd[d]||{a:0,b:0,m:0},dw=new Date(Y,M-1,d).getDay();data.push({lab:String(d),a:o.a,b:o.b,m:o.m,d,dw,labC:dw===0||dw===6?'color-mix(in srgb,var(--dim) 55%,transparent)':''})}
+  colChart(el,data,{h:210,capMin:18,int:true,label:'FTDs por día de la mesa',empty:'Sin FTDs este mes.',
+    tip:d=>({title:`${DIAL[d.dw]} ${z(d.d)}/${z(M)}`,rows:[{v:String(d.a+d.b),l:'FTDs'},{key:'var(--s1)',v:String(d.a),l:'new'},{key:'var(--s2)',v:String(d.b),l:'late'},{v:money(d.m),l:'USD depositados'}]})});
+}
+function lmEquipoAfter(T,R,op){ // después de dibujar: lo plegado que estaba abierto, el gráfico, la historia del RMO y la estación
+  const body=$('#lmBody');
+  if(lmOpenNext){op.add(lmOpenNext);lmOpenNext=''}
+  for(const d of body.querySelectorAll('details[data-k]'))if(op.has(d.dataset.k))d.open=true;
+  const ch=body.querySelector('details[data-k=lm-chart]');if(ch){const draw=()=>{if(ch.open)lmChart(T,R)};ch.addEventListener('toggle',draw);draw()}
+  const act=sellers(T.FA).filter(m=>!isLeadUid(m.id)),key=R.key;
+  rmoLoad(R.from,minDate(R.to,todayS())).then(rows=>{if(!lmAg()||lmRange().key!==key)return;const h=rmoHistCard(rows,act,'RMO por día'),el=$('#eqRmo');if(!el)return;el.innerHTML=h;el.closest('details').hidden=!h});
+  stDraw();if(!stLoaded||stInHours()&&!quieto())stLoad().then(()=>{if(lmAg())stDraw()}); // la estación: hace cuánto se leyó cada vista del CRM
+  if(!quieto())crmLoad(); // quieta, con lo que ya está
+}
 function lmHTML(T,R){
   const t=T.tot,b=T.btot,F=T.F,fn=F.filter(f=>!isLate(f)).length,day=R.k==='dia',per=t.n/T.days;
   T.hoy=R.to>=todayS();
@@ -214,7 +280,8 @@ function lmBar(R){
   return `<div class="lm-bar"><div class="seg" role="group" aria-label="Período">${[['hoy','hoy'],['ayer','ayer'],['semana','semana'],['mes','mes']].map(([k,l])=>`<button type="button" data-lmp="${k}"${on(k)}>${l}</button>`).join('')}</div>
       <span class="ger-m"><button type="button" class="ib" data-lmd="-1" aria-label="Anterior">‹</button><b>${esc(R.lab)}</b><button type="button" class="ib" data-lmd="1" aria-label="Siguiente"${nextOk?'':' disabled'}>›</button></span></div>
     <div class="lm-bar"><span class="lm-l">ver por</span><div class="seg" role="group" aria-label="Ver por">${LM_VER.map(([k,l])=>`<button type="button" data-lmv="${k}"${lmVer===k?' class="on"':''}>${l}</button>`).join('')}</div>
-      <div class="seg wrap lm-pa" role="group" aria-label="País"><button type="button" data-lmpa=""${lmPais?'':' class="on"'}>todos</button>${PAISES.map(p=>`<button type="button" data-lmpa="${esc(p)}"${lmPais===p?' class="on"':''}>${bandera(p)}${esc(p)}</button>`).join('')}</div></div>`;
+      <details class="lm-pd"><summary class="btn sm" title="Filtrar por país">${lmPais?`${bandera(lmPais)} ${esc(lmPais)}`:'país: todos'} <span class="d">▾</span></summary>
+      <div class="seg wrap lm-pa" role="group" aria-label="País"><button type="button" data-lmpa=""${lmPais?'':' class="on"'}>todos</button>${PAISES.map(p=>`<button type="button" data-lmpa="${esc(p)}"${lmPais===p?' class="on"':''}>${bandera(p)}${esc(p)}</button>`).join('')}</div></details></div>`;
 }
 function lmStep(dir){
   const te=todayS(),R=lmRange();
@@ -235,19 +302,23 @@ V.lamesa={
       const p=e.target.closest('[data-lmp]');if(p){const k=p.dataset.lmp,te=todayS();lmP=k==='hoy'?{k:'dia',d:te}:k==='ayer'?{k:'dia',d:ayerDate()}:{k,d:''};this.render();return}
       const st=e.target.closest('[data-lmd]');if(st){lmStep(+st.dataset.lmd);this.render();return}
       const vb=e.target.closest('[data-lmv]');if(vb){lmVer=vb.dataset.lmv;this.render();return}
-      const pa=e.target.closest('[data-lmpa]');if(pa){lmPais=pa.dataset.lmpa;this.render();return}
+      const pa=e.target.closest('[data-lmpa]');if(pa){lmPais=pa.dataset.lmpa;const pd=pa.closest('.lm-pd');if(pd)pd.open=false;this.render();return} // elegir un país pliega la pastilla
+      const rk=e.target.closest('#eqRank [data-uid]');if(rk){const R=lmRange();go('ventas',{who:rk.dataset.uid===me?'me':rk.dataset.uid,f:{desde:R.from,hasta:R.to}});return}
       const tr=e.target.closest('tr[data-lmk]');if(tr)lmOpen(tr);
     });
+    document.addEventListener('click',e=>{const d=v.querySelector('.lm-pd[open]');if(d&&!d.contains(e.target))d.open=false}); // la pastilla de país se cierra tocando afuera
     v.addEventListener('keydown',e=>{const tr=e.target.closest&&e.target.closest('tr[data-lmk]');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();lmOpen(tr)}});
   },
   render(){
-    const R=lmRange(),te=todayS();
-    $('#lmSub').textContent=`${teamInfo&&teamInfo.name?teamInfo.name+' · ':''}news y FTDs: tocá el período, cómo verlo y el país`;
-    $('#lmBar').innerHTML=lmBar(R);
+    const R=lmRange(),te=todayS(),ag=lmVer==='ag'&&isLeader();
+    $('#lmSub').textContent=`${teamInfo&&teamInfo.name?teamInfo.name+' · ':''}${ag?`${plural(sellers(team).length,'agente')} · tocá el período y cómo verlo`:'news y FTDs: tocá el período, cómo verlo y el país'}`;
+    const pdOpen=!!$('#lmBar .lm-pd[open]');$('#lmBar').innerHTML=lmBar(R);if(pdOpen){const pd=$('#lmBar .lm-pd');if(pd)pd.open=true} // el refresco no cierra la pastilla de país
     const again=()=>{if(cur==='lamesa'&&lmRange().key===R.key)this.render()};
     if(!lmOk(R)){$('#lmBody').innerHTML='<section class="card"><div class="p-empty">Trayendo los news…</div></section>';lmLoad(R).then(()=>{if(lmOk(R))again();else if(cur==='lamesa'&&lmRange().key===R.key)$('#lmBody').innerHTML='<section class="card"><div class="p-empty">No pude traer los news del CRM. Probá de nuevo en un rato.</div></section>'});return}
-    $('#lmBody').innerHTML=lmHTML(lmCalc(R),R);
-    if(trInfoStale())trInfoLoad().then(again); // el mínimo del anuncio (después de editarlo, enseguida)
+    const T=lmCalc(R),op=openKeys($('#lmBody'));
+    $('#lmBody').innerHTML=ag?lmEquipo(T,R):lmHTML(T,R);
+    if(ag)lmEquipoAfter(T,R,op);
+    if(trInfoStale()&&!quieto())trInfoLoad().then(again); // el mínimo del anuncio (después de editarlo, enseguida); quieta, con lo que ya está
     const c=trC[R.key];if(!quieto()&&c&&Date.now()-c.at>(R.to>=te?60e3:5*6e4))lmLoad(R).then(again); // lo guardado al toque; lo nuevo, después
   }
 };

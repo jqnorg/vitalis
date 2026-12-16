@@ -194,7 +194,7 @@ function mesaSide(){
   const te=todayS(),ym=ymNow(),S=mesaMes(ym),hoy=S.list.filter(f=>f.date===te),ws=weekStart(te),pw=addDays(ws,-7);
   const wN=team.filter(f=>f.date>=ws&&f.date<=te).length,pwN=team.filter(f=>f.date>=pw&&f.date<=addDays(te,-7)).length;
   const st=S.per.map(p=>turnoHoy(p.m.id).cls),enT=st.filter(c=>c==='ok'||c==='warn').length,desc=st.filter(c=>c==='warn').length;
-  return kpi('En turno ahora',`${enT} <small>de ${S.per.length}</small>`,desc?`${plural(desc,'en descanso','en descanso')}`:'nadie en descanso','click',' data-go="equipo" title="Ver equipo"')+
+  return kpi('En turno ahora',`${enT} <small>de ${S.per.length}</small>`,desc?`${plural(desc,'en descanso','en descanso')}`:'nadie en descanso','click',' data-go="equipo" title="Ver la mesa por agente"')+
     kpi('Hoy',`${hoy.length} <small>FTD${hoy.length===1?'':'s'}</small>`,`${money(hoy.reduce((a,f)=>a+(+f.amount||0),0))} USD · ${plural(new Set(hoy.map(f=>f.uid)).size,'agente')}`)+
     kpi('Esta semana',`${wN} <small>FTD${wN===1?'':'s'}</small>`,`A esta altura la semana pasada: ${pwN}`);
 }
@@ -205,7 +205,7 @@ function mesaBoard(){ // la mesa hoy: cada agente con su turno, sus FTDs y su ag
       <span class="who"><span class="nm">${esc(p.m.name)}</span><span class="st ${th.cls}">${esc(th.txt==='—'?'sin entrada':th.txt)}</span></span>
       <span class="ag">${ag.venc?`<span class="hot b">${ag.venc} venc.</span>`:ag.open?`${ag.open} en agenda`:''}</span>
       <span class="c"><b>${h}</b><small>hoy</small></span><span class="c"><b>${p.n}</b><small>${utOf(p.m.id,ym)?'de '+utOf(p.m.id,ym):'mes'}</small></span></button>`}).join('');
-  return `<div class="card-h"><h3>La mesa hoy</h3><span class="p-sub">${plural(S.per.length,'agente')} · tocá uno para ver su ficha</span><span class="grow"></span><button type="button" class="btn sm" data-go="equipo">Equipo</button></div>`+
+  return `<div class="card-h"><h3>La mesa hoy</h3><span class="p-sub">${plural(S.per.length,'agente')} · tocá uno para ver su ficha</span><span class="grow"></span><button type="button" class="btn sm" data-go="equipo">por agente</button></div>`+
     (rows?`<div class="mboard">${rows}</div>`:'<div class="p-empty">Todavía no hay agentes en la mesa.</div>');
 }
 

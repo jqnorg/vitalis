@@ -672,7 +672,7 @@ function ayuda(){
   <h4>News y clientes</h4><dl>
     <dt>Solo news y FTDs</dt><dd>Vitalis mira dos cosas del CRM: los <b>news</b> (New y Talking) y los <b>depósitos</b>. Nada de otros status: cuando un new deja de ser New (se lo llamó y siguió su camino en el CRM), Vitalis lo sabe y ya no lo cuenta como new. Un new es new una sola vez.</dd>
     <dt>De quién es cada new</dt><dd>Del Sales Rep que se ve en el CRM. Si lo rotan dentro de la mesa, cambia solo. La conversión es del primero que lo llamó.</dd>
-    <dt>Velocidad al new</dt><dd>Del registro a la primera llamada (el primer toque en Omega, Gizat o Voiso, o el paso a Talking). Se ve en el Manager, en Equipo y en el cierre del día.</dd></dl>
+    <dt>Velocidad al new</dt><dd>Del registro a la primera llamada (el primer toque en Omega, Gizat o Voiso, o el paso a Talking). Se ve en el Manager, en la mesa → por agente y en el cierre del día.</dd></dl>
   <h4>La mesa</h4><dl>
     <dt>El piso</dt><dd>En <b>la mesa → el piso</b>: qué vende el resto del piso, a qué hora y en qué se diferencia de la mesa. El piso son los depósitos de vendedores que no están en tu mesa: no cuentan para la mesa.</dd>
     <dt>Una página</dt><dd>En <b>rendimiento → la mesa</b> (tecla 7): elegís el período (hoy, ayer, la semana o el mes; ‹ › para ir para atrás), cómo verlo (por agente, campaña, afiliador o país) y el país. Cada número se compara con su "antes": el día con los 10 días de trabajo anteriores, la semana con la anterior y el mes con el anterior.</dd>
@@ -743,14 +743,14 @@ function ayuda(){
     <dt>Volver a sortear</dt><dd>Si alguien se quiere sumar después del sorteo, el team leader vuelve a sortear: a todos les cambia a quién le regalan y se borran los mensajes.</dd></dl>`:''}
   <h4>Social</h4><dl>
     <dt>Pedidos</dt><dd>Pedir un mate (cada 20 min) o salir a los 10 o a la media, a toda la mesa o a alguien. Le llega como aviso; el primero que contesta se lo lleva.</dd>
-    <dt>Perfiles</dt><dd>Tocá a alguien (en Social, en el chat o en Equipo) para ver sus números y darle un toque 👉 (uno cada 2 min por persona).</dd>
+    <dt>Perfiles</dt><dd>Tocá a alguien (en Social, en el chat o en la mesa → por agente) para ver sus números y darle un toque 👉 (uno cada 2 min por persona).</dd>
     <dt>Tu foto</dt><dd>En Ajustes → Mi cuenta (o tocando tu foto en tu perfil). Se recorta cuadrada y la ve toda la mesa.</dd>
     <dt>Silenciar</dt><dd>En Social: por 1 hora, hasta mañana o siempre. Solo calla los pedidos sociales (mate, salidas, toques), no el chat ni los clientes new. Los demás ven 🔕 al lado de tu nombre.</dd></dl>
   <h4>Team leader</h4><dl>
     <dt>Ventas de la mesa</dt><dd>En Nueva venta elegís el vendedor. En el CRM, si la tabla tiene la columna Sales Rep, las ventas nuevas se pasan solas a cada vendedor; las de alguien que ya no está en la mesa entran a su nombre como <b>desvinculado</b> (cuentan para la mesa; en Ajustes se ven aparte y, si alguno era de la mesa con otro nombre, se une) y las que no tienen vendedor quedan para asignar. Sin esa columna, el botón las pasa a quien elijas en "De". En Ajustes → Mesa ponés cómo figura cada uno en el CRM.</dd></dl>
-  <h4>Equipo (team leader)</h4><dl>
-    <dt>Target</dt><dd><b>Fijar target</b> (en Equipo o en el inicio): los FTDs que tiene que hacer la mesa en el mes. Lo ve toda la mesa.</dd>
-    <dt>Por agente</dt><dd>En Equipo → <b>Por agente</b> (o tocando la columna Target): el target de cada uno. <b>Repartir el de la mesa</b> lo divide parejo. Cada uno ve el suyo en el inicio; los demás no.</dd>
+  <h4>La mesa por agente (team leader)</h4><dl>
+    <dt>Target</dt><dd><b>Fijar target</b> (en la mesa → por agente, o en el inicio): los FTDs que tiene que hacer la mesa en el mes. Lo ve toda la mesa.</dd>
+    <dt>Por agente</dt><dd>En la mesa → por agente → <b>Por agente</b> (o tocando la columna target): el target de cada uno. <b>Repartir el de la mesa</b> lo divide parejo. Cada uno ve el suyo en el inicio; los demás no.</dd>
     <dt>Ficha</dt><dd>De cada uno: el mes (FTDs, sin detalle, conversión, faltas), su agenda de clientes, turnos, clientes new y tareas. El sueldo no aparece.</dd>
     <dt>Agendas vencidas</dt><dd>El Manager avisa cuando alguien tiene una agenda vencida hace más de 30 minutos sin cerrar (agrupadas por agente).</dd>
     <dt>Cierre del día</dt><dd>A las 17:35 Vitalis le manda al team leader y al administrador, en su privado, el resumen de la mesa: FTDs, llamadas contra el mínimo, RMO, CR (%) del día, velocidad al new y agendas vencidas. Los viernes, con el ranking de la semana.</dd></dl>

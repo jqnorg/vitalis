@@ -32,7 +32,7 @@ async function stationFromExt(views){
   stSent=Date.now();
   const clean=views.slice(0,10).map(v=>({vista:String(v.vista||'').slice(0,8),ok:v.ok||null,try:v.try||null,n:+v.n||0,total:v.total==null?null:+v.total,problem:String(v.problem||'').slice(0,12),
     statuses:v.statuses&&typeof v.statuses==='object'?Object.fromEntries(Object.entries(v.statuses).slice(0,80).map(([k,n])=>[String(k).slice(0,60),Math.max(0,Math.min(999999,+n||0))])):{}}));
-  try{await Q(sb.rpc('station_beat',{p:clean}));stAt=0;if(cur==='equipo')stDraw()}catch(e){if(Date.now()-stOkErr>36e5){stOkErr=Date.now();toast('La estación no pudo avisar su estado a la base.','warn')}}
+  try{await Q(sb.rpc('station_beat',{p:clean}));stAt=0;if(lmAg())stDraw()}catch(e){if(Date.now()-stOkErr>36e5){stOkErr=Date.now();toast('La estación no pudo avisar su estado a la base.','warn')}}
 }
 function stState(r){
   if(r.problem==='login')return ['err','Sin sesión del CRM'];
@@ -62,16 +62,16 @@ function stationCard(){
   const ro=crm.ros&&crm.ros.at&&by.leads?`<p class="p-sub" style="margin:8px 2px 0">Leads exactos desde el ${esc(dm(crm.ros.since))}: ${nf(crm.ros.n||0)} de la mesa según el CRM (leído ${esc(stAgo(Date.parse(crm.ros.at)))}). Cada lead cuenta para quien lo tiene ahora en el CRM.</p>`:'';
   return head+`<p class="st-line">${line}</p><div class="p-tablewrap"><table class="pt st-t"><thead><tr><th>Vista</th><th>Estado</th><th>Vio</th><th>Total en el CRM</th><th>Última lectura buena</th></tr></thead><tbody>${rows}</tbody></table></div>${ro}`;
 }
-function stDraw(){const el=$('#eqStation');if(!el)return;const h=stLoaded?stationCard():'';el.hidden=!h;el.innerHTML=h}
+function stDraw(){const el=$('#eqStation');if(!el)return;const h=stLoaded?stationCard():'';el.innerHTML=h;const d=el.closest('details');if(d)d.hidden=!h;else el.hidden=!h}
 // cada minuto, para team leader y admin: avisos si la estación se calla, queda sin sesión, se cierra una pestaña o pierde el filtro
 let stWarn={};
 async function stationCheck(){
   if(!ready||!isLeader())return;
   if(!stInHours()){stWarn={};return} // fuera de horario la estación no lee el CRM: no hay nada que mirar
   await stLoad(true);
-  if(cur==='equipo')stDraw();
+  if(lmAg())stDraw();
   if(!stRows.length||!stInHours()){stWarn={};return}
-  const once=(k,html,kind,card)=>{if(stWarn[k])return;stWarn[k]=Date.now();toast(html,kind,{key:'st-'+k,sticky:kind==='alert',actions:[{l:'Ver Equipo',fn:()=>go('equipo')}]});if(card)extSocial({k:'so:st:'+k,lvl:kind==='alert'?'urg':'imp',title:'Estación del CRM',id:card,kw:'Abrí Equipo en Vitalis para ver qué vista.',meta:'',btns:[['close','Ok',1]]})};
+  const once=(k,html,kind,card)=>{if(stWarn[k])return;stWarn[k]=Date.now();toast(html,kind,{key:'st-'+k,sticky:kind==='alert',actions:[{l:'Ver la mesa',fn:()=>go('equipo',{open:'lm-st'})}]});if(card)extSocial({k:'so:st:'+k,lvl:kind==='alert'?'urg':'imp',title:'Estación del CRM',id:card,kw:'Abrí la mesa → por agente en Vitalis para ver qué vista.',meta:'',btns:[['close','Ok',1]]})};
   const quiet=stQuiet(),dead=stRows.filter(r=>r.problem==='login'||r.problem==='cerrada'),soft=stRows.filter(r=>r.problem==='filtro'||r.problem==='sin-tabla'||r.problem==='orden'||(r.vista==='leads'&&ST_LEADS[r.problem||(crm.ros&&crm.ros.problem)||''])||(!r.problem&&stPaged(r)));
   if(quiet)once('quiet','<b>La estación dejó de leer el CRM.</b> Fijate que el Chrome del team leader esté prendido y con Vitalis abierto.','alert','Dejó de leer el CRM');else delete stWarn.quiet;
   if(!quiet&&dead.length)once('dead:'+dead.map(r=>r.vista+r.problem).join(),`<b>La estación tiene un problema:</b> ${dead.map(r=>esc(stName(r.vista))+': '+esc(lc1(stState(r)[1]))).join(' · ')}.`,'alert',dead.some(r=>r.problem==='login')?'Quedó sin sesión del CRM':'Se cerró una pestaña');

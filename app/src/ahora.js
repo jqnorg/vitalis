@@ -107,7 +107,7 @@ async function rosLoad(){
 }
 let crmSnapAt=0;
 const tsMax=(L,k)=>{let m=0;for(const r of L){const t=Date.parse(r[k]);if(t>m)m=t}return m};
-const CRM_VIEWS=['home','inicio','clientes','lamesa','equipo','agenda','callman','gerencia'];
+const CRM_VIEWS=['home','inicio','clientes','lamesa','agenda','callman','gerencia'];
 function crmApply(rows,rot){
   const m=new Map();for(const r of rows){if(r.gone_at)continue;const x=C2X(r);m.set(ckey(x.brand,x.id),x)} // gone_at: ya no está en la lista de leads de la mesa (no se cuenta)
   crm.seenMs=tsMax(rows,'last_seen');crm.rotMs=Math.max(tsMax(rot||[],'seen_at'),parseYMD(todayS()).getTime());
@@ -224,7 +224,7 @@ async function crmSeenFromExt(rows){
   const rosDo=async()=>{for(const x of rosR){
     try{
       await Q(sb.rpc('roster_put',{p_pass:String(x.pass||''),p_part:+x.part||0,p_rows:(x.rows||[]).slice(0,500).map(c=>({id:s(c.id).slice(0,60),country:s(c.country).slice(0,60),reg:s(c.reg).slice(0,16),agent:s(c.agent).slice(0,80),status:s(c.status).slice(0,60),camp:s(c.camp).slice(0,120),aff:s(c.aff).slice(0,60),desk:s(c.desk).slice(0,80)}))}));
-      if(x.fin){const res=await Q(sb.rpc('roster_fin',{p_pass:String(x.pass||''),p_info:x.fin}));await rosLoad();if(res&&res.ok&&(res.new||res.changed||res.gone)){crmSoon();mesaPing('crm')}if(cur==='equipo')stDraw()}
+      if(x.fin){const res=await Q(sb.rpc('roster_fin',{p_pass:String(x.pass||''),p_info:x.fin}));await rosLoad();if(res&&res.ok&&(res.new||res.changed||res.gone)){crmSoon();mesaPing('crm')}if(lmAg())stDraw()}
     }catch(e){}
   }};
   const list=batch.filter(r=>r&&!r.ln&&!r.full&&!r.ros&&s(r.id)).map(r=>({id:s(r.id).slice(0,60),brand:s(r.brand).slice(0,40),name:null,country:s(r.country).slice(0,60),status:s(r.status).slice(0,60),
