@@ -548,6 +548,18 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(()
 // Recargar una pestaña del CRM es como apretar F5: se nota (16/12/2026, el dueño: "se está actualizando entera, como si estuviera apretando F5").
 // Como mucho una vez cada 10 min por pestaña, pase lo que pase (no contesta, sin botón, dormida).
 const RELOAD_MS = 10 * 6e4;
+// La pestaña no contesta: casi siempre es que la extensión no está adentro (se abrió antes, se actualizó). Se la vuelve a poner sin recargar
+// (como al instalar), así el CRM no se entera y Advanced no pierde el filtro. Como mucho una vez por minuto por pestaña.
+// Si no se puede (la pestaña muestra la página de error de Chrome, sin el CRM), ahí sí se recarga, con el tope de safeReload.
+function revive(tabId) {
+  return lock('reviveAt', async () => {
+    const at = await sess.get('reviveAt', {}), now = Date.now();
+    if (now - (at[tabId] || 0) < 6e4) return null; // ya se probó hace poco
+    for (const k of Object.keys(at)) if (now - at[k] > 6e4) delete at[k];
+    at[tabId] = now; await sess.set('reviveAt', at);
+    try { await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['crm.js'] }); return true; } catch (e) { return false; } // false: no se puede (p. ej. Chrome muestra su página de error)
+  });
+}
 function safeReload(tabId) {
   return lock('reloadAt', async () => {
     const at = await sess.get('reloadAt', {}), now = Date.now();
@@ -625,8 +637,14 @@ async function tickOne(w) {
   if (tab.discarded) { await safeReload(w.tabId); return; }
   let r = null;
   try { r = await withTimeout(chrome.tabs.sendMessage(w.tabId, { type: 'crm-refresh' }), 5000); } catch (e) {}
-  if (!r && tab.status === 'complete') await safeReload(w.tabId); // la página no responde: la recargo (como mucho cada 10 min)
-  if (r && r.none && (await deskRole()) !== 'leader') await safeReload(w.tabId); // sin botón: el agente, recarga cada 10 min como mucho; el team leader, nunca
+  const tl = (await deskRole()) === 'leader';
+  // la página no responde: la del agente se recarga (como mucho cada 10 min); la del team leader nunca, porque al recargar
+  // Clients / Advanced vuelve en "All" y pierde su filtro (análisis del CRM, 16/12/2026; el dueño: "Haz el 2 también")
+  if (!r && tab.status === 'complete') { // sin respuesta: primero se la revive adentro; si no se puede, o el agente ya la revivió hace poco, se recarga
+    const v = await revive(w.tabId);
+    if (v === false || (v === null && !tl)) await safeReload(w.tabId);
+  }
+  if (r && r.none && !tl) await safeReload(w.tabId); // sin botón: el agente, recarga cada 10 min como mucho; el team leader, nunca
   if (r && (r.clicked || r.reload)) await updW(w.tabId, (cur) => (cur ? { ...cur, lastRefresh: Date.now() } : cur)); // sin botón o sin respuesta no se actualizó
 }
 let ticking = false;
@@ -791,7 +809,8 @@ async function stTick() {
       if ((r.nextAt || 0) > now) continue;
       await stRun(v, { lastTry: now, nextAt: now + SVIEWS[v].every * 1000 * (0.7 + Math.random() * 0.6) }); // un poco de variación: no es un reloj exacto
       let res = null; try { res = await withTimeout(chrome.tabs.sendMessage(tab.id, { type: 'crm-refresh' }), 5000); } catch (e) {}
-      if (!res && tab.status === 'complete') await safeReload(tab.id); // la página no responde: la recargo (como mucho cada 10 min)
+      // la estación no se recarga porque no conteste: al recargar, Advanced vuelve en "All" y la vista pierde su filtro (16/12/2026)
+      if (!res && tab.status === 'complete' && (await revive(tab.id)) === false) await safeReload(tab.id); // se la revive adentro, sin recargar (salvo la página de error de Chrome)
     }
     await stVitalis();
   } finally { stBusy = false; }
@@ -827,7 +846,8 @@ async function stSweepTick(tab, r, now) {
   if (!r.swPrep || now - r.swPrep > 6e4) { // primero, lo último del CRM en la primera página
     await stRun('leads', { swPrep: now, lastTry: now });
     const res = await (async () => { try { return await withTimeout(chrome.tabs.sendMessage(tab.id, { type: 'crm-refresh' }), 5000); } catch (e) { return null; } })();
-    if (!res) await safeReload(tab.id);
+    // sin respuesta no se recarga: se prueba de nuevo en el próximo turno (recargar le saca el filtro)
+    if (!res && (await revive(tab.id)) === false) await safeReload(tab.id);
     return;
   }
   if (now - r.swPrep < 8000) return;
