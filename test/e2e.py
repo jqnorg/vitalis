@@ -1236,13 +1236,13 @@ async def main():
             # el ritmo del día: tiempo muerto y franja Q (hablar no suma ni resta)
             rt = await A.evaluate("(()=>{const t=openTurno()||turnos[todayS()];return t&&t.in?ritmo(me):null})()")
             ok(rt is not None and rt['n'] >= 2 and rt['q'] in (1, 2, 3) and rt['dead'] >= 0, f'el ritmo cuenta las llamadas y el tiempo muerto (el turno recién abierto por la primera llamada; los toques "futuros" de la prueba quedan afuera) ({rt})')
-            RT_DIA = """(()=>{const now=Date.now();turnos[todayS()]={date:todayS(),in:now-3*36e5,breaks:[{k:10,s:now-2*36e5,e:now-2*36e5+10*6e4}]};
+            RT_DIA = """(()=>{autoBrOn=false;const now=Date.now();turnos[todayS()]={date:todayS(),in:now-3*36e5,breaks:[{k:10,s:now-2*36e5,e:now-2*36e5+10*6e4}]};
               calls=[['A','omega',175],['A','gizat',174],['A','voiso',173],['B','omega',150],['C','omega',60],['C','gizat',59],['C','voiso',58]].map(([id,l,m])=>({uid:me,id,brand:'Novara Markets',line:l,at:now-m*6e4}));
               stLog=[{id:'b',grp:'new',st:'talking',at:now-145*6e4}];pass++})()"""
             await A.evaluate(RT_DIA)
             rt = await A.evaluate("(({n,dead,talk,req,q,ok,talkOk})=>({n,dead:Math.round(dead/6e4),talk:Math.round(talk/6e4),req,q,ok,talkOk}))(ritmo(me))")
             ok(rt['n'] == 7 and 85 <= rt['talk'] <= 91 and rt['req'] == 250 and not rt['ok'] and not rt['talkOk'], f'la llamada a B fue conversación (pasó a Talking): ese hueco es hablado; las 250 no bajan (se cumple con 250 llamadas o 2 h 30 habladas, sin compensar) ({rt})')
-            ok(80 <= rt['dead'] <= 88 and rt['q'] == 3, f'lo demás (sin el descanso marcado ni los cambios de línea) es tiempo muerto, proyectado al día: Q3 ({rt})')
+            ok(80 <= rt['dead'] <= 88 and rt['q'] == 3, f'lo demás (sin el descanso marcado ni los cambios de línea) es tiempo muerto, proyectado al día: t3 ({rt})')
             # un Talking de días antes no es conversación (quedó colgado); uno que empezó con la llamada sí
             rt2 = await A.evaluate("(()=>{crm.byId.set('c',{id:'C',brand:'Novara Markets',status:'Talking',grp:'new',since:new Date(Date.now()-3*864e5).toISOString()});pass++;const r=ritmo(me);return Math.round(r.talk/6e4)})()")
             ok(85 <= rt2 <= 91, f'un cliente colgado en Talking desde hace días no suma charla ({rt2})')
@@ -1254,13 +1254,13 @@ async def main():
             rt5 = await A.evaluate("(()=>{const now=Date.now();calls.push({uid:me,id:'E',brand:'Novara Markets',line:'omega',at:now-40*6e4,dur:0,res:'No Answer'});crm.byId.set('e',{id:'E',brand:'Novara Markets',status:'Talking',grp:'new',since:new Date(now-39*6e4).toISOString()});pass++;const r=ritmo(me);calls.pop();crm.byId.delete('e');pass++;return {talk:Math.round(r.talk/6e4),dead:Math.round(r.dead/6e4)}})()")
             ok(rt5['talk'] <= rt3 and rt5['dead'] >= 60, f'si el CRM dice que duró 0 (no contestó), no es charla aunque el status diga Talking ({rt5})')
             await A.evaluate("go('home')"); await A.wait_for_timeout(600)
-            ok('tiempo muerto' in await A.inner_text('#itRitmo') and 'Q3' in await A.inner_text('#itRitmo') and 'hablados' in await A.inner_text('#itRitmo') and 'de 2 h 30' in await A.inner_text('#itRitmo') and 'de 250' in await A.inner_text('#itRitmo'), 'el Inicio dice llamadas de 250, hablados de 2 h 30, tiempo muerto y franja')
+            ok('tiempo muerto' in await A.inner_text('#itRitmo') and 't3' in LowStr(await A.inner_text('#itRitmo')) and 'hablados' in await A.inner_text('#itRitmo') and 'de 2 h 30' in await A.inner_text('#itRitmo') and 'de 250' in await A.inner_text('#itRitmo'), 'el Inicio dice llamadas de 250, hablados de 2 h 30, tiempo muerto y franja')
             # la historia del RMO: se guarda cada 5 min y se ve en Turnos (lo tuyo) y en Equipo (todos)
             await A.evaluate("rmoLastSig='';rmoSave()"); await A.wait_for_timeout(900)
             rd = sql(f"select n, q, open from public.rmo_days r join public.profiles p on p.id=r.user_id where p.name='Joaquín Or' and date='{te}'") # el día de la app (la base de prueba está en UTC)
             ok(rd and rd[0]['n'] == 7 and rd[0]['q'] == 3 and rd[0]['open'], f'el RMO del día queda guardado ({rd})')
             await A.evaluate("rmoAt={};rmoRows={};go('turnos')"); await A.wait_for_timeout(1200)
-            ok(await A.locator('#tuTable tr.cur .qb.q3').count() == 1, 'en Turnos, la jornada de hoy muestra su franja RMO')
+            ok(await A.locator('#tuTable tr.cur .qb').count() == 1 and LowStr(await A.inner_text('#tuTable tr.cur .qb')) in ('t1','t2','t3'), 'en Turnos, la jornada de hoy muestra su franja RMO (t1, t2 o t3)')
             await D.evaluate("rmoAt={};rmoRows={};go('equipo')"); await D.wait_for_timeout(1500)
             eqr = await D.inner_text('#eqRmo')
             ok('RMO por día' in eqr and 'Joaquín Or' in eqr and await D.locator('#eqRmo .qb.q3').count() >= 1, f'en Equipo, la tabla RMO por día con cada agente ({eqr[:120]!r})')
@@ -1271,7 +1271,7 @@ async def main():
             sql(f"insert into public.rmo_days (team_id, user_id, date, n, talk_ms, dead_ms, req, q, open) select team_id, id, '{ay}', 180, 5400000, 1500000, 250, 2, false from public.profiles where name='Joaquín Or'")
             await A.evaluate("rmoAt={};rmoRows={};go('agenda');go('home')"); await A.wait_for_timeout(1500)
             ayt = LowStr(await A.inner_text('#iAyer'))
-            ok('qué pasó ayer' in ayt and '180 de 250' in ayt and '1 h 30 de 2 h 30' in ayt and 'q2' in ayt and 'ftds' in ayt, f'home → "¿qué pasó ayer?": llamadas, hablado, tiempo muerto con la franja y FTDs del último día de trabajo ({ayt[:220]!r})')
+            ok('qué pasó ayer' in ayt and '180 de 250' in ayt and '1 h 30 de 2 h 30' in ayt and '25 min t1' in ayt and 'ftds' in ayt, f'home → "¿qué pasó ayer?": llamadas, hablado, tiempo muerto con la franja y FTDs del último día de trabajo ({ayt[:220]!r})')
             await D.evaluate("rmoAt={};rmoRows={};go('agenda');go('home')"); await D.wait_for_timeout(1500)
             ayd = LowStr(await D.inner_text('#iAyer'))
             ok('qué pasó ayer' in ayd and 'ftds de la mesa' in ayd and 'llamadas' in ayd and 'joaquín' in ayd, f'el team leader ve la mesa de ayer: FTDs, llamadas, quién llegó y las franjas ({ayd[:220]!r})')
@@ -1403,6 +1403,33 @@ async def main():
             ok(lg['A2']['dead'] >= 4 and lg['A2']['talk'] == 0, f'y termina cuando el cliente deja el Talking: lo que sigue es muerto ({lg!r})')
             ok(lg['B']['dead'] == 0, f'un depósito en medio de la llamada no la corta ({lg!r})')
             ok(lg['C']['dead'] >= 40 and lg['D']['dead'] >= 29, f'una rellamada sin duración a un cliente viejo, o sin respuesta a uno que quedó en Talking, no es charla ({lg!r})')
+            # la media y los 10 sin marcar, y la salida que no se marcó (el dueño, 16/12/2026: "¿podemos mejorar la detección del fin de la jornada, de la salida a los 10, a la media y al baño?")
+            ab = await A.evaluate("""(()=>{const te=todayS(),TU=turnos[te],C=calls,SL=stLog,now=Date.now();
+              turnos[te]={date:te,in:now-3*36e5,breaks:[]};
+              calls=[['A',175],['B',150],['C',100],['D',60],['E',47],['F',5]].map(([id,m])=>({uid:me,id,brand:'Novara Markets',line:'omega',at:now-m*6e4}));stLog=[];
+              autoBrOn=false;pass++;const R0=ritmo(me);autoBrOn=true;pass++;const R1=ritmo(me);
+              turnos[te].breaks=[{k:30,s:now-148*6e4,e:now-118*6e4}];pass++;const R2=ritmo(me);
+              const out={d0:Math.round(R0.dead/6e4),d1:Math.round(R1.dead/6e4),auto:Math.round(R1.autoBr/6e4),br:R1.segs.filter(x=>x.k==='br'&&x.auto).map(x=>x.auto),a2:Math.round(R2.autoBr/6e4),cuts:[Q_MIN[0],Q_MIN[1]].map(x=>x/6e4),q:qOf(70*6e4),t:qTxt()};
+              turnos[te]=TU;calls=C;stLog=SL;pass++;return out})()""")
+            ok(ab['auto'] == 40 and ab['d0'] - ab['d1'] == 40 and sorted(ab['br']) == [10, 30], f'sin marcar la media ni los 10, Vitalis toma los huecos más largos como descansos (30 + 10) y el resto sigue muerto ({ab})')
+            ok(ab['a2'] == 10, f'con la media marcada, solo toma los 10 ({ab})')
+            ok(ab['cuts'] == [55, 95] and ab['q'] == 2 and 't1 menos de 55 min' in ab['t'], f'las franjas t1, t2 y t3: sin 40 días de la mesa, los cortes fijos de 55 min y 95 min ({ab})')
+            sa = await A.evaluate("""(async()=>{const te=todayS(),TU=turnos[te]&&JSON.parse(JSON.stringify(turnos[te])),C=calls,now=Date.now();
+              calls=[{uid:me,id:'A',brand:'Novara Markets',line:'omega',at:now-9*36e5},{uid:me,id:'B',brand:'Novara Markets',line:'omega',at:now-45*6e4}];
+              turnos[te]={date:te,in:now-9*36e5,breaks:[{k:10,s:now-40*6e4}]};pass++;
+              const R=ritmo(me),endOk=Math.abs(R.end-(now-43*6e4))<2e3;
+              autoSalida();await autoSal;const t=turnos[te],o={auto:t.auto,out:Math.round((now-t.out)/6e4),br:t.breaks.length===0,endOk};
+              calls.push({uid:me,id:'C',brand:'Novara Markets',line:'omega',at:now});autoSalida();await autoSal;o.reopen=!turnos[te].out;
+              calls=C;if(TU)await B.saveTurno(TU);else await B.delTurno(te);pass++;return o})()""")
+            ok(sa['endOk'] and sa['auto'] == 1 and sa['out'] == 43 and sa['br'], f'sin salida marcada, el día termina con la última llamada y media hora después Vitalis marca la salida ahí; el descanso que abrió después de irse no queda ({sa})')
+            ok(sa['reopen'], f'si vuelve a llamar, la salida que puso Vitalis se reabre ({sa})')
+            # los tercios de la mesa: con 40 días guardados o más, los cortes salen de rmo_days (las últimas 4 semanas, 30 llamadas o más, sin el team leader)
+            sql("insert into public.rmo_days (team_id, user_id, date, n, talk_ms, dead_ms, req, q, open) select p.team_id, p.id, d::date, 300, 3600000, (extract(day from d)::int*3 + case when p.name='Joaquín Or' then 0 else 1 end)*60000, 250, 2, false from public.profiles p, generate_series('2026-11-03'::date,'2026-11-24'::date,'1 day') d where p.name in ('Joaquín Or','Sofía Ar') on conflict do nothing")
+            dl = sorted(r['d'] for r in sql("select r.dead_ms d from public.rmo_days r join public.profiles p on p.id=r.user_id where r.date between (date '2026-11-30' - 28) and date '2026-11-29' and r.n>=30 and p.role<>'leader' and p.team_id=(select team_id from public.profiles where name='Joaquín Or')"))
+            qc = await A.evaluate("(async()=>{Q_FROM='2026-11-01';qCutAt=0;rmoAt={};rmoRows={};await qCutLoad();const c=[Q_MIN[0],Q_MIN[1]],n=qCutN;Q_FROM='2026-12-17';Q_MIN[0]=Q_DEF[0];Q_MIN[1]=Q_DEF[1];pass++;return {c,n}})()")
+            ex = [dl[min(len(dl)-1, len(dl)//3)], max(dl[min(len(dl)-1, (len(dl)*2)//3)], dl[min(len(dl)-1, len(dl)//3)] + 60000)]
+            ok(len(dl) >= 40 and qc['n'] == len(dl) and qc['c'] == ex, f'con 40 días de la mesa o más, t1 y t3 son los tercios de su tiempo muerto ({qc}, se esperaba {ex}, {len(dl)} días)')
+            sql("delete from public.rmo_days where date between '2026-11-03' and '2026-11-24' and talk_ms = 3600000 and req = 250 and q = 2 and n = 300")
             await A.evaluate("calls=[];callsFetch().then(x=>{callsApply(x);refresh()})"); await A.wait_for_timeout(1000)
             ok(await A.is_visible('#sNew') and '1' in await A.inner_text('#sNew'), 'llamado y todavía en New: sigue siendo urgente, la pastilla queda')
             await A.evaluate("go('agenda')"); await A.wait_for_timeout(400)

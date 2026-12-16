@@ -336,7 +336,7 @@ function status(){
 }
 /* ---------- tu estado arriba del menú (como el nivel de Hack The Box; el dueño, 3/12/2026) ----------
    Arriba, los FTDs del mes con un rombo por bono (lleno = alcanzado) y la pista al próximo bono; abajo, ventas, conversión y
-   llamadas de hoy; el número de llamadas, del color de tu franja del RMO (Q1 verde · Q2 ámbar · Q3 rojo), sin decir "RMO" (el dueño). Al team leader, la mesa:
+   llamadas de hoy; el número de llamadas, del color de tu franja del RMO (t1 verde · t2 ámbar · t3 rojo), sin decir "RMO" (el dueño). Al team leader, la mesa:
    los FTDs del mes contra el target y lo de hoy de toda la mesa (sin franja). Tocar arriba lleva a tu mes (la mesa); abajo, a home. */
 let sdKey='';
 function sideMe(){

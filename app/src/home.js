@@ -2,7 +2,7 @@
    1) para hacer ahora: el new en New → copiar ID; la agenda vencida → ya lo llamé; la tarea → ya la hice; el aviso del team leader → leído; la falla de pago → ok
       (lista tipo movimientos, `.mv`; lo marcado ok/leído queda dos días en `local` `hmDone`). Debajo, las acciones redondas (agendar, copiar el new, baño, 10, 30, compartir).
    2) mi turno (lo que era la franja del Inicio, `#iTurno`, con el RMO). 3) la mesa hoy (la mesa contra su target y las ventas de hoy).
-   Para el team leader y el admin, en "para hacer ahora" van los avisos de la mesa (`cmData().al`), **uno por tipo** (el dueño, 27/11/2026, sacó "Para atender ya": llamó a otro con uno en Talking · descanso pasado · agendas vencidas sin cerrar · sin llamar o RMO Q3),
+   Para el team leader y el admin, en "para hacer ahora" van los avisos de la mesa (`cmData().al`), **uno por tipo** (el dueño, 27/11/2026, sacó "Para atender ya": llamó a otro con uno en Talking · descanso pasado · agendas vencidas sin cerrar · sin llamar o RMO t3),
    y debajo de "la mesa hoy" el Manager (news en curso y por agente, `V.callman` en `#cmBody`). Se entra siempre acá (`landing`). ---------- */
 const HM_KEEP=2*864e5;
 const hmDone=()=>{const d=local.get('hmDone',{}),now=Date.now();let ch=false;for(const k in d)if(now-(d[k]||0)>HM_KEEP){delete d[k];ch=true}if(ch)local.set('hmDone',d);return d};
@@ -29,7 +29,7 @@ function hmAhora(){
     L.push({w:3,h:hmRow('inf','campana',av.length===1?`aviso de <b class="nm">${esc(first(m.uid))}</b>`:`<b>${av.length}</b> avisos, el último de <b class="nm">${esc(first(m.uid))}</b>`,esc(clip(txt,140)),hmBtn('ver',`data-hm="chat" data-id="${esc(c.id)}"`)+hmBtn('leído',`data-hm="ok" data-key="${av.map(x=>'av:'+x.m._id).join(' ')}"`,'pri'))})}
   if(isLeader()&&crm.ok){ // los avisos de la mesa, uno por tipo, con todos los agentes en la misma situación juntos (lo pidió el dueño)
     const by=new Map();for(const a of cmData().al){const k=a.k==='quiet'||a.k==='q3'?'ritmo':a.k;(by.get(k)||by.set(k,[]).get(k)).push(a)}
-    const KD={talk:[0,'urg','cliente','llamó a otro con uno en Talking','llamaron a otro con uno en Talking'],rest:[1,'imp','turnos','pasado del descanso','pasados del descanso'],agenda:[1,'imp','agenda','con agendas vencidas sin cerrar','con agendas vencidas sin cerrar'],ritmo:[2,'inf','alerta','sin llamar o RMO Q3','sin llamar o RMO Q3'],nocrm:[3,'inf','alerta','sin la duración del CRM (¿extensión vieja?)','sin la duración del CRM (¿extensión vieja?)']};
+    const KD={talk:[0,'urg','cliente','llamó a otro con uno en Talking','llamaron a otro con uno en Talking'],rest:[1,'imp','turnos','pasado del descanso','pasados del descanso'],agenda:[1,'imp','agenda','con agendas vencidas sin cerrar','con agendas vencidas sin cerrar'],ritmo:[2,'inf','alerta','sin llamar o RMO t3','sin llamar o RMO t3'],nocrm:[3,'inf','alerta','sin la duración del CRM (¿extensión vieja?)','sin la duración del CRM (¿extensión vieja?)']};
     for(const [k,xs] of by){const d=KD[k];if(!d)continue;const us=[...new Set(xs.map(a=>a.uid))];
       L.push({w:4+d[0],h:hmRow(d[1],d[2],us.length===1?esc(xs[0].t):`<b>${us.length}</b> agentes ${d[4]}`,us.length===1&&xs.length===1?'':esc(xs.map(a=>a.t).join(' · ')),hmBtn('ver',`data-hmsec="cmBody"`))})}}
   L.sort((a,b)=>a.w-b.w);
@@ -146,7 +146,7 @@ async function ayerCard(){
     for(const y of days){
     const rows=all.filter(r=>r.date===y),dt=dtOf(y),ex=ext, // un día extra no se mide con la vara de un día normal: sin "de 250", sin rojo
       F=team.filter(f=>f.date===y&&!isArch(f.brand));
-    const Rof=r=>r?{n:r.n,req:r.req||(teamInfo&&teamInfo.min_calls)||250,talk:r.talk_ms,dead:r.dead_ms,q:r.q||3,ok:r.n>=(r.req||250)||r.talk_ms>=talkReqOf(r.ded_ms),talkOk:r.talk_ms>=talkReqOf(r.ded_ms),talkReq:talkReqOf(r.ded_ms),young:false}:null;
+    const Rof=r=>r?{n:r.n,req:r.req||(teamInfo&&teamInfo.min_calls)||250,talk:r.talk_ms,dead:r.dead_ms,q:qOf(r.dead_ms),ok:r.n>=(r.req||250)||r.talk_ms>=talkReqOf(r.ded_ms),talkOk:r.talk_ms>=talkReqOf(r.ded_ms),talkReq:talkReqOf(r.ded_ms),young:false}:null;
     let body;
     if(!TL){
       const r=rows.find(x=>x.user_id===me),R=Rof(r),mine=F.filter(f=>f.uid===me),hechas=agOf(me).filter(p=>p.done&&p.doneAt&&ymd(new Date(p.doneAt))===y).length;
@@ -169,7 +169,7 @@ async function ayerCard(){
         ${trNewsLi(y,li)}
         ${ex?li('llamadas',`${nf(calls)} <span class="d">· vinieron ${con.length}: ${esc(con.map(m=>first(m.id)).join(', '))}</span>`):li('llamadas',`${nf(calls)} <span class="d">· llegaron ${ok.length} de ${con.length}${ok.length?`: ${esc(ok.map(m=>first(m.id)).join(', '))}`:''}</span>`)}
         ${li('hablado',esc(minsTxt(talk)))}
-        ${li('RMO',Q.map((L,i)=>L.length?`<span class="qb q${i+1}">Q${i+1}</span> ${esc(L.join(', '))}`:'').filter(Boolean).join('<br>')||'—')}
+        ${li('RMO',Q.map((L,i)=>L.length?`<span class="qb q${i+1}">t${i+1}</span> ${esc(L.join(', '))}`:'').filter(Boolean).join('<br>')||'—')}
       </ul>`;
     }
     parts.push((days.length>1?`<p class="ay-d">${esc(dt)}</p>`:'')+body);

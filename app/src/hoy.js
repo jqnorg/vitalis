@@ -85,6 +85,25 @@ function autoEntrada(){
   autoEnt=B.saveTurno(nt).then(ok=>{autoEnt=null;if(!ok)return;turnoBar(true);toast(t?`▶ entrada corregida a las <b>${hhmm(first)}</b>: tu primera llamada.`:`▶ entrada <b>${hhmm(first)}</b> (tu primera llamada) · salida ${hhmm(salidaDe(nt))}`)}).catch(()=>{autoEnt=null});
 }
 
+/* ---------- la salida que no se marcó (16/12/2026, el dueño: "¿podemos mejorar la detección del fin de la jornada…?"; en diciembre, 32 de 108 días
+   tenían la salida marcada): pasada media hora de tu hora de salida y sin llamar hace media hora, la salida queda a la hora de tu última llamada
+   (unos minutos después). Si después volvés a llamar, se corrige sola. No para el team leader. ---------- */
+let autoSal=null,autoBrOn=true;const SAL_WAIT=30*6e4; // autoBrOn: la media y los 10 sin marcar (las pruebas de la medición lo apagan un rato)
+function autoSalida(){
+  if(!ready||!liveData||readOnly||!profile||isLeadUid(me)||autoSal)return;
+  const t=openTurno()||turnos[todayS()],now=Date.now();if(!t||!t.in)return;
+  let lc=0,lt=0;for(const c of calls)if(c.uid===me&&c.at>=t.in){lt=Math.max(lt,c.at);lc=Math.max(lc,c.at+(c.dur||0)*1000)}if(!lc)return; // lc: cuándo terminó la última llamada (con la duración del CRM)
+  let nt=null,msg='';
+  if(t.out&&t.auto&&lt>t.out){nt={...t,out:null,auto:null};msg='volviste a llamar: la salida queda abierta.'} // llamó después de la salida que puso Vitalis
+  else if(!t.out&&now>salidaDe(t)+SAL_WAIT&&now-lc>=SAL_WAIT){
+    const out=Math.min(now,Math.max(lc+2*6e4,...(t.breaks||[]).map(b=>b.e||0)));
+    nt={...t,out,auto:1,breaks:(t.breaks||[]).filter(b=>b.e||b.s<out).map(b=>b.e?b:{...b,e:out})};msg=`■ salida <b>${hhmm(out)}</b> (tu última llamada; no la habías marcado).`;
+  }
+  if(!nt)return;
+  autoSal=B.saveTurno(nt).then(ok=>{autoSal=null;if(!ok)return;turnoBar(true);toast(msg)}).catch(()=>{autoSal=null});
+}
+setInterval(autoSalida,6e4); // también en modo quieto: se prende con la misma media hora sin llamadas
+
 /* ---------- el descanso termina con la siguiente llamada (el dueño, 7/12/2026: "que los descansos se terminen con la siguiente llamada, por
    ejemplo, si marco los treinta minutos, cuando llame un cliente se terminan. también con los 10, también con las aperturas y con el baño") ----------
    Los 30, los 10 y el baño: con mi primera llamada después de marcarlo, el descanso se cierra a la hora de esa llamada (como tocar "Volví").
@@ -157,8 +176,23 @@ function hoyBand(){ // los clientes en New, como pastilla en la barra (lo pidió
    en Talking menos 50 s por cada línea que hubo que marcar (1 línea: 50 s; 2: 100 s; 3: 150 s): el tiempo que costó llamarlo no es charla.
    Lo demás, sin descanso marcado, es tiempo muerto.
    El día se cumple con una de dos, sin compensar (lo corrigió el dueño, 24/11/2026): 250 llamadas (teams.min_calls) o 2 h 30 habladas
-   (TALK_MIN). La franja sale del tiempo muerto proyectado al día: Q1 menos de 30 min (la mejor) · Q2 hasta 1 h · Q3 más. */
-const TALK_MIN=150*6e4,CALL_S=53e3,RING_S=50e3,TALK_MAX=3*36e5,Q_MIN=[30*6e4,60*6e4],TALK_G=['ftd']; // solo news y FTDs: el resultado que se ve es Talking (o el depósito)
+   (TALK_MIN). La franja sale del tiempo muerto proyectado al día, en tercios de la mesa: t1 el tercio con menos tiempo muerto, t2 el del medio, t3 el de más
+   (el dueño, 16/12/2026: "cambiemos las Q por t porque son tercios" y "me parece poco justo, hay que mejorarlo"; eligió "tercios de la mesa").
+   Los cortes salen de los días guardados de la mesa en las últimas 4 semanas (`qCutLoad`); con menos de `Q_N` días, los fijos `Q_DEF`. */
+const TALK_MIN=150*6e4,CALL_S=53e3,RING_S=50e3,TALK_MAX=3*36e5,Q_DEF=[55*6e4,95*6e4],Q_MIN=[...Q_DEF],TALK_G=['ftd']; // solo news y FTDs: el resultado que se ve es Talking (o el depósito)
+const qOf=ms=>ms<Q_MIN[0]?1:ms<Q_MIN[1]?2:3; // la franja (t1, t2, t3) de un tiempo muerto
+// los tercios de la mesa: de los días guardados (rmo_days) de las últimas 4 semanas con 30 llamadas o más, desde Q_FROM (antes, el tiempo muerto
+// seguía corriendo después de la salida y venía inflado); se recalculan cada hora. Con menos de Q_N días, quedan los fijos (Q_DEF, de diciembre ya corregido)
+let Q_FROM='2026-12-17';const Q_N=40;let qCutAt=0,qCutN=0;
+async function qCutLoad(){
+  if(!ready||!sb||!me||Date.now()-qCutAt<36e5)return;qCutAt=Date.now();
+  const to=addDays(todayS(),-1),f0=addDays(todayS(),-28),from=f0<Q_FROM?Q_FROM:f0;if(from>to)return;
+  const L=(await rmoLoad(from,to)).filter(r=>r.n>=30&&!isLeadUid(r.user_id)).map(r=>+r.dead_ms).filter(isFinite).sort((a,b)=>a-b);
+  const pc=p=>L[Math.min(L.length-1,Math.floor(L.length*p))],c=L.length>=Q_N?[pc(1/3),Math.max(pc(2/3),pc(1/3)+6e4)]:Q_DEF;
+  qCutN=L.length;if(c[0]!==Q_MIN[0]||c[1]!==Q_MIN[1]){Q_MIN[0]=c[0];Q_MIN[1]=c[1];ritmoMemo.p=-1}
+}
+setInterval(()=>{if(!document.hidden&&!quieto())qCutLoad().catch(()=>{qCutAt=0})},6e4);
+const qTxt=()=>`t1 menos de ${minsTxt(Q_MIN[0])} muertos en el día · t2 hasta ${minsTxt(Q_MIN[1])} · t3 más`; // los cortes de hoy, en palabras
 const isTalk=l=>/talk|habl/.test(l.st); // Talking: tiempo de llamada justificado
 // el costo de la llamada, de los datos de todos (hoy, toda la mesa): {ring, cap, n, learned}
 const calMemo={p:-1,v:null};
@@ -179,7 +213,11 @@ function ritmo(uid){
   const te=todayS(),now=Date.now(),t=uid===me?(openTurno()||turnos[te]):(teamSh[uid]||{})[te];
   let R=null;
   if(t&&t.in){
-    const end=t.out||now,brs=(t.breaks||[]).map(b=>[b.s,b.e||now]);
+    // sin salida marcada, el día termina a la hora de salida (7:30 después de la primera llamada) o con la última llamada si siguió después:
+    // antes seguía sumando tiempo muerto mientras el Vitalis del team leader estuviera abierto (16/12/2026: en diciembre, 80 de 127 días)
+    let lc=0;for(const c of calls)if(c.uid===uid&&c.at>=t.in&&c.at<=now)lc=Math.max(lc,c.at+(c.dur||0)*1000); // con la duración del CRM: una charla larga después de la salida no se corta
+    const sal=salidaDe(t,uid),early=t.out&&t.auto&&t.out<sal; // la salida que puso Vitalis antes de hora no premia: el día sigue hasta la salida
+    const end=t.out&&!early?t.out:Math.min(now,Math.max(sal,lc?lc+2*6e4:0)),brs=(t.breaks||[]).map(b=>[b.s,Math.min(b.e||end,end)]);
     // lo descontado de la jornada (reunión, capacitación, sistema caído…, `jornada_ded`): como un descanso, no es tiempo muerto; y achica el mínimo del día
     const dd=dedOf(uid,te).map(x=>({...x,a:Math.max(x.s,t.in),b:Math.min(x.e,end)})).filter(x=>x.b>x.a);
     const exc=unionIv([...brs,...dd.map(x=>[x.a,x.b])]);
@@ -239,12 +277,27 @@ function ritmo(uid){
       cur=until;
     }
     if(!L.length)deadSeg(t.in,end);
+    // la media y los 10 que no se marcaron (16/12/2026, el dueño: "¿podemos mejorar la detección del fin de la jornada, de la salida a los 10, a la
+    // media y al baño?"; en diciembre, de 108 días, 67 tenían la media marcada y 56 los 10): a todos les tocan 30 + 10 por día, así que si no se
+    // marcó, el hueco sin marcar más largo de 20 min o más es la media (hasta 30 min) y el siguiente de 8 min o más, los 10 (hasta 10 min).
+    // Lo que pasa de eso sigue siendo tiempo muerto. El baño no se adivina: no tiene tiempo fijo.
+    let autoBr=0;
+    const hasK=k=>(t.breaks||[]).some(b=>+b.k===k);
+    const autoGap=(min,cap,k)=>{
+      let best=null;for(const x of segs)if(x.k==='dead'&&!x.used&&x.d>=min&&x.d>=x.b-x.a-1000&&(!best||x.d>best.d))best=x;
+      if(!best)return;const y=Math.min(best.d,cap);
+      segs.push({k:'br',a:best.a,b:best.a+y,auto:k});best.used=1;best.a+=y;best.d-=y;dead-=y;autoBr+=y;
+    };
+    if(autoBrOn&&!hasK(30))autoGap(20*6e4,30*6e4,30);
+    if(autoBrOn&&!hasK(10))autoGap(8*6e4,10*6e4,10);
+    for(let i=segs.length-1;i>=0;i--)if(segs[i].k==='dead'&&segs[i].d<1000)segs.splice(i,1);
+    segs.sort((x,y)=>x.a-y.a);
     for(const [s,e] of brs)seg('br',s,e,{});
     for(const x of dd)seg('ded',x.a,x.b,{kind:x.k,did:x._id});
-    const brTot=brIn(t.in,end),useful=Math.max(1,end-t.in-brTot),full=t.out?useful:Math.max(useful,jorMs()-brTot-dedFut);
-    const proj=t.out?dead:Math.round(dead/useful*full);
+    const brTot=brIn(t.in,end),useful=Math.max(1,end-t.in-brTot-autoBr),closed=t.out||end<now,full=closed?useful:Math.max(useful,jorMs()-brTot-autoBr-dedFut);
+    const proj=closed?dead:Math.round(dead/useful*full);
     const f=Math.max(0,1-dedDay/jorMs()),req=Math.round(minCalls()*f),talkReq=Math.round(TALK_MIN*f),ok=L.length>=req||talk>=talkReq; // una de las dos, sin compensar (con lo descontado, en proporción)
-    R={n:L.length,dead,talk,proj,req,ok,talkOk:talk>=talkReq,talkReq,ded:dedDay,useful,q:proj<Q_MIN[0]?1:proj<Q_MIN[1]?2:3,young:useful<30*6e4,segs,in:t.in,end,open:!t.out,cal:CAL,known,tries:G.length};
+    R={n:L.length,dead,talk,proj,autoBr,req,ok,talkOk:talk>=talkReq,talkReq,ded:dedDay,useful,q:qOf(proj),young:useful<30*6e4,segs,in:t.in,end,open:!closed,cal:CAL,known,tries:G.length};
   }
   ritmoMemo.m.set(uid,R);return R;
 }
@@ -268,14 +321,14 @@ async function rmoLoad(from,to){ // los días guardados de la mesa en un rango (
   catch(e){try{rmoRows[k]=await q('user_id,date,n,talk_ms,dead_ms,req,q,open')||[]}catch(x){rmoRows[k]=rmoRows[k]||[]}} // sin la columna ded_ms (la base todavía sin los descuentos), lo de siempre
   return rmoRows[k];
 }
-const rmoCell=r=>r?`<span class="qb q${r.q}" title="${esc(`${r.n} llamadas de ${r.req??'—'} · ${minsTxt(r.talk_ms)} hablando · ${minsTxt(r.dead_ms)} muertos${r.ded_ms?` · ${minsTxt(r.ded_ms)} descontados`:''}${r.open?' · en curso':''}`)}">Q${r.q}</span>`:'<span class="d">—</span>';
+const rmoCell=r=>r?`<span class="qb q${qOf(r.dead_ms)}" title="${esc(`${r.n} llamadas de ${r.req??'—'} · ${minsTxt(r.talk_ms)} hablando · ${minsTxt(r.dead_ms)} muertos${r.ded_ms?` · ${minsTxt(r.ded_ms)} descontados`:''}${r.open?' · en curso':''}`)}">t${qOf(r.dead_ms)}</span>`:'<span class="d">—</span>';
 function rmoHistCard(rows,people,title){ // una tabla agentes × días (los últimos 10 con datos)
   const days=[...new Set(rows.map(r=>r.date))].sort().slice(-10);if(!days.length)return '';
   const by=new Map(rows.map(r=>[r.user_id+'|'+r.date,r]));
   const tr=people.map(m=>{const cells=days.map(d=>`<td>${rmoCell(by.get(m.id+'|'+d))}</td>`).join('');if(!days.some(d=>by.has(m.id+'|'+d)))return '';
     const mine=days.map(d=>by.get(m.id+'|'+d)).filter(Boolean),avg=mine.reduce((a,r)=>a+r.dead_ms,0)/mine.length;
     return `<tr><td><span class="eq-who">${avatar(m.name)}${esc(m.name)}</span></td>${cells}<td class="r"><span class="${avg>=Q_MIN[1]?'hot':avg>=Q_MIN[0]?'warn':''}">${esc(minsTxt(avg))}</span></td></tr>`}).join('');
-  return `<div class="card-h"><h3>${esc(title)}</h3><span class="p-sub">la franja de cada día (Q1 la mejor, Q3 la peor) · tocá una para ver llamadas, hablado y muerto</span></div>
+  return `<div class="card-h"><h3>${esc(title)}</h3><span class="p-sub">la franja de cada día (t1 el tercio de la mesa con menos tiempo muerto, t3 el de más) · tocá una para ver llamadas, hablado y muerto</span></div>
     <div class="p-tablewrap"><table class="pt rmo-t"><thead><tr><th>Agente</th>${days.map(d=>`<th title="${esc(dm(d))}">${DIA[parseYMD(d).getDay()]} ${+d.slice(8)}</th>`).join('')}<th class="r">Muerto prom.</th></tr></thead><tbody>${tr}</tbody></table></div>`;
 }
 // lo hablado sale del CRM (la duración real) o se estima por el paso a Talking: si la mayoría es estimado, se dice (1/12/2026: medición confiable)
@@ -284,7 +337,7 @@ const estTip=R=>`Lo hablado sale del CRM en ${R.known} de ${R.tries} intentos; e
 const estTag=R=>estim(R)?` <span class="d est" title="${esc(estTip(R))}">estimado</span>`:'';
 const crmPct=R=>R&&R.tries?`<span class="${R.known/R.tries<.5?'hot':'ok'}" title="${esc(estTip(R))}">${Math.round(R.known/R.tries*100)}%</span>`:'<span class="d">—</span>';
 const minsTxt=ms=>{const m=Math.round(ms/6e4);return m<60?`${m} min`:`${Math.floor(m/60)} h ${z(m%60)}`};
-const qBadge=(R,full)=>!R?'<span class="d">sin entrada</span>':R.young?'<span class="d">recién empieza</span>':`<span class="qb q${R.q}">Q${R.q}</span>${full?` <span class="d">${R.q===1?'muy bien':R.q===2?'justo':'mucho tiempo muerto'}</span>`:''}`;
+const qBadge=(R,full)=>!R?'<span class="d">sin entrada</span>':R.young?'<span class="d">recién empieza</span>':`<span class="qb q${R.q}">t${R.q}</span>${full?` <span class="d">${R.q===1?'muy bien':R.q===2?'justo':'mucho tiempo muerto'}</span>`:''}`;
 // la tarjeta "mi turno" de home (27/11/2026, el dueño: "esto está muy feo, que esté todo alineado"): tres casillas iguales, llamadas · hablados · tiempo muerto con la franja
 function ritmoKpis(uid){
   const R=ritmo(uid);if(!R)return '';
@@ -298,13 +351,13 @@ function ritmoModal(uid){
   const R=ritmo(uid);if(!R)return toast('Sin entrada marcada hoy.','warn');
   const nm=uid===me?'Tu día':first(uid),span=Math.max(1,R.end-R.in),P=ms=>Math.max(0,Math.min(100,(ms-R.in)/span*100));
   const name=id=>{const r=crmStatusOf(id);return r&&r.name?clip(r.name,22):''};
-  const tl=R.segs.map(s=>`<div class="rs ${s.k}" style="left:${P(s.a)}%;width:${Math.max(.3,P(s.b)-P(s.a))}%" title="${esc(s.k==='call'?`Llamada ${hhmm(s.a)} · ${s.id}`:s.k==='talk'?`Conversación ${hhmm(s.a)}–${hhmm(s.b)} · ${s.id} ${name(s.id)}`:s.k==='br'?`Descanso ${hhmm(s.a)}–${hhmm(s.b)}`:s.k==='ded'?`${DED_K[s.kind]||'Descontado'} ${hhmm(s.a)}–${hhmm(s.b)}`:`Sin marcar ${hhmm(s.a)}–${hhmm(s.b)}`)}"></div>`).join('');
+  const tl=R.segs.map(s=>`<div class="rs ${s.k}" style="left:${P(s.a)}%;width:${Math.max(.3,P(s.b)-P(s.a))}%" title="${esc(s.k==='call'?`Llamada ${hhmm(s.a)} · ${s.id}`:s.k==='talk'?`Conversación ${hhmm(s.a)}–${hhmm(s.b)} · ${s.id} ${name(s.id)}`:s.k==='br'?`${s.auto?`${s.auto===30?'La media':'Los 10'} (sin marcar: la tomó Vitalis)`:'Descanso'} ${hhmm(s.a)}–${hhmm(s.b)}`:s.k==='ded'?`${DED_K[s.kind]||'Descontado'} ${hhmm(s.a)}–${hhmm(s.b)}`:`Sin marcar ${hhmm(s.a)}–${hhmm(s.b)}`)}"></div>`).join('');
   const holes=R.segs.filter(s=>s.k==='dead'&&s.d>=3*6e4).sort((a,b)=>b.d-a.d).slice(0,8);
   const talks=R.segs.filter(s=>s.k==='talk').sort((a,b)=>a.a-b.a).reduce((A,s)=>{const p=A[A.length-1];if(p&&norm(p.id)===norm(s.id)&&s.a-p.b<3*6e4){A[A.length-1]={...p,b:Math.max(p.b,s.b),n:Math.max(p.n||1,s.n||1),crm:p.crm&&s.crm}}else A.push(s);return A},[]) // la llamada larga, un renglón
     .sort((a,b)=>(b.b-b.a)-(a.b-a.a)).slice(0,6);
   const before=(s)=>{const prev=[...R.segs].filter(x=>x.k==='call'&&x.b<=s.a+1000).sort((x,y)=>y.a-x.a)[0];return prev?`después de llamar a <b>${esc(prev.id)}</b> ${esc(name(prev.id))}${prev.n>1?` (${prev.n} líneas)`:''}`:'antes de la primera llamada'};
   modal({wide:true,title:`RMO · ${esc(nm)} · ${qBadge(R,true)}`,body:`
-    <div class="rt-sum"><span><b>${R.n}</b> llamadas <span class="d">de ${R.req}</span></span><span><b class="${R.talkOk?'ok':''}">${esc(minsTxt(R.talk))}</b> hablando <span class="d">de ${esc(minsTxt(R.talkReq))}</span></span>${R.ded?`<span><b>${esc(minsTxt(R.ded))}</b> descontados</span>`:''}<span><b class="${R.dead>=Q_MIN[1]?'hot':R.dead>=Q_MIN[0]?'warn':''}">${esc(minsTxt(R.dead))}</b> muertos${R.open?` <span class="d">(a fin de día serían ${esc(minsTxt(R.proj))})</span>`:''}</span></div>
+    <div class="rt-sum">${R.autoBr?`<span class="d" title="No marcaste la media o los 10: Vitalis tomó el hueco más largo como tu descanso, hasta su tiempo.">${esc(minsTxt(R.autoBr))} de descanso sin marcar (lo tomó Vitalis)</span>`:''}<span><b>${R.n}</b> llamadas <span class="d">de ${R.req}</span></span><span><b class="${R.talkOk?'ok':''}">${esc(minsTxt(R.talk))}</b> hablando <span class="d">de ${esc(minsTxt(R.talkReq))}</span></span>${R.ded?`<span><b>${esc(minsTxt(R.ded))}</b> descontados</span>`:''}<span><b class="${R.dead>=Q_MIN[1]?'hot':R.dead>=Q_MIN[0]?'warn':''}">${esc(minsTxt(R.dead))}</b> muertos${R.open?` <span class="d">(a fin de día serían ${esc(minsTxt(R.proj))})</span>`:''}</span></div>
     <div class="rt-tl" role="img" aria-label="Línea de tiempo del día">${tl}</div><div class="tll"><span>${hhmm(R.in)}</span><span>${R.open?'ahora':'salida'} ${hhmm(R.end)}</span></div>
     <div class="legend rt-lg"><span><i class="sw call"></i>Llamada</span><span><i class="sw talk"></i>Conversación</span><span><i class="sw br"></i>Descanso</span>${R.segs.some(x=>x.k==='ded')?'<span><i class="sw ded"></i>Descontado</span>':''}<span><i class="sw dead"></i>Sin marcar</span></div>
     <p class="p-sub" style="margin:6px 2px 0">${R.tries?`Lo hablado sale del CRM en ${R.known} de ${R.tries} intentos (la duración real de la llamada)${R.known<R.tries?'; en los demás, del paso a Talking':''}. `:''}${R.cal&&R.cal.learned?`Calibrado con la mesa de hoy (${nf(R.cal.n)} toques): una línea espera ${Math.round(R.cal.ring/1000)} s y un intento cubre hasta ${Math.round(R.cal.cap/1000)} s antes del siguiente lead.`:'Todavía pocos toques en la mesa: una línea espera 50 s y un intento cubre 53 s.'}</p>
@@ -322,8 +375,8 @@ function callsMesaCard(){
   const on=all.filter(x=>x.pc.n||(x.P&&x.P.total)),off=all.filter(x=>!(x.pc.n||(x.P&&x.P.total)));
   const row=({m,pc,P})=>{const R=ritmo(m.id),sp2=crm.ok?newSpeedOf(m.id,todayS(),todayS()):null;return `<tr><td><span class="eq-who">${avatar(m.name)}<b>${esc(m.name)}</b></span></td><td><b class="${R&&pc.n>=R.req?'ok':''}">${pc.n}</b><span class="d">/${R?R.req:pc.min}</span>${R?` <span class="d">· <b class="${R.talkOk?'ok':''}">${esc(minsTxt(R.talk))}</b> hablados</span>${estTag(R)}`:''}</td><td>${crmPct(R)}</td>
     <td>${R?`<button type="button" class="lnkp" data-hy="ritmo" data-uid="${esc(m.id)}" title="Ver qué pasó">${esc(minsTxt(R.dead))}</button>`:'<span class="d">—</span>'}</td><td>${qBadge(R)}</td><td>${P?`${P.done}<span class="d">/${P.total}</span>`:''}</td><td>${P&&P.due.length?sp('hot b',String(P.due.length)):'<span class="d">—</span>'}</td><td title="De que lo tiene el agente a Talking (mediana de los news de hoy)">${sp2&&sp2.n?`<b class="${sp2.med>5?'hot':'ok'}">${esc(minTxt2(sp2.med))}</b>`:'<span class="d">—</span>'}</td></tr>`};
-  return `<div class="card-h"><h3>Llamadas de hoy</h3><span class="p-sub">llamadas, tiempo muerto y franja: Q1 menos de 30 min muertos en el día · Q2 hasta 1 h · Q3 más</span><span class="grow"></span>${isAdmin()&&callOrderOk()?`<button type="button" class="btn sm" data-hy="orden" title="En qué orden se llama a cada lead: ${esc(callOrder().map(x=>LINES[x]).join(', '))}. La extensión marca en el CRM la línea que toca.">Orden ✎</button> `:''}${isLeader()?`<button type="button" class="btn sm" data-hy="min" title="Llamadas mínimas por día">Mínimo ${minCalls()} ✎</button>`:''}</div>
-    ${on.length?`<div class="p-tablewrap"><table class="pt eq-calls"><thead><tr><th>Agente</th><th>Llamadas</th><th title="De sus intentos de hoy, cuántos traen la duración real del CRM. Si es poco, lo hablado y el tiempo muerto son estimados: hay que actualizar su extensión o que abra la ficha del lead.">Del CRM</th><th title="RMO: tiempo muerto del día">Muerto</th><th title="RMO: franja del día (Q1 la mejor, Q3 la peor)">RMO</th><th title="De sus news de hoy, cuántos ya pasó a Talking">News de hoy gestionados</th><th>En New</th><th title="Velocidad al new: de que lo tiene el agente a Talking">Al new en</th></tr></thead><tbody>${on.map(row).join('')}</tbody></table></div>`:'<div class="p-empty">Todavía nadie llamó hoy.</div>'}
+  return `<div class="card-h"><h3>Llamadas de hoy</h3><span class="p-sub">llamadas, tiempo muerto y franja: ${esc(qTxt())}</span><span class="grow"></span>${isAdmin()&&callOrderOk()?`<button type="button" class="btn sm" data-hy="orden" title="En qué orden se llama a cada lead: ${esc(callOrder().map(x=>LINES[x]).join(', '))}. La extensión marca en el CRM la línea que toca.">Orden ✎</button> `:''}${isLeader()?`<button type="button" class="btn sm" data-hy="min" title="Llamadas mínimas por día">Mínimo ${minCalls()} ✎</button>`:''}</div>
+    ${on.length?`<div class="p-tablewrap"><table class="pt eq-calls"><thead><tr><th>Agente</th><th>Llamadas</th><th title="De sus intentos de hoy, cuántos traen la duración real del CRM. Si es poco, lo hablado y el tiempo muerto son estimados: hay que actualizar su extensión o que abra la ficha del lead.">Del CRM</th><th title="RMO: tiempo muerto del día">Muerto</th><th title="RMO: franja del día (t1 el tercio de la mesa con menos tiempo muerto, t3 el de más)">RMO</th><th title="De sus news de hoy, cuántos ya pasó a Talking">News de hoy gestionados</th><th>En New</th><th title="Velocidad al new: de que lo tiene el agente a Talking">Al new en</th></tr></thead><tbody>${on.map(row).join('')}</tbody></table></div>`:'<div class="p-empty">Todavía nadie llamó hoy.</div>'}
     ${off.length&&on.length?`<p class="p-sub" style="margin:10px 2px 0">Sin llamadas ni pool todavía: ${off.map(x=>esc(first(x.m.id))).join(', ')}</p>`:''}`;
 }
 function orderModal(){
@@ -392,7 +445,7 @@ async function cierreTxt(){ // el resumen de la mesa, en texto plano para el cha
   const done=p=>p.R?p.R.ok:p.pc.n>=minCalls(),ok=rows.filter(done),no=rows.filter(p=>!done(p)); // 250 llamadas o 2 h 30 habladas
   L.push(`Llamadas: ${nf(D.callsN)}${ok.length?` · cumplieron el día (250 llamadas o 2 h 30 habladas): ${nombres(ok)}`:''}${no.length?` · no llegaron: ${no.map(p=>`${first(p.m.id)} ${p.pc.n} llamadas${p.R?`, ${minsTxt(p.R.talk)} hablados`:''}`).join(', ')}`:''}`);
   const q=n=>rows.filter(p=>p.R&&!p.R.young&&p.R.q===n);
-  if(q(1).length+q(2).length+q(3).length)L.push(`RMO: ${[q(1).length&&`Q1 ${nombres(q(1))}`,q(2).length&&`Q2 ${nombres(q(2))}`,q(3).length&&`Q3 ${q(3).map(p=>`${first(p.m.id)} (${minsTxt(p.R.dead)} muertos)`).join(', ')}`].filter(Boolean).join(' · ')}`);
+  if(q(1).length+q(2).length+q(3).length)L.push(`RMO: ${[q(1).length&&`t1 ${nombres(q(1))}`,q(2).length&&`t2 ${nombres(q(2))}`,q(3).length&&`t3 ${q(3).map(p=>`${first(p.m.id)} (${minsTxt(p.R.dead)} muertos)`).join(', ')}`].filter(Boolean).join(' · ')}`);
   const cv=convPeriod(te,te,null);if(cv.leads)L.push(`CR (%) del día: ${pct(cv.ftd/cv.leads)} (${cv.ftd} de ${plural(cv.leads,'new')})`);
   const sp2=newSpeedOf(null,te,te);if(sp2.n)L.push(`Velocidad al new: ${minTxt2(sp2.med)} de que lo tiene el agente a Talking (mediana de ${plural(sp2.n,'new')}${sp2.slow?`; ${sp2.slow} tardaron más de 5 min`:''})`);
   const venc=rows.filter(p=>p.venc).map(p=>`${first(p.m.id)} ${p.venc}`).join(', ');
