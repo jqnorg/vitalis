@@ -155,6 +155,25 @@ const srv = http.createServer(async (req, res) => {
     if (u.pathname === '/__ia') { if (req.method === 'GET') return send(res, 200, IALAST || {}); IAKEY = !!(body && body.key); return send(res, 200, { ok: true }); }
     if (u.pathname === '/functions/v1/filtros-ia') {
       IALAST = body; if (!IAKEY) return send(res, 200, { nokey: true });
+      // Almendra con herramientas: con la pregunta pide ventas de todo el piso por vendedor; con el resultado contesta con el primero.
+      // Si la pregunta dice "inventá", la primera vez contesta un número que no pidió (Vitalis se lo devuelve como error y corrige).
+      // Revisa que el bloque de pensamiento vuelva tal cual.
+      if (body && body.modo === 'agente') {
+        const M = Array.isArray(body.messages) ? body.messages : [], last = M[M.length - 1] || {};
+        const q = String([...M].reverse().find((m) => m.role === 'user' && typeof m.content === 'string')?.content || '');
+        const think = { type: 'thinking', thinking: '', signature: 'firma-prueba' };
+        if (typeof last.content === 'string') return send(res, 200, { stop: 'tool_use', content: [think, { type: 'tool_use', id: 'tu_' + M.length, name: /target|meta/.test(q) ? 'metas' : 'ventas',
+          input: /target|meta/.test(q) ? { mes: '' } : { desde: '', hasta: '', de: 'todo', agrupar: ['vendedor'], vendedor: '', pais: '', afiliador: '', campana: '', marca: '', tipo: '', comparar: false, max_filas: 10 } }] });
+        const prev = M[M.length - 2] || {};
+        if (!Array.isArray(prev.content) || !prev.content.some((c) => c.type === 'thinking' && c.signature === 'firma-prueba')) return send(res, 400, { error: 'el pensamiento no volvió tal cual' });
+        const tr = (last.content || []).find((c) => c.type === 'tool_result') || {}, err = !!tr.is_error;
+        let d = {}; try { d = JSON.parse(tr.content || '{}'); } catch (e) {}
+        const fin = (input) => send(res, 200, { stop: 'tool_use', content: [think, { type: 'tool_use', id: 'tu_fin' + M.length, name: 'responder', input }] });
+        if (/invent/.test(q) && !err) return fin({ texto: 'vendió **777** ventas', columnas: [], filas: [] });
+        if (d.mesa) return fin({ texto: `la mesa lleva **${d.mesa.ftds}**`, columnas: [], filas: [] });
+        const f = d.filas || [], top = f[0] || {};
+        return fin({ texto: f.length ? `en todo el piso el que más vende es **${top.vendedor}** con **${top.ftds}**` : 'no hay ventas', columnas: ['FTDs'], filas: f.slice(0, 3).map((x) => ({ dato: x.vendedor, valores: [String(x.ftds)] })) });
+      }
       if (body && body.modo === 'charla') return send(res, 200, { texto: 'respuesta de prueba: llevás **' + ((body.datos && body.datos.mesa && body.datos.mesa.ftds_del_mes) ?? '?') + '** en la mesa', columnas: ['ahora', 'antes', 'diferencia'], filas: [{ dato: 'FTDs', valores: ['3', '2', '+1'] }] });
       if (body && body.modo === 'dia') return send(res, 200, { saludo: 'buen día de prueba', mesa: 'la mesa de prueba', atacar: 'atacá la de prueba', lates: '' });
       if (body && body.modo === 'cierre') return send(res, 200, { texto: 'cierre de prueba\nrenglón 2' });
