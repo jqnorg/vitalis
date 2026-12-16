@@ -53,6 +53,7 @@ async function kbHydrate(root){
   if(need.length){const miss=[];for(const id of need){try{const c=await imgCacheGet(id);if(c&&c.data){kbImgs.set(id,`data:${c.mime};base64,${c.data}`);continue}}catch(e){}miss.push(id)}need=miss}
   if(need.length){try{for(const r of await Q(sb.from('kb_files').select('id,mime,data').in('id',need.slice(0,80)))){kbImgs.set(r.id,`data:${r.mime};base64,${r.data}`);imgCachePut(r.id,{mime:r.mime,data:r.data,at:Date.now()})}}catch(e){}}
   root.querySelectorAll('img[data-kbimg]').forEach(im=>{const u=kbImgs.get(im.dataset.kbimg);if(u&&im.src!==u)im.src=u});
+  root.querySelectorAll('.kb-car-img img').forEach(im=>{const f=()=>{const c=im.closest('.kb-car');if(c&&im.naturalWidth)c.classList.toggle('wide',im.naturalWidth>im.naturalHeight*1.1)};if(im.complete)f();else im.addEventListener('load',f,{once:true})}); // una captura de escritorio (apaisada) va ancha, sin el celular
 }
 async function kbUpload(articleId,file){
   const im=await prepImg(file),data=await b64(im.blob);URL.revokeObjectURL(im.url);
@@ -107,14 +108,15 @@ function kbRender(a){
   root.querySelectorAll('img[data-kbimg]').forEach(im=>{const b=document.createElement('button');b.type='button';b.className='kb-zoom';b.dataset.kbzoom=im.dataset.kbimg;im.replaceWith(b);b.appendChild(im)});
   const w=document.createElement('div');w.appendChild(root);return w.innerHTML;
 }
+const kbStepTxt=h=>{const t=document.createElement('template');t.innerHTML=kbClean(h);t.content.querySelectorAll('a').forEach(a=>a.replaceWith(...a.childNodes));const d=document.createElement('div');d.appendChild(t.content);return d.innerHTML}; // en el carrusel el paso es un botón: los links quedan como texto
 function kbCarHTML(k,its){
   if(!its.length)return '';const cur=Math.min(kbCar[k]||0,its.length-1),s=its[cur],n=its.length;
   return `<div class="kb-car" data-car="${esc(k)}" tabindex="0" aria-label="Paso a paso">
-    <ol class="kb-car-l">${its.map((x,j)=>`<li><button type="button" data-kbdot="${j}" class="${j===cur?'on':j<cur?'done':''}"${j===cur?' aria-current="step"':''}><span class="kb-on">${j<cur?'✓':j+1}</span><span class="grow">${kbClean(x.txt)||'<span class="dim">Paso '+(j+1)+'</span>'}</span></button></li>`).join('')}</ol>
+    <ol class="kb-car-l">${its.map((x,j)=>`<li><button type="button" data-kbdot="${j}" class="${j===cur?'on':j<cur?'done':''}"${j===cur?' aria-current="step"':''}><span class="kb-on">${j<cur?'✓':j+1}</span><span class="grow">${kbStepTxt(x.txt)||'<span class="dim">Paso '+(j+1)+'</span>'}</span></button></li>`).join('')}</ol>
     <div class="kb-car-ph"><button type="button" class="kb-arr l" data-kbnav="-1" aria-label="Paso anterior"${cur?'':' disabled'}>‹</button>
       <div class="kb-phone"><div class="kb-car-img">${s.img?`<button type="button" class="kb-zoom" data-kbzoom="${esc(s.img)}" title="Ver grande"><img data-kbimg="${esc(s.img)}" alt="Paso ${cur+1}"></button>`:'<div class="kb-noimg">Sin captura</div>'}</div><div class="kb-phb" aria-hidden="true"><i></i><i></i><i></i></div></div>
       <button type="button" class="kb-arr r" data-kbnav="1" aria-label="Paso siguiente"${cur<n-1?'':' disabled'}>›</button>
-      <div class="kb-car-cap"><span class="kb-on">${cur+1}</span><div class="grow">${kbClean(s.txt)}</div></div>
+      <div class="kb-car-cap"><span class="kb-on">${cur+1}</span><div class="grow">${kbStepTxt(s.txt)}</div></div>
       <div class="kb-dots">${its.map((_,j)=>`<button type="button" data-kbdot="${j}" class="${j===cur?'on':''}" aria-label="Paso ${j+1}"></button>`).join('')}<span class="dim">Paso ${cur+1} de ${n}</span></div></div></div>`;
 }
 function kbQuizHTML(k,q,opts,ok){
@@ -357,22 +359,25 @@ async function kbEditSave(){
     const id=kbE.id;kbE=null;kbMode='art';await kbLoad(true);kbGo('art',id);toast(row.published?`<b>${esc(title)}</b> publicado.`:`<b>${esc(title)}</b> guardado como borrador.`)}
   catch(e){toast(esc(errMsg(e)),'err')}
 }
+let kbImporting=false;
 /* ---------- importar una guía armada afuera (.json con el texto y las capturas): entra como borrador y se abre el editor ---------- */
 async function kbImport(inp){
-  const f=inp.files&&inp.files[0];inp.value='';if(!f||!kbEd())return;let g,aid=null;
+  const f=inp.files&&inp.files[0];inp.value='';if(!f||!kbEd()||kbImporting)return;if(f.size>20e6){toast('El archivo es muy grande (más de 20 MB).','err');return}let g,aid=null;
   try{g=JSON.parse(await f.text())}catch(e){toast('Ese archivo no es una guía.','err');return}
   const imgs=Array.isArray(g&&g.images)?g.images:null;
-  if(!g||g.vitalis_kb!==1||typeof g.title!=='string'||!g.title.trim()||typeof g.body!=='string'||!imgs||imgs.length>80||imgs.some(i=>!i||!/^image\/(webp|png|jpeg)$/.test(i.mime)||typeof i.data!=='string'||i.data.length>2e6||!/^[A-Za-z0-9+/=]+$/.test(i.data))){toast('Ese archivo no es una guía.','err');return}
+  if(!g||g.vitalis_kb!==1||typeof g.title!=='string'||!g.title.trim()||typeof g.body!=='string'||!imgs||imgs.length>80||imgs.some(i=>!i||!/^image\/(webp|png|jpeg)$/.test(i.mime)||typeof i.data!=='string'||i.data.length>1.4e6||!/^[A-Za-z0-9+/=]+$/.test(i.data))){toast('Ese archivo no es una guía.','err');return}
+  if(imgs.reduce((n,i)=>n+i.data.length,0)>15e6){toast('La guía pesa demasiado: más de 15 MB de capturas.','err');return}
   const cat=kb.cats.find(c=>norm(c.name)===norm(g.category||''));
-  toast(`Importando <b>${esc(g.title)}</b>…`);
+  toast(`Importando <b>${esc(g.title)}</b>…`);kbImporting=true;
   try{const r=await Q(sb.from('kb_articles').insert({title:g.title.trim().slice(0,120),summary:String(g.summary||'').trim().slice(0,300)||null,body:'',published:false,category_id:cat?cat.id:null}).select('id'));aid=r[0].id;
     const ids=[];for(const i of imgs){const x=await Q(sb.from('kb_files').insert({article_id:aid,mime:i.mime,data:i.data,w:i.w|0||null,h:i.h|0||null}).select('id'));ids.push(x[0].id)}
     const body=kbClean(g.body.replace(/data-kbimg="img:(\d+)"/g,(m,n)=>ids[+n]?`data-kbimg="${ids[+n]}"`:''));
     const row={body,updated_by:me,updated_at:new Date().toISOString()};
     if(kbBkOk&&Array.isArray(g.bk))row.bk=g.bk.filter(l=>l&&(l.t==='banco'||l.t==='metodo')&&typeof l.n==='string'&&l.n.trim()).slice(0,30).map(l=>({t:l.t,n:l.n.trim().slice(0,80),c:typeof l.c==='string'?l.c.slice(0,40):''}));
     await Q(sb.from('kb_articles').update(row).eq('id',aid));
-    await kbLoad(true);const a=kbArt(aid);if(a)kbEditOpen(a);toast(`<b>${esc(g.title)}</b> importada como borrador: revisala y publicala.`,'win')}
+    kbImporting=false;await kbLoad(true);const a=kbArt(aid);if(a&&kbMode!=='edit')kbEditOpen(a);toast(`<b>${esc(g.title)}</b> importada como borrador${cat?'':' (sin categoría)'}: revisala y publicala.`,'win')}
   catch(e){if(aid){try{await Q(sb.from('kb_articles').delete().eq('id',aid))}catch(_){}}toast(esc(errMsg(e)),'err')}
+  finally{kbImporting=false}
 }
 async function kbEditClose(){ // cancelar: si se creó el borrador solo para subir capturas y no se guardó, se borra
   if(kbE&&kbE.createdDraft){try{await Q(sb.from('kb_articles').delete().eq('id',kbE.id))}catch(e){}}
