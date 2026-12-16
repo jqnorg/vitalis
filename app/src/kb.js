@@ -100,7 +100,7 @@ function kbRender(a){
   const t=document.createElement('template');t.innerHTML=kbClean(a.body);const root=t.content;
   let hi=0;root.querySelectorAll('h2,h3').forEach(h=>{if(!h.closest('.kb-quiz'))h.id='kb-h-'+(hi++)});
   root.querySelectorAll('a[href]').forEach(x=>{x.target='_blank';x.rel='noopener'});
-  root.querySelectorAll('div.kb-av').forEach(d=>{d.insertAdjacentHTML('afterbegin','<svg class="ic" aria-hidden="true"><use href="#i-alerta"/></svg>')});
+  root.querySelectorAll('div.kb-av').forEach(d=>{d.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-alerta"/></svg><div class="grow">'+d.innerHTML+'</div>'}); // el texto en un solo bloque: con negritas adentro no se parte en columnas
   root.querySelectorAll('div.kb-vid').forEach(d=>{const w=document.createElement('div');w.className='kb-vid';w.innerHTML=kbVideo(d.dataset.url);d.replaceWith(w)});
   [...root.querySelectorAll('div.kb-steps')].forEach((d,i)=>{const w=document.createElement('template');w.innerHTML=kbCarHTML(a.id+':'+i,kbFigs(d));d.replaceWith(w.content)});
   [...root.querySelectorAll('div.kb-quiz')].forEach((d,i)=>{const {q,opts,ok}=kbQuizOf(d),w=document.createElement('template');w.innerHTML=kbQuizHTML(a.id+':'+i,q,opts,ok);d.replaceWith(w.content)});
@@ -108,12 +108,14 @@ function kbRender(a){
   const w=document.createElement('div');w.appendChild(root);return w.innerHTML;
 }
 function kbCarHTML(k,its){
-  if(!its.length)return '';const cur=Math.min(kbCar[k]||0,its.length-1),s=its[cur];
+  if(!its.length)return '';const cur=Math.min(kbCar[k]||0,its.length-1),s=its[cur],n=its.length;
   return `<div class="kb-car" data-car="${esc(k)}" tabindex="0" aria-label="Paso a paso">
-    <div class="kb-car-img">${s.img?`<button type="button" class="kb-zoom" data-kbzoom="${esc(s.img)}" title="Ver grande"><img data-kbimg="${esc(s.img)}" alt="Paso ${cur+1}"></button>`:'<div class="kb-noimg">Sin captura</div>'}
-      <button type="button" class="kb-arr l" data-kbnav="-1" aria-label="Paso anterior"${cur?'':' disabled'}>‹</button><button type="button" class="kb-arr r" data-kbnav="1" aria-label="Paso siguiente"${cur<its.length-1?'':' disabled'}>›</button></div>
-    <div class="kb-car-cap"><span class="kb-on">${cur+1}</span><div class="grow">${kbClean(s.txt)}</div></div>
-    <div class="kb-dots" role="tablist">${its.map((_,j)=>`<button type="button" data-kbdot="${j}" class="${j===cur?'on':''}" aria-label="Paso ${j+1}"></button>`).join('')}<span class="dim">Paso ${cur+1} de ${its.length}</span></div></div>`;
+    <ol class="kb-car-l">${its.map((x,j)=>`<li><button type="button" data-kbdot="${j}" class="${j===cur?'on':j<cur?'done':''}"${j===cur?' aria-current="step"':''}><span class="kb-on">${j<cur?'✓':j+1}</span><span class="grow">${kbClean(x.txt)||'<span class="dim">Paso '+(j+1)+'</span>'}</span></button></li>`).join('')}</ol>
+    <div class="kb-car-ph"><button type="button" class="kb-arr l" data-kbnav="-1" aria-label="Paso anterior"${cur?'':' disabled'}>‹</button>
+      <div class="kb-phone"><div class="kb-car-img">${s.img?`<button type="button" class="kb-zoom" data-kbzoom="${esc(s.img)}" title="Ver grande"><img data-kbimg="${esc(s.img)}" alt="Paso ${cur+1}"></button>`:'<div class="kb-noimg">Sin captura</div>'}</div><div class="kb-phb" aria-hidden="true"><i></i><i></i><i></i></div></div>
+      <button type="button" class="kb-arr r" data-kbnav="1" aria-label="Paso siguiente"${cur<n-1?'':' disabled'}>›</button>
+      <div class="kb-car-cap"><span class="kb-on">${cur+1}</span><div class="grow">${kbClean(s.txt)}</div></div>
+      <div class="kb-dots">${its.map((_,j)=>`<button type="button" data-kbdot="${j}" class="${j===cur?'on':''}" aria-label="Paso ${j+1}"></button>`).join('')}<span class="dim">Paso ${cur+1} de ${n}</span></div></div></div>`;
 }
 function kbQuizHTML(k,q,opts,ok){
   if(!opts.length)return '';const ans=kbCar['q'+k];
@@ -128,6 +130,7 @@ function kbCrumbs(parts){return `<nav class="kb-crumbs" aria-label="Dónde está
 V.kb={
   build(){
     const v=$('#v-kb');
+    document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-kbimp]'))kbImport(e.target)});
     v.addEventListener('input',e=>{if(e.target.id==='kbQ'){kbQ=e.target.value;const r=$('#kbRes');if(r)r.innerHTML=kbSearchHTML()}});
     v.addEventListener('keydown',e=>{if(e.target.id==='kbQ'&&e.key==='Enter'){e.preventDefault();kbMode='search';this.render({});const i=$('#kbQ');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}return}
       const c=e.target.closest('.kb-car');if(c&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();kbCarMove(c.dataset.car,e.key==='ArrowLeft'?-1:1)}});
@@ -151,7 +154,7 @@ V.kb={
   },
   render(){
     kbLoad();
-    const ed=kbEd();$('#kbTools').innerHTML=ed&&kbMode!=='edit'?`<button type="button" class="btn sm" data-kba="cat">Categoría</button><button type="button" class="btn sm pri" data-kba="new"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Artículo</button>`:'';
+    const ed=kbEd();$('#kbTools').innerHTML=ed&&kbMode!=='edit'?`<label class="btn sm" title="Una guía armada afuera (archivo .json): entra como borrador"><input type="file" accept=".json,application/json" hidden data-kbimp>Importar</label><button type="button" class="btn sm" data-kba="cat">Categoría</button><button type="button" class="btn sm pri" data-kba="new"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Artículo</button>`:'';
     const body=$('#kbBody');
     if(kb.ok===false){body.innerHTML='<section class="card"><div class="p-empty">El Knowledgebase se activa en un rato (falta actualizar la base).</div></section>';return}
     if(kb.ok==null){body.innerHTML='<section class="card"><div class="p-empty">Cargando…</div></section>';return}
@@ -353,6 +356,23 @@ async function kbEditSave(){
   try{if(kbE.id)await Q(sb.from('kb_articles').update(row).eq('id',kbE.id));else{const r=await Q(sb.from('kb_articles').insert(row).select('id'));kbE.id=r[0].id}
     const id=kbE.id;kbE=null;kbMode='art';await kbLoad(true);kbGo('art',id);toast(row.published?`<b>${esc(title)}</b> publicado.`:`<b>${esc(title)}</b> guardado como borrador.`)}
   catch(e){toast(esc(errMsg(e)),'err')}
+}
+/* ---------- importar una guía armada afuera (.json con el texto y las capturas): entra como borrador y se abre el editor ---------- */
+async function kbImport(inp){
+  const f=inp.files&&inp.files[0];inp.value='';if(!f||!kbEd())return;let g,aid=null;
+  try{g=JSON.parse(await f.text())}catch(e){toast('Ese archivo no es una guía.','err');return}
+  const imgs=Array.isArray(g&&g.images)?g.images:null;
+  if(!g||g.vitalis_kb!==1||typeof g.title!=='string'||!g.title.trim()||typeof g.body!=='string'||!imgs||imgs.length>80||imgs.some(i=>!i||!/^image\/(webp|png|jpeg)$/.test(i.mime)||typeof i.data!=='string'||i.data.length>2e6||!/^[A-Za-z0-9+/=]+$/.test(i.data))){toast('Ese archivo no es una guía.','err');return}
+  const cat=kb.cats.find(c=>norm(c.name)===norm(g.category||''));
+  toast(`Importando <b>${esc(g.title)}</b>…`);
+  try{const r=await Q(sb.from('kb_articles').insert({title:g.title.trim().slice(0,120),summary:String(g.summary||'').trim().slice(0,300)||null,body:'',published:false,category_id:cat?cat.id:null}).select('id'));aid=r[0].id;
+    const ids=[];for(const i of imgs){const x=await Q(sb.from('kb_files').insert({article_id:aid,mime:i.mime,data:i.data,w:i.w|0||null,h:i.h|0||null}).select('id'));ids.push(x[0].id)}
+    const body=kbClean(g.body.replace(/data-kbimg="img:(\d+)"/g,(m,n)=>ids[+n]?`data-kbimg="${ids[+n]}"`:''));
+    const row={body,updated_by:me,updated_at:new Date().toISOString()};
+    if(kbBkOk&&Array.isArray(g.bk))row.bk=g.bk.filter(l=>l&&(l.t==='banco'||l.t==='metodo')&&typeof l.n==='string'&&l.n.trim()).slice(0,30).map(l=>({t:l.t,n:l.n.trim().slice(0,80),c:typeof l.c==='string'?l.c.slice(0,40):''}));
+    await Q(sb.from('kb_articles').update(row).eq('id',aid));
+    await kbLoad(true);const a=kbArt(aid);if(a)kbEditOpen(a);toast(`<b>${esc(g.title)}</b> importada como borrador: revisala y publicala.`,'win')}
+  catch(e){if(aid){try{await Q(sb.from('kb_articles').delete().eq('id',aid))}catch(_){}}toast(esc(errMsg(e)),'err')}
 }
 async function kbEditClose(){ // cancelar: si se creó el borrador solo para subir capturas y no se guardó, se borra
   if(kbE&&kbE.createdDraft){try{await Q(sb.from('kb_articles').delete().eq('id',kbE.id))}catch(e){}}

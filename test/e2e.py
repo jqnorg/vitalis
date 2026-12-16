@@ -1866,7 +1866,7 @@ async def main():
             ok('<h2>' in kba[0]['body'] and 'class="kb-av"' in kba[0]['body'] and 'class="kb-steps"' in kba[0]['body'] and 'data-kbimg=' in kba[0]['body'] and 'class="kb-quiz"' in kba[0]['body'] and 'contenteditable' not in kba[0]['body'] and '<button' not in kba[0]['body'], f'el HTML guardado está limpio: título, aviso, galería con la captura y pregunta, sin botones ({kba[0]["body"][:200]!r})')
             ok(await A.locator('#v-kb .kb-art').count() == 1 and await A.locator('#v-kb .kb-car').count() == 1 and await A.locator('#v-kb .kb-dots [data-kbdot]').count() == 2 and await A.locator('#v-kb .kb-av').count() == 1 and await A.locator('#v-kb .kb-toc [data-kbtoc]').count() == 1 and 'min de lectura' in await A.inner_text('#v-kb .kb-meta'), 'al guardar se abre como página de ayuda: carrusel de 2 pasos, aviso, índice a la derecha y minutos de lectura')
             await A.click('#v-kb .kb-arr.r'); await A.wait_for_timeout(300)
-            ok('Paso 2 de 2' in await A.inner_text('#v-kb .kb-dots') and 'Tocá Refresh' in await A.inner_text('#v-kb .kb-car-cap'), 'la flecha pasa al paso 2')
+            ok('Paso 2 de 2' in await A.inner_text('#v-kb .kb-dots') and 'Tocá Refresh' in await A.inner_text('#v-kb .kb-car-l button.on'), 'la flecha pasa al paso 2 (marcado en la lista de la izquierda)')
             await A.screenshot(path=OUT / 'k2_kb_articulo.png')
             await A.click('#v-kb [data-kba=edit]'); await A.wait_for_timeout(400)
             ok(await A.locator('#kbEdBody .kb-steps figure').count() == 2 and await A.locator('#kbEdBody .kb-quiz li').count() == 3 and await A.locator('#kbEdBody h2').count() == 1, 'al volver a editar, la galería y la pregunta vuelven editables')
