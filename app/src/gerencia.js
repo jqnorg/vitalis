@@ -29,9 +29,9 @@ function rmoOf(uid,R,rows){ // el RMO de alguien en el período: hoy en vivo; en
   if(R.k==='hoy'){const r=ritmo(uid);if(r&&!r.young)return {q:r.q,dead:r.dead,n:r.n,days:1,live:true}} // el director no tiene turnos ni llamadas: usa lo guardado (rmo_days)
   const mine=rows.filter(r=>r.user_id===uid);if(!mine.length)return null;
   const dead=mine.reduce((a,r)=>a+r.dead_ms,0)/mine.length,n=mine.reduce((a,r)=>a+(+r.n||0),0);
-  return {q:dead<Q_MIN[0]?1:dead<Q_MIN[1]?2:3,dead,n,days:mine.length};
+  return {q:qOf(dead),dead,n,days:mine.length};
 }
-const rmoTxt=r=>!r?'<span class="d">—</span>':`<span class="qb q${r.q}">Q${r.q}</span> <span class="d">${esc(minsTxt(r.dead))}${r.days>1?'/día':''} muertos · ${nf(r.n)} llamadas${r.days>1?` · ${r.days} días`:''}</span>`;
+const rmoTxt=r=>!r?'<span class="d">—</span>':`<span class="qb q${r.q}">t${r.q}</span> <span class="d">${esc(minsTxt(r.dead))}${r.days>1?'/día':''} muertos · ${nf(r.n)} llamadas${r.days>1?` · ${r.days} días`:''}</span>`;
 function gerTabla(R,rows,prevRows){
   const A=gerAgents(),inR=(f,a,b)=>f.date>=a&&f.date<=b;
   const per=A.map(m=>{const ftd=team.filter(f=>f.uid===m.id&&inR(f,R.from,R.to)).length,pf=team.filter(f=>f.uid===m.id&&inR(f,R.prev.from,R.prev.to)).length;
@@ -43,8 +43,8 @@ function gerTabla(R,rows,prevRows){
   const tr=per.map(p=>`<tr><td><span class="eq-who">${avatar(p.m.name)}${esc(p.m.name)}</span></td>
     <td class="r"><b>${p.ftd}</b> ${arrow(p.ftd,p.pf)}</td><td class="r">${cr(p.c,p.pc)}</td><td>${rmoTxt(p.rmo)}${p.rmo&&p.prmo?` ${arrow(p.rmo.dead,p.prmo.dead,true)}`:''}</td></tr>`).join('');
   return `<section class="card ger-t"><div class="card-h"><h3>La mesa, por agente</h3><span class="p-sub">${esc(R.l)} · ${esc(R.t)} · la flecha compara con ${esc(R.prev.l)}</span></div>
-    ${per.length?`<div class="p-tablewrap"><table class="pt"><thead><tr><th>Agente</th><th class="r">FTDs</th><th class="r" title="CR (%): de los registrados en el período, cuántos depositaron el mismo día">CR (%)</th><th title="RMO: el ritmo del día (Q1 la mejor franja, Q3 la peor) y el tiempo muerto">RMO</th></tr></thead>
-    <tbody>${tr}</tbody><tfoot><tr><td><b>La mesa</b></td><td class="r"><b>${T.ftd}</b> ${arrow(T.ftd,T.pf)}</td><td class="r">${cr(T.c,T.pc)}</td><td>${dAvg==null?'<span class="d">—</span>':`<span class="qb q${dAvg<Q_MIN[0]?1:dAvg<Q_MIN[1]?2:3}">Q${dAvg<Q_MIN[0]?1:dAvg<Q_MIN[1]?2:3}</span> <span class="d">${esc(minsTxt(dAvg))}${R.k==='hoy'?'':'/día'} muertos en promedio</span>`}</td></tr></tfoot></table></div>`
+    ${per.length?`<div class="p-tablewrap"><table class="pt"><thead><tr><th>Agente</th><th class="r">FTDs</th><th class="r" title="CR (%): de los registrados en el período, cuántos depositaron el mismo día">CR (%)</th><th title="RMO: el ritmo del día (t1 el tercio de la mesa con menos tiempo muerto, t3 el de más) y el tiempo muerto">RMO</th></tr></thead>
+    <tbody>${tr}</tbody><tfoot><tr><td><b>La mesa</b></td><td class="r"><b>${T.ftd}</b> ${arrow(T.ftd,T.pf)}</td><td class="r">${cr(T.c,T.pc)}</td><td>${dAvg==null?'<span class="d">—</span>':`<span class="qb q${qOf(dAvg)}">t${qOf(dAvg)}</span> <span class="d">${esc(minsTxt(dAvg))}${R.k==='hoy'?'':'/día'} muertos en promedio</span>`}</td></tr></tfoot></table></div>`
     :'<div class="p-empty">Sin datos en el período.</div>'}</section>`;
 }
 /* ---------- el embudo ---------- */
@@ -112,7 +112,7 @@ const dPct=(a,b)=>b?pct(a/b):'<span class="d">—</span>';
 function companyCard(R,C){
   if(!C||!C.teams)return `<section class="card"><div class="card-h"><h3>Todas las mesas</h3></div><div class="p-empty">No se pudo cargar.</div></section>`;
   const T=C.teams,S=T.reduce((o,t)=>{for(const k of ['ftd','ftd_new','reg','atend','dep','agents'])o[k]=(o[k]||0)+(+t[k]||0);return o},{});
-  const q=d=>d==null?'<span class="d">—</span>':`<span class="qb q${d<Q_MIN[0]?1:d<Q_MIN[1]?2:3}">Q${d<Q_MIN[0]?1:d<Q_MIN[1]?2:3}</span> <span class="d">${esc(minsTxt(+d))}/día</span>`;
+  const q=d=>d==null?'<span class="d">—</span>':`<span class="qb q${qOf(d)}">t${qOf(d)}</span> <span class="d">${esc(minsTxt(+d))}/día</span>`;
   const row=t=>`<tr${t.id===profile.team_id?' class="cur"':''}><td><b>${esc(t.name)}</b>${t.id===profile.team_id?' <span class="d">(estás acá)</span>':`<button type="button" class="ib" data-gerin="${esc(t.slug)}" title="Pasar a esta mesa">Entrar</button>`}<div class="d">${plural(+t.agents,'agente')}</div></td>
     <td class="r"><b>${t.ftd}</b></td><td class="r"><b>${dPct(+t.ftd_new,+t.reg)}</b> <span class="d">${t.ftd_new} de ${t.reg}</span></td><td>${q(t.dead)}</td>
     <td class="r">${nf(+t.reg)}</td><td class="r">${dPct(+t.atend,+t.reg)}</td><td class="r">${dPct(+t.dep,+t.reg)}</td></tr>`;

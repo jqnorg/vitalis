@@ -691,7 +691,7 @@ function ayuda(){
     <dt>Descontado</dt><dd>Una reunión, una capacitación o el sistema caído: el team leader lo descuenta y ese rato no es tiempo muerto; el mínimo del día baja en proporción. Una apertura (reunión) termina para vos con tu siguiente llamada.</dd>
     <dt>Descansos</dt><dd>Los 30, los 10 y el baño terminan solos con tu siguiente llamada (como tocar <b>Volví</b>), a la hora de esa llamada. Si lo reabrís con Deshacer, queda abierto.</dd>
     <dt>¿Estabas en los 10?</dt><dd>Si pasás 10 min sin usar la compu en turno, Vitalis te pregunta: <b>sí, en los 10</b> o <b>en el baño</b> lo anota como descanso; <b>en una reunión</b> lo descuenta (tu team leader lo ve); <b>no</b> lo deja como está. Si fueron más de 15 min, te pregunta si estabas <b>en la media</b> (o en una reunión).</dd>
-    <dt>Franja</dt><dd>Según el tiempo muerto proyectado al día: <b>Q1</b> menos de 30 min (la mejor) · <b>Q2</b> hasta 1 h · <b>Q3</b> más de 1 h.</dd></dl>
+    <dt>Franja</dt><dd>Según el tiempo muerto proyectado al día, en tercios de la mesa (las últimas 4 semanas): <b>t1</b> el tercio con menos tiempo muerto · <b>t2</b> el del medio · <b>t3</b> el de más. Hoy: ${esc(qTxt())}.</dd></dl>
   <h4>Tus news</h4><dl>
     <dt>Cuando entra un new</dt><dd>Te avisa con el ID (y, con la extensión, con una tarjeta y sonido). En el CRM, la mini ficha te muestra su campaña, qué ofrecerle para depositar (según Banking) y los comentarios de la mesa.</dd>
     <dt>En New</dt><dd>La pastilla roja de la barra cuenta los tuyos que están en New: llamalos ya. Se va cuando los llamás.</dd>
