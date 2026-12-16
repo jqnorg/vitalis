@@ -677,6 +677,26 @@ async def main():
             ok(await Wp.evaluate('window.__clicks||0') == 0 and await Wp.locator('#wst [data-work]').count() == 1, 'vale solo ese día: al otro día vuelve a quedar quieta')
             await sw.evaluate("chrome.storage.local.remove('workDay')")
             await sw.evaluate(asAgent)  # la app vuelve a mandar el rol cada minuto: se repone el de la prueba
+            # 16/12/2026 (el dueño: "Saca ya mismo lo de fuera de horario. Necesito que se prenda con la primer llamada y que se apague con la ultima"):
+            # sin stationHours, Vitalis manda la primera y la última llamada de hoy de la mesa (desk.calls) y la extensión anda solo con eso
+            async def setc(ago):  # la base de prueba manda: Vitalis vuelve a pedir las llamadas de hoy a la base (y la extensión olvida las que vio pasar)
+                sql("delete from public.calls where client_id = '999001'")
+                if ago is not None: sql(f"insert into public.calls (team_id, user_id, client_id, line, at) select team_id, id, '999001', 'omega', now() - interval '{ago} milliseconds' from public.profiles where id = $1", [await A2.evaluate('me')])
+                await sw.evaluate("chrome.storage.session.remove('myCallAt')")
+                await A2.evaluate("(async()=>{callsFullAt=0;await callsCatch();extSig='';syncExt()})()"); await A2.wait_for_timeout(400)
+            sql("update public.calls set at = at - interval '2 days' where client_id <> '999001'")  # las llamadas de hoy de la corrida, a un lado
+            await sw.evaluate("chrome.storage.local.remove('stationHours')")
+            await setc(None); await sw.evaluate(asAgent); await Wp.evaluate('window.__clicks=0'); await F.wait_for_timeout(13000)
+            wt = await Wp.locator('#wst').text_content()
+            ok(await sw.evaluate("chrome.storage.local.get('desk').then(s=>'calls' in s.desk&&s.desk.calls===null)") and await Wp.evaluate('window.__clicks||0') == 0 and 'primera llamada' in wt, f'sin horario: antes de la primera llamada de la mesa, quieta ({wt[:70]!r})')
+            await setc(60000); await sw.evaluate(asAgent); await F.wait_for_timeout(24000)
+            wt = await Wp.locator('#wst').text_content()
+            ok(await Wp.evaluate('window.__clicks||0') >= 1 and 'se actualiza sola' in wt, f'con la primera llamada se prende ({wt[:50]!r})')
+            await setc(31 * 60000); await sw.evaluate(asAgent); await F.wait_for_timeout(800); await Wp.evaluate('window.__clicks=0'); await F.wait_for_timeout(13000)
+            wt = await Wp.locator('#wst').text_content()
+            ok(await Wp.evaluate('window.__clicks||0') == 0 and 'hace 30 min' in wt, f'30 min después de la última llamada se apaga ({wt[:70]!r})')
+            sql("delete from public.calls where client_id = '999001'"); sql("update public.calls set at = at + interval '2 days'")  # como estaba
+            await A2.evaluate("(async()=>{callsFullAt=0;await callsCatch();extSig='';syncExt()})()"); await sw.evaluate(asAgent)
             await sw.evaluate("chrome.storage.local.set({stationHours:{days:[0,1,2,3,4,5,6],from:0,to:1440}})")
             ws = await sw.evaluate("chrome.storage.local.get('watches').then(s=>Object.keys(s.watches||{}).length)")
             ok(ws == 1, f'una sola pestaña vigilada ({ws})')
@@ -800,6 +820,7 @@ async def main():
             await A2.evaluate('stSent=0'); await sw.evaluate('stFlush()'); await A2.wait_for_timeout(2500)
             r = {x['vista']: (x['problem'], x['off_pct']) for x in sql("select vista, problem, off_pct from public.station_state")}
             ok(r.get('news') == ('filtro', 100), f'la de News llena de otros status: perdió el filtro ({r})')
+            await A2.evaluate("calls=[{cid:1,uid:me,id:'1',brand:'Novara',line:'Omega',at:Date.now()-60000,dur:null,res:''}];callsDay=todayS()")  # la mesa está llamando: la estación avisa
             await A2.evaluate("stWarn={};stationCheck()"); await A2.wait_for_timeout(1500)
             tt = await A2.locator('#toasts .toast').all_inner_texts()
             ok(any('filtro' in t.lower() for t in tt), f'Vitalis le avisa al team leader ({[t[:80] for t in tt]})')

@@ -114,7 +114,8 @@
     const desk = d.desk && typeof d.desk === 'object' ? { role: String(d.desk.role || '').slice(0, 10), me: String(d.desk.me || '').slice(0, 40),
       members: (Array.isArray(d.desk.members) ? d.desk.members : []).slice(0, 600).map((m) => ({ id: String(m.id || '').slice(0, 40), name: String(m.name || '').slice(0, 60), crm: String(m.crm || '').slice(0, 80), act: m.act !== false })),
       order: (Array.isArray(d.desk.order) ? d.desk.order : []).slice(0, 8).map((x) => String(x || '').toLowerCase()).filter((x) => /^(omega|gizat|voiso)$/.test(x)),
-      hours: d.desk.hours && +d.desk.hours.to > +d.desk.hours.from && +d.desk.hours.from >= 0 && +d.desk.hours.to <= 1440 ? { from: Math.round(+d.desk.hours.from), to: Math.round(+d.desk.hours.to) } : null } : null;
+      hours: d.desk.hours && +d.desk.hours.to > +d.desk.hours.from && +d.desk.hours.from >= 0 && +d.desk.hours.to <= 1440 ? { from: Math.round(+d.desk.hours.from), to: Math.round(+d.desk.hours.to) } : null,
+      ...('calls' in d.desk ? { calls: d.desk.calls && +d.desk.calls.last > 0 ? { first: Math.round(+d.desk.calls.first), last: Math.round(+d.desk.calls.last) } : null } : {}) } : null; // 16/12/2026: primera y última llamada de hoy de la mesa (la extensión se prende y se apaga con eso)
     try {
       chrome.runtime.sendMessage({ type: 'sync', items, known, snips, leadIds, desk, url: location.origin + location.pathname, user: String(d.user || '').slice(0, 60) }, (res) => {
         if (chrome.runtime.lastError) return;

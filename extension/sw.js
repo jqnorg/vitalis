@@ -477,6 +477,7 @@ async function crmSeen(rows) {
   for (const r of rows.slice(0, 1000)) {
     const id = cl(r.id, 60); if (!id) continue;
     if (/^(omega|gizat|voiso)$/.test(r.ln || '')) { // una llamada: va aparte, cada una con su clave
+      sess.set('myCallAt', now).catch(() => {}); // la extensión se prende con las llamadas (16/12/2026)
       const at = new Date(r.at); const row = { id, brand: cl(r.brand, 40), ln: r.ln, at: isFinite(at) ? at.toISOString() : new Date(now).toISOString() };
       if (Number.isFinite(+r.dur) && r.dur !== null && r.dur !== '') { row.dur = Math.max(0, Math.min(36000, Math.round(+r.dur))); row.res = cl(r.res, 40); } // lo que dice el CRM de la llamada (duración real)
       row.k = 'call|' + seenKey(row) + '|' + row.ln + '|' + row.at + (row.dur != null ? '|d' + row.dur : ''); q.set(row.k, row); continue;
@@ -736,8 +737,17 @@ const stRun = (v, patch) => lock('stRuns', async () => { const all = await sess.
 const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 // el horario de la mesa (lo manda Vitalis en desk.hours, 15/12/2026: Toty trabaja hasta las 00:00); stationHours es el de las pruebas
 const hoursOf = (s) => s.stationHours || (s.desk && s.desk.hours ? { days: ST_HOURS.days, ...s.desk.hours } : ST_HOURS);
+// 16/12/2026 (1.45.0; el dueño: "Saca ya mismo lo de fuera de horario. Necesito que se prenda con la primer llamada y que se apague con la ultima"):
+// con Vitalis al día (desk.calls), se anda desde la primera llamada de hoy de la mesa hasta 30 min después de la última. El horario queda para las pruebas
+// (stationHours), el modo prueba y un Vitalis viejo que todavía no manda las llamadas.
+const CALL_GAP = 30 * 6e4;
+const callsOn = (c) => !!c && c.last > 0 && dayKey(new Date(c.last)) === dayKey(new Date()) && Date.now() - c.last < CALL_GAP;
 async function stHours() {
   const s = await chrome.storage.local.get(['stationHours', 'workDay', 'desk']), h = hoursOf(s), d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+  if (!s.stationHours && s.desk && 'calls' in s.desk && !(await trialCfg())) { // también las llamadas que pasaron por esta compu (Vitalis cerrado o atrasado)
+    const mine = await sess.get('myCallAt', 0), c = s.desk.calls;
+    return callsOn(c) || callsOn(mine ? { first: mine, last: mine } : null);
+  }
   return (h.days.includes(d.getDay()) || s.workDay === dayKey(d)) && m >= h.from && m < h.to;
 }
 let stCache = { views: {} }; chrome.storage.local.get('station').then((s) => { stCache = s.station || { views: {} }; }); chrome.storage.onChanged.addListener((ch) => { if (ch.station) stCache = ch.station.newValue || { views: {} }; });
@@ -793,7 +803,8 @@ async function stTick() {
   if (stBusy) return; stBusy = true;
   try {
     const s = await stGet(), views = Object.entries(s.views);
-    if (!views.length || !(await stHours())) return; // fuera de horario no se toca el CRM
+    if (!views.length) return;
+    if (!(await stHours())) { await stVitalis(); return; } // sin llamadas no se toca el CRM; pero Vitalis queda abierto: por ahí llegan las llamadas de la mesa
     const runs = await sess.get('stRuns', {}), now = Date.now();
     for (const [v, cfg] of views) {
       const r = runs[v] || {};
@@ -840,7 +851,8 @@ async function stSweepTick(tab, r, now) {
     return;
   }
   if (r.problem === 'login' || tab.status !== 'complete') return;
-  const h = hoursOf(await chrome.storage.local.get(['stationHours', 'desk'])), d = new Date(now), late = d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre la hora de cierre
+  const hs = await chrome.storage.local.get(['stationHours', 'desk']), h = hoursOf(hs), d = new Date(now), byC = !hs.stationHours && hs.desk && hs.desk.calls;
+  const late = byC ? now - hs.desk.calls.last > 20 * 6e4 : d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre el cierre (con llamadas: si la última es de hace más de 20 min)
   const dueFull = (!r.swFullAt || now - r.swFullAt > SW.full) && !late, due = dueFull || !r.swAt || now - r.swAt > SW.quick;
   if (!due || (r.swTry && now < r.swTry)) return;
   if (!r.swPrep || now - r.swPrep > 6e4) { // primero, lo último del CRM en la primera página

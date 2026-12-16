@@ -8,7 +8,8 @@ const ST_HOURS={days:[1,2,3,4,5],from:9*60,to:17*60+30}; // lunes a viernes, 9:0
 const ST_QUIET=3*6e4; // sin latido en horario: la estación se calló
 let stRows=[],stAt=0,stSent=0,stOkErr=0,stLoaded=false;
 const stHrs=()=>teamInfo&&teamInfo.hours_to?{days:ST_HOURS.days,from:+teamInfo.hours_from,to:+teamInfo.hours_to}:ST_HOURS; // el de la mesa (teams.hours_from/to, 15/12/2026: Toty hasta las 00:00)
-const stInHours=(d=new Date())=>{const h=stHrs(),m=d.getHours()*60+d.getMinutes();return (h.days.includes(d.getDay())||stWorkDay===d.toDateString())&&m>=h.from&&m<h.to};
+const stByCalls=()=>!extVer||vcmp(extVer,'1.45.0')>=0; // la extensión de esta compu ya anda con las llamadas (la 1.44 sigue con el horario)
+const stInHours=(d=new Date())=>{if(stByCalls())return callsOn();const h=stHrs(),m=d.getHours()*60+d.getMinutes();return (h.days.includes(d.getDay())||stWorkDay===d.toDateString())&&m>=h.from&&m<h.to}; // 16/12/2026: de la primera llamada de la mesa a 30 min después de la última (antes, el horario de la mesa)
 let stWorkDay=''; // "Hoy trabajo" en la extensión (12/12/2026): si la estación late un sábado o domingo, ese día cuenta como hábil
 const stAgo=ms=>{const s=Math.round((Date.now()-ms)/1e3);return s<45?'recién':s<3600?`hace ${Math.max(1,Math.round(s/60))} min`:s<86400?`hace ${Math.round(s/3600)} h`:`hace ${Math.round(s/86400)} días`};
 const lc1=t=>t.charAt(0).toLowerCase()+t.slice(1); // "Sin sesión del CRM" → "sin sesión del CRM"
@@ -19,7 +20,7 @@ const stBeatAt=()=>Math.max(0,...stRows.map(r=>Date.parse(r.updated_at)||0));
 // la lista del CRM tiene más filas que las que se ven (varias páginas): se pueden perder clientes o depósitos (1/12/2026, el dueño: "que avise")
 const stPaged=r=>r.vista!=='leads'&&r.total!=null&&+r.n>0&&+r.total>+r.n; // la de leads se recorre página por página
 const stWorkSee=()=>{const b=stBeatAt();if(b&&Date.now()-b<ST_QUIET)stWorkDay=new Date().toDateString()};
-const stQuiet=()=>stRows.length&&stInHours()&&Date.now()-stBeatAt()>ST_QUIET;
+const stQuiet=()=>stRows.length&&stInHours()&&Date.now()-stBeatAt()>ST_QUIET&&(!stByCalls()||Date.now()-callOnSince()>ST_QUIET); // recién prendida (primera llamada después de un hueco) todavía no cuenta como callada
 
 async function stLoad(force){
   if(!ready||!isLeader())return;
@@ -49,9 +50,9 @@ function stationCard(){
   if(!isLeader())return '';
   const head=`<div class="card-h"><h3>Estación</h3><span class="p-sub">las pestañas del CRM que lee el Chrome del team leader</span></div>`;
   const how='tres pestañas del CRM: <b>News</b> (filtrada en New y Talking, con la columna Sales Status), <b>Transactions</b> y <b>Leads</b> (la lista de leads de la mesa con todos los status, la más nueva arriba, 100 por página). Elegí cada una en el botón de Vitalis del CRM';
-  if(!stRows.length)return head+`<p class="p-sub" style="margin:4px 2px 0">Sin estación. En el Chrome del team leader, abrí ${how}. Desde ahí se actualizan solas, solo en horario.</p>`;
+  if(!stRows.length)return head+`<p class="p-sub" style="margin:4px 2px 0">Sin estación. En el Chrome del team leader, abrí ${how}. Desde ahí se actualizan solas, desde la primera llamada de la mesa.</p>`;
   const by=Object.fromEntries(stRows.map(r=>[r.vista,r]));
-  const line=!stInHours()?'<span class="d">Fuera de horario: quieta hasta el próximo día hábil a las 9.</span>'
+  const line=!stInHours()?(!stByCalls()?'<span class="d">Fuera de horario: quieta.</span>':callWin()?'<span class="d">Sin llamadas hace 30 min: quieta hasta la próxima llamada de la mesa.</span>':'<span class="d">Quieta: se prende con la primera llamada de la mesa.</span>')
     :stQuiet()?`<b class="err">Callada ${esc(stAgo(stBeatAt()))}</b>: fijate que el Chrome del team leader esté prendido y con Vitalis abierto.`
     :`<span class="ok">Leyendo</span> <span class="d">· último aviso ${esc(stAgo(stBeatAt()))}</span>`;
   const rows=ST_VIEWS.map(([v,name,every])=>{

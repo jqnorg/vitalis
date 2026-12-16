@@ -5,6 +5,12 @@
    ============================================================ */
 let calls=[],callsOk=null,callsDay='',stLog=[]; // stLog: los cambios de status de hoy (para saber qué llamadas fueron conversación)
 const LINES={omega:'Omega',gizat:'Gizat',voiso:'Voiso'};
+// 16/12/2026: sin horario fijo (el dueño: "Saca ya mismo lo de fuera de horario. Necesito que se prenda con la primer llamada y que se apague con la ultima"):
+// la estación y la pestaña que se actualiza sola andan desde la primera llamada del día de la mesa hasta CALL_GAP después de la última
+const CALL_GAP=30*6e4;
+const callWin=()=>{if(callsDay!==todayS()||!calls.length)return null;let a=Infinity,b=0;for(const c of calls){if(c.at<a)a=c.at;if(c.at>b)b=c.at}return {first:a,last:b}};
+const callsOn=()=>{const w=callWin();return !!w&&Date.now()-w.last<CALL_GAP};
+const callOnSince=()=>{if(callsDay!==todayS()||!calls.length)return 0;const t=calls.map(c=>c.at).sort((a,b)=>a-b);let s=t[0];for(let i=1;i<t.length;i++)if(t[i]-t[i-1]>=CALL_GAP)s=t[i];return s}; // desde cuándo está prendida (la primera llamada después de un hueco de 30 min)
 const C2C=r=>({cid:r.id,uid:r.user_id,id:String(r.client_id),brand:r.brand,line:r.line,at:+new Date(r.at),dur:r.dur==null?null:+r.dur,res:r.res||''}); // dur: la duración real que dice el CRM (segundos; null = no se sabe)
 const minCalls=()=>+(teamInfo&&teamInfo.min_calls)||250;
 // el orden de las líneas para llamar a cada cliente (teams.call_order, 14/12/2026): lo elige el admin; la extensión pinta el botón que toca

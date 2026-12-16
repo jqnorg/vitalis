@@ -38,7 +38,7 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 **Cómo mantenerlo**: cada cambio se anota en el archivo de su parte (qué hace, nombres del código, las palabras del dueño y la fecha), no acá. Acá solo va lo que vale para todo. Este archivo no pasa de 150 renglones; un archivo de `docs/claude/` que pase de ~20 KB se parte en dos y se suma a la tabla.
 
 ## Reglas que no se rompen
-- **Todavía no está blanqueado con gerencia**: del CRM **solo se lee** (nunca escribir, tocar botones que cambien algo ni cargar datos ahí), nada fuera de horario (lunes a viernes, el de cada mesa: `teams.hours_from/to`; la de siempre 9:00–17:30, Toty hasta las 00:00) y nada que llame la atención.
+- **Todavía no está blanqueado con gerencia**: del CRM **solo se lee** (nunca escribir, tocar botones que cambien algo ni cargar datos ahí), nada fuera de la jornada (desde el 16/12/2026 no hay horario fijo: la extensión toca el CRM desde la primera llamada del día de la mesa hasta 30 min después de la última, ver `extension.md`) y nada que llame la atención.
 - **Sin nombres de clientes**: el cliente es su ID y su país (ver `crm.md`).
 - `app/config.json` tiene la URL y la clave **publishable** (pública). Jamás commitear la clave secret/service_role.
 - Nunca habilitar el registro con email, nunca cargar ni resetear PINs, nunca escribir contraseñas.
