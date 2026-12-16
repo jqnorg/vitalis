@@ -545,6 +545,19 @@ async function vitalisTabs() { // pestañas abiertas de Vitalis (la dirección l
   return (await chrome.tabs.query({})).filter((t) => t.url && t.url.startsWith(origin + '/'));
 }
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+// Recargar una pestaña del CRM es como apretar F5: se nota (16/12/2026, el dueño: "se está actualizando entera, como si estuviera apretando F5").
+// Como mucho una vez cada 10 min por pestaña, pase lo que pase (no contesta, sin botón, dormida).
+const RELOAD_MS = 10 * 6e4;
+function safeReload(tabId) {
+  return lock('reloadAt', async () => {
+    const at = await sess.get('reloadAt', {}), now = Date.now();
+    if (now - (at[tabId] || 0) < RELOAD_MS) return false;
+    for (const k of Object.keys(at)) if (now - at[k] > RELOAD_MS) delete at[k];
+    at[tabId] = now; await sess.set('reloadAt', at);
+    try { await chrome.tabs.reload(tabId); } catch (e) {}
+    return true;
+  });
+}
 async function crmImport(rows) {
   const tabs = await vitalisTabs();
   for (const t of tabs) {
@@ -609,11 +622,12 @@ async function tickOne(w) {
   // fuera de horario no se toca el CRM, tampoco la pestaña que se actualiza sola (7/12/2026: apretaba "Search" cada 10 s de noche y el
   // fin de semana si la compu quedaba prendida, y eso el CRM lo ve). Vuelve sola a las 9. Como la estación y el modo prueba.
   if (!(await stHours())) return;
-  if (tab.discarded) { try { await chrome.tabs.reload(w.tabId); } catch (e) {} return; }
+  if (tab.discarded) { await safeReload(w.tabId); return; }
   let r = null;
   try { r = await withTimeout(chrome.tabs.sendMessage(w.tabId, { type: 'crm-refresh' }), 5000); } catch (e) {}
-  if (!r && tab.status === 'complete') { try { await chrome.tabs.reload(w.tabId); } catch (e) {} } // la página no responde: la recargo
-  if (!r || !r.skipped) await updW(w.tabId, (cur) => (cur ? { ...cur, lastRefresh: Date.now() } : cur));
+  if (!r && tab.status === 'complete') await safeReload(w.tabId); // la página no responde: la recargo (como mucho cada 10 min)
+  if (r && r.none && (await deskRole()) !== 'leader') await safeReload(w.tabId); // sin botón: el agente, recarga cada 10 min como mucho; el team leader, nunca
+  if (r && (r.clicked || r.reload)) await updW(w.tabId, (cur) => (cur ? { ...cur, lastRefresh: Date.now() } : cur)); // sin botón o sin respuesta no se actualizó
 }
 let ticking = false;
 async function watchTick() {
@@ -772,18 +786,18 @@ async function stTick() {
         if (!(await stReopen(v, cfg, s))) await stRun(v, { problem: 'cerrada', lastTry: now });
         continue;
       }
-      if (tab.discarded) { try { await chrome.tabs.reload(tab.id); } catch (e) {} continue; }
+      if (tab.discarded) { await safeReload(tab.id); continue; }
       if (v === 'leads') { await stSweepTick(tab, r, now); continue; }
       if ((r.nextAt || 0) > now) continue;
       await stRun(v, { lastTry: now, nextAt: now + SVIEWS[v].every * 1000 * (0.7 + Math.random() * 0.6) }); // un poco de variación: no es un reloj exacto
       let res = null; try { res = await withTimeout(chrome.tabs.sendMessage(tab.id, { type: 'crm-refresh' }), 5000); } catch (e) {}
-      if (!res && tab.status === 'complete') { try { await chrome.tabs.reload(tab.id); } catch (e) {} } // la página no responde: la recargo
+      if (!res && tab.status === 'complete') await safeReload(tab.id); // la página no responde: la recargo (como mucho cada 10 min)
     }
     await stVitalis();
   } finally { stBusy = false; }
 }
 /* ---------- leads exactos: la pestaña de Leads recorre la lista entera (9/12/2026) ----------
-   Cada 15 min, lo registrado ayer y hoy; cada 2 h, el mes (y la primera semana del mes, también el anterior). Antes de recorrer, un ⟳ (o recarga)
+   Cada 15 min, lo registrado ayer y hoy; cada 2 h, el mes (y la primera semana del mes, también el anterior). Antes de recorrer, un ⟳ (si no contesta, recarga: como mucho cada 10 min)
    para que la primera página tenga lo último. Lo hace crm.js en la pestaña (solo lee y toca el paginado) y devuelve todo junto (`crm-roster`);
    de acá va por partes a Vitalis por la misma cola de los clientes vistos, y la base lo toma solo si llegó completo (roster_put / roster_fin). */
 const SW = { quick: 15 * 6e4, full: 2 * 36e5, retry: 3 * 6e4, hard: 10 * 6e4, long: 30 * 6e4, max: 25 * 6e4, lost: 6e4, part: 400, old: 20 * 6e4 };
@@ -813,7 +827,7 @@ async function stSweepTick(tab, r, now) {
   if (!r.swPrep || now - r.swPrep > 6e4) { // primero, lo último del CRM en la primera página
     await stRun('leads', { swPrep: now, lastTry: now });
     const res = await (async () => { try { return await withTimeout(chrome.tabs.sendMessage(tab.id, { type: 'crm-refresh' }), 5000); } catch (e) { return null; } })();
-    if (!res) { try { await chrome.tabs.reload(tab.id); } catch (e) {} }
+    if (!res) await safeReload(tab.id);
     return;
   }
   if (now - r.swPrep < 8000) return;

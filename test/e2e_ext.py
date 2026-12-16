@@ -55,6 +55,8 @@ CRM = '''<!doctype html><meta charset="utf-8"><title>CRM · Clients</title><body
 <tr><td>555002</td><td>Jorge Díaz</td><td>Chile</td><td>New</td><td>17/11/2026 10:40</td></tr>
 <tr><td>555003</td><td>Ana Gómez</td><td>Mexico</td><td>No answer</td><td>16/11/2026 18:00</td></tr>
 </tbody></table></body>'''
+TLFIX = re.sub(r'<button class="refresh-btn"[^>]*>.*?</button>', '<div style="position:fixed;top:0;right:0"><button class="ant-btn" onclick="window.__r=(window.__r||0)+1"><span>Refresh list</span></button></div>', CRM, count=1)
+TLNO = re.sub(r'<button class="refresh-btn"[^>]*>.*?</button>', '', CRM, count=1)
 TLCRM = re.sub(r'<button class="refresh-btn"[^>]*>.*?</button>', '<button class="ant-btn" onclick="window.__s=(window.__s||0)+1"><span>Search</span></button> <button class="ant-btn" onclick="window.__r=(window.__r||0)+1"><span class="anticon anticon-reload"></span><span>Refresh</span></button>', CRM, count=1)
 T24 = '''<!doctype html><meta charset="utf-8"><title>CRM · Bank transactions</title><body style="font:14px system-ui;padding:20px"><h3>Bank transactions</h3><button class="refresh-btn" onclick="window.__clicks=(window.__clicks||0)+1">⟳</button>
 <table border="1" cellpadding="6"><thead><tr><th>Status</th><th>Time of FTD</th><th>User ID</th><th>Full Name</th><th>Country</th><th>Amount</th><th>Transaction ID</th><th>Sales Rep</th></tr></thead><tbody>
@@ -127,6 +129,8 @@ async def main():
             await ctx.route('https://crmnovaramarkets.com/novara-dos', lambda r: r.fulfill(status=200, content_type='text/html', body=DOS))
             await ctx.route('https://crmnovaramarkets.com/novara-trx', lambda r: r.fulfill(status=200, content_type='text/html', body=TRX))
             await ctx.route('https://crmnovaramarkets.com/tl', lambda r: r.fulfill(status=200, content_type='text/html', body=TLCRM))
+            await ctx.route('https://crmnovaramarkets.com/tlfix', lambda r: r.fulfill(status=200, content_type='text/html', body=TLFIX))
+            await ctx.route('https://crmnovaramarkets.com/tlno', lambda r: r.fulfill(status=200, content_type='text/html', body=TLNO))
             await ctx.route('https://crmtrade24seven.com/sinrep', lambda r: r.fulfill(status=200, content_type='text/html', body=T24_SINREP))
             sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
             ok('chrome-extension://' in sw.url, 'la extensión cargó')
@@ -704,6 +708,18 @@ async def main():
             send = "chrome.tabs.query({url:'https://crmnovaramarkets.com/tl'}).then(([t])=>chrome.tabs.sendMessage(t.id,{type:'crm-refresh'}))"
             r1 = await sw.evaluate(send); await TLp.wait_for_timeout(500)
             ok(r1.get('clicked') == 'Refresh' and await TLp.evaluate('[window.__r||0, window.__s||0]') == [1, 0], f'team leader: toca Refresh, nunca Search ({r1})')
+            # 16/12/2026 ("se está actualizando entera, como si estuviera apretando F5"): un Refresh en una barra fija también se encuentra,
+            # y sin botón la página no se recarga
+            TLf = await ctx.new_page(); await TLf.goto('https://crmnovaramarkets.com/tlfix'); await TLf.wait_for_timeout(2500)
+            rf = await sw.evaluate(send.replace("/tl'", "/tlfix'")); await TLf.wait_for_timeout(500)
+            ok(rf.get('clicked') == 'Refresh list' and await TLf.evaluate('window.__r||0') == 1, f'team leader: encuentra Refresh aunque la barra sea fija ({rf})')
+            await TLf.close()
+            TLn = await ctx.new_page(); await TLn.goto('https://crmnovaramarkets.com/tlno'); await TLn.wait_for_timeout(2500)
+            await TLn.evaluate('window.__mark=1')
+            rn = await sw.evaluate(send.replace("/tl'", "/tlno'"))
+            await sw.evaluate("chrome.tabs.query({url:'https://crmnovaramarkets.com/tlno'}).then(([t])=>tickOne({tabId:t.id}))"); await TLn.wait_for_timeout(1500)
+            ok(rn.get('none') and await TLn.evaluate('window.__mark||0') == 1, f'team leader sin botón: no recarga la página ({rn})')
+            await TLn.close()
             await sw.evaluate(asAgent); await TLp.wait_for_timeout(1500)  # que el CRM se entere del rol (con 800 ms a veces no llegaba)
             r2 = await sw.evaluate(send); await TLp.wait_for_timeout(500)
             ok(r2.get('clicked') == 'Search' and await TLp.evaluate('[window.__r||0, window.__s||0]') == [1, 1], f'un agente sigue tocando Search ({r2})')

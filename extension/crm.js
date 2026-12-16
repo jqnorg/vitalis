@@ -271,7 +271,10 @@
     if (r && r.busy) setMsg(r.max ? `Ya se actualizan ${r.max} pestañas: es el máximo.` : 'Ya se actualiza otra pestaña del CRM.', 'warn', 6000);
     else if (!r) setMsg('La extensión se actualizó: recargá la página.', 'err');
   }
-  let lastInput = 0;
+  let lastInput = 0, tapAt = 0;
+  // después del toque se lee cuando el CRM termina de cargar (hasta 15 s), no a los 2,5 s con la lista vieja
+  const LOADING = '.ant-btn-loading,.ant-table-wrapper .ant-spin-spinning,.ant-table-loading';
+  const afterTap = () => { const t0 = Date.now(); const go = () => { const busy = document.querySelector('.ant-btn-loading,.ant-table-wrapper .ant-spin-spinning,.ant-table-loading'); if (busy && Date.now() - t0 < 15000) return setTimeout(go, 700); refresh(true); }; setTimeout(go, 1500); };
   for (const ev of ['keydown', 'pointerdown', 'wheel']) addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
   chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (!live()) return false;
@@ -279,23 +282,30 @@
     if (m && m.type === 'dock') { if (TOP) { dock = m.d || null; dockDraw(); } return false; } // la mini ficha: lo nuevo de Vitalis
     if (m && m.type === 'crm-sweep') { reply(sweepStep(m)); return false; } // la pestaña de Leads de la estación: un paso del recorrido (solo lee y pasa de página)
     if (m && m.type === 'crm-refresh') { // pedido de la extensión: refrescar la lista
+      if (!TOP) return false; // contesta solo la página de arriba (un marco sin botón no puede ganarle la respuesta)
       if (document.hasFocus() && Date.now() - lastInput < 15000) { reply({ skipped: true }); return false; } // la estás usando: no te la muevo
       if (sweepingNow()) { reply({ skipped: true }); return false; } // en medio del recorrido de la lista de leads no se actualiza
+      // el Refresh del CRM del team leader tarda ~9 s (análisis del CRM real, 16/12/2026): mientras carga no se toca de nuevo,
+      // y el team leader y la estación dejan al menos 20 s entre toques (si no, el CRM queda buscando casi sin parar)
+      const loading = Date.now() - tapAt < 30000 && !!document.querySelector('.ant-btn-loading,.ant-table-wrapper .ant-spin-spinning,.ant-table-loading');
+      if (loading || ((multiWatch() || stView) && Date.now() - tapAt < 20000)) { reply({ skipped: true }); return false; }
       // un agente: el botón ⟳ de su CRM, si no "Search" (recarga la lista sin recargar la página), si no "Refresh".
-      // El team leader: su CRM se actualiza con "Refresh" (con "Search" no anda): nunca toca "Search". Si no hay ninguno, recarga.
+      // El team leader y la estación: "Refresh" (con "Search" no anda): nunca tocan "Search". Si no hay botón, no se recarga la página (16/12/2026: se veía como F5).
+      const vis = (b) => b.getClientRects().length > 0 && !b.disabled && b.getAttribute('aria-disabled') !== 'true'; // offsetParent es null si la barra es fija: con eso no lo encontraba
       const btns = [...document.querySelectorAll('button,a,[role=button],input[type=button],input[type=submit]')]
-        .filter((b) => b.offsetParent !== null && !b.disabled && !(ui && ui.h.contains(b))); // los botones de Vitalis no cuentan
+        .filter((b) => vis(b) && !(ui && ui.h.contains(b)) && !b.closest('tr,[role=row],form,.ant-modal,[role=dialog]')); // los de Vitalis no cuentan, ni los de una fila, un formulario o una ventana (esos cambian algo)
       const txt = (b) => cellText(b) || b.value || b.getAttribute('aria-label') || b.getAttribute('title') || '';
       const isSearch = (b) => /^\W*(search|buscar)\W*$/i.test(txt(b));
-      const isRe = (b) => /^\W*(refresh|actualizar|refrescar|recargar|reload)\W*$/i.test(txt(b))
-        || !!b.querySelector('.anticon-reload,.anticon-sync,[data-icon=reload],[data-icon=sync],[aria-label=reload],[aria-label=sync]');
-      const rb = [...document.querySelectorAll('.refresh-btn')].map((e) => e.closest('button,a,[role=button]') || e).find((b) => b.offsetParent !== null && !b.disabled); // el botón de tu CRM
-      const btn = multiWatch()
-        ? (btns.find(isRe) || (rb && !isSearch(rb) ? rb : null))
-        : (rb || btns.find(isSearch) || btns.find(isRe));
+      const RE_W = /\b(refresh|refrescar|reload)\b/i, RE_C = /refresh|reload/i, cls = (b) => (typeof b.className === 'string' ? b.className : '');
+      const isRe = (b) => /^\W*(refresh|actualizar|refrescar|recargar|reload)\W*$/i.test(txt(b)) || !!b.querySelector('.anticon-reload,.anticon-sync,[data-icon=reload],[data-icon=sync],[aria-label=reload],[aria-label=sync]');
+      const isRe2 = (b) => !isSearch(b) && txt(b).length < 30 && (RE_W.test(txt(b)) || RE_C.test(cls(b)) || !!b.querySelector('[class*=refresh],[class*=reload]')); // último recurso: "Refresh list", class="btn-refresh"
+      const rb = [...document.querySelectorAll('.refresh-btn')].map((e) => e.closest('button,a,[role=button]') || e).find((b) => vis(b) && !(ui && ui.h.contains(b))); // el botón de tu CRM
+      const btn = multiWatch() || stView
+        ? (btns.find(isRe) || (rb && !isSearch(rb) ? rb : null) || btns.find(isRe2))
+        : (rb || btns.find(isSearch) || btns.find(isRe) || btns.find(isRe2));
       refAt = Date.now();
-      if (btn) { btn.click(); reply({ clicked: txt(btn).trim() || 'refresh-btn' }); setTimeout(() => refresh(true), 2500); }
-      else { reply({ reload: true }); setTimeout(() => location.reload(), 50); }
+      if (btn) { tapAt = Date.now(); btn.click(); reply({ clicked: txt(btn).trim() || 'refresh-btn' }); afterTap(); }
+      else { reply({ none: true }); setTimeout(() => refresh(true), 500); } // sin botón no recargo yo: decide sw.js (el team leader nunca; el agente, como mucho una vez cada 10 min)
       return false;
     }
     return false;
