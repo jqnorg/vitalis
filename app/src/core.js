@@ -172,6 +172,7 @@ function errMsg(e){
   if(/task_create|relation "public.tasks"/.test(m))return 'las tareas se activan en un rato';
   if(e&&e.code==='42501'||/row-level security|permission denied/i.test(m))return 'no tenés permiso para eso';
   if(/Failed to fetch|NetworkError|fetch failed/i.test(m))return 'sin conexión';
+  if(/abort|timed? ?out/i.test(m))return 'la base tardó demasiado: probá de nuevo en un rato'; // "AbortError: signal is aborted without reason" (el límite de 30 s de fetchT)
   if(/JWT|session|refresh token/i.test(m))return 'tu sesión venció: volvé a entrar';
   return m||'error desconocido';
 }
