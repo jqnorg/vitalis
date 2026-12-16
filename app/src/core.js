@@ -124,6 +124,8 @@ function rel(d){
 
 /* ---------- base de datos (Supabase) ---------- */
 // Ventas: compartidas en la mesa (team). "ftds" = las mías (sueldo, inicio, turnos); "team" = todas.
+// lo configurable de la mesa (teams.conf, 16/12/2026: "todo configurable"): new_min = a cuántos minutos avisa un New sin gestionar (5 si no está)
+const newMin=()=>{const v=((teamInfo&&teamInfo.conf)||{}).new_min,n=typeof v==='number'||/^\d+$/.test(v)?Math.round(+v):0;return n>=1&&n<=60?n:5};
 let sb=null,me=null,profile=null,teamInfo=null,members=[],team=[],chan=null,dl=null,snippets=[],leads=[],pings=[];
 let chats=[],chatMem=[],msgs={},reads={};
 let avatars={},avOk=false; // fotos de perfil: uid → {url, at}
@@ -430,6 +432,7 @@ async function catchUp(force){
   const jobs=[socialPoll(),chatPoll(full),crmLoad()];
   if((full&&!rtOk)||Date.now()-floorAt>9*6e4){floorAt=Date.now();jobs.push(floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}}))}
   if(full&&(!rtOk||Date.now()-salesAt>9*6e4)){salesAt=Date.now();jobs.push(salesFetch().then(ch=>{if(ch)refresh()}))}
+  if(full&&teamInfo&&teamInfo.id)jobs.push(QO(sb.from('teams').select('*').eq('id',teamInfo.id).limit(1)).then(r=>{const t=r&&r[0];if(t&&teamInfo&&t.id===teamInfo.id&&Object.keys(t).some(k=>JSON.stringify(t[k])!==JSON.stringify(teamInfo[k]))){teamInfo={...teamInfo,...t};refresh()}}).catch(()=>{})); // lo de la mesa (horario, conf) aunque se haya perdido el aviso en vivo
   if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsCatch().then(ch=>{if(ch)refresh()}),...(dedOk===false?[]:[dedFetch().then(x=>{if(x!==undefined){dedApply(x);if(x)refresh()}})]),...(aiDue()?[aiLoad()]:[]));
   else jobs.push(stLogDelta());
   catching=Promise.all(jobs).catch(()=>{}).finally(()=>{catching=null;if(catchAgain){catchAgain=false;setTimeout(()=>catchUp(true),0)}});

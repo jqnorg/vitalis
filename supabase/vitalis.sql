@@ -1169,6 +1169,10 @@ do $$ begin
     alter table public.teams add constraint teams_hours_ok check (hours_from >= 0 and hours_to <= 1440 and hours_from < hours_to);
   end if;
 end $$;
+-- lo configurable de cada mesa (16/12/2026; el dueño: "Necesito que todo sea configurable: la extensión y Vitalis"): una clave por cosa.
+-- new_min: a cuántos minutos un New sin gestionar le avisa al team leader (5 si no está; Toty pidió 2). La app y la extensión leen el valor
+-- y si no está o no tiene sentido usan el de siempre.
+alter table public.teams add column if not exists conf jsonb not null default '{}'::jsonb;
 alter table public.teams add column if not exists queue_cap integer not null default 60; -- grupo 3 de la cola: hasta cuántos se llaman todos
 
 create table if not exists public.crm_clients (
@@ -2520,6 +2524,7 @@ create table if not exists public.trial_desks (
 -- el horario de cada mesa de prueba (como teams.hours_from/to, 15/12/2026: Toty hasta las 00:00); la extensión lo recibe en trial_board
 alter table public.trial_desks add column if not exists hours_from smallint not null default 540;
 alter table public.trial_desks add column if not exists hours_to smallint not null default 1050;
+alter table public.trial_desks add column if not exists conf jsonb not null default '{}'::jsonb; -- lo configurable de la mesa de prueba (como teams.conf)
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'trial_desks_hours_ok') then
     alter table public.trial_desks add constraint trial_desks_hours_ok check (hours_from >= 0 and hours_to <= 1440 and hours_from < hours_to);
@@ -2687,6 +2692,7 @@ begin
   if d is null then return json_build_object('ok', false, 'err', 'Ese código no existe'); end if;
   select json_build_object('ok', true, 'desk', (select k.name from public.trial_desks k where k.code = d), 'day', te,
     'hours', (select json_build_object('from', k.hours_from, 'to', k.hours_to) from public.trial_desks k where k.code = d),
+    'conf', (select jsonb_build_object('new_min', k.conf->'new_min') from public.trial_desks k where k.code = d), -- solo lo que usa la extensión (con el código lo ve cualquiera)
     'news', coalesce((select json_agg(json_build_object('id', x.client_id, 'name', x.name, 'country', x.country, 'agent', x.agent, 'reg', x.reg, 'since', x.first_seen,
         'talking', public.crm_key(x.status) = 'talking', 'called', x.first_call_at is not null, 'min', round(extract(epoch from now() - coalesce(
           case when x.reg ~ '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$' then (x.reg || ':00')::timestamp at time zone 'America/Montevideo' end, x.first_seen)) / 60)) order by x.first_seen desc)

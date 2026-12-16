@@ -1514,6 +1514,13 @@ async def main():
             cm = await D.inner_text('#cmBody')
             ok('Para atender ya' not in cm and 'sin gestionar hace +5 min' in cm and '500040' in cm, f'sin tarjeta "Para atender ya" (el dueño la sacó); el new sin gestionar a los 5 min solo se cuenta arriba ({cm[:200]!r})')
             ok('En New' in cm and 'En Talking' in cm and '500040' in cm and '500041' in cm and 'al new en' in cm.lower(), 'dos listas: en New y en Talking, cada uno con su agente; y la velocidad al new')
+            # los minutos del aviso son de cada mesa (teams.conf.new_min, 16/12/2026: Toty, 2 en vez de 5): el de 10 min espera con 5, no con 15
+            ok(await D.evaluate("JSON.stringify(teamInfo.conf)") == '{}' and await D.evaluate("newMin()") == 5, 'la mesa trae su configuración (vacía: avisa a los 5 min)')
+            w15 = await D.evaluate("(()=>{teamInfo.conf={new_min:15};const w=cmData().cur.filter(x=>x.wait).length,b=dockBoard();return [w,b&&b.newMin]})()")
+            w2 = await D.evaluate("(()=>{teamInfo.conf={new_min:2};const w=cmData().cur.filter(x=>x.wait).length;V.home.render();return w})()"); await D.wait_for_timeout(300)
+            cm2 = await D.inner_text('#cmBody')
+            bad = await D.evaluate("(()=>{teamInfo.conf={new_min:true};const t=newMin();teamInfo.conf={};V.home.render();return t})()")
+            ok(w15[0] == 0 and w15[1] == 15 and w2 >= 1 and 'sin gestionar hace +2 min' in cm2 and bad == 5, f'con la mesa en 15 min no espera nadie y el tablero de la extensión lo dice; en 2, espera y lo dice arriba; un valor raro, 5 ({w15}, {w2}, {bad})')
             # agrupados por agente; y con uno en Talking no se llama a otro (el dueño, 27/11/2026): un toque a otro cliente mientras tiene uno en Talking es un aviso (el primer contacto puede durar lo que sea)
             sql("update public.crm_clients set status_since = now() - interval '3 hours' where client_id='500041'")
             sql("insert into public.calls (team_id,user_id,client_id,line,at) select team_id,id,'500099','omega',now() - interval '20 minutes' from public.profiles where name='Sofía Ar'")

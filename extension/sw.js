@@ -77,17 +77,19 @@ async function trialFresh(fresh) { // un new mío que vio otra pestaña (la del 
   }
 }
 // el tablero de la mesa (cada 30 s): el team leader recibe aviso por cada New sin llamar a los 5 min; el agente ve su siguiente new y sus números
+// Los minutos son de cada mesa (16/12/2026, "todo configurable"; Toty pidió 2): `newMin` del tablero de Vitalis o `conf.new_min` de trial_board
 const TR_SLOW = 5;
+const slowOf = (v) => { const n = typeof v === 'number' || /^\d+$/.test(v) ? Math.round(+v) : 0; return n >= 1 && n <= 60 ? n : TR_SLOW; };
 // el team leader de Vitalis (como en la prueba, lo pidió el dueño el 27/11/2026): una tarjeta urgente por cada New sin gestionar a los 5 min
 // (`wait` lo calcula Vitalis y ya descuenta al agente que tiene otro en Talking); se cierra sola cuando lo gestionan
 async function tlCards(b) { // una sola vez por cliente: cerrada con "Ok", no vuelve (antes volvía con cada tablero, cada 30 s: "la notificación se sigue spameando", el dueño)
-  const late = (b.news || []).filter((x) => x.wait && !x.talking && x.min >= TR_SLOW), lateK = new Set(late.map((x) => 'crm:tl:' + x.id)), shown = new Set((await liveNow()).map((x) => x.k));
+  const slow = slowOf(b.newMin), late = (b.news || []).filter((x) => x.wait && !x.talking && x.min >= slow), lateK = new Set(late.map((x) => 'crm:tl:' + x.id)), shown = new Set((await liveNow()).map((x) => x.k));
   const done = (await chrome.storage.local.get('tlDone')).tlDone || {}; let ch = false; // en local: sobrevive al reinicio de Chrome y de la extensión
   const fresh = late.filter((x) => !shown.has('crm:tl:' + x.id) && !done['crm:tl:' + x.id]);
   if (fresh.length >= 3) { // varios a la vez: una sola tarjeta con todos (1/12/2026, menos ruido para el team leader)
     for (const x of fresh) done['crm:tl:' + x.id] = Date.now(); ch = true;
     const L = fresh.slice(0, 6).map((x) => `${x.id} (${x.agent || 'sin agente'})`).join(' · ') + (fresh.length > 6 ? ` y ${fresh.length - 6} más` : '');
-    await alertCard({ k: 'crm:tl:varios', kind: 'crm', lvl: 'urg', title: `${fresh.length} news sin gestionar`, id: '', kw: L, meta: `hace más de ${TR_SLOW} min`, btns: [['close', 'Ok', 1]] }, 'crm', `${fresh.length} news sin gestionar`, L);
+    await alertCard({ k: 'crm:tl:varios', kind: 'crm', lvl: 'urg', title: `${fresh.length} news sin gestionar`, id: '', kw: L, meta: `hace más de ${slow} min`, btns: [['close', 'Ok', 1]] }, 'crm', `${fresh.length} news sin gestionar`, L);
   }
   for (const x of (fresh.length >= 3 ? [] : fresh).slice(0, 6)) {
     done['crm:tl:' + x.id] = Date.now(); ch = true;
@@ -111,7 +113,7 @@ async function trialBoardTick(force) {
       if (desk && (!desk.hours || desk.hours.from !== h.from || desk.hours.to !== h.to)) await chrome.storage.local.set({ desk: { ...desk, hours: h } });
     }
     // el team leader: lo mismo que en Vitalis (tlCards): una vez por lead (cerrada con Ok no vuelve cada 30 s), varios juntos en una, sin nombres
-    if (me.role === 'tl') await tlCards({ news: (b.news || []).map((x) => ({ id: x.id, agent: x.agent, country: x.country, min: x.min, talking: x.talking, wait: !x.called })) });
+    if (me.role === 'tl') await tlCards({ newMin: b.conf && b.conf.new_min, news: (b.news || []).map((x) => ({ id: x.id, agent: x.agent, country: x.country, min: x.min, talking: x.talking, wait: !x.called })) });
     else {
       // un new mío que entró hace poco y nadie me avisó (lo vio primero otra pestaña, la del team leader o una que no es la mía): aviso igual
       const low = (s) => String(s || '').trim().toLowerCase(), now = Date.now();

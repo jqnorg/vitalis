@@ -3,7 +3,7 @@
    Arriba lo que hay que atender ya; después los news en curso (New y Talking) con su agente; abajo, cada agente:
    su turno, sus news (ahora y los que recibió hoy), FTDs de hoy, llamadas contra el mínimo, la última llamada,
    y las agendas vencidas. Sale todo de lo que Vitalis ya tiene: sin tablas nuevas. */
-const CM_NEW=5*6e4,CM_QUIET=20*6e4; // un new sin gestionar a los 5 min (salvo que su agente tenga otro en Talking) · en turno y sin llamar hace 20 min
+const CM_QUIET=20*6e4; // un new sin gestionar a los newMin() min (5, o lo que diga teams.conf) (salvo que su agente tenga otro en Talking) · en turno y sin llamar hace 20 min
 const cmAgo=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m<1?'recién':m<60?`${m} min`:m<48*60?`${Math.floor(m/60)} h ${z(m%60)}`:`${Math.round(m/1440)} días`};
 const CM_AG=30*6e4; // una agenda vencida hace más de 30 min sin cerrar: aviso al team leader
 const cmHace=ms=>ms<6e4?'recién':`hace ${cmAgo(ms)}`; // "recién", nunca "hace recién"
@@ -29,7 +29,7 @@ function cmData(){
     const paid=paidCrm(r)||S.has(ckey(r.brand,r.id)),reg=regDay(r)===te;
     if(reg){hoyMesa++;const o=fa.get(norm(r.id)),u=notLead(o?agentUid(o):crmOwner(r));const p=u&&per.get(u);if(p)p.hoy++}
     if(r.grp!=='new'||paid)continue;
-    const u=crmOwner(r),k=contactOf(r),a=assignedAt(r)||+regAt(r)||0,talk=cmIsTalk(r),x={r,u,k,a,talk,wait:!!(!talk&&a&&now-a>=CM_NEW)};
+    const u=crmOwner(r),k=contactOf(r),a=assignedAt(r)||+regAt(r)||0,talk=cmIsTalk(r),x={r,u,k,a,talk,wait:!!(!talk&&a&&now-a>=newMin()*6e4)};
     cur.push(x);const p=u&&per.get(u);if(p){if(talk)p.talk++;else p.newN++;p.list.push(x)}
   }
   {const busy=new Set(cur.filter(x=>x.talk&&x.u).map(x=>x.u));for(const x of cur)if(x.wait&&x.u&&busy.has(x.u))x.wait=false} // con otro cliente en Talking, el new puede esperar (lo dijo el dueño)
@@ -67,7 +67,7 @@ V.callman={
     $('#cmSub').textContent=`la mesa en vivo · ${hhmm(Date.now())}`;$('#cmSub').hidden=false;
     if(crm.ok===false){body.innerHTML='<div class="card"><div class="p-empty">Sin leads del CRM todavía: hace falta la estación o la extensión.</div></div>';return}
     const D=cmData(),op=openKeys(body);
-    const k=kpi('En new ahora',`${D.newN}`,D.wait?`<span class="hot b">${D.wait} sin gestionar hace +5 min</span>`:'nadie espera','')+kpi('Talking',`${D.talk}`,'ya lo tiene un agente')+
+    const k=kpi('En new ahora',`${D.newN}`,D.wait?`<span class="hot b">${D.wait} sin gestionar hace +${newMin()} min</span>`:'nadie espera','')+kpi('Talking',`${D.talk}`,'ya lo tiene un agente')+
       kpi('News de hoy',`${D.hoyMesa}`,'registrados hoy en la mesa')+kpi('Llamadas de hoy',`${nf(D.callsN)}`,`mínimo ${minCalls()} por agente`)+
       (sp0=>kpi('Al new en',sp0.n?esc(minTxt2(sp0.med)):'—',sp0.n?`de que lo tiene el agente a Talking · ${sp0.slow?`${sp0.slow} de ${sp0.n} tardaron +5 min`:'todos antes de 5 min'}`:'sin news gestionados hoy'))(newSpeedOf(null,todayS(),todayS()));
     // dos listas (lo pidió el dueño, 27/11/2026): clientes en New con su agente, clientes en Talking con su agente

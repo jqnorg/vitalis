@@ -28,17 +28,17 @@ function dockCl(d){
 }
 // el tablero del ícono de la extensión (lo mismo que tenía la extensión de prueba, lo pidió el dueño el 27/11/2026): el team leader ve a todos los
 // que están en New (con agente y hace cuánto, sin gestionar en rojo) y en Talking, y hoy por agente; el agente ve sus news en New y sus números.
-// El team leader además recibe una tarjeta urgente por cada New sin gestionar a los 5 min (`wait`, ya descuenta al agente que tiene otro en Talking).
+// El team leader además recibe una tarjeta urgente por cada New sin gestionar a los newMin() min (`wait`, ya descuenta al agente que tiene otro en Talking; `newMin` va en el tablero).
 function dockBoard(){
   if(!crm.ok)return null;
   const now=Date.now(),te=todayS(),mins=a=>a?Math.max(0,Math.round((now-a)/6e4)):0;
   try{
     if(isLeader()){const D=cmData();
-      return {tl:1,news:D.cur.map(x=>({id:String(x.r.id),agent:x.u?first(x.u):'',talking:!!x.talk,wait:!!x.wait,min:x.talk?mins(x.r.since?Date.parse(x.r.since):0):mins(x.a),country:paisOf(x.r.country||'')||''})),
+      return {tl:1,newMin:newMin(),news:D.cur.map(x=>({id:String(x.r.id),agent:x.u?first(x.u):'',talking:!!x.talk,wait:!!x.wait,min:x.talk?mins(x.r.since?Date.parse(x.r.since):0):mins(x.a),country:paisOf(x.r.country||'')||''})),
         agents:D.rows.map(p=>({name:p.m.name,news:p.hoy,inNew:p.newN,talk:p.talk,calls:p.pc.n,med:p.sp.n?p.sp.med:null,slow:p.sp.slow||0}))}}
     const mine=newsOf(me).filter(inNew).map(r=>({id:String(r.id),country:paisOf(r.country||'')||'',min:mins(assignedAt(r)||+regAt(r)||0)})).sort((a,b)=>b.min-a.min);
     const P=dayPool(me),sp=newSpeedOf(me,te,te);
-    return {news:mine,stats:{news:P.total,done:P.done,calls:P.n,med:sp.n?sp.med:null}};
+    return {newMin:newMin(),news:mine,stats:{news:P.total,done:P.done,calls:P.n,med:sp.n?sp.med:null}};
   }catch(e){return null}
 }
 // la campaña del cliente para la mini ficha: la suya (con mínimo y anuncio de `campaign_info`) y las otras de su afiliador en su país.

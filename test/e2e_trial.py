@@ -150,11 +150,18 @@ async def main():
             await ctx.close()
 
             # ---------- vTL ----------
-            sql("update public.trial_news set reg = to_char(now() at time zone 'America/Montevideo' - interval '20 minutes', 'YYYY-MM-DD HH24:MI') where client_id = '661002'")  # Jorge lleva 20 min en New sin que nadie lo llame
+            # los minutos del aviso son de cada mesa (16/12/2026, Toty: a los 2 min, no a los 5): con 3 min, la de siempre no avisa y la de 2 sí
+            sql("update public.trial_news set reg = to_char(now() at time zone 'America/Montevideo' - interval '3 minutes', 'YYYY-MM-DD HH24:MI') where client_id = '661002'")  # Jorge lleva 3 min en New sin que nadie lo llame
             ctx, sw, P, ext_id = await run(p, 'tl', 'PRUEBA')
             await sw.evaluate('trialBoardTick(true)'); await P.wait_for_timeout(1500)
             live = await sw.evaluate('liveNow()')
-            ok(any(x['k'] == 'crm:tl:661002' for x in live) and not any(x['k'] == 'crm:tl:661001' for x in live), f'el team leader recibe aviso del New sin llamar a los 5 min (y no del que ya llamaron) ({[x["k"] for x in live]})')
+            ok(not any(x['k'] == 'crm:tl:661002' for x in live), f'a los 3 min, la mesa de siempre (5 min) todavía no avisa ({[x["k"] for x in live]})')
+            sql("update public.trial_desks set conf = '{\"new_min\":2}' where code = 'PRUEBA'")
+            await sw.evaluate('trialBoardTick(true)'); await P.wait_for_timeout(1500)
+            live = await sw.evaluate('liveNow()')
+            ok(any(x['k'] == 'crm:tl:661002' for x in live), f'la mesa que avisa a los 2 min, avisa ({[x["k"] for x in live]})')
+            sql("update public.trial_desks set conf = '{}' where code = 'PRUEBA'")
+            ok(any(x['k'] == 'crm:tl:661002' for x in live) and not any(x['k'] == 'crm:tl:661001' for x in live), f'el team leader recibe aviso del New sin llamar (y no del que ya llamaron) ({[x["k"] for x in live]})')
             await P.reload(); await P.wait_for_timeout(2500)
             tp = await P.locator('#trial').inner_text()
             ok('En New' in tp and '661002' in tp and 'Otro Rep' in tp and '661003' in tp and 'En Talking' in tp and 'Hoy por agente' in tp and 'Pepe Rep' in tp, 'el tablero del team leader: los activos (en New y en llamada), hace cuánto, y los agentes de hoy')
