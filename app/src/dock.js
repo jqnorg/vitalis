@@ -8,7 +8,7 @@ const PF_KEYS=['edad','ocupacion','desocupado','desocupado_desde','objetivo','an
 const dockSoon=()=>{clearTimeout(dockT);dockT=setTimeout(()=>dockSync(),350)};
 // las guías del knowledgebase que sirven para el país del cliente (bancos y métodos de banking): en la mini ficha, donde se trabaja (1/12/2026)
 function dockGuides(pais){
-  if(kb.ok==null&&!kb.busy&&ready){kbLoad().then(()=>dockSoon()).catch(()=>{});return []}
+  if(kb.ok==null&&!kb.busy&&ready&&Date.now()-(kb.failAt||0)>=30000){kbLoad().then(()=>dockSoon()).catch(()=>{});return []}
   if(!kb.ok||!pais)return [];
   return kb.arts.filter(a=>kbVisible(a)&&(a.bk||[]).some(l=>l&&l.c===pais)).slice(0,4).map(a=>({id:a.id,t:clip(a.title,48),n:'sirve para '+[...new Set((a.bk||[]).filter(l=>l&&l.c===pais).map(l=>l.n))].slice(0,4).join(', ')}));
 }

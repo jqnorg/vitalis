@@ -38,7 +38,8 @@ async function kbFetch(){
 function kbApply(d){kb.cats=d.cats;kb.arts=d.arts;kb.reads=new Set(d.reads.map(r=>r.article_id));kb.votes=Object.fromEntries(d.votes.map(v=>[v.article_id,v.ok]));kb.teamReads=d.tr;kb.stats=d.st;kb.ok=true;kb.at=Date.now()}
 async function kbLoad(force){
   if(!ready||!me)return;if(kb.busy)return kb.busy;if(!force&&kb.ok&&Date.now()-kb.at<120000)return;
-  kb.busy=(async()=>{try{kbApply(await kbFetch())}catch(e){if(kb.ok==null)kb.ok=/does not exist|42P01|PGRST2/.test(String(e&&e.message||e))?false:null;if(kb.ok!==false)toast(esc(errMsg(e)),'err')}finally{kb.busy=null}})();
+  if(!force&&Date.now()-(kb.failAt||0)<30000)return; // 16/12/2026: si falló, al redibujar se volvía a pedir enseguida (y otro error, y otra vuelta) con la base ya trabada
+  kb.busy=(async()=>{try{kbApply(await kbFetch());kb.failAt=0}catch(e){kb.failAt=Date.now();if(kb.ok==null)kb.ok=/does not exist|42P01|PGRST2/.test(String(e&&e.message||e))?false:null;if(kb.ok!==false&&!(kb.ok&&apiDown(e)))toast(esc(errMsg(e)),'err')}finally{kb.busy=null}})();
   await kb.busy;if(cur==='kb'&&kbMode!=='edit')V.kb.render({});else status();
 }
 function kbNewbieCheck(){ // al entrar: si al agente le faltan guías de la ruta del nuevo, un aviso por día
@@ -48,13 +49,41 @@ function kbNewbieCheck(){ // al entrar: si al agente le faltan guías de la ruta
 }
 
 /* ---------- fotos (como Banking: achicadas, webp, cache en IndexedDB) ---------- */
-async function kbHydrate(root){
-  let need=[...new Set([...root.querySelectorAll('img[data-kbimg]')].map(b=>b.dataset.kbimg).filter(id=>id&&!kbImgs.has(id)))];
-  if(need.length){const miss=[];for(const id of need){try{const c=await imgCacheGet(id);if(c&&c.data){kbImgs.set(id,`data:${c.mime};base64,${c.data}`);continue}}catch(e){}miss.push(id)}need=miss}
-  if(need.length){try{for(const r of await Q(sb.from('kb_files').select('id,mime,data').in('id',need.slice(0,80)))){kbImgs.set(r.id,`data:${r.mime};base64,${r.data}`);imgCachePut(r.id,{mime:r.mime,data:r.data,at:Date.now()})}}catch(e){}}
-  root.querySelectorAll('img[data-kbimg]').forEach(im=>{const u=kbImgs.get(im.dataset.kbimg);if(u&&im.src!==u)im.src=u});
+// 16/12/2026: una guía importada con 51 capturas se pedía entera en un solo pedido, y cada redibujo (cada paso del carrusel) la volvía a pedir mientras la
+// primera seguía en camino; con la mesa abriéndola a la vez la base se trabó ("signal is aborted"). Ahora: de a una, nunca dos veces la misma, de a dos a la vez,
+// primero las que están en pantalla (en orden) y de fondo solo los dos pasos que siguen de cada carrusel; lo de fondo se descarta al cambiar de página
+const kbImgWait=new Map(),kbImgBad=new Map(),kbImgQ=[];let kbImgRun=0;
+const KB_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const kbWithin=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]); // la caché local nunca traba la fila (IndexedDB bloqueado por otra pestaña)
+function kbImgPump(){
+  while(kbImgRun<2&&kbImgQ.length){const j=kbImgQ.shift();kbImgRun++;
+    (async()=>{try{const c=await kbWithin(imgCacheGet(j.id),2000);if(c&&c.data){kbImgs.set(j.id,`data:${c.mime};base64,${c.data}`);return}}catch(e){}
+      if(apiCooling())await new Promise(r=>setTimeout(r,Math.max(0,apiCoolUntil-Date.now())));
+      try{const r=(await Q(sb.from('kb_files').select('id,mime,data').eq('id',j.id)))[0];if(r){kbImgs.set(r.id,`data:${r.mime};base64,${r.data}`);imgCachePut(r.id,{mime:r.mime,data:r.data,at:Date.now()})}else kbImgBad.set(j.id,Date.now())}catch(e){kbImgBad.set(j.id,Date.now())}
+    })().finally(()=>{kbImgRun--;kbImgWait.delete(j.id);j.ok();kbImgPump()})}
+}
+const kbImgSkip=id=>!id||!KB_UUID.test(id)||kbImgs.has(id)||Date.now()-(kbImgBad.get(id)||0)<60000; // la que falló no se repide antes de un minuto
+function kbImgAdd(id,front){ // a la fila (sin arrancarla); front: adelante, porque se ve
+  let w=kbImgWait.get(id);
+  if(w){if(front&&!w.j.front){const i=kbImgQ.indexOf(w.j);if(i>=0)kbImgQ.splice(i,1);w.j.front=true;kbImgQ.splice(kbImgQ.filter(x=>x.front).length,0,w.j)}return w.p}
+  const j={id,front};const p=new Promise(ok=>{j.ok=ok});kbImgWait.set(id,{j,p});
+  if(front)kbImgQ.splice(kbImgQ.filter(x=>x.front).length,0,j);else kbImgQ.push(j);return p;
+}
+function kbImgShow(root){root.querySelectorAll('img[data-kbimg]').forEach(im=>{const u=kbImgs.get(im.dataset.kbimg);if(u&&im.src!==u)im.src=u});
   root.querySelectorAll('.kb-car-img img').forEach(im=>{const f=()=>{const c=im.closest('.kb-car');if(c&&im.naturalWidth)c.classList.toggle('wide',im.naturalWidth>im.naturalHeight*1.1)};if(im.complete)f();else im.addEventListener('load',f,{once:true})}); // una captura de escritorio (apaisada) va ancha, sin el celular
 }
+function kbHydrate(root,more){
+  kbImgShow(root);
+  for(let i=kbImgQ.length-1;i>=0;i--){const j=kbImgQ[i];if(!j.front){kbImgQ.splice(i,1);kbImgWait.delete(j.id);j.ok()}} // lo de fondo de la página anterior ya no hace falta
+  const vis=[...new Set([...root.querySelectorAll('img[data-kbimg]')].map(b=>b.dataset.kbimg))].filter(id=>!kbImgSkip(id));
+  vis.forEach(id=>kbImgAdd(id,true).then(()=>kbImgShow(root)));
+  [...new Set(more||[])].filter(id=>!kbImgSkip(id)&&!vis.includes(id)).forEach(id=>kbImgAdd(id,false));
+  kbImgPump();
+}
+const kbCarNext=a=>{ // de cada carrusel del artículo, los dos pasos que siguen al que se ve (para que al tocar la flecha ya esté)
+  if(!a||!a.body)return [];const t=document.createElement('template');t.innerHTML=kbClean(a.body);
+  return [...t.content.querySelectorAll('div.kb-steps')].flatMap((d,i)=>{const its=kbFigs(d),c=kbCar[a.id+':'+i]||0;return its.slice(c+1,c+3).map(x=>x.img)}).filter(Boolean);
+};
 async function kbUpload(articleId,file){
   const im=await prepImg(file),data=await b64(im.blob);URL.revokeObjectURL(im.url);
   const r=await Q(sb.from('kb_files').insert({article_id:articleId,mime:im.mime,data,w:im.w,h:im.h}).select('id'));
@@ -147,6 +176,7 @@ V.kb={
       const a=e.target.closest('[data-kba]');if(!a)return;const act=a.dataset.kba,id=a.dataset.id;
       if(act==='imp')return kbImpPick();
       if(act==='new')return kbEditOpen(null,kbCat||null);
+      if(act==='retry'){kb.failAt=0;$('#kbBody').innerHTML='<section class="card"><div class="p-empty">Cargando…</div></section>';return kbLoad(true)}
       if(act==='edit')return kbEditOpen(kbArt(id));
       if(act==='cat')return kbCatModal(id?kbCatOf(id):null);
       if(act==='read')return kbMarkRead(id);
@@ -159,9 +189,9 @@ V.kb={
     const ed=kbEd();$('#kbTools').innerHTML=ed&&kbMode!=='edit'?`<button type="button" class="btn sm" data-kba="imp" id="kbImpB" title="Una guía armada afuera (archivo .json): entra como borrador"${kbImporting?' disabled':''}>${kbImporting?esc(kbImpTxt):'Importar'}</button><button type="button" class="btn sm" data-kba="cat">Categoría</button><button type="button" class="btn sm pri" data-kba="new"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Artículo</button>`:'';
     const body=$('#kbBody');
     if(kb.ok===false){body.innerHTML='<section class="card"><div class="p-empty">El Knowledgebase se activa en un rato (falta actualizar la base).</div></section>';return}
-    if(kb.ok==null){body.innerHTML='<section class="card"><div class="p-empty">Cargando…</div></section>';return}
+    if(kb.ok==null){body.innerHTML=kb.failAt&&!kb.busy?'<section class="card"><div class="p-empty">La base tardó demasiado.<br><button type="button" class="btn pri" data-kba="retry" style="margin-top:12px">Probar de nuevo</button></div></section>':'<section class="card"><div class="p-empty">Cargando…</div></section>';return}
     if(kbMode==='edit'){if(!$('#kbEdit')){body.innerHTML=kbEditHTML();kbHydrate(body);kbEditWire()}return} // el editor no se redibuja (no se pierde lo escrito)
-    if(kbMode==='art'&&kbArt(kbOpen)){body.innerHTML=kbArtHTML(kbArt(kbOpen));kbHydrate(body);return}
+    if(kbMode==='art'&&kbArt(kbOpen)){body.innerHTML=kbArtHTML(kbArt(kbOpen));kbHydrate(body,kbCarNext(kbArt(kbOpen)));return}
     if(kbMode==='cat'&&kbCatOf(kbCat)){body.innerHTML=kbCatHTML(kbCatOf(kbCat));return}
     if(kbMode==='search'){body.innerHTML=kbHeroHTML()+`<section class="kb-wrap"><div id="kbRes">${kbSearchHTML()}</div></section>`;return}
     kbMode='home';body.innerHTML=kbHomeHTML();kbHydrate(body);
@@ -214,7 +244,7 @@ function kbProgressHTML(ruta){
     ${rows.length?`<div class="kb-progl">${rows.map(x=>`<div class="kb-pr"><span class="who-cell">${avatar(x.m.name)}${esc(x.m.name)}</span><span class="kb-bar"><i style="width:${Math.round(100*x.n/ruta.length)}%"></i></span><span class="dim">${x.n} de ${ruta.length}</span></div>`).join('')}</div>`:''}</details>`;
 }
 function kbCarMove(k,d,abs){const [aid,i]=k.split(':'),a=kbArt(aid);if(!a)return;const its=kbCarItems(a,+i),n=its.length,cur=kbCar[k]||0,to=abs?d:cur+d;if(to<0||to>=n)return;kbCar[k]=to;
-  const el=$(`#v-kb .kb-car[data-car="${CSS.escape(k)}"]`);if(!el)return;const tmp=document.createElement('div');tmp.innerHTML=kbCarHTML(k,its);el.replaceWith(tmp.firstElementChild);kbHydrate($('#v-kb'));const c=$(`#v-kb .kb-car[data-car="${CSS.escape(k)}"]`);if(c)c.focus({preventScroll:true})}
+  const el=$(`#v-kb .kb-car[data-car="${CSS.escape(k)}"]`);if(!el)return;const tmp=document.createElement('div');tmp.innerHTML=kbCarHTML(k,its);el.replaceWith(tmp.firstElementChild);kbHydrate($('#v-kb'),kbCarNext(a));const c=$(`#v-kb .kb-car[data-car="${CSS.escape(k)}"]`);if(c)c.focus({preventScroll:true})}
 async function kbMarkRead(id){try{await Q(sb.from('kb_reads').upsert({user_id:me,article_id:id},{onConflict:'user_id,article_id'}));kb.reads.add(id);V.kb.render({});const a=kbArt(id);if(a&&a.ruta!=null&&!kbPend().length)toast('Terminaste tus primeros días. ¡Bien ahí!','win')}catch(e){toast(esc(errMsg(e)),'err')}}
 async function kbVote(id,ok){try{await Q(sb.from('kb_votes').upsert({user_id:me,article_id:id,ok},{onConflict:'user_id,article_id'}));kb.votes[id]=ok;V.kb.render({});toast(ok?'Gracias.':'Gracias: lo vamos a mejorar.')}catch(e){toast(esc(errMsg(e)),'err')}}
 
