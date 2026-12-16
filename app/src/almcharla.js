@@ -61,6 +61,14 @@ function almRegla(q,R){
   const t=' '+norm(q).replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ')+' ',te=todayS(),ym=te.slice(0,7);
   const mesa=tlView()||!team.some(f=>f.uid===me)||/ (mesa|equipo|todos|vamos|venimos|estamos|llevamos|hicimos|vendimos|hacemos) /.test(t),w=mesa?'mesa':'yo';
   const quien=mesa?'la mesa':`yo (${memberName(me)})`,Q=almQue(q);
+  // quién vende más (de la mesa, o de todo el piso si lo dice): la misma cuenta que usa Almendra (agVentas)
+  if(/ (quien|quienes) /.test(t)&&/ (vend\w*|ventas?|ftds?|mas) /.test(t)&&!/ (menos|peor|news|convier\w*|conversion) /.test(t)){
+    const de=/ piso /.test(t)?'todo':'mesa',P=almFechas(q),V=agVentas({desde:P?P.from:'',hasta:P?P.to:'',de,agrupar:['vendedor'],pais:Q.pais||'',max_filas:8}),F=V.filas;
+    const lab=`del ${almDM(V.desde)} al ${almDM(V.hasta)}`;
+    if(!F.length)return {r:{texto:`no hay ventas${de==='todo'?' en el piso':' de la mesa'}${Q.pais?' de '+Q.pais:''} ${lab}.`,columnas:[],filas:[]},datos:null};
+    const texto=`${de==='todo'?'en todo el piso':'en la mesa'}${Q.pais?' en '+Q.pais:''} ${lab} el que más vende es **${F[0].vendedor}** con **${plural(F[0].ftds,'FTD')}**.${F[1]?` le sigue **${F[1].vendedor}** (${F[1].ftds}).`:''}`;
+    return {r:{texto,columnas:['FTDs','lates'],filas:F.map(o=>({dato:o.vendedor+(de==='todo'&&o.de_nuestra_mesa?' (nuestra mesa)':''),valores:[String(o.ftds),String(o.lates)]}))},datos:null};
+  }
   // de otra persona, por agente o por país como dimensión: eso lo contesta Almendra con todos los números
   if(/ (quien|quienes|agente|agentes) /.test(t)||/ (que|cual|cuales|en que) (pais|paises|dia|dias) /.test(t))return null;
   if((members||[]).some(m=>{if(m.id===me)return false;const w=norm(String(m.name||'').split(' ')[0]).trim();return w.length>2&&t.includes(' '+w+' ')}))return null;
@@ -156,8 +164,9 @@ async function almCharla(q){
   // Almendra con herramientas (almagente.js): ella pide los números que necesita y Vitalis los calcula
   const tope=!agTope();
   if(!tope){
+    agTope(true); // cuenta cada pregunta que va a la IA, salga o no
     try{const o=await agPreguntar(qa,S.hist,p=>{if(seq===S.seq&&S.ch&&S.ch.busy){S.ch.paso=p;almDraw()}});
-      if(o&&o.r){agTope(true);almChCache.set(k,{at:Date.now(),r:o.r});return listo(o.r,true)}}catch(e){}
+      if(o&&o.r){almChCache.set(k,{at:Date.now(),r:o.r});return listo(o.r,true)}}catch(e){}
     if(seq!==S.seq)return;
   }
   // sin IA, sin tope o si no pudo: las preguntas comunes las calcula Vitalis (almRegla)

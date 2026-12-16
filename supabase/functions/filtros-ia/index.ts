@@ -242,15 +242,16 @@ export function armarAgente(b: any) {
   const out: any[] = [];
   for (const m of M) {
     if (m?.role === 'user') {
-      if (typeof m.content === 'string') out.push({ role: 'user', content: tx(m.content, 8000) });
+      // una pregunta, o la última con los datos de hoy (agContexto); nada de textos largos: no es un chat libre con la clave
+      if (typeof m.content === 'string') out.push({ role: 'user', content: /^Datos de hoy: /.test(m.content) ? tx(m.content, 5000) : tx(m.content, 300) });
       else if (Array.isArray(m.content)) {
-        const c = m.content.slice(0, 8).filter((x: any) => x?.type === 'tool_result' && typeof x.tool_use_id === 'string').map((x: any) => ({
-          type: 'tool_result', tool_use_id: x.tool_use_id.slice(0, 120), content: tx(x.content, 24000), ...(x.is_error ? { is_error: true } : {}),
+        const c = m.content.slice(0, 16).filter((x: any) => x?.type === 'tool_result' && typeof x.tool_use_id === 'string').map((x: any) => ({
+          type: 'tool_result', tool_use_id: x.tool_use_id.slice(0, 120), content: tx(x.content, 12000), ...(x.is_error ? { is_error: true } : {}),
         }));
         if (c.length) out.push({ role: 'user', content: c });
       }
     } else if (m?.role === 'assistant') {
-      if (typeof m.content === 'string') out.push({ role: 'assistant', content: tx(m.content, 3000) });
+      if (typeof m.content === 'string') out.push({ role: 'assistant', content: tx(m.content, 1500) });
       else if (Array.isArray(m.content)) {
         const c = m.content.filter((x: any) => ['thinking', 'redacted_thinking', 'text', 'tool_use'].includes(x?.type)); // tal cual: los bloques de pensamiento no se tocan
         if (c.length) out.push({ role: 'assistant', content: c });
@@ -258,7 +259,7 @@ export function armarAgente(b: any) {
     }
   }
   const largo = JSON.stringify(out).length;
-  const ok = out.length > 0 && out[0].role === 'user' && out[out.length - 1].role === 'user' && largo < 160000 && out.every((m, i) => !i || m.role !== out[i - 1].role);
+  const ok = out.length > 0 && out[0].role === 'user' && out[out.length - 1].role === 'user' && largo < 90000 && out.filter((m) => typeof m.content === 'string' && m.role === 'user' && /^Datos de hoy: /.test(m.content)).length === 1 && out.every((m, i) => !i || m.role !== out[i - 1].role);
   return { messages: out, ok, ultima: !!b?.ultima };
 }
 
@@ -295,7 +296,7 @@ Deno.serve(async (req) => {
     const G = armarAgente(b);
     if (!G.ok) return json({ error: 'sin pregunta' }, 400);
     try {
-      const client = new Anthropic({ timeout: 22000, maxRetries: 1 }); // el navegador espera 26 s por vuelta
+      const client = new Anthropic({ timeout: 22000, maxRetries: 0 }); // el navegador espera hasta 25 s por vuelta
       const r = await client.messages.create({
         model: 'claude-haiku-5-5',
         max_tokens: 8000,

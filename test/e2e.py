@@ -318,6 +318,8 @@ async def main():
             txt = await A.inner_text('.al-box .al-say'); ok('por hoy ya me hiciste muchas preguntas' in txt, f'tope de preguntas por día ({txt})')
             await A.evaluate("local.set('almTope.'+me,{d:'',n:0});floor.splice(0,floor.length,...floor.filter(f=>!String(f._id).startsWith('t')))")
             srv_post('/__ia', {'key': False})
+            await A.fill('#alQ', '¿quién vende más en todo el piso?'); await A.click('#alF .btn'); await A.wait_for_timeout(1500)
+            txt = await A.inner_text('.al-box .al-say'); ok('en todo el piso' in txt and 'el que más vende es' in txt and await A.locator('.al-box .al-tb b').count() >= 1, f'sin IA, "quién vende más" también lo contesta Vitalis ({txt})')
             await A.fill('#alQ', '¿cuántos FTDs de Chile llevamos?'); await A.click('#alF .btn'); await A.wait_for_timeout(1500)
             txt = await A.inner_text('.al-box .al-say'); ok('Chile' in txt and 'la mesa lleva' in txt, f'"cuántos" de un país cuenta solo ese país ({txt})')
             await A.fill('#alQ', '¿cuántos FTDs faltan para el target?'); await A.click('#alF .btn'); await A.wait_for_timeout(1500)
