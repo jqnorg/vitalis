@@ -119,6 +119,27 @@ R = await rpc(A, "select public.add_member('nuevo ag') j");
 ok(!!R.error && /nombre/.test(R.error), 'no se repiten nombres');
 R = await rpc(null, "select public.add_member('Otro') j");
 ok(!!R.error, 'anon no suma gente');
+{ // 16/12/2026: el team leader suma agentes y los desvincula o reactiva (solo agentes de su mesa)
+  R = await rpc(M, "select public.add_member('Ag Del Tl', 'agent') j");
+  const nt = (await db.query("select id, role, team_id from public.profiles where name = 'Ag Del Tl'")).rows[0];
+  ok(R.ok && nt && nt.role === 'agent' && nt.team_id === (await db.query('select team_id from public.profiles where id = $1', [M])).rows[0].team_id, 'el team leader suma un agente a su mesa');
+  R = await rpc(M, "select public.add_member('Tl Nuevo', 'leader') j"); ok(!!R.error, 'pero no suma team leaders ni otros roles');
+  R = await rpc(M, 'select public.set_agent_active($1, false) j', [nt.id]);
+  ok(R.ok && (await db.query('select active from public.profiles where id = $1', [nt.id])).rows[0].active === false, 'el team leader desvincula a un agente');
+  R = await rpc(M, 'select public.set_agent_active($1, true) j', [nt.id]);
+  ok(R.ok && (await db.query('select active from public.profiles where id = $1', [nt.id])).rows[0].active === true, 'y lo reactiva');
+  R = await rpc(M, 'select public.set_agent_active($1, false) j', [nt.id]);
+  R = await rpc(M, "select public.add_member('Ag Del Tl', 'agent') j"); const nt2 = R.id;
+  R = await rpc(M, 'select public.set_agent_active($1, true) j', [nt.id]); ok(!!R.error && /nombre/.test(R.error), 'no reactiva a uno si ya hay otro activo con su nombre');
+  await db.query('delete from auth.users where id = $1', [nt2]);
+  R = await rpc(M, 'select public.set_agent_active($1, true) j', [nt.id]);
+  R = await rpc(M, 'select public.set_agent_active($1, false) j', [A]); ok(!!R.error, 'no desvincula al admin');
+  R = await rpc(M, 'select public.set_agent_active($1, false) j', [M]); ok(!!R.error, 'ni a sí mismo');
+  R = await rpc(B, 'select public.set_agent_active($1, false) j', [nt.id]); ok(!!R.error, 'un agente no desvincula a nadie');
+  r = await as(M, 'update public.profiles set active = false where id = $1', [nt.id]); ok(!!r.error || (await db.query('select active from public.profiles where id = $1', [nt.id])).rows[0].active === true, 'y a mano tampoco (solo con la función)');
+  r = await as(M, "update public.profiles set role = 'leader' where id = $1", [nt.id]); ok(!!r.error || (await db.query('select role from public.profiles where id = $1', [nt.id])).rows[0].role === 'agent', 'el team leader no cambia roles');
+  await db.query('delete from auth.users where id = $1', [nt.id]);
+}
 
 // ---------- ventas compartidas ----------
 r = await as(A, "insert into public.sales (date, client_id, name, amount, tx, brand) values ('2026-11-17','68336','Maria',100,'51271','Novara Markets') returning id, team_id, user_id");

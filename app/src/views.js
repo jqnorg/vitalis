@@ -649,8 +649,9 @@ V.cuenta={
         if(await B.rpc('reset_pin',{uid:m.id})){m.pin_set=false;toast(`PIN de ${esc(m.name)}: 0000.`);this.render()}
         return;
       }
-      if(m.active){if(!await confirmar('Dar de baja',`¿Dar de baja a <b>${esc(m.name)}</b>? Deja de aparecer en la lista y no puede entrar. Sus ventas quedan en la mesa.`,'Dar de baja',true))return;if(await B.setMember(m.id,{active:false}))toast(`${esc(m.name)} dado de baja.`)}
-      else if(await B.setMember(m.id,{active:true}))toast(`${esc(m.name)} reactivado.`)});
+      const on=!m.active,set=async()=>isAdmin()?B.setMember(m.id,{active:on}):(await B.rpc('set_agent_active',{uid:m.id,on_:on}))&&(reloadMembers(),true); // el team leader, solo agentes y por la función de la base
+      if(!on&&!await confirmar('Desvincular',`¿Desvincular a <b>${esc(m.name)}</b>? No puede entrar ni cuenta como agente. Sus ventas quedan en la mesa y acá queda para reactivarlo.`,'Desvincular',true))return;
+      if(await set())toast(on?`${esc(m.name)} reactivado.`:`${esc(m.name)} desvinculado.`)});
   },
   render(){
     if(!profile)return;
@@ -663,18 +664,18 @@ V.cuenta={
     $('#cfRole').textContent=roleTxt(profile.role);
     $('#cfTeamCard').hidden=!isLeader();
     if(!isLeader())return;
-    const adm=isAdmin();$('#cfAddM').hidden=!adm;
+    const adm=isAdmin();$('#cfAddM').hidden=false; // el team leader también suma agentes (16/12/2026)
     {const el=$('#cfLocks');el.hidden=false;el.innerHTML=`<span><b>Privacidad</b> · ${esc(locksTxt())}</span>`}
     $('#cfTeamName').textContent=teamInfo.name;
     const list=members.filter(m=>!m.former).sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name)),fm=members.filter(m=>m.former).sort((a,b)=>a.name.localeCompare(b.name));
     const crmIn=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.crm;if(crmIn)return; // no pisar lo que estás escribiendo
-    $('#cfMembers').innerHTML=`<div class="p-tablewrap"><table class="pt"><thead><tr><th>Nombre</th><th>Nombre en el CRM</th><th>Rol</th><th>PIN</th><th class="r">FTDs</th>${adm?'<th title="Puede escribir artículos en el Knowledgebase">Escribe guías</th><th class="act"></th>':''}</tr></thead><tbody>`+
+    $('#cfMembers').innerHTML=`<div class="p-tablewrap"><table class="pt"><thead><tr><th>Nombre</th><th>Nombre en el CRM</th><th>Rol</th><th>PIN</th><th class="r">FTDs</th>${adm?'<th title="Puede escribir artículos en el Knowledgebase">Escribe guías</th><th class="act"></th>':'<th class="act"></th>'}</tr></thead><tbody>`+
       list.map(m=>`<tr${m.active?'':' class="warn"'}><td><span class="who-cell">${avatar(m.name)}${esc(m.name)}${m.id===me?' <span class="dim">(vos)</span>':''}</span></td>
         <td><input data-crm="${esc(m.id)}" value="${esc(m.crm_name||'')}" placeholder="Se busca por «${esc(m.name)}»" aria-label="Nombre de ${esc(m.name)} en el CRM" style="width:190px;padding:4px 8px;font-size:13px"></td>
         <td>${!adm||m.id===me||!m.active?`<span class="d">${roleTxt(m.role)}</span>`:`<select data-role="${esc(m.id)}" aria-label="Rol de ${esc(m.name)}"><option value="agent"${m.role==='agent'?' selected':''}>Agente</option><option value="leader"${m.role==='leader'?' selected':''}>Team leader</option><option value="admin"${m.role==='admin'?' selected':''}>Administrador</option><option value="director"${m.role==='director'?' selected':''}>Director</option></select>`}</td>
         <td>${!m.login?'<span class="d">Cuenta vieja (email)</span>':m.pin_set?'<span class="badge paid">Creado</span>':'<span class="badge">0000, sin entrar</span>'}</td>
         <td class="r">${team.filter(f=>f.uid===m.id).length}</td>
-        ${adm?`<td>${['admin','leader'].includes(m.role)?'<span class="d">Siempre</span>':m.active?`<label class="chk"><input type="checkbox" data-kbed="${esc(m.id)}"${m.kb_editor?' checked':''} aria-label="${esc(m.name)} escribe guías"></label>`:''}</td><td class="act">${m.login&&m.active&&m.id!==me&&m.pin_set?`<button type="button" class="ib" data-mact="pin" data-id="${esc(m.id)}">Resetear PIN</button>`:''}${m.id===me?'':`<button type="button" class="ib${m.active?' del':''}" data-mact="baja" data-id="${esc(m.id)}">${m.active?'Dar de baja':'Reactivar'}</button>`}</td>`:''}</tr>`).join('')+'</tbody></table></div>';
+        ${adm?`<td>${['admin','leader'].includes(m.role)?'<span class="d">Siempre</span>':m.active?`<label class="chk"><input type="checkbox" data-kbed="${esc(m.id)}"${m.kb_editor?' checked':''} aria-label="${esc(m.name)} escribe guías"></label>`:''}</td><td class="act">${m.login&&m.active&&m.id!==me&&m.pin_set?`<button type="button" class="ib" data-mact="pin" data-id="${esc(m.id)}">Resetear PIN</button>`:''}${m.id===me?'':`<button type="button" class="ib${m.active?' del':''}" data-mact="baja" data-id="${esc(m.id)}">${m.active?'Desvincular':'Reactivar'}</button>`}</td>`:`<td class="act">${m.role==='agent'&&m.id!==me?`<button type="button" class="ib${m.active?' del':''}" data-mact="baja" data-id="${esc(m.id)}">${m.active?'Desvincular':'Reactivar'}</button>`:''}</td>`}</tr>`).join('')+'</tbody></table></div>';
     $('#cfFormers').hidden=!fm.length;
     if(fm.length)$('#cfFormers').innerHTML=`<div class="card-h" style="margin:18px 0 8px"><h3>Desvinculados</h3><span class="p-sub">${plural(fm.length,'persona')} del CRM que ya no está en la mesa · ${plural(team.filter(f=>fm.some(m=>m.id===f.uid)).length,'venta')}</span><span class="grow"></span><button type="button" class="btn sm" data-act="formers">¿Alguno es de la mesa?</button></div>
       <div class="p-tablewrap"><table class="pt"><thead><tr><th>Nombre</th><th>En el CRM</th><th class="r">FTDs</th><th>Última venta</th></tr></thead><tbody>${fm.map(m=>{const L=team.filter(f=>f.uid===m.id),l=L.reduce((a,f)=>!a||f.date>a.date?f:a,null);
@@ -690,8 +691,8 @@ function pinModal(){
       const {error}=await sb.rpc('set_pin',{new_pin:b,old_pin:a});if(error)return err(errMsg(error));toast('PIN cambiado.')}}]});
 }
 function addMemberModal(){
-  modal({title:'Sumar a la mesa',body:`<label class="fld"><span>Nombre (como aparece en la lista)</span><input id="amN" maxlength="40" autofocus></label>
-    <label class="fld" style="margin-top:10px"><span>Rol</span><select id="amR"><option value="agent">Agente</option><option value="leader">Team leader</option><option value="admin">Administrador</option><option value="director">Director (ve Gerencia de todas las mesas)</option></select></label>
+  modal({title:isAdmin()?'Sumar a la mesa':'Sumar un agente',body:`<label class="fld"><span>Nombre (como aparece en la lista)</span><input id="amN" maxlength="40" autofocus></label>
+    ${isAdmin()?`<label class="fld" style="margin-top:10px"><span>Rol</span><select id="amR"><option value="agent">Agente</option><option value="leader">Team leader</option><option value="admin">Administrador</option><option value="director">Director (ve Gerencia de todas las mesas)</option></select></label>`:'<input type="hidden" id="amR" value="agent">'}
     <p class="note">Entra con PIN 0000 la primera vez y crea el suyo.</p><div class="ebox" id="amErr"></div>`,
     actions:[{l:'Cancelar'},{l:'Sumar',cls:'pri',fn:async api=>{
       const n=api.q('#amN').value.trim();if(!n){api.q('#amErr').textContent='Escribí el nombre.';return false}
