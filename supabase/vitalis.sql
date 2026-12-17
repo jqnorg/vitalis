@@ -849,7 +849,7 @@ grant execute on function public.in_chat(uuid), public.chat_create(text, uuid[])
 create or replace function public.can_see_task(tid uuid) returns boolean
   language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.tasks t where t.id = tid and t.team_id = public.my_team()
-    and (public.my_role() in ('admin', 'leader') or t.created_by = auth.uid()
+    and (public.my_role() in ('admin', 'leader', 'director') or t.created_by = auth.uid()
          or exists (select 1 from public.task_people p where p.task_id = t.id and p.user_id = auth.uid()))) $$;
 
 -- limpia una lista: sin vacíos ni repetidos, hasta 30 de 80 letras
@@ -906,7 +906,7 @@ create or replace function public.team_days() returns table (user_id uuid, falta
   language sql stable security definer set search_path = public as $$
   select s.user_id, coalesce(s.cfg->'faltas', '[]'::jsonb), s.cfg->'laborables', s.cfg->'libres'
     from public.settings s join public.profiles p on p.id = s.user_id
-   where p.team_id = public.my_team() and public.my_role() in ('admin', 'leader') $$;
+   where p.team_id = public.my_team() and public.my_role() in ('admin', 'leader', 'director') $$;
 revoke all on function public.team_days() from public, anon;
 grant execute on function public.team_days() to authenticated;
 
@@ -995,11 +995,11 @@ drop policy if exists own_shifts on public.shifts;
 create policy own_shifts on public.shifts for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 -- el team leader (y el admin) ven la agenda, los turnos y los "sin detalle" de toda la mesa (solo leer; el sueldo no)
 drop policy if exists lead_agenda on public.agenda;
-create policy lead_agenda on public.agenda for select to authenticated using ((select public.my_role()) in ('admin','leader') and public.in_my_team(user_id));
+create policy lead_agenda on public.agenda for select to authenticated using ((select public.my_role()) in ('admin','leader','director') and public.in_my_team(user_id)); -- el director lee para la ficha (17/12/2026)
 drop policy if exists lead_shifts on public.shifts;
-create policy lead_shifts on public.shifts for select to authenticated using ((select public.my_role()) in ('admin','leader') and public.in_my_team(user_id));
+create policy lead_shifts on public.shifts for select to authenticated using ((select public.my_role()) in ('admin','leader','director') and public.in_my_team(user_id)); -- el director lee para la ficha (17/12/2026)
 drop policy if exists lead_adjustments on public.adjustments;
-create policy lead_adjustments on public.adjustments for select to authenticated using ((select public.my_role()) in ('admin','leader') and public.in_my_team(user_id));
+create policy lead_adjustments on public.adjustments for select to authenticated using ((select public.my_role()) in ('admin','leader','director') and public.in_my_team(user_id)); -- el director lee para la ficha (17/12/2026)
 drop policy if exists targets_read on public.targets;
 create policy targets_read on public.targets for select to authenticated using (team_id = (select public.my_team()));
 drop policy if exists targets_write on public.targets;

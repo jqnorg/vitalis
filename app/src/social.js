@@ -203,7 +203,7 @@ function openProfile(uid){
     const lt=cooldownLeft('toque',uid),lm=cooldownLeft('mate',uid),t=ms=>ms>=6e4?Math.ceil(ms/6e4)+' min':Math.ceil(ms/1e3)+' s';
     el.innerHTML=`<button type="button" class="btn pri" data-pa="toque"${lt?' disabled':''}>👉 ${lt?'Toque en '+t(lt):'Dar un toque'}</button>
       <button type="button" class="btn" data-pa="mate"${lm?' disabled':''}>${lm?'Mate en '+t(lm):'Pedirle un mate'}</button>
-      <button type="button" class="btn" data-pa="chat">Mensaje</button><button type="button" class="btn" data-pa="ficha">${isLeader()?'Ver ficha':'Ver sus ventas'}</button>`};
+      <button type="button" class="btn" data-pa="chat">Mensaje</button><button type="button" class="btn" data-pa="ficha">${isMgmt()?'Ver ficha':'Ver sus ventas'}</button>`};
   modal({title:'Perfil',wide:true,body,onOpen:api=>{
       const ch=api.q('#pfChart');
       colChart(ch,S.days,{h:150,capMin:14,int:true,minTop:3,label:'FTDs por día, últimos 14 días',empty:'Sin FTDs en estos 14 días.',

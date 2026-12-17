@@ -7,7 +7,7 @@ const fiWd=d=>{const x=parseYMD(d).getDay();return x>0&&x<6};
 const fiPrevWd=d=>{let x=addDays(d,-1);while(!fiWd(x))x=addDays(x,-1);return x};
 const fiHm=ms=>{const d=new Date(ms);return d.getHours()*60+d.getMinutes()};
 const fiHmTxt=m=>{if(m==null)return '—';m=Math.round(m);return `${Math.floor(m/60)}:${z(m%60)}`};
-const fiFull=uid=>isLeader()||uid===me; // ve lo laboral
+const fiFull=uid=>isMgmt()||uid===me; // ve lo laboral: team leader, admin y director (el dueño: "El director tiene que ver todo"), y cada uno lo suyo
 function fiRange(per,ref){
   const te=todayS();
   if(per==='dia'){const p=fiPrevWd(ref);return {from:ref,to:ref,lab:`${DIAL[parseYMD(ref).getDay()]} ${dm(ref)}`,prev:{from:p,to:p},prevLab:`el ${DIAL[parseYMD(p).getDay()]}`}}
@@ -87,7 +87,7 @@ function fiCmp(v,m,p,fmt,low){
 function fiBlocks(A,M,P,full,per,ym){
   const r=(l,v,c)=>`<div class="fa-r"><span class="l">${l}</span><b class="v ${c.st||''}">${v}</b>${c.txt?`<span class="c">${c.txt}</span>`:''}</div>`;
   const b=(t,ic,rows)=>`<div class="fa-b"><h4>${ico(ic)}${t}</h4>${rows.join('')}</div>`,n1=x=>nf(x,1),mt=minsTxt,no={st:'',txt:''};
-  const T=per==='mes'?utOf(A.uid,ym):0,rank=isLeader()&&M.n>1?1+M.all.filter(a=>a.ftd>A.ftd).length:0;
+  const T=per==='mes'?utOf(A.uid,ym):0,rank=isMgmt()&&M.n>1?1+M.all.filter(a=>a.ftd>A.ftd).length:0;
   const ftdC=fiCmp(A.ftd,M.ftd,P.ftd,n1);if(rank)ftdC.txt=`${rank}º de ${M.n} · `+ftdC.txt;
   const extra=per==='mes'&&full?(A.uid===me?(ajustes[ym]||0):((teamAdj[A.uid]||{})[ym]||0)):0;if(extra)ftdC.txt=`${A.ftd} cargados + ${extra} sin detalle · `+ftdC.txt;
   const V=b('ventas','ventas',[r('FTDs',`${A.ftd+extra}${T?` <small class="d">de ${T}</small>`:''}`,ftdC),r('CR (%)',A.cr==null?'—':pct(A.cr),{...fiCmp(A.cr,M.cr,P.cr,pct),txt:[`${plural(A.leads,'new')}`,fiCmp(A.cr,M.cr,P.cr,pct).txt].filter(Boolean).join(' · ')}),
@@ -184,7 +184,7 @@ function fichaModal(uid=me,tab){
     if(my!==seq||!api.box.isConnected)return;
     const A=fiCalc(uid,R.from,R.to,rr),M=fiMesa(R.from,R.to,rr),P0=fiCalc(uid,R.prev.from,R.prev.to,rp),P=P0.ftd||P0.rDays||P0.days||P0.leads?P0:{};
     const cal=fiCal(uid,calFrom,calTo,rr,full,st.per==='dia'?R.from:'',st.per!=='mes');
-    el.innerHTML=`<p class="fa-sub">al lado de cada número: la mesa en promedio${P.ftd!=null?` y ${esc(R.prevLab)}`:''}${isLeader()&&uid!==me&&R.from<addDays(todayS().slice(0,8)+'01',-62)?' · turnos y tareas: solo de los últimos dos meses':''}${isLeader()?'':full?'':' · de un compañero se ven solo sus ventas'}</p>
+    el.innerHTML=`<p class="fa-sub">al lado de cada número: la mesa en promedio${P.ftd!=null?` y ${esc(R.prevLab)}`:''}${isMgmt()&&uid!==me&&R.from<addDays(todayS().slice(0,8)+'01',-62)?' · turnos y tareas: solo de los últimos dos meses':''}${full?'':' · de un compañero se ven solo sus ventas'}</p>
       ${fiBlocks(A,M,P,full,st.per,R.from.slice(0,7))}
       ${full?fiOpsHTML(fiOps(A,M),uid===me):fiSales(A,M)}
       <div class="fa-calw"><h4>${st.per==='mes'?'día por día':st.per==='sem'?'la semana, día por día':(uid===me?'tu semana':'su semana')}</h4>${cal}</div>

@@ -17,11 +17,11 @@ async function mesaFetch(lead){
     lead?QO(sb.rpc('team_days')):N()]);
   return {lead:!!lead,tg,ut,ag,sh,adj,dd};
 }
-async function loadMesa(){mesaApply(await mesaFetch(isLeader()))}
+async function loadMesa(){mesaApply(await mesaFetch(isMgmt()))} // el director también: la ficha completa (17/12/2026)
 function mesaApply(x){
   mesaOk=!!x.tg;targets=Object.fromEntries((x.tg||[]).filter(r=>r.team_id===profile.team_id).map(r=>[r.ym,+r.ftds]));
   utOk=!!x.ut;utargets={};for(const r of x.ut||[])(utargets[r.user_id]||(utargets[r.user_id]={}))[r.ym]=+r.ftds;
-  if(!isLeader()||!x.lead){teamAg=[];teamSh={};teamAdj={};teamDays={};return}
+  if(!isMgmt()||!x.lead){teamAg=[];teamSh={};teamAdj={};teamDays={};return}
   const {ag,sh,adj,dd}=x;
   teamAg=ag.map(r=>({...A2P(r),uid:r.user_id}));
   teamSh={};for(const r of sh)(teamSh[r.user_id]||(teamSh[r.user_id]={}))[r.date]=shiftOf(r);
