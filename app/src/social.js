@@ -196,14 +196,14 @@ function openProfile(uid){
     <div class="pf-k">${k('Hoy',S.hoy,'FTDs')}${k('Esta semana',S.sem,'FTDs')}${k(MES[new Date().getMonth()][0].toUpperCase()+MES[new Date().getMonth()].slice(1),S.mes,`FTDs · ${esc(money(S.usd))} USD`)}
       ${k('Puesto del mes',S.pos?`${S.pos}º`:'—',S.pos?`de ${S.of}`:'sin FTDs todavía')}${k('CR (%) del mes',S.cv.rate==null?'—':esc(pct(S.cv.rate)),`${plural(S.cv.ftd,'FTD')} de ${plural(S.cv.leads,'lead new','leads new')}`)}${k('Último FTD',lastTxt,`${plural(S.total,'FTD')} en total`)}</div>
     <div class="pf-ch"><div class="lb">FTDs de los últimos 14 días <span class="pf-lg"><span class="sw"></span>new <span class="sw s2"></span>late</span></div><div id="pfChart"></div></div>
-    ${own?'':`<div class="pf-acts" id="pfActs"></div>`}
+    ${own?`<div class="pf-acts"><button type="button" class="btn pri" data-act="ficha">Ver mi ficha</button></div>`:`<div class="pf-acts" id="pfActs"></div>`}
   </div>`;
   let tm=null;
   const acts=api=>{const el=api.q('#pfActs');if(!el)return;
     const lt=cooldownLeft('toque',uid),lm=cooldownLeft('mate',uid),t=ms=>ms>=6e4?Math.ceil(ms/6e4)+' min':Math.ceil(ms/1e3)+' s';
     el.innerHTML=`<button type="button" class="btn pri" data-pa="toque"${lt?' disabled':''}>👉 ${lt?'Toque en '+t(lt):'Dar un toque'}</button>
       <button type="button" class="btn" data-pa="mate"${lm?' disabled':''}>${lm?'Mate en '+t(lm):'Pedirle un mate'}</button>
-      <button type="button" class="btn" data-pa="chat">Mensaje</button>${isLeader()?'<button type="button" class="btn" data-pa="ficha">Ver ficha</button>':''}`};
+      <button type="button" class="btn" data-pa="chat">Mensaje</button><button type="button" class="btn" data-pa="ficha">${isLeader()?'Ver ficha':'Ver sus ventas'}</button>`};
   modal({title:'Perfil',wide:true,body,onOpen:api=>{
       const ch=api.q('#pfChart');
       colChart(ch,S.days,{h:150,capMin:14,int:true,minTop:3,label:'FTDs por día, últimos 14 días',empty:'Sin FTDs en estos 14 días.',
