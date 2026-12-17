@@ -10,7 +10,8 @@ let stRows=[],stAt=0,stSent=0,stOkErr=0,stLoaded=false;
 const stHrs=()=>teamInfo&&teamInfo.hours_to?{days:ST_HOURS.days,from:+teamInfo.hours_from,to:+teamInfo.hours_to}:ST_HOURS; // el de la mesa (teams.hours_from/to, 15/12/2026: Toty hasta las 00:00)
 const stByCalls=()=>!!extVer&&vcmp(extVer,'1.45.0')>=0&&vcmp(extVer,'1.46.0')<0; // la 1.45 anda con las llamadas (la 1.44 sigue con el horario)
 const stJornada=()=>!extVer||vcmp(extVer,'1.46.0')>=0; // 17/12/2026: la 1.46 anda todos los días de 8:30 a 00:30 (el dueño: "que Vitalis funcione desde 8:30 a 00:30")
-const jornadaOn=(d=new Date())=>{const m=d.getHours()*60+d.getMinutes();return m>=8*60+30||m<30};
+const jornadaOn=(d=new Date())=>{const m=d.getHours()*60+d.getMinutes();if(!(m>=510||m<30))return false;const j=new Date(+d-30*6e4);return (j.getDay()>=1&&j.getDay()<=5)||stWorkDay===j.toDateString()||!!callWin()}; // sábado y domingo, con llamadas de la mesa (como sw.js)
+const stLive=()=>!stJornada()||!!callWin()||new Date(stBeatAt()).toDateString()===new Date().toDateString(); // con la jornada fija: no hay "callada" ni "atrasada" hasta que la estación arrancó hoy o alguien llamó
 const stInHours=(d=new Date())=>{if(stJornada())return jornadaOn(d);if(stByCalls())return callsOn();const h=stHrs(),m=d.getHours()*60+d.getMinutes();return (h.days.includes(d.getDay())||stWorkDay===d.toDateString())&&m>=h.from&&m<h.to}; // 16/12/2026: de la primera llamada de la mesa a 30 min después de la última (antes, el horario de la mesa)
 let stWorkDay=''; // "Hoy trabajo" en la extensión (12/12/2026): si la estación late un sábado o domingo, ese día cuenta como hábil
 const stAgo=ms=>{const s=Math.round((Date.now()-ms)/1e3);return s<45?'recién':s<3600?`hace ${Math.max(1,Math.round(s/60))} min`:s<86400?`hace ${Math.round(s/3600)} h`:`hace ${Math.round(s/86400)} días`};
@@ -22,7 +23,7 @@ const stBeatAt=()=>Math.max(0,...stRows.map(r=>Date.parse(r.updated_at)||0));
 // la lista del CRM tiene más filas que las que se ven (varias páginas): se pueden perder clientes o depósitos (1/12/2026, el dueño: "que avise")
 const stPaged=r=>r.vista!=='leads'&&r.total!=null&&+r.n>0&&+r.total>+r.n; // la de leads se recorre página por página
 const stWorkSee=()=>{const b=stBeatAt();if(b&&Date.now()-b<ST_QUIET)stWorkDay=new Date().toDateString()};
-const stQuiet=()=>stRows.length&&stInHours()&&Date.now()-stBeatAt()>ST_QUIET&&(!stByCalls()||Date.now()-callOnSince()>ST_QUIET)&&!(stJornada()&&(m=>m>=510&&m<510+ST_QUIET/6e4)(new Date().getHours()*60+new Date().getMinutes())); // recién prendida (primera llamada después de un hueco) todavía no cuenta como callada
+const stQuiet=()=>stRows.length&&stInHours()&&stLive()&&Date.now()-stBeatAt()>ST_QUIET&&(!stByCalls()||Date.now()-callOnSince()>ST_QUIET)&&!(stJornada()&&(m=>m>=510&&m<510+ST_QUIET/6e4)(new Date().getHours()*60+new Date().getMinutes())); // recién prendida (primera llamada después de un hueco) todavía no cuenta como callada
 
 async function stLoad(force){
   if(!ready||!isLeader())return;
@@ -42,19 +43,19 @@ function stState(r){
   if(r.problem==='login')return ['err','Sin sesión del CRM'];
   if(r.problem==='cerrada')return ['err','Pestaña cerrada'];
   if(r.problem==='sin-tabla')return ['hot','No ve la lista'];
-  if(r.vista==='leads'){const p=r.problem||(crm.ros&&crm.ros.problem)||'';if(ST_LEADS[p])return ['hot',ST_LEADS[p]];if(stInHours()&&stLate(r))return ['hot',r.last_ok?'Atrasada':'Todavía no leyó la lista'];return ['ok','Al día']}
+  if(r.vista==='leads'){const p=r.problem||(crm.ros&&crm.ros.problem)||'';if(ST_LEADS[p])return ['hot',ST_LEADS[p]];if(stInHours()&&stLive()&&stLate(r))return ['hot',r.last_ok?'Atrasada':'Todavía no leyó la lista'];return ['ok','Al día']}
   if(r.problem==='filtro')return ['hot',`Perdió el filtro (${r.off_pct}% no son de acá)`];
   if(stPaged(r))return ['hot',`No ve todo: ${r.n} de ${r.total} (la lista tiene varias páginas)`];
-  if(stInHours()&&stLate(r))return ['hot','Atrasada'];
+  if(stInHours()&&stLive()&&stLate(r))return ['hot','Atrasada'];
   return ['ok','Al día'];
 }
 function stationCard(){
   if(!isLeader())return '';
   const head=`<div class="card-h"><h3>Estación</h3><span class="p-sub">las pestañas del CRM que lee el Chrome del team leader</span></div>`;
   const how='tres pestañas del CRM: <b>News</b> (filtrada en New y Talking, con la columna Sales Status), <b>Transactions</b> y <b>Leads</b> (la lista de leads de la mesa con todos los status, la más nueva arriba, 100 por página). Elegí cada una en el botón de Vitalis del CRM';
-  if(!stRows.length)return head+`<p class="p-sub" style="margin:4px 2px 0">Sin estación. En el Chrome del team leader, abrí ${how}. Desde ahí se actualizan solas, desde la primera llamada de la mesa.</p>`;
+  if(!stRows.length)return head+`<p class="p-sub" style="margin:4px 2px 0">Sin estación. En el Chrome del team leader, abrí ${how}. Desde ahí se actualizan solas, de 8:30 a 00:30.</p>`;
   const by=Object.fromEntries(stRows.map(r=>[r.vista,r]));
-  const line=!stInHours()?(stJornada()?'<span class="d">Quieta hasta las 8:30 (anda de 8:30 a 00:30).</span>':!stByCalls()?'<span class="d">Fuera de horario: quieta.</span>':callWin()?'<span class="d">Sin llamadas hace 30 min: quieta hasta la próxima llamada de la mesa.</span>':'<span class="d">Quieta: se prende con la primera llamada de la mesa.</span>')
+  const line=!stInHours()?(stJornada()?'<span class="d">Quieta: anda de 8:30 a 00:30 (el fin de semana, con la primera llamada de la mesa).</span>':!stByCalls()?'<span class="d">Fuera de horario: quieta.</span>':callWin()?'<span class="d">Sin llamadas hace 30 min: quieta hasta la próxima llamada de la mesa.</span>':'<span class="d">Quieta: se prende con la primera llamada de la mesa.</span>')
     :stQuiet()?`<b class="err">Callada ${esc(stAgo(stBeatAt()))}</b>: fijate que el Chrome del team leader esté prendido y con Vitalis abierto.`
     :`<span class="ok">Leyendo</span> <span class="d">· último aviso ${esc(stAgo(stBeatAt()))}</span>`;
   const rows=ST_VIEWS.map(([v,name,every])=>{

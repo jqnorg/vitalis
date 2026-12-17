@@ -477,7 +477,6 @@ async function crmSeen(rows) {
   for (const r of rows.slice(0, 1000)) {
     const id = cl(r.id, 60); if (!id) continue;
     if (/^(omega|gizat|voiso)$/.test(r.ln || '')) { // una llamada: va aparte, cada una con su clave
-      sess.set('myCallAt', now).catch(() => {}); // la extensión se prende con las llamadas (16/12/2026)
       const at = new Date(r.at); const row = { id, brand: cl(r.brand, 40), ln: r.ln, at: isFinite(at) ? at.toISOString() : new Date(now).toISOString() };
       if (Number.isFinite(+r.dur) && r.dur !== null && r.dur !== '') { row.dur = Math.max(0, Math.min(36000, Math.round(+r.dur))); row.res = cl(r.res, 40); } // lo que dice el CRM de la llamada (duración real)
       row.k = 'call|' + seenKey(row) + '|' + row.ln + '|' + row.at + (row.dur != null ? '|d' + row.dur : ''); q.set(row.k, row); continue;
@@ -632,8 +631,8 @@ async function watchStop(tabId) { await setW(tabId, null); try { await chrome.ta
 async function tickOne(w) {
   let tab = null; try { tab = await chrome.tabs.get(w.tabId); } catch (e) {}
   if (!tab || !(await isCrmUrl(tab.url))) return watchStop(w.tabId); // se cerró o se fue del CRM
-  // fuera de horario no se toca el CRM, tampoco la pestaña que se actualiza sola (7/12/2026: apretaba "Search" cada 10 s de noche y el
-  // fin de semana si la compu quedaba prendida, y eso el CRM lo ve). Vuelve sola a las 9. Como la estación y el modo prueba.
+  // fuera de la jornada no se toca el CRM, tampoco la pestaña que se actualiza sola (7/12/2026: apretaba "Search" cada 10 s de noche y el
+  // fin de semana si la compu quedaba prendida, y eso el CRM lo ve). Vuelve sola a las 8:30 (stHours). Como la estación y el modo prueba.
   if (!(await stHours())) return;
   if (tab.discarded) { await safeReload(w.tabId); return; }
   let r = null;
@@ -737,18 +736,22 @@ const stRun = (v, patch) => lock('stRuns', async () => { const all = await sess.
 const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 // el horario de la mesa (lo manda Vitalis en desk.hours, 15/12/2026: Toty trabaja hasta las 00:00); stationHours es el de las pruebas
 const hoursOf = (s) => s.stationHours || (s.desk && s.desk.hours ? { days: ST_HOURS.days, ...s.desk.hours } : ST_HOURS);
-// 16/12/2026 (1.45.0; el dueño: "Saca ya mismo lo de fuera de horario. Necesito que se prenda con la primer llamada y que se apague con la ultima"):
-// con Vitalis al día (desk.calls), se anda desde la primera llamada de hoy de la mesa hasta 30 min después de la última. El horario queda para las pruebas
-// (stationHours), el modo prueba y un Vitalis viejo que todavía no manda las llamadas.
+// El horario de la mesa queda para las pruebas (stationHours), el modo prueba y un Vitalis viejo que todavía no manda desk.calls.
+// (del 16 al 17/12/2026, 1.45.0, anduvo de la primera llamada de la mesa a 30 min después de la última)
 // 17/12/2026 (1.46.0; el dueño, cuando a Gonzalo Gu, TL de Toty, no se le actualizaba la estación: "Necesito que la actualización de la estación funcione 10/10",
 // "que Vitalis funcione desde 8:30 a 00:30"): con Vitalis al día, la extensión anda todos los días de 8:30 a 00:30, sin mirar las llamadas
 // (en Toty casi no llegan llamadas a Vitalis: solo dos agentes, la primera a las 11:38, y la estación quedaba quieta toda la mañana).
-const JORNADA = { from: 8 * 60 + 30, to: 30 }; // minutos desde las 0:00; termina pasada la medianoche
-const jornadaOn = (d = new Date()) => { const m = d.getHours() * 60 + d.getMinutes(); return m >= JORNADA.from || m < JORNADA.to; };
+// Sábado y domingo, solo si alguien de la mesa llamó ese día o se marcó "Hoy trabajo" (7/12/2026: un CRM tocado el fin de semana sin nadie llama la atención).
+const JORNADA = { from: 8 * 60 + 30, to: 30 }; // minutos desde las 0:00; termina pasada la medianoche (de 0:00 a 0:30 es del día anterior)
+const jornadaOn = (d = new Date(), calls = null, wd = '') => {
+  const m = d.getHours() * 60 + d.getMinutes(); if (!(m >= JORNADA.from || m < JORNADA.to)) return false;
+  const j = new Date(+d - JORNADA.to * 6e4), k = dayKey(j); // el día de la jornada
+  return (j.getDay() >= 1 && j.getDay() <= 5) || wd === k || (!!calls && calls.last > 0 && dayKey(new Date(calls.last)) === k);
+};
 async function stHours() {
   const s = await chrome.storage.local.get(['stationHours', 'workDay', 'desk']), h = hoursOf(s), d = new Date(), m = d.getHours() * 60 + d.getMinutes();
   if (!s.stationHours && s.desk && 'calls' in s.desk && !(await trialCfg())) { // Vitalis al día: la jornada fija de 8:30 a 00:30
-    return jornadaOn(d);
+    return jornadaOn(d, s.desk.calls, s.workDay);
   }
   return (h.days.includes(d.getDay()) || s.workDay === dayKey(d)) && m >= h.from && m < h.to;
 }
@@ -806,7 +809,7 @@ async function stTick() {
   try {
     const s = await stGet(), views = Object.entries(s.views);
     if (!views.length) return;
-    if (!(await stHours())) { await stVitalis(); return; } // sin llamadas no se toca el CRM; pero Vitalis queda abierto: por ahí llegan las llamadas de la mesa
+    if (!(await stHours())) { await stVitalis(); return; } // fuera de la jornada no se toca el CRM; pero Vitalis queda abierto: por ahí llegan las llamadas de la mesa (el fin de semana)
     const runs = await sess.get('stRuns', {}), now = Date.now();
     for (const [v, cfg] of views) {
       const r = runs[v] || {};
@@ -853,8 +856,8 @@ async function stSweepTick(tab, r, now) {
     return;
   }
   if (r.problem === 'login' || tab.status !== 'complete') return;
-  const hs = await chrome.storage.local.get(['stationHours', 'desk']), h = hoursOf(hs), d = new Date(now), byC = !hs.stationHours && hs.desk && 'calls' in hs.desk;
-  const late = byC ? (d.getHours() * 60 + d.getMinutes() >= JORNADA.to - 20 && d.getHours() * 60 + d.getMinutes() < JORNADA.to) : d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre el cierre (con llamadas: si la última es de hace más de 20 min)
+  const hs = await chrome.storage.local.get(['stationHours', 'desk']), h = hoursOf(hs), d = new Date(now), byC = !hs.stationHours && hs.desk && 'calls' in hs.desk && !(await trialCfg());
+  const late = byC ? (d.getHours() * 60 + d.getMinutes() >= JORNADA.to - 20 && d.getHours() * 60 + d.getMinutes() < JORNADA.to) : d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre el cierre (con la jornada, de 0:10 a 0:30)
   const dueFull = (!r.swFullAt || now - r.swFullAt > SW.full) && !late, due = dueFull || !r.swAt || now - r.swAt > SW.quick;
   if (!due || (r.swTry && now < r.swTry)) return;
   if (!r.swPrep || now - r.swPrep > 6e4) { // primero, lo último del CRM en la primera página
