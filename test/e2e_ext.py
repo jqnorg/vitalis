@@ -677,24 +677,22 @@ async def main():
             ok(await Wp.evaluate('window.__clicks||0') == 0 and await Wp.locator('#wst [data-work]').count() == 1, 'vale solo ese día: al otro día vuelve a quedar quieta')
             await sw.evaluate("chrome.storage.local.remove('workDay')")
             await sw.evaluate(asAgent)  # la app vuelve a mandar el rol cada minuto: se repone el de la prueba
-            # 16/12/2026 (el dueño: "Saca ya mismo lo de fuera de horario. Necesito que se prenda con la primer llamada y que se apague con la ultima"):
-            # sin stationHours, Vitalis manda la primera y la última llamada de hoy de la mesa (desk.calls) y la extensión anda solo con eso
-            async def setc(ago):  # la base de prueba manda: Vitalis vuelve a pedir las llamadas de hoy a la base (y la extensión olvida las que vio pasar)
+            # 17/12/2026 (el dueño: "que Vitalis funcione desde 8:30 a 00:30"; antes, del 16/12, de la primera llamada de la mesa a 30 min después de la última):
+            # sin stationHours y con Vitalis al día (desk.calls), la extensión anda todos los días de 8:30 a 00:30, haya llamadas o no
+            async def setc(ago):  # la base de prueba manda: Vitalis vuelve a pedir las llamadas de hoy a la base
                 sql("delete from public.calls where client_id = '999001'")
                 if ago is not None: sql(f"insert into public.calls (team_id, user_id, client_id, line, at) select team_id, id, '999001', 'omega', now() - interval '{ago} milliseconds' from public.profiles where id = $1", [await A2.evaluate('me')])
-                await sw.evaluate("chrome.storage.session.remove('myCallAt')")
                 await A2.evaluate("(async()=>{callsFullAt=0;await callsCatch();extSig='';syncExt()})()"); await A2.wait_for_timeout(400)
             sql("update public.calls set at = at - interval '2 days' where client_id <> '999001'")  # las llamadas de hoy de la corrida, a un lado
             await sw.evaluate("chrome.storage.local.remove('stationHours')")
+            jor = await sw.evaluate("jornadaOn()")
             await setc(None); await sw.evaluate(asAgent); await Wp.evaluate('window.__clicks=0'); await F.wait_for_timeout(13000)
             wt = await Wp.locator('#wst').text_content()
-            ok(await sw.evaluate("chrome.storage.local.get('desk').then(s=>'calls' in s.desk&&s.desk.calls===null)") and await Wp.evaluate('window.__clicks||0') == 0 and 'primera llamada' in wt, f'sin horario: antes de la primera llamada de la mesa, quieta ({wt[:70]!r})')
-            await setc(60000); await sw.evaluate(asAgent); await F.wait_for_timeout(24000)
-            wt = await Wp.locator('#wst').text_content()
-            ok(await Wp.evaluate('window.__clicks||0') >= 1 and 'se actualiza sola' in wt, f'con la primera llamada se prende ({wt[:50]!r})')
+            nc = await Wp.evaluate('window.__clicks||0')
+            ok(await sw.evaluate("chrome.storage.local.get('desk').then(s=>'calls' in s.desk&&s.desk.calls===null)") and ((nc >= 1 and 'se actualiza sola' in wt) if jor else (nc == 0 and '8:30' in wt)), f'sin llamadas de la mesa, de 8:30 a 00:30 se actualiza igual (y fuera, quieta hasta las 8:30) (jornada={jor}, {nc} toques, {wt[:70]!r})')
+            ok(await sw.evaluate("[jornadaOn(new Date(2026,11,17,8,29)),jornadaOn(new Date(2026,11,17,8,30)),jornadaOn(new Date(2026,11,19,23,59)),jornadaOn(new Date(2026,11,20,0,29)),jornadaOn(new Date(2026,11,20,0,30))].join()") == 'false,true,true,true,false', 'la jornada: de 8:30 a 00:30, también sábado y domingo')
             await setc(31 * 60000); await sw.evaluate(asAgent); await F.wait_for_timeout(800); await Wp.evaluate('window.__clicks=0'); await F.wait_for_timeout(13000)
-            wt = await Wp.locator('#wst').text_content()
-            ok(await Wp.evaluate('window.__clicks||0') == 0 and 'hace 30 min' in wt, f'30 min después de la última llamada se apaga ({wt[:70]!r})')
+            ok((await Wp.evaluate('window.__clicks||0') >= 1) == jor, '30 min sin llamadas ya no la apaga')
             sql("delete from public.calls where client_id = '999001'"); sql("update public.calls set at = at + interval '2 days'")  # como estaba
             await A2.evaluate("(async()=>{callsFullAt=0;await callsCatch();extSig='';syncExt()})()"); await sw.evaluate(asAgent)
             await sw.evaluate("chrome.storage.local.set({stationHours:{days:[0,1,2,3,4,5,6],from:0,to:1440}})")

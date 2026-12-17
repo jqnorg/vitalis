@@ -2565,3 +2565,7 @@ body.dark .step input{border-radius:0!important}
 .ay-d:first-of-type{margin-top:4px}
 .ay-b{margin:12px 2px 0;padding-top:10px;border-top:1px solid var(--line)}
 .co-alm{margin:4px 0 14px}.co-alm .al-say{margin-bottom:8px}.co-alm .d{opacity:.7}
+/* ¿qué pasó ayer? del team leader: agente por agente (17/12/2026) */
+.ay-ag{margin:14px 2px 6px;font-weight:650;font-size:14px;color:var(--fg)}
+.ay-t td{white-space:nowrap}.ay-t b.ok,.ay-t .ok{color:var(--ok)}.ay-t b.hot{color:var(--err)}
+.ay-no{margin:8px 2px 0}

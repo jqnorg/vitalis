@@ -740,13 +740,15 @@ const hoursOf = (s) => s.stationHours || (s.desk && s.desk.hours ? { days: ST_HO
 // 16/12/2026 (1.45.0; el dueño: "Saca ya mismo lo de fuera de horario. Necesito que se prenda con la primer llamada y que se apague con la ultima"):
 // con Vitalis al día (desk.calls), se anda desde la primera llamada de hoy de la mesa hasta 30 min después de la última. El horario queda para las pruebas
 // (stationHours), el modo prueba y un Vitalis viejo que todavía no manda las llamadas.
-const CALL_GAP = 30 * 6e4;
-const callsOn = (c) => !!c && c.last > 0 && dayKey(new Date(c.last)) === dayKey(new Date()) && Date.now() - c.last < CALL_GAP;
+// 17/12/2026 (1.46.0; el dueño, cuando a Gonzalo Gu, TL de Toty, no se le actualizaba la estación: "Necesito que la actualización de la estación funcione 10/10",
+// "que Vitalis funcione desde 8:30 a 00:30"): con Vitalis al día, la extensión anda todos los días de 8:30 a 00:30, sin mirar las llamadas
+// (en Toty casi no llegan llamadas a Vitalis: solo dos agentes, la primera a las 11:38, y la estación quedaba quieta toda la mañana).
+const JORNADA = { from: 8 * 60 + 30, to: 30 }; // minutos desde las 0:00; termina pasada la medianoche
+const jornadaOn = (d = new Date()) => { const m = d.getHours() * 60 + d.getMinutes(); return m >= JORNADA.from || m < JORNADA.to; };
 async function stHours() {
   const s = await chrome.storage.local.get(['stationHours', 'workDay', 'desk']), h = hoursOf(s), d = new Date(), m = d.getHours() * 60 + d.getMinutes();
-  if (!s.stationHours && s.desk && 'calls' in s.desk && !(await trialCfg())) { // también las llamadas que pasaron por esta compu (Vitalis cerrado o atrasado)
-    const mine = await sess.get('myCallAt', 0), c = s.desk.calls;
-    return callsOn(c) || callsOn(mine ? { first: mine, last: mine } : null);
+  if (!s.stationHours && s.desk && 'calls' in s.desk && !(await trialCfg())) { // Vitalis al día: la jornada fija de 8:30 a 00:30
+    return jornadaOn(d);
   }
   return (h.days.includes(d.getDay()) || s.workDay === dayKey(d)) && m >= h.from && m < h.to;
 }
@@ -851,8 +853,8 @@ async function stSweepTick(tab, r, now) {
     return;
   }
   if (r.problem === 'login' || tab.status !== 'complete') return;
-  const hs = await chrome.storage.local.get(['stationHours', 'desk']), h = hoursOf(hs), d = new Date(now), byC = !hs.stationHours && hs.desk && hs.desk.calls;
-  const late = byC ? now - hs.desk.calls.last > 20 * 6e4 : d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre el cierre (con llamadas: si la última es de hace más de 20 min)
+  const hs = await chrome.storage.local.get(['stationHours', 'desk']), h = hoursOf(hs), d = new Date(now), byC = !hs.stationHours && hs.desk && 'calls' in hs.desk;
+  const late = byC ? (d.getHours() * 60 + d.getMinutes() >= JORNADA.to - 20 && d.getHours() * 60 + d.getMinutes() < JORNADA.to) : d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre el cierre (con llamadas: si la última es de hace más de 20 min)
   const dueFull = (!r.swFullAt || now - r.swFullAt > SW.full) && !late, due = dueFull || !r.swAt || now - r.swAt > SW.quick;
   if (!due || (r.swTry && now < r.swTry)) return;
   if (!r.swPrep || now - r.swPrep > 6e4) { // primero, lo último del CRM en la primera página

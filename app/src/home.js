@@ -135,6 +135,18 @@ function trNewsLi(y,li){ // el team leader y el admin: los news de ayer y cuánt
   const g=trGroup(R,()=>'t',()=>'').get('t');
   return li('news',`${g.n} <span class="d">· ${g.dep} depositaron (${trPc(g.rate)})</span> <button type="button" class="btn sm" data-trgo="${y}">ver en la mesa</button>`,g.dep?'ok':'');
 }
+function ayerAgTable(y,ag,byU,cnt,Rof,ex){ // el team leader: agente por agente (Gonzalo quería ver las llamadas de cada uno; el dueño, 17/12/2026)
+  const L=ag.filter(m=>byU.has(m.id)||cnt.get(m.id)).map(m=>({m,R:Rof(byU.get(m.id)),f:cnt.get(m.id)||0})).sort((a,b)=>((b.R&&b.R.n)||0)-((a.R&&a.R.n)||0)||b.f-a.f);
+  if(!L.length)return '';
+  const libre=uid=>{const t=teamDays[uid];if(!t)return false;const L=t.libres||[];return (t.laborables&&!t.laborables.includes(parseYMD(y).getDay()))||L.includes(y)||L.includes(y.slice(5))}; // su día libre no es "no vino"
+  const no=ex?[]:ag.filter(m=>!byU.has(m.id)&&!cnt.get(m.id)&&!(teamSh[m.id]||{})[y]&&!libre(m.id)),d='<span class="d">—</span>';
+  const row=({m,R,f})=>`<tr><td><span class="eq-who">${avatar(memberName(m.id))}${esc(memberName(m.id))}</span></td>
+    <td class="r">${R?`<b class="${ex?'':R.n>=R.req?'ok':R.ok?'':'hot'}">${nf(R.n)}</b>${ex?'':` <span class="d">de ${R.req}</span>`}`:d}</td>
+    <td class="r">${R?`<span class="${ex||!R.talkOk?'':'ok'}">${esc(minsTxt(R.talk))}</span>`:d}</td>
+    <td class="r">${R?`${esc(minsTxt(R.dead))} <span class="qb q${R.q}">t${R.q}</span>`:d}</td>
+    <td class="r">${f?`<b class="ok">${f}</b>`:'0'}</td></tr>`;
+  return `<p class="ay-ag">agente por agente</p><div class="p-tablewrap"><table class="pt ay-t"><thead><tr><th>agente</th><th class="r">llamadas</th><th class="r">hablado</th><th class="r" title="tiempo muerto y su franja">tiempo muerto</th><th class="r">FTDs</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>${no.length?`<p class="p-sub ay-no">no vinieron: ${esc(no.map(m=>first(m.id)).join(', '))}</p>`:''}`;
+}
 async function ayerCard(){
   const el=$('#iAyer');if(!el||ayerBusy)return;ayerBusy=true;
   try{
@@ -146,7 +158,7 @@ async function ayerCard(){
     for(const y of days){
     const rows=all.filter(r=>r.date===y),dt=dtOf(y),ex=ext, // un día extra no se mide con la vara de un día normal: sin "de 250", sin rojo
       F=team.filter(f=>f.date===y&&!isArch(f.brand));
-    const Rof=r=>r?{n:r.n,req:r.req||(teamInfo&&teamInfo.min_calls)||250,talk:r.talk_ms,dead:r.dead_ms,q:qOf(r.dead_ms),ok:r.n>=(r.req||250)||r.talk_ms>=talkReqOf(r.ded_ms),talkOk:r.talk_ms>=talkReqOf(r.ded_ms),talkReq:talkReqOf(r.ded_ms),young:false}:null;
+    const Rof=r=>r?{n:r.n,req:r.req||(teamInfo&&teamInfo.min_calls)||250,talk:r.talk_ms,dead:r.dead_ms,q:r.q||qOf(r.dead_ms),ok:r.n>=(r.req||250)||r.talk_ms>=talkReqOf(r.ded_ms),talkOk:r.talk_ms>=talkReqOf(r.ded_ms),talkReq:talkReqOf(r.ded_ms),young:false}:null;
     let body;
     if(!TL){
       const r=rows.find(x=>x.user_id===me),R=Rof(r),mine=F.filter(f=>f.uid===me),hechas=agOf(me).filter(p=>p.done&&p.doneAt&&ymd(new Date(p.doneAt))===y).length;
@@ -170,7 +182,7 @@ async function ayerCard(){
         ${ex?li('llamadas',`${nf(calls)} <span class="d">· vinieron ${con.length}: ${esc(con.map(m=>first(m.id)).join(', '))}</span>`):li('llamadas',`${nf(calls)} <span class="d">· llegaron ${ok.length} de ${con.length}${ok.length?`: ${esc(ok.map(m=>first(m.id)).join(', '))}`:''}</span>`)}
         ${li('hablado',esc(minsTxt(talk)))}
         ${li('RMO',Q.map((L,i)=>L.length?`<span class="qb q${i+1}">t${i+1}</span> ${esc(L.join(', '))}`:'').filter(Boolean).join('<br>')||'—')}
-      </ul>`;
+      </ul>${ayerAgTable(y,ag,byU,cnt,Rof,ex)}`;
     }
     parts.push((days.length>1?`<p class="ay-d">${esc(dt)}</p>`:'')+body);
     }
