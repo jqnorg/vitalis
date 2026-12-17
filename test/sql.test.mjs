@@ -1134,7 +1134,7 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(!q.error && q.rows.length === 1, 'el autor lo borra');
 }
 
-// ---------- llamadas (toques en Omega, Gizat, Voiso) ----------
+// ---------- llamadas (toques en Omega, Gizat, Voiso, VoiceSpin) ----------
 {
   const now = new Date(), iso = (ms) => new Date(now.getTime() + ms).toISOString();
   let q = await as(B, "insert into public.calls (client_id, line) values ('70370', 'omega') returning 1");
@@ -1159,6 +1159,13 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(q.rows.length === 1 && q.rows[0].reciente, 'una hora imposible queda como ahora');
   q = await as(Dh, "select user_id = $1 mio, line from public.calls where client_id = '70370'", [B]);
   ok(q.rows.length === 5 && q.rows.every((x) => x.mio), 'la mesa ve las llamadas de cada uno');
+  // VoiceSpin, la cuarta línea (17/12/2026): cuenta igual que las otras, con su duración del CRM
+  R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([
+    { id: '70372', line: 'VoiceSpin', at: iso(20000) }, { id: '70372', line: 'voicespin', at: iso(22000) }, { id: '70372', line: 'voicespin', at: iso(40000), dur: 12, res: 'Hang Up' }, { id: '70372', line: 'voice spin', at: iso(60000) }])]);
+  q = await as(Dh, "select line, dur, res from public.calls where client_id = '70372'");
+  ok(R.ok && R.added === 1 && R.updated === 1 && q.rows.length === 1 && q.rows[0].line === 'voicespin' && q.rows[0].dur === 12, `un toque en VoiceSpin es una llamada y toma su duración (${JSON.stringify(R)} ${JSON.stringify(q.rows)})`);
+  q = await as(B, "insert into public.calls (client_id, line) values ('70372', 'voicespin') returning 1");
+  ok(!!q.error, 'tampoco con VoiceSpin se escribe directo en calls');
   q = await as(X, 'select * from public.calls');
   ok(q.rows.length === 0, 'otra mesa no las ve');
   q = await as(B, 'delete from public.calls returning 1');
@@ -1175,11 +1182,24 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   R = await rpc(M, "select public.set_call_order(array['voiso','omega']) j");
   ok(!!R.error, 'el team leader no cambia el orden de las líneas');
   R = await rpc(A, "select public.set_call_order(array['voiso','pepe']) j");
-  ok(!!R.error, 'solo Omega, Gizat o Voiso');
+  ok(!!R.error, 'solo Omega, Gizat, Voiso o VoiceSpin');
+  R = await rpc(A, "select public.set_call_order(array['omega','omega','voicespin','voiso','gizat']) j");
+  q = await as(B, 'select call_order from public.teams');
+  ok(R.ok && q.rows[0].call_order.join() === 'omega,omega,voicespin,voiso,gizat', 'el admin puede poner VoiceSpin en el orden');
   R = await rpc(A, "select public.set_call_order(array['voiso','omega','gizat']) j");
   q = await as(B, 'select call_order from public.teams');
   ok(R.ok && q.rows[0].call_order.join() === 'voiso,omega,gizat', 'el admin cambia el orden y la mesa lo ve');
   await rpc(A, "select public.set_call_order(array['omega','omega','voiso','gizat']) j");
+  // la migración suelta sobre una base que todavía tiene la regla vieja (como la real): la cambia, una sola vez, y no toca filas
+  const mig = fs.readFileSync(new URL('../supabase/voicespin_20261217.sql', import.meta.url), 'utf8'), n0 = (await db.query('select count(*)::int c from public.calls')).rows[0].c;
+  for (const t of ['calls', 'trial_calls']) await db.exec(`alter table public.${t} drop constraint ${t}_line_check; alter table public.${t} add constraint ${t}_line_check check (line in ('omega', 'gizat', 'voiso')) not valid`);
+  R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([{ id: '70373', line: 'voicespin', at: iso(0) }])]);
+  ok(!!R.error, 'con la regla vieja VoiceSpin no entra (así está la base antes de migrar)');
+  await db.exec(mig); await db.exec(mig);
+  q = await db.query("select conrelid::regclass::text t, pg_get_constraintdef(oid) d from pg_constraint where conrelid in ('public.calls'::regclass, 'public.trial_calls'::regclass) and contype = 'c' and pg_get_constraintdef(oid) like '%omega%' order by 1");
+  ok(q.rows.length === 2 && q.rows.every((x) => x.d.includes('voicespin')) && (await db.query('select count(*)::int c from public.calls')).rows[0].c === n0, `la migración deja una sola regla por tabla, con VoiceSpin, y las mismas filas (${JSON.stringify(q.rows.map((x) => x.t))})`);
+  R = await rpc(B, 'select public.calls_add($1::jsonb) j', [JSON.stringify([{ id: '70373', line: 'voicespin', at: iso(0) }])]);
+  ok(R.ok && R.added === 1, 'y después de migrar, VoiceSpin entra');
 }
 
 // ---------- palabra clave de confidencialidad del cliente ----------
@@ -1256,9 +1276,9 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(R.ok && R.new === 3 && R.fresh.length === 1 && R.fresh[0].id === 'T1', `guarda los news; un Call Again no entra; avisa solo de los míos en New (${JSON.stringify(R)})`);
   r = await db.query("select client_id, status, first_call_at is not null c from public.trial_news where desk = $1 order by client_id", [CODE]);
   ok(r.rows.map((x) => x.client_id).join() === 'T1,T2,T4' && r.rows[2].c && !r.rows[0].c, 'T4 en Talking ya cuenta como llamado; T1 todavía no');
-  R = await rpc(null, `select public.trial_seen('${CODE}', 'Pepe Rep', $1::jsonb) j`, [JSON.stringify([{ id: 'T1', ln: 'omega', at: new Date(Date.now()).toISOString() }, { id: 'T1', ln: 'omega', at: new Date(Date.now() + 5000).toISOString() }, { id: 'T1', ln: 'gizat', at: new Date(Date.now() + 9000).toISOString() }])]);
+  R = await rpc(null, `select public.trial_seen('${CODE}', 'Pepe Rep', $1::jsonb) j`, [JSON.stringify([{ id: 'T1', ln: 'omega', at: new Date(Date.now()).toISOString() }, { id: 'T1', ln: 'omega', at: new Date(Date.now() + 5000).toISOString() }, { id: 'T1', ln: 'gizat', at: new Date(Date.now() + 9000).toISOString() }, { id: 'T1', ln: 'voicespin', at: new Date(Date.now() + 12000).toISOString() }])]);
   r = await db.query("select (select count(*)::int from public.trial_calls where desk = $1) n, (select first_call_by from public.trial_news where desk = $1 and client_id = 'T1') by", [CODE]);
-  ok(R.ok && r.rows[0].n === 2 && r.rows[0].by === 'Pepe Rep', `las llamadas se guardan (la misma línea en 30 s cuenta una) y marcan la primera llamada al new (${JSON.stringify(r.rows[0])})`);
+  ok(R.ok && r.rows[0].n === 3 && r.rows[0].by === 'Pepe Rep', `las llamadas se guardan (la misma línea en 30 s cuenta una; VoiceSpin también cuenta) y marcan la primera llamada al new (${JSON.stringify(r.rows[0])})`);
   R = await rpc(null, `select public.trial_seen('${CODE}', 'Pepe Rep', $1::jsonb) j`, [JSON.stringify([{ id: 'T2', status: 'No Answer', agent: 'Otro Rep' }, { id: 'T4', gone: 1 }])]);
   r = await db.query("select client_id, left_new_at is not null l from public.trial_news where desk = $1 order by client_id", [CODE]);
   ok(R.changed === 2 && r.rows.map((x) => x.l).join() === 'false,true,true', 'otro status o desaparecer de la lista: dejó de ser new');
@@ -1273,7 +1293,7 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(R.hours && R.hours.to === 1440, 'y si la mesa trabaja hasta las 00:00, lo dice');
   await db.query('update public.trial_desks set hours_to = 1050 where code = $1', [CODE]);
   R = await rpc(null, `select public.trial_board('${CODE}') j`);
-  ok(pepe && pepe.news === 3 && pepe.called === 3 && pepe.calls === 2 && pepe.med != null, `y por agente: news de hoy, llamados, llamadas y la velocidad al new (${JSON.stringify(pepe)})`);
+  ok(pepe && pepe.news === 3 && pepe.called === 3 && pepe.calls === 3 && pepe.med != null, `y por agente: news de hoy, llamados, llamadas y la velocidad al new (${JSON.stringify(pepe)})`);
   // la info de la campaña: compartida entre todas las mesas (Team Matías la ve, y lo que cargan las de prueba también)
   await as(A, "insert into public.campaign_info (aff, camp, country, min_amount, ad_text) values ('97275', 'Banamex', 'México', '250 USD', 'Invertí con el banco')");
   R = await rpc(null, `select public.trial_camp_set('${CODE}', 'Pepe Rep', '97275', 'Finvera AI', 'México', '300 USD', 'Gana con IA') j`);

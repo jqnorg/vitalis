@@ -1549,6 +1549,11 @@ async def main():
             await A.select_option('[data-co="3"]', ''); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(800)
             co = sql("select call_order from public.teams where name = 'Team Matías'")[0]['call_order']
             ok(co == ['voiso', 'omega'] and await A.evaluate("callOrder().join()") == 'voiso,omega', f'el admin guarda el orden ({co!r})')
+            # VoiceSpin, la cuarta línea (17/12/2026): se puede elegir en el orden y viaja a la extensión
+            await A.click('#eqPool [data-hy=orden]'); await A.wait_for_timeout(300)
+            await A.select_option('[data-co="1"]', 'voicespin'); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(800)
+            co = sql("select call_order from public.teams where name = 'Team Matías'")[0]['call_order']
+            ok(co == ['voiso', 'voicespin'] and await A.evaluate("callOrder().join()") == 'voiso,voicespin' and 'VoiceSpin' in (await A.get_attribute('#eqPool [data-hy=orden]', 'title') or ''), f'el admin pone VoiceSpin en el orden ({co!r})')
             sql("update public.teams set call_order = array['omega','omega','voiso','gizat']"); await A.evaluate("teamInfo.call_order=['omega','omega','voiso','gizat']")
             # el Manager del team leader: su botón brillante; la Agenda es un botón más para todos
             await D.evaluate("navRoles()"); await A.evaluate("navRoles()")

@@ -242,15 +242,17 @@ async def main():
             await Nv.evaluate("()=>{const d=document.createElement('div');d.id='drw';d.innerHTML='<div class=hd><div><span class=dot></span> Ana Panel</div><div class=sub>ID <span>70370</span><i class=ic></i></div></div><p>Server: Stock</p>';document.body.appendChild(d)}"); await Nv.wait_for_timeout(2500)
             cur = await A2.evaluate("curCl&&[curCl.id,curCl.name]")
             ok(cur == ['70370', ''], f'también la ficha abierta como panel arriba de la lista del CRM ({cur})')
-            # cada toque en Omega, Gizat o Voiso es una llamada a ese cliente (el interno después del guión no se guarda)
-            await Nv.evaluate("()=>{const d=document.getElementById('drw');d.insertAdjacentHTML('beforeend','<div class=btns><button class=vb>☎ Omega - 9944418</button><button class=vb>☎ Gizat - 1371</button><button class=vb>☎ Voiso LATAM - 3262</button><a href=\"#\">+57312547XXXX</a></div>')}")
+            # cada toque en Omega, Gizat, Voiso o VoiceSpin (17/12/2026) es una llamada a ese cliente (el interno después del guión no se guarda)
+            await Nv.evaluate("()=>{const d=document.getElementById('drw');d.insertAdjacentHTML('beforeend','<div class=btns><button class=vb>☎ Omega - 9944418</button><button class=vb>☎ Gizat - 1371</button><button class=vb>☎ Voiso LATAM - 3262</button><button class=vb>☎ VoiceSpin - 5521</button><button class=vb>☎ Voice Spin LATAM - 77</button><a href=\"#\">+57312547XXXX</a></div>')}")
             await A2.evaluate("setCurrent('555002','Otro','lista')"); await A2.wait_for_timeout(300)
             await Nv.locator('#vitalis-dock #dmin').click(); await Nv.wait_for_timeout(200) # la mini ficha tapa esa parte de esta página de prueba: la minimizo
-            await Nv.click('text=Omega - 9944418'); await Nv.click('text=Omega - 9944418'); await Nv.click('text=Gizat - 1371'); await Nv.click('text=+57312547XXXX'); await Nv.wait_for_timeout(3000)
+            await Nv.click('text=Omega - 9944418'); await Nv.click('text=Omega - 9944418'); await Nv.click('text=Gizat - 1371'); await Nv.click('text=VoiceSpin - 5521'); await Nv.click('text=+57312547XXXX'); await Nv.wait_for_timeout(3000)
             cl = sql("select client_id, line from public.calls where client_id='70370' order by line")
             ok(await A2.evaluate("curCl&&curCl.id") == '70370', 'a quien llamás queda como cliente actual')
-            ok([(x['client_id'], x['line']) for x in cl] == [('70370', 'gizat'), ('70370', 'omega')], f'los toques en Omega y Gizat llegan como llamadas a 70370 (el doble toque cuenta uno; el teléfono no) ({cl})')
-            ok(not sql("select 1 from public.calls where client_id like '%9944418%' or client_id like '%1371%'"), 'sin el interno del agente')
+            ok([(x['client_id'], x['line']) for x in cl] == [('70370', 'gizat'), ('70370', 'omega'), ('70370', 'voicespin')], f'los toques en Omega, Gizat y VoiceSpin llegan como llamadas a 70370 (el doble toque cuenta uno; el teléfono no) ({cl})')
+            ok(not sql("select 1 from public.calls where client_id like '%9944418%' or client_id like '%1371%' or client_id like '%5521%'"), 'sin el interno del agente')
+            await Nv.wait_for_timeout(5500); await Nv.click('text=Voice Spin LATAM - 77'); await Nv.wait_for_timeout(2500) # pasados los 7 s, otra llamada por la misma línea
+            ok(sql("select count(*)::int n from public.calls where client_id='70370' and line='voicespin'")[0]['n'] == 2, 'el botón escrito "Voice Spin LATAM" también es VoiceSpin')
             await Nv.evaluate("document.getElementById('drw').remove()"); await Nv.wait_for_timeout(800)
             # la ficha como en el CRM de verdad (nombre, "ID 68636", Server, teléfono tapado, Omega/Gizat/Voiso, país...). La dirección quedó
             # vieja (?userId= de hace rato) y hay una ficha vieja fuera de la pantalla, primera en la página: gana la que se ve, y Vitalis cambia solo
@@ -383,10 +385,10 @@ async def main():
             # el historial de llamadas de la ficha dice la duración real de cada llamada (el dueño, 30/11/2026: "que todo salga del CRM"): la extensión la lee y la pega al toque
             await Nv.evaluate('''()=>{const g=document.getElementById('hist');const d=new Date(),p=n=>String(n).padStart(2,'0'),dt=`${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
               const row=(who,ln,dur,res)=>`<div role=row><div role=gridcell class=ag-cell>Phone</div><div role=gridcell class=ag-cell>${who}</div><div role=gridcell class=ag-cell>ManualCall</div><div role=gridcell class=ag-cell>${dt}</div><div role=gridcell class=ag-cell>${ln}</div><div role=gridcell class=ag-cell>Actual Call Duration: ${dur} ${res}</div></div>`;
-              g.insertAdjacentHTML('beforeend',row('Sofia Ar','Voiso','00:00:25','Hang Up')+row('Sofia Ar','Omega','00:03:10','Hang Up')+row('Mateo He','Gizat','00:09:00','Hang Up'))}''')
+              g.insertAdjacentHTML('beforeend',row('Sofia Ar','Voiso','00:00:25','Hang Up')+row('Sofia Ar','Omega','00:03:10','Hang Up')+row('Sofia Ar','Voice Spin','00:00:40','No Answer')+row('Mateo He','Gizat','00:09:00','Hang Up'))}''')
             await Nv.wait_for_timeout(4000)
             cl = sql("select line, dur, res from public.calls where client_id='70760' order by line")
-            ok([(x['line'], x['dur'], x['res']) for x in cl] == [('omega', 190, 'Hang Up'), ('voiso', 25, 'Hang Up')], f'las llamadas del historial de la ficha entran con su duración real (solo las de Sofía; la de Mateo no) ({cl})')
+            ok([(x['line'], x['dur'], x['res']) for x in cl] == [('omega', 190, 'Hang Up'), ('voicespin', 40, 'No Answer'), ('voiso', 25, 'Hang Up')], f'las llamadas del historial de la ficha entran con su duración real (solo las de Sofía; la de Mateo no) ({cl})')
             ok(sql("select dur from public.calls where client_id='70759' and line='omega'")[0]['dur'] is None, 'el toque de antes, sin fila del historial, sigue sin duración')
             # Almendra lee la ficha (14/12/2026): el status interno (NA - DAY4), el KYC y las llamadas de Communications de cualquier agente, sin nombres
             await Nv.evaluate('''()=>{const sr=document.querySelector('#drw2 client-card').shadowRoot;const d=document.createElement('div');d.className='si';

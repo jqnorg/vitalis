@@ -1,10 +1,10 @@
 /* ============================================================
-   El día: las llamadas (cada toque en Omega, Gizat o Voiso desde la ficha del CRM), los news del día y la pastilla de los que están en New.
+   El día: las llamadas (cada toque en Omega, Gizat, Voiso o VoiceSpin desde la ficha del CRM), los news del día y la pastilla de los que están en New.
    Un cliente en New es lo más urgente, pase lo que pase y haya pasado el tiempo que haya pasado (lo dijo el dueño): no hay "repaso" ni reloj.
-   Lo que pide la empresa: un mínimo de llamadas (lo fija el team leader) o 2 h 30 habladas, y cada new llamado. Un intento completo es por las tres líneas.
+   Lo que pide la empresa: un mínimo de llamadas (lo fija el team leader) o 2 h 30 habladas, y cada new llamado. Un intento completo es por todas las líneas del orden de la mesa (callOrder).
    ============================================================ */
 let calls=[],callsOk=null,callsDay='',stLog=[]; // stLog: los cambios de status de hoy (para saber qué llamadas fueron conversación)
-const LINES={omega:'Omega',gizat:'Gizat',voiso:'Voiso'};
+const LINES={omega:'Omega',gizat:'Gizat',voiso:'Voiso',voicespin:'VoiceSpin'}; // VoiceSpin: el VOIP nuevo (el dueño, 17/12/2026: "debemos contarlo en todo el software")
 // 16/12/2026: sin horario fijo (el dueño: "Saca ya mismo lo de fuera de horario. Necesito que se prenda con la primer llamada y que se apague con la ultima"):
 // la estación y la pestaña que se actualiza sola andan desde la primera llamada del día de la mesa hasta CALL_GAP después de la última
 const CALL_GAP=30*6e4;
@@ -70,7 +70,7 @@ function callLive(p){
 }
 // lo que mandó la extensión: los toques (pueden venir atrasados si Vitalis estaba cerrado)
 async function callsFromExt(rows){
-  const list=rows.filter(r=>r&&/^(omega|gizat|voiso)$/.test(r.ln)&&String(r.id||'').trim()).slice(0,500).map(r=>({id:String(r.id).trim().slice(0,60),brand:String(r.brand||'').slice(0,40),line:r.ln,at:r.at,...(Number.isFinite(+r.dur)&&r.dur!==null&&r.dur!==''?{dur:Math.max(0,Math.round(+r.dur)),res:String(r.res||'').slice(0,40)}:{})}));
+  const list=rows.filter(r=>r&&Object.hasOwn(LINES,r.ln)&&String(r.id||'').trim()).slice(0,500).map(r=>({id:String(r.id).trim().slice(0,60),brand:String(r.brand||'').slice(0,40),line:r.ln,at:r.at,...(Number.isFinite(+r.dur)&&r.dur!==null&&r.dur!==''?{dur:Math.max(0,Math.round(+r.dur)),res:String(r.res||'').slice(0,40)}:{})}));
   if(!list.length)return true;
   await Q(sb.rpc('calls_add',{rows:list}));
   let ch=false;for(const c of list){const t=+new Date(c.at);if(isFinite(t)&&t>=+parseYMD(todayS()))ch=callAdd({uid:me,id:c.id,brand:c.brand||DEF_BRAND,line:c.line,at:t,dur:c.dur==null?null:c.dur,res:c.res||''})||ch}
@@ -137,7 +137,7 @@ const callsOf=uid=>callIdx().n.get(uid)||0;
 // contacto de hoy: las llamadas registradas y, de respaldo, el último contacto que muestra el CRM
 function contactOf(r){
   const c=callIdx().by.get(norm(r.id)),ca=callAt(r),crmHoy=!!ca&&ymd(ca)===todayS();
-  return {lines:c?c.lines:new Set(),last:Math.max(c?c.last:0,ca?+ca:0),first:c?c.first:Infinity,today:!!c||crmHoy,full:!!c&&c.lines.size>=3};
+  return {lines:c?c.lines:new Set(),last:Math.max(c?c.last:0,ca?+ca:0),first:c?c.first:Infinity,today:!!c||crmHoy,full:!!c&&callOrder().every(l=>c.lines.has(l))};
 }
 // los news del día de alguien: los que están en New o Talking y los registrados hoy, sin los depositados
 const poolMemo={p:-1,m:new Map()};
@@ -176,7 +176,7 @@ function hoyBand(){ // los clientes en New, como pastilla en la barra (lo pidió
    Lo que cubre una llamada se calibra con los datos de toda la mesa (`callCal`, 27/11/2026, lo pidió el dueño: "calibremos el costo de la llamada
    con los datos de todos juntos"): de las llamadas de hoy de todos, el tiempo entre un toque y el siguiente. La espera de una línea (`ring`) es la
    mediana entre dos toques al mismo cliente; lo que cubre un intento hasta el siguiente cliente (`cap`) es el cuartil 75 de los cambios de
-   cliente. Con menos de 200 muestras quedan los fijos CALL_S (53 s) y RING_S (50 s). Los toques seguidos al mismo cliente (Omega, Gizat, Voiso) son un
+   cliente. Con menos de 200 muestras quedan los fijos CALL_S (53 s) y RING_S (50 s). Los toques seguidos al mismo cliente (Omega, Gizat, Voiso, VoiceSpin) son un
    intento. Un intento es conversación si después el cliente pasó a Talking (o depositó) antes del siguiente intento, o si sigue la charla con el mismo
    cliente que ya estaba en Talking (hasta que lo dejó: la llamada larga, 7/12/2026). Lo hablado es el tiempo
    en Talking menos 50 s por cada línea que hubo que marcar (1 línea: 50 s; 2: 100 s; 3: 150 s): el tiempo que costó llamarlo no es charla.
@@ -256,7 +256,7 @@ function ritmo(uid){
     let dead=0,talk=0,cur=t.in;const segs=[]; // segs: qué pasó en cada tramo del día (para el detalle)
     const seg=(k,a,b,x)=>{if(b-a>=1000)segs.push({k,a,b,...x})}; // k: call · talk · dead · br
     const deadSeg=(a,b)=>{const d=Math.max(0,b-a-brIn(a,b));dead+=d;if(d>0)seg('dead',a,b,{d})};
-    // los toques seguidos al mismo cliente son un intento (1, 2 o 3 líneas)
+    // los toques seguidos al mismo cliente son un intento (una o más líneas)
     const G=[];for(const c of L){const g=G[G.length-1];if(g&&norm(g.id)===norm(c.id)&&c.at-g.last<2*6e4){g.n++;g.last=c.at;g.lines.push(c.line);g.durs.push(c.dur)}else G.push({id:c.id,at:c.at,last:c.at,n:1,lines:[c.line],durs:[c.dur]})}
     let known=0,prevT=null; // known: intentos con la duración que dice el CRM; prevT: el intento anterior, si fue conversación
     for(let i=0;i<G.length;i++){
@@ -394,7 +394,7 @@ function orderModal(){
 }
 function minModal(){
   if(!isLeader())return;
-  modal({title:'Llamadas mínimas por día',body:`<p class="mp">Cada toque en Omega, Gizat o Voiso cuenta una (es un estimado). La meta de cada agente.</p><label class="fld" style="max-width:160px"><span>Mínimo</span><input id="mcN" inputmode="numeric" value="${minCalls()}"></label><div class="ebox" id="mcE"></div>`,
+  modal({title:'Llamadas mínimas por día',body:`<p class="mp">Cada toque en Omega, Gizat, Voiso o VoiceSpin cuenta una (es un estimado). La meta de cada agente.</p><label class="fld" style="max-width:160px"><span>Mínimo</span><input id="mcN" inputmode="numeric" value="${minCalls()}"></label><div class="ebox" id="mcE"></div>`,
     actions:[{l:'Cancelar'},{l:'Guardar',cls:'pri',fn:async api=>{const n=parseInt(api.q('#mcN').value,10);if(!(n>=1&&n<=2000)){api.q('#mcE').textContent='Entre 1 y 2000.';return false}
       const r=await B.rpc('set_min_calls',{n});if(!r)return false;teamInfo.min_calls=n;toast(`Mínimo de llamadas: ${n} por día.`);refresh()}}]});
 }

@@ -19,7 +19,7 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 | `docs/claude/pantallas.md` | Menú y teclas, home, Manager, mis números, avisos, targets de la mesa |
 | `docs/claude/crm.md` | Clientes del CRM (news y FTDs), New/Talking, cliente actual, el piso, la estación, sin nombres de clientes |
 | `docs/claude/turno.md` | Entrada, descansos, baño, pedir ayuda, descuentos y "¿estabas en los 10?", llamadas, RMO, cierre del día |
-| `docs/claude/rmo.md` | El RMO medido: llamadas repetidas, el fin del día y la salida sin marcar, la media y los 10 sin marcar, **las franjas t1 · t2 · t3 (tercios de la mesa)** |
+| `docs/claude/rmo.md` | El RMO medido: llamadas repetidas, el fin del día y la salida sin marcar, la media y los 10 sin marcar, **las franjas t1 · t2 · t3 (tercios de la mesa)**, **VoiceSpin (la cuarta línea)** |
 | `docs/claude/agenda-tareas.md` | Agendar, la hora de cada país, agendas vencidas, tareas |
 | `docs/claude/analisis.md` | La mesa, Gerencia, historial, análisis de la semana, la previa, coaching, filtros |
 | `docs/claude/campanas.md` | Campañas (afiliador · campaña · país), **el 🔥: qué campaña filtrar ahora y por qué (para traer lates)**, el Radar y la hora de cada país |

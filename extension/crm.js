@@ -358,9 +358,13 @@
     }
   }
 
-  // cada toque en Omega, Gizat o Voiso (lo que va después del guión es el interno de cada agente: no se lee) = una llamada al cliente de esa ficha.
+  // cada toque en Omega, Gizat, Voiso o VoiceSpin (lo que va después del guión es el interno de cada agente: no se lee) = una llamada al cliente de esa ficha.
   // Se guarda solo cliente, línea y hora. La misma línea al mismo cliente en menos de 30 s cuenta una (lo resuelve la base).
-  const LINE_RE = /^[^a-z0-9]*(omega|gizat|voiso)\b/i; // el ícono del teléfono adelante no importa
+  // VoiceSpin se sumó el 17/12/2026 (el dueño: "Agregaron un nuevo VOIP. 'VoiceSpin' debemos contarlo en todo el software"). El botón puede decir
+  // "VoiceSpin", "Voice Spin", "Voice-Spin" o "VoiceSpin_LATAM" (nadie vio todavía cómo lo escribe el CRM): lnKey lo deja siempre en
+  // 'voicespin', que es como viaja y se guarda. Las tres de antes siguen igual (palabra entera).
+  const LN_ALT = 'omega\\b|gizat\\b|voiso\\b|voice[\\s_-]*spin(?![a-z])', LN_ANY = new RegExp(LN_ALT, 'i'), lnKey = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+  const LINE_RE = new RegExp('^[^a-z0-9]*(' + LN_ALT + ')', 'i'); // el ícono del teléfono adelante no importa
   const GRID_CELL = '[role=gridcell],[role=row],[role=columnheader],td,th,.ag-cell'; // una celda de una tabla (el historial de llamadas de la ficha)
   // subir y "contener" también cruzando el borde de un componente con shadow DOM (la ficha del CRM real)
   const upC = (e) => e.parentElement || (e.parentNode && e.parentNode.host) || null;
@@ -384,7 +388,7 @@
     }
     if (!m) return;
     const pc = panelClient().pick, id = idNear(b) || (pc && pc.id) || idInUrl(); if (!id || trialOff()) return;
-    sendSure({ type: 'crm-seen', rows: [{ id, brand, ln: m[1].toLowerCase(), at: new Date().toISOString() }] });
+    sendSure({ type: 'crm-seen', rows: [{ id, brand, ln: lnKey(m[1]), at: new Date().toISOString() }] });
     loTap(id); // el borde pasa a la línea que sigue
     curFrom = 'panel'; sendCurrent(id, pc && pc.id === id ? pc.name : '', true); // a quien llamás es tu cliente actual
   }, true);
@@ -428,7 +432,7 @@
           for (let e = el, k = 0; e && k < 14 && !id; e = upC(e), k++) { const h = vis.filter((c) => inC(e, c.el)); if (h.length) id = h.sort((a, b) => b.v - a.v)[0].id; }
           id = String(id || uid || '').replace(/\D/g, ''); if (!id) continue;
           const n = loCalls(id);
-          if (order[n] === m[1].toLowerCase()) want.add(el);
+          if (order[n] === lnKey(m[1])) want.add(el);
         }
       }
     }
@@ -450,13 +454,13 @@
   // "Actual Call Duration: 00:00:25 Hang Up". Es la duración real de la llamada: con eso Vitalis sabe cuánto se habló sin depender del Talking.
   // Solo las mías (la fila tiene que decir mi nombre), solo lectura. Va por la misma cola que los toques, con dur (segundos) y res.
   const DUR_RE = /actual call duration\s*:?\s*(\d{1,3}):(\d{2}):(\d{2})\s*([^|]{0,40})/i;
-  const LN_RE = /\b(omega|gizat|voiso)\b/i;
+  const LN_RE = new RegExp('\\b(' + LN_ALT + ')', 'i');
   const txtOf = (e) => { const a = []; for (const n of textNodes(e)) { const v = (n.nodeValue || '').replace(/\s+/g, ' ').trim(); if (v) a.push(v); if (a.length > 60) break; } return a.join(' '); };
   const logSent = new Set(); // cliente|línea|hora|dur ya mandados en esta pestaña
   let logAt = 0;
   function callLog() {
     // en la prueba solo se leen las llamadas de la ficha para la línea que toca y Almendra: no se manda nada (el dueño, 15/12/2026: "que no cuente
-    // el tiempo hablado"); las llamadas de la prueba son los toques en Omega/Gizat/Voiso
+    // el tiempo hablado"); las llamadas de la prueba son los toques en Omega/Gizat/Voiso/VoiceSpin
     if (trialOff() || stView || (watched && tlOnly()) || !desk || (!trial && !desk.me) || !document.body || Date.now() - logAt < 2500) return;
     logAt = Date.now();
     const meM = trial ? null : desk.members.find((m) => m.id === desk.me), myNames = meM ? [meM.crm, meM.name].filter(Boolean).map(nn) : []; if (!myNames.length && !trial) return;
@@ -474,12 +478,12 @@
       if (cid === null) { const p = panelClient().pick; cid = p ? p.id : ''; }
       const id = idNear(row) || cid; if (!id) continue;
       const at = new Date(dt.date + 'T' + dt.time + ':00'), dur = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]), res = (m[4] || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40);
-      if (cmAdd(id, dt.date + ' ' + dt.time, ln[1].toLowerCase(), dur, res)) cmNew.add(String(id).replace(/\D/g, '')); // para Almendra: todas, de cualquier agente (sin el nombre)
+      if (cmAdd(id, dt.date + ' ' + dt.time, lnKey(ln[1]), dur, res)) cmNew.add(String(id).replace(/\D/g, '')); // para Almendra: todas, de cualquier agente (sin el nombre)
       if (trial) continue;
       const tn = nn(txt); if (!myNames.some((x) => tn.includes(x))) continue; // la llamada de otro agente (el cliente rotó) no es mía
       if (!isFinite(at) || Date.now() - at > 7 * 864e5) continue;
-      const k = id + '|' + ln[1].toLowerCase() + '|' + at.getTime() + '|' + dur; if (logSent.has(k)) continue;
-      logSent.add(k); out.push({ id, brand, ln: ln[1].toLowerCase(), at: at.toISOString(), dur, res });
+      const k = id + '|' + lnKey(ln[1]) + '|' + at.getTime() + '|' + dur; if (logSent.has(k)) continue;
+      logSent.add(k); out.push({ id, brand, ln: lnKey(ln[1]), at: at.toISOString(), dur, res });
       if (out.length >= 100) break;
     }
     for (const id of cmNew) { cmSave(id); if (curSent && String(curSent).replace(/\D/g, '') === id) sendCurrent(curSent, curName, true); }
@@ -755,7 +759,7 @@
   // la mini ficha de la prueba: el cliente abierto, la info de su campaña (con el número del afiliador), el siguiente new y tus números de hoy
   let dCamp = { id: '', open: false };
   function dockTrialHTML(c) {
-    if (!c) return `<p class="note">Abrí un lead en el CRM (o tocá Omega/Gizat/Voiso) y acá te muestro su campaña.</p>`;
+    if (!c) return `<p class="note">Abrí un lead en el CRM (o tocá Omega/Gizat/Voiso/VoiceSpin) y acá te muestro su campaña.</p>`;
     const camps = c.camps, mine = camps ? camps.find((x) => x.mine) : null, others = camps ? camps.filter((x) => !x.mine) : [];
     const ed = dCamp.id === c.id && dCamp.open;
     let h = `<div class="cid"><b>${escH(c.id)}</b>${c.country ? `<span class="nm">${escH(c.country)}</span>` : ''}</div>`;
@@ -959,7 +963,7 @@
     if (b.hasAttribute('data-pall') && cl) { dPay.all = true; dockPay(cl); return; }
   }
   // ---- el cliente actual: la ficha abierta en el CRM ----
-  // La ficha (panel arriba de la lista o página propia) tiene el nombre, "ID 68636" y los botones para llamar (Omega/Gizat/Voiso).
+  // La ficha (panel arriba de la lista o página propia) tiene el nombre, "ID 68636" y los botones para llamar (Omega/Gizat/Voiso/VoiceSpin).
   // Gana el ID que está junto a esos botones y a la vista. Si hay varias fichas (una vieja escondida, un cajón abajo de otro), la que
   // está arriba de todo y, si no se sabe, la que apareció última. La dirección (/user/123) cuenta solo cuando cambia: si quedó vieja,
   // no le gana a la ficha abierta ni hace volver a un cliente de hace rato.
@@ -1023,7 +1027,7 @@
         if (hit) { if (ids.length < 300) ids.push(hit); } else if (ID_LBL.test(t)) lbl = p0;
         continue;
       }
-      if (/omega|gizat|voiso/i.test(t)) {
+      if (LN_ANY.test(t)) {
         const bb = p0.closest('button,a,[role=button]');
         if (!bb && p0.closest(GRID_CELL)) continue; // el historial de llamadas (una tabla con "Omega" en una celda) no es un botón para llamar
         const b = bb || p0;
@@ -1254,7 +1258,7 @@
     O.forEach((o, i) => { try { const c = getComputedStyle(o, '::before').content; if (c && !/^(none|normal|""|'')$/.test(c)) K[i].setAttribute('data-before', c.slice(0, 30)); } catch (e) {} });
     for (const s of cl.querySelectorAll('script,style,svg,img')) s.replaceWith(document.createElement(s.tagName.toLowerCase()));
     const w = document.createTreeWalker(cl, NodeFilter.SHOW_TEXT); let n;
-    while ((n = w.nextNode())) n.nodeValue = n.nodeValue.replace(/[\p{L}\d]+/gu, (s) => /^(id|omega|gizat|voiso|latam|server)$/i.test(s) ? s : s.replace(/\p{L}/gu, 'x').replace(/\d/g, '9'));
+    while ((n = w.nextNode())) n.nodeValue = n.nodeValue.replace(/[\p{L}\d]+/gu, (s) => /^(id|omega|gizat|voiso|voicespin|voice|spin|latam|server)$/i.test(s) ? s : s.replace(/\p{L}/gu, 'x').replace(/\d/g, '9'));
     for (const e of [cl, ...cl.querySelectorAll('*')]) for (const a of [...e.attributes]) { if (!/^(class|role|id|data-before)$/i.test(a.name)) e.removeAttribute(a.name); else if (a.name !== 'data-before') e.setAttribute(a.name, a.value.replace(/\d/g, '9').slice(0, 120)); }
     return JSON.stringify({ v: VER, page: location.pathname.replace(/\d/g, '9'), info, html: cl.outerHTML.slice(0, 14000) });
   }
