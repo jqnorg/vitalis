@@ -637,6 +637,18 @@ async def main():
             ok(await sw.evaluate("liveNow().then(l=>l.length)") == 0, 'al cerrarlas, no queda ninguna pendiente')
             await F2.close(); await F.bring_to_front(); await F.wait_for_timeout(600)
             ok(await F.locator('#ftd-agenda-overlay .card').count() == 0, 'y se van también de las otras pestañas')
+            # mis avisos del team leader (17/12/2026): cada new, a los cuántos minutos el sin gestionar, FTDs/agendas/descansos, no molestar
+            tl = await sw.evaluate("""(async()=>{await chrome.storage.local.remove('tlDone');const N=(id,min,o)=>({id,agent:'Sofía',country:'Chile',min,talking:false,wait:min>=5,hold:false,...(o||{})});
+              const keys=async()=>(await liveNow()).map(x=>x.k).filter(k=>k.startsWith('crm:tl')).sort();
+              await tlCards({tl:1,news:[N('770001',3),N('770002',1,{hold:true})],av:{nw:0,min:3,snd:0,nq:''},ev:[]});const a=await keys();
+              await tlCards({tl:1,news:[N('770003',1)],av:{nw:1,min:0,snd:0,nq:''},ev:[{k:'ftd:9',kind:'ftd',t:'Sofía · Chile · new'},{k:'rest:u:1',kind:'rest',t:'Sofía: 12 min en un descanso de 10 min'}]});const b=await keys();
+              await tlCards({tl:1,news:[],av:{nw:1,min:0,snd:0,nq:''},ev:[{k:'ftd:9',kind:'ftd',t:'x'}]});const c=await keys();
+              await tlCards({tl:1,news:[N('770004',1)],av:{nw:1,min:2,snd:1,nq:'00:00-23:59'},ev:[{k:'ftd:10',kind:'ftd',t:'y'}]});const d=await keys();
+              for(const k of d)await dismiss(k);await chrome.storage.local.remove('tlDone');return {a,b,c,d}})()""")
+            ok(tl['a'] == ['crm:tl:770001'], f'a los minutos que eligió (3), sin el que su agente tiene otro en Talking ({tl["a"]})')
+            ok('crm:tlnw:770003' in tl['b'] and 'crm:tlev:ftd:9' in tl['b'] and 'crm:tlev:rest:u:1' in tl['b'] and 'crm:tl:770001' not in tl['b'], f'cada new, el FTD y el descanso pasado; con "nunca", el sin gestionar se va ({tl["b"]})')
+            ok('crm:tlev:rest:u:1' not in tl['c'] and 'crm:tlev:ftd:9' in tl['c'], f'el descanso se va solo cuando vuelve; el FTD queda hasta que lo cierre ({tl["c"]})')
+            ok('crm:tlnw:770004' not in tl['d'] and 'crm:tlev:ftd:10' not in tl['d'], f'en no molestar no llega nada ({tl["d"]})')
             # tres tandas de clientes a la vez (una lista grande, o dos pestañas): no se pisan en la cola
             await sw.evaluate("Promise.all([0,1,2].map(b=>crmSeen(Array.from({length:120},(_,i)=>({id:String(661000+b*1000+i),brand:'Novara Markets',name:'Tanda '+b,status:'New',reg:'2026-11-18 10:00'})))))")
             await F.wait_for_timeout(4000)

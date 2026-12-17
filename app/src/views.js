@@ -507,6 +507,9 @@ V.config={
       const md=`${m}-${d}`,L=cfg.libres||[];if(L.includes(md))return toast('Ese día ya está.','warn');
       $('#cfLibDia').value='';$('#cfLibMes').value='';this.saveDias({libres:[...L,md].sort()})};
     $('#cfLibres').addEventListener('click',e=>{const c=e.target.closest('[data-lib]');if(!c||!noRO())return;this.saveDias({libres:(cfg.libres||[]).filter(x=>x!==c.dataset.lib)})});
+    // mis avisos del team leader (17/12/2026)
+    $('#cfAv').addEventListener('click',async e=>{const b=e.target.closest('[data-av]');if(!b||!noRO())return;const [k,v]=b.dataset.av.split(':');cfg={...cfg,tlAv:{...tlAv(),[k]:+v}};this.render({});dockSoon();if(await B.saveCfg())this.saved()});
+    $('#cfAv').addEventListener('change',async e=>{const i=e.target.closest('[data-avq]');if(!i||!noRO())return;const A=tlAv(),q=(A.nq||'-').split('-');q[+i.dataset.avq]=i.value;cfg={...cfg,tlAv:{...A,nq:q[0]&&q[1]?q.join('-'):''}};dockSoon();if(await B.saveCfg())this.saved()});
   },
   async saveDias(ch){cfg={...cfg,...ch};this.render({});if(await B.saveCfg())this.saved()},
   saved(){const s=$('#cfSaved');s.classList.add('on');clearTimeout(this.st);this.st=setTimeout(()=>s.classList.remove('on'),1600)},
@@ -550,6 +553,7 @@ V.config={
   },
   render(){
     {const h=$('#cfHor');if(h)h.textContent='la salida es siempre 7:30 después de tu primera llamada'}
+    {const c=$('#cfAvCard');if(c){c.hidden=!isLeader();if(isLeader()&&!$('#cfAv').contains(document.activeElement))$('#cfAv').innerHTML=tlAvHTML()}} // no mientras escribe la franja
     $$('[data-c]',$('#v-config')).forEach(el=>{
       if(el===document.activeElement)return;const k=el.dataset.c;
       if(k==='comRecibo')el.value=cfg.comRecibo?'1':'0';

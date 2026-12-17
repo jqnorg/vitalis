@@ -80,21 +80,43 @@ async function trialFresh(fresh) { // un new mío que vio otra pestaña (la del 
 const TR_SLOW = 5;
 // el team leader de Vitalis (como en la prueba, lo pidió el dueño el 27/11/2026): una tarjeta urgente por cada New sin gestionar a los 5 min
 // (`wait` lo calcula Vitalis y ya descuenta al agente que tiene otro en Talking); se cierra sola cuando lo gestionan
+// mis avisos del team leader (17/12/2026, desde Ajustes de Vitalis, viajan en board.av y board.ev): cada new, a los cuántos minutos el new sin
+// gestionar (0 = nunca), FTDs, agendas vencidas y descansos pasados (board.ev), con o sin sonido y una franja de no molestar. Sin board.av (modo prueba), lo de siempre.
+const nqOn = (nq) => { if (!/^\d\d:\d\d-\d\d:\d\d$/.test(nq || '')) return false; const [a, b] = nq.split('-').map((t) => +t.slice(0, 2) * 60 + +t.slice(3, 5)), d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return a <= b ? m >= a && m < b : m >= a || m < b; };
+const TLEV = { ftd: 'FTD de la mesa', agenda: 'Agenda vencida', rest: 'Descanso pasado' };
 async function tlCards(b) { // una sola vez por cliente: cerrada con "Ok", no vuelve (antes volvía con cada tablero, cada 30 s: "la notificación se sigue spameando", el dueño)
-  const late = (b.news || []).filter((x) => x.wait && !x.talking && x.min >= TR_SLOW), lateK = new Set(late.map((x) => 'crm:tl:' + x.id)), shown = new Set((await liveNow()).map((x) => x.k));
+  const av = b.av || null, slow = av ? +av.min || 0 : TR_SLOW, quiet = !!av && nqOn(av.nq), tone = av && !av.snd ? '' : 'crm', sys = (t, m) => (tone ? [t, m] : []);
+  const late = slow ? (b.news || []).filter((x) => !x.talking && x.min >= slow && (av ? !x.hold : x.wait)) : [], lateK = new Set(late.map((x) => 'crm:tl:' + x.id)), shown = new Set((await liveNow()).map((x) => x.k));
   const done = (await chrome.storage.local.get('tlDone')).tlDone || {}; let ch = false; // en local: sobrevive al reinicio de Chrome y de la extensión
-  const fresh = late.filter((x) => !shown.has('crm:tl:' + x.id) && !done['crm:tl:' + x.id]);
+  const fresh = quiet ? [] : late.filter((x) => !shown.has('crm:tl:' + x.id) && !done['crm:tl:' + x.id]);
   if (fresh.length >= 3) { // varios a la vez: una sola tarjeta con todos (1/12/2026, menos ruido para el team leader)
     for (const x of fresh) done['crm:tl:' + x.id] = Date.now(); ch = true;
     const L = fresh.slice(0, 6).map((x) => `${x.id} (${x.agent || 'sin agente'})`).join(' · ') + (fresh.length > 6 ? ` y ${fresh.length - 6} más` : '');
-    await alertCard({ k: 'crm:tl:varios', kind: 'crm', lvl: 'urg', title: `${fresh.length} news sin gestionar`, id: '', kw: L, meta: `hace más de ${TR_SLOW} min`, btns: [['close', 'Ok', 1]] }, 'crm', `${fresh.length} news sin gestionar`, L);
+    await alertCard({ k: 'crm:tl:varios', kind: 'crm', lvl: 'urg', title: `${fresh.length} news sin gestionar`, id: '', kw: L, meta: `hace más de ${slow} min`, btns: [['close', 'Ok', 1]] }, tone, ...sys(`${fresh.length} news sin gestionar`, L));
   }
   for (const x of (fresh.length >= 3 ? [] : fresh).slice(0, 6)) {
     done['crm:tl:' + x.id] = Date.now(); ch = true;
-    await alertCard({ k: 'crm:tl:' + x.id, kind: 'crm', lvl: 'urg', title: 'New sin gestionar', id: x.id, kw: x.agent || 'sin agente', meta: `hace ${trMin(x.min)}${x.country ? ' · ' + x.country : ''}`, btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, 'crm', `New sin gestionar: ${x.id}`, `${x.agent || 'sin agente'} · hace ${trMin(x.min)}`);
+    await alertCard({ k: 'crm:tl:' + x.id, kind: 'crm', lvl: 'urg', title: 'New sin gestionar', id: x.id, kw: x.agent || 'sin agente', meta: `hace ${trMin(x.min)}${x.country ? ' · ' + x.country : ''}`, btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, tone, ...sys(`New sin gestionar: ${x.id}`, `${x.agent || 'sin agente'} · hace ${trMin(x.min)}`));
   }
   for (const k of shown) if (k.startsWith('crm:tl:') && k !== 'crm:tl:varios' && !lateK.has(k)) await dismiss(k);
   if (!late.length && shown.has('crm:tl:varios')) await dismiss('crm:tl:varios');
+  if (av && av.nw && !quiet) { // cada new que entra (Gonzalo Gu): los que llegaron hace 5 min o menos, una vez cada uno
+    const nw = (b.news || []).filter((x) => !x.talking && x.min <= 5 && !done['crm:tlnw:' + x.id]);
+    for (const x of nw) { done['crm:tlnw:' + x.id] = Date.now(); ch = true; }
+    if (nw.length >= 3) await alertCard({ k: 'crm:tlnw:varios', kind: 'crm', title: `entraron ${nw.length} news`, id: '', kw: nw.slice(0, 6).map((x) => `${x.id} (${x.agent || 'sin agente'})`).join(' · '), meta: 'recién entrados', btns: [['close', 'Ok', 1]] }, tone, ...sys(`${nw.length} news nuevos`, ''));
+    else for (const x of nw) await alertCard({ k: 'crm:tlnw:' + x.id, kind: 'crm', title: 'Entró un new', id: x.id, kw: x.agent || 'sin agente', meta: [x.country, 'hace ' + trMin(x.min)].filter(Boolean).join(' · '), btns: [['crm', 'Ver en el CRM', 1], ['close', 'Ok']] }, tone, ...sys(`Entró un new: ${x.id}`, x.agent || 'sin agente'));
+  }
+  { const open = new Set((b.news || []).filter((x) => !x.talking).map((x) => 'crm:tlnw:' + x.id)); // se van solas cuando lo gestionan
+    for (const k of shown) if (k.startsWith('crm:tlnw:') && k !== 'crm:tlnw:varios' && !open.has(k)) await dismiss(k);
+    if (!open.size && shown.has('crm:tlnw:varios')) await dismiss('crm:tlnw:varios'); }
+  if (av) { // FTDs, agendas vencidas y descansos pasados: una vez cada uno; agenda y descanso se van solos cuando se resuelven
+    const evK = new Set((b.ev || []).map((e) => 'crm:tlev:' + e.k));
+    for (const e of quiet ? [] : (b.ev || []).filter((e) => !done['crm:tlev:' + e.k] && !shown.has('crm:tlev:' + e.k)).slice(0, 6)) {
+      const k = 'crm:tlev:' + e.k; done[k] = Date.now(); ch = true;
+      await alertCard({ k, kind: 'crm', title: TLEV[e.kind] || 'Aviso', id: e.id || '', kw: e.t || '', meta: '', btns: [['close', 'Ok', 1]] }, tone, ...sys(TLEV[e.kind] || 'Aviso', e.t || ''));
+    }
+    for (const k of shown) if (k.startsWith('crm:tlev:') && !k.startsWith('crm:tlev:ftd:') && !evK.has(k)) await dismiss(k);
+  }
   for (const k in done) if (Date.now() - done[k] > 12 * 36e5) { delete done[k]; ch = true; } // un cliente avisa una sola vez en 12 h, aunque entre y salga de la lista (30/11/2026: "está cayendo sin cesar", el dueño)
   if (ch) await chrome.storage.local.set({ tlDone: done });
 }

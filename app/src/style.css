@@ -2613,3 +2613,8 @@ body.dark .step input{border-radius:0!important}
 .fa-lock{margin-top:14px;padding:14px 16px;border-radius:18px;border:1px dashed var(--line);color:var(--dim);display:flex;gap:10px;align-items:center}
 @media (max-width:900px){.fa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fa-op,.fa-op.half{grid-template-columns:1fr}.fa-grid.one .fa-b{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fa-cal{grid-template-columns:repeat(5,minmax(0,1fr))}.fa-cal .h:last-of-type{display:none}.fa-w{grid-column:1/-1;min-height:0;flex-direction:row;align-items:baseline;gap:10px}.fa-d .s{display:none}}
+/* mis avisos del team leader (17/12/2026) */
+.av-l{display:grid;gap:8px}
+.av-r{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px}
+.av-r b{font-weight:650;font-size:15px}.av-r small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+.av-q{display:flex;align-items:center;gap:8px}.av-q input{width:auto}.av-q span{color:var(--dim)}
