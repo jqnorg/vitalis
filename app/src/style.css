@@ -2350,7 +2350,7 @@ button.eq-r{display:flex;align-items:center;gap:12px;width:100%;padding:16px 20p
 button.eq-r::after{content:"›";margin-left:auto;color:var(--dim);font-size:22px;line-height:1}
 button.eq-r b{font-size:17px;white-space:nowrap}button.eq-r span{color:var(--dim)}button.eq-r .ic{width:20px;height:20px;flex:none;color:var(--pri)}
 button.eq-r:hover b,.eq-x .yo-d summary:hover b{color:var(--pri)}button.eq-r:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
-.eq-x .yo-d summary .ic{flex:none}.eq-x .yo-d summary b{white-space:nowrap}.fq-foot{margin:2px 4px 0}
+.eq-x .yo-d summary .ic{flex:none}.eq-x .yo-d summary b{white-space:nowrap}.fq-foot{margin:2px 4px 0}.lm-q .p-tablewrap{max-height:none} /* quién vende entero: los 13 y la fila de la mesa, sin barra adentro */
 body .yo-d .eq-in>.card{background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:0!important;margin:0} /* lo que se abre en una fila no es otra tarjeta adentro */
 body .yo-d .eq-in #flBody .card{background:var(--raised)!important;box-shadow:none!important}
 .eq-in>.card>.card-h h3{display:none}.eq-in.nh>.card>.card-h{display:none}.eq-in>.card>.card-h{margin-bottom:10px}.eq-in>.card>.sh-btn{display:none}
