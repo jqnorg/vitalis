@@ -1766,11 +1766,13 @@ async def main():
             pid2 = sql("select id from public.processors where name='Sinterio'")[0]['id']
             await addM(pid2, 'SPEI', 'México')
             # arrastrar: las cajas entre sí y un método de una caja a otra
-            await A.drag_and_drop(f'#bkpBody [data-drag=proc][data-id="{pid2}"] > .bk-bh > .bk-grip', f'#bkpBody [data-drag=proc][data-id="{pid}"] > .bk-bh'); await A.wait_for_timeout(1200)
+            async def arrastra(src, dst): # el destino primero a la vista: si Playwright tiene que desplazar la página en medio del arrastre, Chrome pierde el soltar (17/12/2026)
+                await A.locator(dst).evaluate("e=>e.scrollIntoView({block:'center'})"); await A.drag_and_drop(src, dst)
+            await arrastra(f'#bkpBody [data-drag=proc][data-id="{pid2}"] > .bk-bh > .bk-grip', f'#bkpBody [data-drag=proc][data-id="{pid}"] > .bk-bh'); await A.wait_for_timeout(1200)
             ok([r['name'] for r in sql("select name from public.processors where parent_id is null order by sort")] == ['Sinterio', 'Kushki'], 'arrastrar una caja sobre otra la pone en su lugar y el orden queda guardado')
-            await A.drag_and_drop(f'#bkpBody [data-drag=meth][data-id="{cid}"] .bk-grip', f'#bkpBody [data-drag=sub][data-id="{sid}"] .bk-ml'); await A.wait_for_timeout(1200)
+            await arrastra(f'#bkpBody [data-drag=meth][data-id="{cid}"] .bk-grip', f'#bkpBody [data-drag=sub][data-id="{sid}"] .bk-ml'); await A.wait_for_timeout(1200)
             ok(sql(f"select processor_id from public.methods where id='{cid}'")[0]['processor_id'] == sid, 'un método arrastrado a la cajita cambia de caja')
-            await A.drag_and_drop(f'#bkpBody [data-drag=meth][data-id="{cid}"] .bk-grip', f'#bkpBody [data-drag=proc][data-id="{pid}"] > .bk-ml'); await A.wait_for_timeout(1200)
+            await arrastra(f'#bkpBody [data-drag=meth][data-id="{cid}"] .bk-grip', f'#bkpBody [data-drag=proc][data-id="{pid}"] > .bk-ml'); await A.wait_for_timeout(1200)
             ok(sql(f"select processor_id from public.methods where id='{cid}'")[0]['processor_id'] == pid, 'y vuelve a la caja grande')
             # con un país elegido, solo las cajas de ese país (el dueño, 2/12/2026: "cuando selecciono Panamá me aparecen todos los procesadores")
             await A.click('#bkpBody [data-bka=padd]'); await A.fill('#bpN', 'Nuvei'); await A.check('.mbox [name=bpC][value="Panamá"]'); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(1500)
