@@ -74,6 +74,7 @@
     <symbol id="i-tel" viewBox="0 0 24 24"><path d="M5.2 4.5h3l1.5 4-2 1.3a11 11 0 0 0 6.5 6.5l1.3-2 4 1.5v3a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.7 6.1a1.5 1.5 0 0 1 1.5-1.6z"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-xx" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
     <symbol id="i-quest" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></symbol>
     <symbol id="i-passport" viewBox="0 0 24 24"><rect x="5.5" y="3" width="13" height="18" rx="2"/><circle cx="12" cy="10.5" r="3"/><path d="M9 10.5h6M9.5 17h5"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol><symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></symbol><symbol id="i-funnel" viewBox="0 0 24 24"><path d="M3.5 4.5h17l-6.5 8v6l-4 2v-8z"/></symbol><symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M12 8v12.5M5.5 12v7.5a1 1 0 001 1h11a1 1 0 001-1V12"/><path d="M12 8S10.5 3.5 8 3.5a2.2 2.2 0 000 4.5M12 8s1.5-4.5 4-4.5a2.2 2.2 0 010 4.5"/></symbol><symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M2.5 12h2M19.5 12h2M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0115 0"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11.5M9 12h11.5M9 18h11.5"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5l-5.5 2v13l5.5-2 6 2 5.5-2v-13l-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol><symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15h.01M8.5 18h.01M12 18h.01"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4.5 19.5l4.2-1L19 8.2a2 2 0 00-2.9-2.9L5.8 15.6z"/><path d="M14.5 7l2.5 2.5"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></symbol>
@@ -83,13 +84,13 @@
 <aside id="side">
   <div class="brand"><svg class="mark" aria-hidden="true"><use href="#logo"/></svg><span class="word">vitalis</span></div>
   <nav id="nav" aria-label="Secciones">
-    <div class="sd-tabs" id="sdTabs"><!-- accesos como la fila de Hack The Box (inicio · perfil · equipo): home · yo (mis números) · la mesa (el dueño, 4/12/2026) -->
-      <button type="button" data-g="home" data-v="home" id="navHome" title="Home (1)"><svg><use href="#i-inicio"/></svg><span class="nm">home</span><span class="nb hot red" id="nbHome"></span><kbd>1</kbd></button>
-      <button type="button" data-g="rend" data-v="inicio" id="navRend" title="Yo: mis números, tu mes, tu historial y tu análisis (9)"><svg><use href="#i-user"/></svg><span class="nm">yo</span><kbd>9</kbd></button>
-      <button type="button" data-g="mesa" data-v="lamesa" id="navMesa" title="La mesa en números (7)"><svg><use href="#i-equipo"/></svg><span class="nm">la mesa</span><kbd>7</kbd></button>
+    <div class="sd-tabs" id="sdTabs"><!-- la fila de tres (el dueño, 17/12/2026): yo · Almendra (al centro) · equipo (antes "la mesa"); la casita de home va arriba, a la derecha del logo (en el celular, un botón más) -->
+      <button type="button" data-g="home" data-v="home" id="navHome" title="Home (1)" aria-label="home"><svg><use href="#i-inicio"/></svg><span class="nm">home</span><span class="nb hot red" id="nbHome"></span><kbd>1</kbd></button>
+      <button type="button" data-g="rend" data-v="inicio" id="navRend" title="Yo: tu resumen, tus ventas, tus turnos, tu semana y tu sueldo (9)"><svg><use href="#i-user"/></svg><span class="nm">yo</span><kbd>9</kbd></button>
+      <button type="button" data-act="almendra" id="navAlm" aria-label="Almendra" title="Almendra: qué campañas filtrar, tu resumen del día y preguntas con números"><svg class="al-nav"><use href="#i-almendra"/></svg><span class="nm keep">Almendra</span></button>
+      <button type="button" data-g="mesa" data-v="lamesa" id="navMesa" title="Equipo: la mesa en números (7)"><svg><use href="#i-equipo"/></svg><span class="nm">equipo</span><kbd>7</kbd></button>
     </div>
     <div class="sd-me" id="sdMe" hidden></div>
-    <button type="button" data-act="almendra" id="navAlm" title="Almendra: qué campañas filtrar, tu resumen del día y preguntas con números"><svg class="al-nav"><use href="#i-almendra"/></svg><span class="nm keep">Almendra</span></button>
     <button type="button" data-g="agenda" data-v="agenda" id="navAgenda" title="Agenda (2)"><svg><use href="#i-agenda"/></svg><span class="nm">agenda</span><span class="nb hot" id="nbPanel"></span><kbd>2</kbd></button>
     <button type="button" data-g="tareas" data-v="tareas" title="Tareas (3)"><svg><use href="#i-tareas"/></svg><span class="nm">tareas</span><span class="nb hot" id="nbTa"></span><kbd>3</kbd></button>
     <button type="button" data-g="chat" data-v="chat" title="Chat (4)"><svg><use href="#i-chat"/></svg><span class="nm">chat</span><span class="nb hot" id="nbChat"></span><kbd>4</kbd></button>
@@ -99,13 +100,10 @@
     <button type="button" class="s2" data-g="legal" data-v="legal" title="Docs: legalizar la cuenta, qué POI y POR sirven (8)"><svg><use href="#i-legal"/></svg><span class="nm">docs</span><kbd>8</kbd></button>
     <button type="button" class="s2" data-g="kb" data-v="kb" title="Knowledgebase: las guías de la mesa (6)"><svg><use href="#i-kb"/></svg><span class="nm">knowledgebase</span><span class="nb hot" id="nbKb"></span><kbd>6</kbd></button>
     <button type="button" class="s2" data-g="cuest" data-v="cuest" title="Cuestionario: el de la plataforma, con todas las respuestas (Q)"><svg><use href="#i-quest"/></svg><span class="nm">cuestionario</span><kbd>Q</kbd></button>
-    <div class="grp" aria-hidden="true" data-grp="lo mío"></div>
-    <button type="button" class="s2" data-g="turnos" data-v="turnos"><svg><use href="#i-turnos"/></svg><span class="nm">turnos</span></button>
-    <button type="button" class="s2" data-g="sueldo" data-v="sueldo" id="navSueldo"><svg><use href="#i-sueldo"/></svg><span class="nm">sueldo</span></button>
     <button type="button" data-g="ajustes" data-v="config" class="mob-only"><svg><use href="#i-config"/></svg><span class="nm">ajustes</span></button>
     <button type="button" data-g="gerencia" data-v="gerencia" id="navGer" hidden title="Gerencia: la mesa para los de arriba (G)"><svg><use href="#i-ventas"/></svg><span class="nm">gerencia</span><kbd>G</kbd></button>
   </nav>
-  <span hidden aria-hidden="true"><span id="nbCm"></span><span id="navEquipo"></span><span id="navCm"></span></span>
+  <span hidden aria-hidden="true"><span id="nbCm"></span><span id="navEquipo"></span><span id="navCm"></span><span id="navSueldo"></span></span><!-- turnos y sueldo son solapas de "yo" (17/12/2026) -->
   <span hidden aria-hidden="true"><span id="nbCli"></span><span id="nbAh"></span><span id="nbCl"></span><span id="nbAg"></span><span id="nbCh"></span><span id="nbSo"></span></span>
   <div class="side-foot"><!-- tu cuenta: tocar tu nombre abre ajustes · ayuda · salir (el dueño eligió "menú al tocar", 4/12/2026; mePop en ui.js) -->
     <div class="me-pop" id="mePop" role="menu" hidden>
@@ -120,11 +118,14 @@
 
 <header id="bar">
   <div class="brand mini"><svg class="mark" aria-hidden="true"><use href="#logo"/></svg><span class="word">vitalis</span></div>
+  <div class="bq" id="bq" role="search"><!-- el buscador (el dueño eligió "en la barra", 17/12/2026; buscar.js) -->
+    <label class="bq-b" for="bqI" title="Buscar en Vitalis (Ctrl+K)"><svg class="ic" aria-hidden="true"><use href="#i-lupa"/></svg><input id="bqI" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="buscá o preguntá: nequi, sueldo, ventas de…" aria-label="Buscar en Vitalis" role="combobox" aria-controls="bqR" aria-expanded="false"></label>
+  </div>
   <button type="button" class="pill hot-p" id="sHot" aria-label="Campañas calientes ahora" aria-expanded="false" hidden>🔥</button>
   <button type="button" class="pill" id="sMes" data-go="sueldo" title="Sueldo del mes"></button>
   <span class="pill liq" id="sLiq"><button type="button" class="liq-v" data-go="sueldo" title="Líquido estimado del mes"></button><button type="button" class="liq-eye" id="sLiqEye" title="Mostrar u ocultar el líquido" aria-label="Mostrar u ocultar el líquido"><svg class="ic"><use href="#i-ojo"/></svg></button></span>
   <button type="button" class="pill new wr" id="sNew" data-go="agenda" title="Leads en New: llamalos ya" hidden></button>
-  <button type="button" class="pill ayuda wr" id="sAyuda" data-act="ayuda" title="Le avisa al team leader y a los administradores" hidden><svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg>Pedir ayuda</button>
+  <button type="button" class="pill ayuda wr" id="sAyuda" data-act="pedirAyuda" title="Le avisa al team leader y a los administradores" hidden><svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg>Pedir ayuda</button>
   <div class="pill turno" id="sTurno"></div>
   <button type="button" class="pill" id="sPend" data-go="agenda" title="Agenda"></button>
   <button type="button" class="pill" id="sTask" data-go="tareas" title="Tareas pendientes" hidden></button>
@@ -133,10 +134,12 @@
   <span class="grow"></span>
   <span id="sClock"></span>
 </header>
+<div class="bq-r" id="bqR" role="listbox" hidden></div><!-- lo que encuentra el buscador: fuera de la barra para que no lo recorte -->
 <div class="card hot-pop" id="hotPop" role="dialog" aria-label="Campañas calientes ahora" hidden></div>
 
 <main id="main">
 <div id="subnav" class="subnav" role="tablist" aria-label="Partes de la sección" hidden></div>
+<div id="yoWho" class="yo-who" role="group" aria-label="De quién" hidden></div>
 <div id="hoyBand" class="hoy-band" role="status" hidden></div>
 
 <section class="view" id="v-home" hidden>
@@ -163,13 +166,15 @@
 </section>
 
 <section class="view" id="v-inicio">
-  <div class="vh"><div><h1 id="iHola">Hola</h1><p class="sub" id="iFecha"></p></div><button type="button" class="btn" data-act="ficha" title="Todos tus números por día, semana y mes"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>mi ficha</button></div>
-  <div class="hero-row">
+  <div class="vh"><div><h1 id="iHola">yo</h1><p class="sub" id="iFecha"></p></div></div>
+  <div class="fa-top yo-top" id="yoTop"></div>
+  <div class="hero-row" id="iHeroRow">
     <section class="hero" id="iHero" aria-label="Tu mes"></section>
     <div class="side-kpis" id="iKpis"></div>
   </div>
   <p class="dia-mini" id="iDia" hidden></p>
   <section class="card bk-alert" id="iBank" aria-label="Fallas de pago" hidden></section>
+  <div class="pf fa yo-fa"><div id="yoBody" class="fi-body"></div></div>
 </section>
 
 <section class="view" id="v-ventas" hidden>
@@ -227,14 +232,14 @@
 </section>
 
 <section class="view" id="v-historial" hidden>
-  <div class="vh"><div><h1>Historial</h1><p class="sub" id="hiSub"></p></div><span class="grow"></span>
+  <div class="vh"><div><h1>Ventas</h1><p class="sub" id="hiSub"></p></div><span class="grow"></span>
     <div class="tools"><label hidden>De quién <select id="hiWho" aria-label="De quién"></select></label><input id="hiQ" type="search" placeholder="Buscar nombre, ID o país" autocomplete="off" aria-label="Buscar"></div></div>
   <div class="kpis" id="hiKpis"></div>
   <div id="hiBody"></div>
 </section>
 
 <section class="view" id="v-analisis" hidden>
-  <div class="vh"><div><h1>Análisis</h1><p class="sub" id="anSub"></p></div><span class="grow"></span>
+  <div class="vh"><div><h1>La semana</h1><p class="sub" id="anSub"></p></div><span class="grow"></span>
     <div class="tools"><label hidden>De quién <select id="anWho" aria-label="De quién"></select></label><span class="an-wk" id="anWk"></span></div></div>
   <div id="anBody"></div>
 </section>
@@ -426,7 +431,7 @@
 </section>
 
 <section class="view" id="v-equipo" hidden>
-  <div class="vh"><div><h1>Equipo</h1><p class="sub" id="eqSub"></p></div><span class="grow"></span>
+  <div class="vh"><div><h1>Gestión</h1><p class="sub" id="eqSub"></p></div><span class="grow"></span>
     <div class="tools"><button type="button" class="btn sm icon" id="eqPrev" aria-label="Mes anterior">‹</button><select id="eqMes" aria-label="Mes"></select><button type="button" class="btn sm icon" id="eqNext" aria-label="Mes siguiente">›</button></div></div>
   <section class="card ms" id="eqTarget" aria-label="Target del mes"></section>
   <div class="kpis" id="eqKpis"></div>

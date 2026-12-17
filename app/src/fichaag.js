@@ -166,22 +166,18 @@ function fiList(uid,t,from,to){ // las pestañas de abajo: la lista de cada cosa
     return rows.length?`<div class="fi-list">${rows.slice(0,40).map(({p,t})=>`<div class="fi-it"><span class="wh">${esc(tkWhen(t.at))}</span><b>${esc(clip(taskTxt(t),90))}</b>${p.done_at?`<span class="badge">hecha ${esc(tkWhen(p.done_at))}</span>`:`<span class="badge bad">pendiente</span>`}</div>`).join('')}</div>`:'<div class="p-empty">No tiene tareas.</div>'}
   return '';
 }
-function fichaModal(uid=me,tab){
-  const m=members.find(x=>x.id===uid);if(!m)return;
-  const full=fiFull(uid),st={per:tab==='dia'||tab==='sem'?tab:'mes',ref:todayS(),t:'resumen'};
-  const tabs=full?[['resumen','resumen'],['ventas','ventas'],['turnos','turnos'],['agenda','agenda'],['leads','leads'],['tareas','tareas']]:[['resumen','resumen'],['ventas','ventas']];
-  let seq=0;
-  const draw=async api=>{
-    const my=++seq,R=fiRange(st.per,st.ref),el=api.q('#fiBody'),top=api.q('#fiTop');
+// la ficha se dibuja en cualquier caja: en su ventana (fichaModal) y en la página "yo" (V.inicio, 17/12/2026). st = {per, ref, t}; tabs vacío = sin pestañas
+async function fiDraw(top,el,uid,st,tabs,alive){
+    const full=fiFull(uid),my=st.seq=(st.seq||0)+1,R=fiRange(st.per,st.ref);
     top.innerHTML=`<span class="seg">${[['dia','día'],['sem','semana'],['mes','mes']].map(([k,l])=>`<button type="button" data-fp="${k}" class="${k===st.per?'on':''}">${l}</button>`).join('')}</span>
       <span class="fa-nav"><button type="button" data-fm="-1" aria-label="Anterior">‹</button><b>${esc(R.lab)}</b><button type="button" data-fm="1" aria-label="Siguiente"${fiMove(st.per,st.ref,1)>todayS()?' disabled':''}>›</button></span>
-      <span class="grow"></span><span class="seg fi-tabs">${tabs.map(([k,l])=>`<button type="button" data-ft="${k}" class="${k===st.t?'on':''}">${l}</button>`).join('')}</span>`;
+      ${tabs.length?`<span class="grow"></span><span class="seg fi-tabs">${tabs.map(([k,l])=>`<button type="button" data-ft="${k}" class="${k===st.t?'on':''}">${l}</button>`).join('')}</span>`:''}`;
     if(st.t!=='resumen'){el.innerHTML=fiList(uid,st.t,R.from,R.to)+(st.t==='ventas'?`<div class="fi-acts"><button type="button" class="btn sm" data-fi="ventas">Abrir en Ventas</button></div>`:'');return}
     if(!el.firstChild)el.innerHTML='<div class="p-empty">Cargando…</div>';
     const calFrom=st.per==='dia'?weekStart(R.from):R.from,calTo=st.per==='dia'?addDays(weekStart(R.from),6)>todayS()?todayS():addDays(weekStart(R.from),6):R.to;
     // a la base solo rmo_days: en el día, una carga para la semana y el día anterior; si no, el período y el anterior
     const [rr,rp]=!full?[[],[]]:st.per==='dia'?await rmoLoad(R.prev.from<calFrom?R.prev.from:calFrom,calTo).then(x=>[x,x]):await Promise.all([rmoLoad(R.from,R.to),rmoLoad(R.prev.from,R.prev.to)]);
-    if(my!==seq||!api.box.isConnected)return;
+    if(my!==st.seq||!alive())return;
     const A=fiCalc(uid,R.from,R.to,rr),M=fiMesa(R.from,R.to,rr),P0=fiCalc(uid,R.prev.from,R.prev.to,rp),P=P0.ftd||P0.rDays||P0.days||P0.leads?P0:{};
     const cal=fiCal(uid,calFrom,calTo,rr,full,st.per==='dia'?R.from:'',st.per!=='mes');
     el.innerHTML=`<p class="fa-sub">al lado de cada número: la mesa en promedio${P.ftd!=null?` y ${esc(R.prevLab)}`:''}${isMgmt()&&uid!==me&&R.from<addDays(todayS().slice(0,8)+'01',-62)?' · turnos y tareas: solo de los últimos dos meses':''}${full?'':' · de un compañero se ven solo sus ventas'}</p>
@@ -190,18 +186,29 @@ function fichaModal(uid=me,tab){
       <div class="fa-calw"><h4>${st.per==='mes'?'día por día':st.per==='sem'?'la semana, día por día':(uid===me?'tu semana':'su semana')}</h4>${cal}</div>
       ${st.per==='dia'?fiDia(uid,R.from,full):''}
       ${full?'':`<div class="fa-lock">${ico('candado')}<span>Lo demás lo ven solo ${esc(first(uid))} y el team leader.</span></div>`}`;
-  };
+}
+// un toque adentro de la ficha: cambia st y dice qué hacer ('' nada · 'draw' redibujar · 'ventas' abrir en Ventas)
+function fiClick(e,st){
+  const b=e.target.closest('[data-fp],[data-fm],[data-ft],[data-fd],[data-fw],[data-fi]');if(!b||b.disabled)return '';
+  if(b.dataset.fp){if(st.per==='mes'&&b.dataset.fp!=='mes'){const [Y,M]=st.ref.split('-').map(Number);let d=`${st.ref.slice(0,7)}-${z(new Date(Y,M,0).getDate())}`;if(d>todayS())d=todayS();while(!fiWd(d)&&d.slice(0,7)===st.ref.slice(0,7))d=addDays(d,-1);st.ref=d}st.per=b.dataset.fp;st.t='resumen'}
+  else if(b.dataset.fm){st.ref=fiMove(st.per,st.ref,+b.dataset.fm);if(st.ref>todayS())st.ref=todayS()}
+  else if(b.dataset.ft)st.t=b.dataset.ft;
+  else if(b.dataset.fd){st.per='dia';st.ref=b.dataset.fd;st.t='resumen'}
+  else if(b.dataset.fw){st.per='sem';st.ref=b.dataset.fw<todayS()?b.dataset.fw:todayS();st.t='resumen'}
+  else if(b.dataset.fi==='ventas')return 'ventas';
+  return 'draw';
+}
+function fichaModal(uid=me,tab){
+  const m=members.find(x=>x.id===uid);if(!m)return;
+  const full=fiFull(uid),st={per:tab==='dia'||tab==='sem'?tab:'mes',ref:todayS(),t:'resumen'};
+  const tabs=full?[['resumen','resumen'],['ventas','ventas'],['turnos','turnos'],['agenda','agenda'],['leads','leads'],['tareas','tareas']]:[['resumen','resumen'],['ventas','ventas']];
+  const draw=api=>fiDraw(api.q('#fiTop'),api.q('#fiBody'),uid,st,tabs,()=>api.box.isConnected);
   modal({title:'ficha',wide:true,body:`<div class="pf fa">${`<div class="pf-h">${avatar(m.name,'xl')}<div><h2>${esc(m.name)}</h2><p>${esc(roleTxt(m.role))}${uid===me?' · vos':''}${full?` · ${esc(turnoHoy(uid).txt==='—'?'sin entrada hoy':turnoHoy(uid).txt)}`:' · sus ventas'}</p></div></div>`}
       <div class="fa-top" id="fiTop"></div><div id="fiBody" class="fi-body"></div><p class="note">El sueldo de cada uno es privado: acá no aparece.</p></div>`,
     onOpen:api=>{api.box.classList.add('fa-box');draw(api);
       api.box.addEventListener('click',e=>{
-        const b=e.target.closest('[data-fp],[data-fm],[data-ft],[data-fd],[data-fw],[data-fi]');if(!b||b.disabled)return;
-        if(b.dataset.fp){if(st.per==='mes'&&b.dataset.fp!=='mes'){const [Y,M]=st.ref.split('-').map(Number);let d=`${st.ref.slice(0,7)}-${z(new Date(Y,M,0).getDate())}`;if(d>todayS())d=todayS();while(!fiWd(d)&&d.slice(0,7)===st.ref.slice(0,7))d=addDays(d,-1);st.ref=d}st.per=b.dataset.fp;st.t='resumen'}
-        else if(b.dataset.fm){st.ref=fiMove(st.per,st.ref,+b.dataset.fm);if(st.ref>todayS())st.ref=todayS()}
-        else if(b.dataset.ft)st.t=b.dataset.ft;
-        else if(b.dataset.fd){st.per='dia';st.ref=b.dataset.fd;st.t='resumen'}
-        else if(b.dataset.fw){st.per='sem';st.ref=b.dataset.fw<todayS()?b.dataset.fw:todayS();st.t='resumen'}
-        else if(b.dataset.fi==='ventas'){const R=fiRange(st.per,st.ref);api.close();go('ventas',{who:uid===me?'me':uid,f:{desde:R.from.slice(0,7),hasta:R.to.slice(0,7)}});return}
+        const r=fiClick(e,st);if(!r)return;
+        if(r==='ventas'){const R=fiRange(st.per,st.ref);api.close();go('ventas',{who:uid===me?'me':uid,f:{desde:R.from.slice(0,7),hasta:R.to.slice(0,7)}});return}
         draw(api);
       });}});
 }

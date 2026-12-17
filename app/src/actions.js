@@ -659,11 +659,15 @@ function ayuda(){
   <h4>Entrar</h4><dl>
     <dt>Nombre y PIN</dt><dd>Elegís tu nombre. La primera vez el PIN es 0000 y creás el tuyo. Si te lo olvidás, el administrador lo vuelve a 0000.</dd>
     <dt>Bloqueo</dt><dd>5 errores seguidos bloquean 15 minutos; si se repite, cada bloqueo dura el doble.</dd></dl>
+  <h4>Dónde está cada cosa</h4><dl>
+    <dt>El buscador</dt><dd>Arriba de todo. Escribí lo que buscás (<b>nequi</b>, <b>sueldo</b>, un nombre, una campaña) y te lleva. También entiende frases: <b>ventas de Sofía</b>, <b>llamadas de mi mesa</b>. Si no lo encuentra, <b>preguntale a Almendra</b>: te lleva al lugar o te contesta.</dd>
+    <dt>El menú</dt><dd>La casita al lado del logo vuelve a home. Abajo: <b>yo</b> (todo lo tuyo), <b>Almendra</b> y <b>equipo</b> (la mesa en números).</dd>
+    <dt>Yo</dt><dd>Todo lo tuyo en un lugar: <b>resumen</b> (tu ficha, por día, semana o mes), <b>ventas</b>, <b>turnos</b>, <b>la semana</b> y <b>sueldo</b>. El team leader y el administrador eligen arriba de quién mirar.</dd></dl>
   <h4>Inicio</h4><dl>
     <dt>Lo tuyo</dt><dd>Tus FTDs del mes, cuánto falta para el próximo bono y para tu target (si el team leader te puso uno), el líquido, tu turno y tu agenda de hoy.</dd>
     <dt>La mesa</dt><dd>Cuántos FTDs lleva la mesa, cuánto falta para el target, cuántos por día hábil y a qué ritmo vamos. La marca en la barra es dónde hay que cerrar hoy para ir al día.</dd>
     <dt>Ventas de hoy</dt><dd>Todas las de la mesa, en vivo: hora, quién, lead, campaña y monto. <b>Ver en Ventas</b> las abre con los filtros.</dd>
-    <dt>Team leader</dt><dd>Su inicio es el de toda la mesa: el target en la pista, quién está en turno y cada agente con sus FTDs de hoy y del mes. El team leader no cuenta como agente.</dd></dl>
+    <dt>Team leader</dt><dd>En "agentes" elige a quién mirar; en "vos" ve la mesa del mes: el target en la pista y quién está en turno. El team leader no cuenta como agente.</dd></dl>
   <h4>Ventas</h4><dl>
     <dt>New y late</dt><dd>New: se registró y depositó el mismo día. Late: el registro es de un día anterior al FTD.</dd>
     <dt>Fechas</dt><dd>En <b>Período</b>: hoy, ayer, la semana, el mes o un mes entero. O días exactos en Desde y Hasta. Con un rango de hasta dos meses, el gráfico va por día.</dd>
@@ -678,8 +682,8 @@ function ayuda(){
     <dt>De quién es cada new</dt><dd>Del Sales Rep que se ve en el CRM. Si lo rotan dentro de la mesa, cambia solo. La conversión es del primero que lo llamó.</dd>
     <dt>Velocidad al new</dt><dd>Del registro a la primera llamada (el primer toque en Omega, Gizat, Voiso o VoiceSpin, o el paso a Talking). Se ve en el Manager, en Equipo y en el cierre del día.</dd></dl>
   <h4>La mesa</h4><dl>
-    <dt>El piso</dt><dd>En <b>la mesa → el piso</b>: qué vende el resto del piso, a qué hora y en qué se diferencia de la mesa. El piso son los depósitos de vendedores que no están en tu mesa: no cuentan para la mesa.</dd>
-    <dt>Una página</dt><dd>En <b>rendimiento → la mesa</b> (tecla 7): elegís el período (hoy, ayer, la semana o el mes; ‹ › para ir para atrás), cómo verlo (por agente, campaña, afiliador o país) y el país. Cada número se compara con su "antes": el día con los 10 días de trabajo anteriores, la semana con la anterior y el mes con el anterior.</dd>
+    <dt>El piso</dt><dd>En <b>equipo → el piso</b>: qué vende el resto del piso, a qué hora y en qué se diferencia de la mesa. El piso son los depósitos de vendedores que no están en tu mesa: no cuentan para la mesa.</dd>
+    <dt>Una página</dt><dd>En <b>equipo → la mesa</b> (tecla 7): elegís el período (hoy, ayer, la semana o el mes; ‹ › para ir para atrás), cómo verlo (por agente, campaña, afiliador o país) y el país. Cada número se compara con su "antes": el día con los 10 días de trabajo anteriores, la semana con la anterior y el mes con el anterior.</dd>
     <dt>Campañas</dt><dd>Por campaña: news, cuántos depositaron, en qué quedaron, los FTDs de la mesa y los del piso (las otras mesas) y el mínimo del anuncio. Tocá una para ver el anuncio y sus news, y cargarlo o pedir el cambio. Las que llevan 2 FTDs o más hoy salen en el 🔥 de arriba.</dd></dl>
   <h4>RMO (tu ritmo del día)</h4><dl>
     <dt>Qué es</dt><dd>RMO es la medida del ritmo del día: cuántas llamadas, cuánto tiempo muerto y en qué franja vas. Se ve en el Inicio, en el Manager y en Equipo; "Ver qué pasó" lo abre con el detalle.</dd>
@@ -753,9 +757,9 @@ function ayuda(){
     <dt>Silenciar</dt><dd>En Social: por 1 hora, hasta mañana o siempre. Solo calla los pedidos sociales (mate, salidas, toques), no el chat ni los leads new. Los demás ven 🔕 al lado de tu nombre.</dd></dl>
   <h4>Team leader</h4><dl>
     <dt>Ventas de la mesa</dt><dd>En Nueva venta elegís el vendedor. En el CRM, si la tabla tiene la columna Sales Rep, las ventas nuevas se pasan solas a cada vendedor; las de alguien que ya no está en la mesa entran a su nombre como <b>desvinculado</b> (cuentan para la mesa; en Ajustes se ven aparte y, si alguno era de la mesa con otro nombre, se une) y las que no tienen vendedor quedan para asignar. Sin esa columna, el botón las pasa a quien elijas en "De". En Ajustes → Mesa ponés cómo figura cada uno en el CRM.</dd></dl>
-  <h4>Equipo (team leader)</h4><dl>
-    <dt>Target</dt><dd><b>Fijar target</b> (en Equipo o en el inicio): los FTDs que tiene que hacer la mesa en el mes. Lo ve toda la mesa.</dd>
-    <dt>Por agente</dt><dd>En Equipo → <b>Por agente</b> (o tocando la columna Target): el target de cada uno. <b>Repartir el de la mesa</b> lo divide parejo. Cada uno ve el suyo en el inicio; los demás no.</dd>
+  <h4>Gestión (equipo → gestión; team leader)</h4><dl>
+    <dt>Target</dt><dd><b>Fijar target</b> (en equipo → gestión): los FTDs que tiene que hacer la mesa en el mes. Lo ve toda la mesa.</dd>
+    <dt>Por agente</dt><dd>En equipo → gestión → <b>Por agente</b> (o tocando la columna Target): el target de cada uno. <b>Repartir el de la mesa</b> lo divide parejo. Cada uno ve el suyo en el inicio; los demás no.</dd>
     <dt>Ficha</dt><dd>De cada uno, todo: ventas, llamadas, jornada y seguimiento, por día, semana o mes (‹ › para ir para atrás), al lado la mesa y el período anterior, dónde puede vender más y el calendario día por día. El sueldo no aparece.</dd>
     <dt>Agendas vencidas</dt><dd>El Manager avisa cuando alguien tiene una agenda vencida hace más de 30 minutos sin cerrar (agrupadas por agente).</dd>
     <dt>Cierre del día</dt><dd>A las 17:35 Vitalis le manda al team leader y al administrador, en su privado, el resumen de la mesa: FTDs, llamadas contra el mínimo, RMO, CR (%) del día, velocidad al new y agendas vencidas. Los viernes, con el ranking de la semana.</dd></dl>
@@ -765,7 +769,7 @@ function ayuda(){
     <dt>El embudo</dt><dd>De los news del período: cuántos se llamaron y cuántos depositaron (el mismo día o después); abajo, por agente (del primero que lo llamó).</dd>
     <dt>Lead Quality</dt><dd>Por afiliador y campaña: cuántos leads mandan, cuántos se llamaron, cuántos depositan (y cuántos late), a los cuántos días, y cuántos siguen en New, en llamada o depositaron.</dd>
     <dt>Director</dt><dd>Un rol para los de arriba: entra con su PIN y ve solo Gerencia, sin leads ni chat. Lo crea el administrador en Ajustes → Mesa.</dd></dl>
-  <h4>Historial (Inicio → Historial, tecla H)</h4><dl>
+  <h4>Tus ventas (yo → ventas, tecla H)</h4><dl>
     <dt>Qué es</dt><dd>Todas tus ventas, venta por venta: cuándo, quién, de qué país y campaña, el monto, cuándo se registró y si fue new o late. Mes por mes contra tu target y con el CR (%); dónde vendés (país, afiliador, campaña, hora y día de la semana).</dd>
     <dt>Tus lates</dt><dd>Cuántos son, cuánto tardan en depositar (al día siguiente, a los 2–3 días…), de qué país y afiliador vienen y el que más tardó. Un late es un lead que depositó otro día que el del registro.</dd></dl>
   <h4>Sueldo</h4><dl>
@@ -786,7 +790,7 @@ function ayuda(){
     <dt>Qué ve la mesa</dt><dd>Ventas, leads, snippets compartidos y el target. Tu sueldo es solo tuyo. Tu agenda, turnos, faltas y FTDs sin detalle los ves vos y el team leader.</dd>
     <dt>CSV</dt><dd>Exportar incluye registro, tipo y marca. Importar acepta el export de la plataforma y no duplica.</dd></dl>
   <h4>Atajos de teclado</h4><dl>
-    <dt><kbd>1</kbd>–<kbd>7</kbd>, <kbd>0</kbd></dt><dd>Secciones del menú, en orden (Inicio, Agenda, Tareas, Chat, Banking, Knowledgebase, Análisis; 0 Ajustes)</dd><dt><kbd>K</kbd></dt><dd>Knowledgebase</dd><dt><kbd>B</kbd></dt><dd>Banking</dd><dt><kbd>E</kbd></dt><dd>Equipo (team leader)</dd><dt><kbd>C</kbd></dt><dd>Chat</dd><dt><kbd>F</kbd></dt><dd>Filtros</dd><dt><kbd>T</kbd></dt><dd>Tareas</dd><dt><kbd>A</kbd></dt><dd>Agendar</dd><dt><kbd>/</kbd></dt><dd>Buscar ventas</dd><dt><kbd>?</kbd></dt><dd>Esta ayuda</dd></dl>
+    <dt><kbd>Ctrl</kbd>+<kbd>K</kbd></dt><dd>El buscador</dd><dt><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd></dt><dd>Secciones (1 home, 2 agenda, 3 tareas, 4 chat, 5 banking, 6 knowledgebase, 7 equipo, 8 docs, 9 yo; 0 ajustes)</dd><dt><kbd>K</kbd></dt><dd>Knowledgebase</dd><dt><kbd>B</kbd></dt><dd>Banking</dd><dt><kbd>E</kbd></dt><dd>Gestión (team leader)</dd><dt><kbd>C</kbd></dt><dd>Chat</dd><dt><kbd>F</kbd></dt><dd>Filtros</dd><dt><kbd>T</kbd></dt><dd>Tareas</dd><dt><kbd>A</kbd></dt><dd>Agendar</dd><dt><kbd>/</kbd></dt><dd>Buscar ventas</dd><dt><kbd>?</kbd></dt><dd>Esta ayuda</dd></dl>
   </div>`});
 }
 
@@ -796,7 +800,7 @@ const ACT={
   lockNow:()=>lockNow(), // el candado de la barra
   almendra:()=>almendra(), // Almendra, la ayudante de campañas (almendra.js)
   importar:()=>importar(),exportar:()=>exportar(),ayuda:()=>ayuda(),
-  entrada:el=>marcar('entrada',hv(el)),d10:el=>marcar('d10',hv(el)),bano:el=>marcar('bano',hv(el)),ayuda:()=>pedirAyuda(),d30:el=>marcar('d30',hv(el)),vuelta:el=>marcar('vuelta',hv(el)),salida:el=>marcar('salida',hv(el)),
+  entrada:el=>marcar('entrada',hv(el)),d10:el=>marcar('d10',hv(el)),bano:el=>marcar('bano',hv(el)),pedirAyuda:()=>pedirAyuda(),d30:el=>marcar('d30',hv(el)),vuelta:el=>marcar('vuelta',hv(el)),salida:el=>marcar('salida',hv(el)),
   deshacer:()=>deshacer(),editHoy:()=>{const t=openTurno()||turnos[todayS()];editTurno(t?t.date:null)},
   cargarJornada:()=>editTurno(null),editTurno:el=>editTurno(el.dataset.d),
   editFtd:el=>{const f=team.find(x=>x._id===el.dataset.id);if(f&&canEdit(f))ftdForm(f)},
@@ -817,7 +821,7 @@ document.addEventListener('click',e=>{
   const v=e.target.closest('#nav [data-g]');if(v){if(v.dataset.g==='kb'&&cur==='kb'&&kbMode!=='edit'){kbGo('home');return} // el botón del menú vuelve a la portada del Knowledgebase
     goGroup(v.dataset.g);return}
   const tb=e.target.closest('#subnav [data-tab]');if(tb){go(tb.dataset.tab);return}
-  const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}
+  const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(g.closest('#sdMe,#bar')&&groupOf(g.dataset.go).g==='rend')yo.uid=me;go(g.dataset.go);return} // tu estado y las pastillas de arriba son lo tuyo: "yo" vuelve a vos
   const a=e.target.closest('[data-act]');if(a&&ACT[a.dataset.act]){e.preventDefault();primeAudio();ACT[a.dataset.act](a)}
 });
 document.addEventListener('pointerdown',primeAudio);

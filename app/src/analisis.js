@@ -270,11 +270,11 @@ V.analisis={
     $('#v-analisis').addEventListener('click',e=>{
       const b=e.target.closest('[data-anwk]');if(b){const d=+b.dataset.anwk,nw=addDays(anWk,7*d),lim=weekStart(todayS());if(nw<=lim&&nw>=addDays(lim,-7*5)){anWk=nw;this.render()}return}
       const co=e.target.closest('[data-coach]');if(co){coachModal(co.dataset.coach,anWk);return}
-      const r=e.target.closest('[data-anwho]');if(r){anWho=r.dataset.anwho;this.render();$('#main').scrollTop=0}
+      const r=e.target.closest('[data-anwho]');if(r){yoPick(r.dataset.anwho);$('#main').scrollTop=0} // el agente elegido vale para todas las solapas de "por agente"
     });
   },
   whoSelect(){
-    const sel=$('#anWho'),lead=isLeader();sel.parentElement.hidden=!lead;
+    const sel=$('#anWho'),lead=isLeader();sel.parentElement.hidden=true; // de quién se elige arriba, en #yoWho (17/12/2026)
     if(!lead){anWho=me;return}
     if(sel===document.activeElement)return;
     const ag=anAgents();

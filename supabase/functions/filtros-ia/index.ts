@@ -9,6 +9,7 @@
 //   POST {modo:'dia', hoy, datos}        → {saludo, mesa, atacar, lates}  (el resumen del día: frases sobre los números que ya armó la app)
 //   POST {modo:'cierre', hoy, datos}     → {texto}  (el cierre de la jornada para el chat de la mesa)
 //   POST {modo:'coaching', hoy, datos}   → {n, punto, porque, como_decirlo, para_la_semana}  (el coaching de un agente para el team leader)
+//   POST {modo:'ir', q, hoy, datos:{soy, destinos:[{id, que}], gente}} → {destino, persona, periodo}  (el buscador de la barra: a qué lugar de la app ir)
 //   POST {modo:'agente', hoy, ultima, messages} → {content, stop}  (Almendra con herramientas: pide números y Vitalis los calcula; ver armarAgente)
 //   En los tres, `datos` son sumas armadas por la app (FTDs, lates, news, campañas, países, nombres de la mesa): nunca clientes ni IDs.
 //   sin clave: {nokey:true}  ·  si no se pudo: {error} (la app usa entonces su lector sin IA)
@@ -129,19 +130,29 @@ const SCHEMA_C = {
 };
 const SCHEMA_D = { type: 'object', properties: { saludo: S, mesa: S, atacar: S, lates: S }, required: ['saludo', 'mesa', 'atacar', 'lates'], additionalProperties: false };
 const SCHEMA_K = { type: 'object', properties: { texto: S }, required: ['texto'], additionalProperties: false };
+// el buscador de la barra (el dueño, 17/12/2026: "mostrame las ventas de Santiago Pa y te lleve al lugar donde verlas"): de lo que
+// escribió, a qué lugar de la app ir. La app manda los lugares que ve ese rol y los nombres de la mesa, y revisa lo que vuelve.
+const SYSTEM_I = `Sos Almendra, la ayudante de Vitalis, la app de una mesa de ventas. Alguien escribió en el buscador lo que quiere ver. En "destinos" están los lugares de la app (id y qué se ve ahí), en "gente" los nombres de la mesa y en "soy" el rol de quien pregunta. Respondé:
+- destino: el id exacto del lugar de "destinos" donde eso se ve. "almendra" si lo que pide es un número, un ranking, una comparación o un porqué más que un lugar ("¿quién vendió más?", "¿cuánto falta para el target?", "¿por qué bajó la conversión?"), o si ningún lugar sirve.
+- persona: el nombre tal cual está en "gente" si nombra a alguien de la mesa (aunque lo escriba incompleto, sin tilde o con un error); "" si habla de sí mismo, de toda la mesa o de nadie.
+- periodo: "hoy", "ayer", "semana", "semana_pasada", "mes" o "mes_pasado" si lo dice; si no, "".
+"mi mesa", "el equipo" o "todos" es toda la mesa (los destinos de la mesa), no una persona. Nunca inventes un id ni un nombre que no esté en las listas.`;
+const SCHEMA_I = { type: 'object', properties: { destino: S, persona: S, periodo: { type: 'string', enum: ['', 'hoy', 'ayer', 'semana', 'semana_pasada', 'mes', 'mes_pasado'] } }, required: ['destino', 'persona', 'periodo'], additionalProperties: false };
 export const MODOS: Record<string, { system: string; schema: unknown; max: number }> = {
   charla: { system: SYSTEM_C, schema: SCHEMA_C, max: 2500 },
   dia: { system: SYSTEM_D, schema: SCHEMA_D, max: 1200 },
   cierre: { system: SYSTEM_K, schema: SCHEMA_K, max: 1200 },
   coaching: { system: SYSTEM_O, schema: SCHEMA_O, max: 1500 },
+  ir: { system: SYSTEM_I, schema: SCHEMA_I, max: 600 },
 };
 export function armarDatos(b: any) {
   const hoy = /^\d{4}-\d{2}-\d{2}$/.test(b?.hoy) ? b.hoy : new Date().toISOString().slice(0, 10);
   let d = JSON.stringify(limpiar(b?.datos ?? {}));
   if (d.length > 24000) d = d.slice(0, 24000);
   const q = String(b?.q ?? '').replace(/\d{4,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
-  const user = `Hoy es ${hoy}.\nDatos: ${d}` + (b?.modo === 'charla' ? `\n\nPregunta: ${q}` : '');
-  return { q, user, ok: d.length > 2 && (b?.modo !== 'charla' || q.length >= 2) };
+  const conQ = b?.modo === 'charla' || b?.modo === 'ir'; // los modos que llevan la pregunta de la persona
+  const user = `Hoy es ${hoy}.\nDatos: ${d}` + (conQ ? `\n\nPregunta: ${q}` : '');
+  return { q, user, ok: d.length > 2 && (!conQ || q.length >= 2) };
 }
 
 // ---------- agente: Almendra con herramientas (el dueño, 16/12/2026: "las respuestas son muy tontas e interpreta muy pocas";
