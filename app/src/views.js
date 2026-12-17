@@ -553,7 +553,7 @@ V.config={
   },
   render(){
     {const h=$('#cfHor');if(h)h.textContent='la salida es siempre 7:30 después de tu primera llamada'}
-    {const c=$('#cfAvCard');if(c){c.hidden=!isLeader();if(isLeader()&&!$('#cfAv').contains(document.activeElement))$('#cfAv').innerHTML=tlAvHTML()}} // no mientras escribe la franja
+    {const c=$('#cfAvCard');if(c){c.hidden=!isLeader();if(isLeader()&&!(document.activeElement&&document.activeElement.matches('#cfAv input')))$('#cfAv').innerHTML=tlAvHTML()}} // no mientras escribe la franja
     $$('[data-c]',$('#v-config')).forEach(el=>{
       if(el===document.activeElement)return;const k=el.dataset.c;
       if(k==='comRecibo')el.value=cfg.comRecibo?'1':'0';
