@@ -132,7 +132,7 @@ let almNomRe=null,almNomSig='';
 function almNombres(){
   const sig=(members||[]).length+'|'+(typeof teamInfo!=='undefined'&&teamInfo?teamInfo.name:'');if(almNomRe&&sig===almNomSig)return almNomRe;
   const S=new Map(),add=x=>{x=String(x||'').trim();if(x.length<3||!/\p{Lu}/u.test(x))return;S.set(x.toLowerCase(),x);const d=x.normalize('NFD').replace(/[\u0300-\u036f]/g,'');S.set(d.toLowerCase(),x)};
-  try{(typeof PAISES!=='undefined'?PAISES:[]).forEach(add);['Brasil','Argentina','Uruguay','Ecuador','Venezuela','Bolivia','Paraguay','Honduras','Nicaragua','El Salvador','República Dominicana','Novara','Omega','Gizat','Voiso','Vitalis','Almendra','Team Matías'].forEach(add);
+  try{(typeof PAISES!=='undefined'?PAISES:[]).forEach(add);['Brasil','Argentina','Uruguay','Ecuador','Venezuela','Bolivia','Paraguay','Honduras','Nicaragua','El Salvador','República Dominicana','Novara','Omega','Gizat','Voiso','VoiceSpin','Vitalis','Almendra','Team Matías'].forEach(add);
     for(const m of members||[]){add(m.name);const f=String(m.name||'').split(' ')[0];if(f.length>=4)add(f)}}catch(e){}
   const k=[...S.keys()].sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
   almNomRe=k.length?{re:new RegExp('(?<![\\p{L}\\p{N}])('+k.join('|')+')(?![\\p{L}\\p{N}])','giu'),S}:null;almNomSig=sig;return almNomRe;

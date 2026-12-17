@@ -1751,7 +1751,7 @@ end $$;
 revoke all on function public.client_kw_set(text, text, text) from public, anon;
 grant execute on function public.client_kw_set(text, text, text) to authenticated;
 
--- ---------- llamadas: cada toque en Omega, Gizat o Voiso desde la ficha del cliente en el CRM (estimado) ----------
+-- ---------- llamadas: cada toque en Omega, Gizat, Voiso o VoiceSpin desde la ficha del cliente en el CRM (estimado) ----------
 -- solo agente, cliente, línea y hora (ni teléfonos ni internos). Dos toques a la misma línea y cliente en menos de 7 s cuentan uno (eran 30 s hasta el 15/12/2026: se comía las rellamadas rápidas, que el CRM sí cuenta).
 alter table public.teams add column if not exists min_calls integer not null default 250; -- llamadas mínimas por día (lo fija team leader/admin)
 create table if not exists public.calls (
@@ -1760,7 +1760,7 @@ create table if not exists public.calls (
   user_id   uuid not null default auth.uid() references public.profiles(id) on delete cascade,
   brand     text not null default 'Novara Markets' check (length(brand) <= 40),
   client_id text not null check (length(btrim(client_id)) between 1 and 60),
-  line      text not null check (line in ('omega', 'gizat', 'voiso')),
+  line      text not null check (line in ('omega', 'gizat', 'voiso', 'voicespin')),
   at        timestamptz not null default now()
 );
 create index if not exists calls_day on public.calls (team_id, at);
@@ -1823,6 +1823,18 @@ grant execute on function public.rmo_save(jsonb) to authenticated;
 -- acá se pega al toque de esa línea (±3 min) o, si el toque no llegó, entra como llamada propia con la hora del CRM.
 alter table public.calls add column if not exists dur integer check (dur is null or dur between 0 and 36000);
 alter table public.calls add column if not exists res text check (res is null or length(res) <= 40);
+-- VoiceSpin, la cuarta línea (el dueño, 17/12/2026: "Agregaron un nuevo VOIP. 'VoiceSpin' debemos contarlo en todo el software"):
+-- en una base que ya existe, la regla de la columna line se cambia por la que también deja 'voicespin' (una sola vez; no toca filas).
+do $$ declare c record; begin
+  for c in select conname from pg_constraint where conrelid = 'public.calls'::regclass and contype = 'c'
+      and pg_get_constraintdef(oid) like '%omega%' and pg_get_constraintdef(oid) not like '%voicespin%' loop
+    perform set_config('lock_timeout', '5s', true); -- si la tabla está ocupada, falla enseguida en vez de frenar a la mesa (se vuelve a correr)
+    execute format('alter table public.calls drop constraint %I', c.conname);
+  end loop;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.calls'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%voicespin%') then
+    alter table public.calls add constraint calls_line_check check (line in ('omega', 'gizat', 'voiso', 'voicespin'));
+  end if;
+end $$;
 create or replace function public.calls_add(rows jsonb) returns json
   language plpgsql security definer set search_path = public as $$
 declare
@@ -1836,7 +1848,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('calls_add|' || u::text, 0));
   for r in select * from jsonb_array_elements(rows) loop
     cid := public._clip(r->>'id', 60); ln := lower(coalesce(r->>'line', ''));
-    if cid is null or ln not in ('omega', 'gizat', 'voiso') then continue; end if;
+    if cid is null or ln not in ('omega', 'gizat', 'voiso', 'voicespin') then continue; end if;
     br := coalesce(public._clip(r->>'brand', 40), 'Novara Markets');
     begin ts := (r->>'at')::timestamptz; exception when others then ts := null; end;
     d := case when r->>'dur' ~ '^\d{1,5}$' then (r->>'dur')::int end; rs := public._clip(r->>'res', 40);
@@ -1873,7 +1885,7 @@ create or replace function public.set_call_order(o text[]) returns json
 begin
   if coalesce(public.my_role(), '') <> 'admin' then raise exception 'Solo el administrador'; end if;
   if o is null or cardinality(o) < 1 or cardinality(o) > 8 then raise exception 'ORDEN: de 1 a 8 llamadas'; end if;
-  if exists (select 1 from unnest(o) x where x is null or x not in ('omega', 'gizat', 'voiso')) then raise exception 'ORDEN: solo omega, gizat o voiso'; end if;
+  if exists (select 1 from unnest(o) x where x is null or x not in ('omega', 'gizat', 'voiso', 'voicespin')) then raise exception 'ORDEN: solo omega, gizat, voiso o voicespin'; end if;
   update public.teams set call_order = o where id = public.my_team();
   return json_build_object('ok', true, 'order', o);
 end $$;
@@ -2534,7 +2546,7 @@ revoke all on function public.poll_create(uuid, text, text[], boolean, boolean, 
 -- ---------- la extensión de prueba (el dueño, 24/11/2026): "los agentes de otras mesas demoran demasiado en llamar a los news" ----------
 -- Una mesa de prueba entra con un código (lo crea el dueño en Gerencia) y cada persona con su nombre tal como aparece en el CRM.
 -- La extensión no tiene cuenta: llama a estas funciones con la clave pública y el código es la llave. Guarda solo news (New y Talking),
--- cuándo dejaron de serlo, las llamadas (toques en Omega/Gizat/Voiso) y la info de la campaña, que se comparte entre todas las mesas.
+-- cuándo dejaron de serlo, las llamadas (toques en Omega/Gizat/Voiso/VoiceSpin) y la info de la campaña, que se comparte entre todas las mesas.
 create table if not exists public.trial_desks (
   code       text primary key check (code ~ '^[A-Z0-9]{6}$'),
   name       text not null check (length(btrim(name)) between 2 and 40),
@@ -2585,10 +2597,21 @@ create table if not exists public.trial_calls (
   agent     text not null,
   brand     text not null default 'Novara Markets',
   client_id text not null,
-  line      text not null check (line in ('omega', 'gizat', 'voiso')),
+  line      text not null check (line in ('omega', 'gizat', 'voiso', 'voicespin')),
   at        timestamptz not null
 );
 create index if not exists trial_calls_day on public.trial_calls (desk, at);
+-- VoiceSpin también en la prueba (el dueño, 17/12/2026: "Agregaron un nuevo VOIP. 'VoiceSpin' debemos contarlo en todo el software"):
+do $$ declare c record; begin
+  for c in select conname from pg_constraint where conrelid = 'public.trial_calls'::regclass and contype = 'c'
+      and pg_get_constraintdef(oid) like '%omega%' and pg_get_constraintdef(oid) not like '%voicespin%' loop
+    perform set_config('lock_timeout', '5s', true); -- si la tabla está ocupada, falla enseguida en vez de frenar a la mesa (se vuelve a correr)
+    execute format('alter table public.trial_calls drop constraint %I', c.conname);
+  end loop;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.trial_calls'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%voicespin%') then
+    alter table public.trial_calls add constraint trial_calls_line_check check (line in ('omega', 'gizat', 'voiso', 'voicespin'));
+  end if;
+end $$;
 alter table public.trial_desks enable row level security;
 alter table public.trial_people enable row level security;
 alter table public.trial_news enable row level security;
@@ -2649,7 +2672,7 @@ begin
     cid := public._clip(r->>'id', 60); if cid is null then continue; end if;
     br := coalesce(public._clip(r->>'brand', 40), 'Novara Markets');
     ln := r->>'ln';
-    if ln in ('omega', 'gizat', 'voiso') then -- una llamada
+    if ln in ('omega', 'gizat', 'voiso', 'voicespin') then -- una llamada
       at_ := case when r->>'at' ~ '^\d{4}-\d\d-\d\dT' then least((r->>'at')::timestamptz, now() + interval '1 minute') else now() end;
       -- de a uno por agente, lead y línea: si el mismo toque llega dos veces a la vez (un reintento), el segundo ya ve al primero y no se guarda (15/12/2026)
       perform pg_advisory_xact_lock(hashtext('trial_call|' || d || '|' || n || '|' || cid || '|' || ln));

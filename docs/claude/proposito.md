@@ -39,7 +39,7 @@ Todavía no está definido cuándo ni cómo (6/12/2026). Hasta entonces valen la
 
 1. Se registra → lo ve el **equipo de CRM**, que lo asigna a un agente (a veces a un team leader, que lo asigna).
 2. El agente lo pasa a **Talking** y lo llama **lo más rápido posible**.
-3. **No contestó** → **NA**, recién después de **un intento por todas las líneas** (Omega, Gizat, Voiso, las que funcionen).
+3. **No contestó** → **NA**, recién después de **un intento por todas las líneas** (Omega, Gizat, Voiso, VoiceSpin —desde el 17/12/2026—, las que funcionen).
 4. **Contestó** → saca una conclusión y lo pasa al **status que corresponde**.
 5. **No depositó** → se lo sigue llamando **todo lo que se pueda**, pero **no antes de 10 minutos después de la última línea intentada**.
 6. **Depositó (FTD)** → **legaliza su cuenta con los documentos** (POI y POR, ver `docs-legal.md`) y, terminado eso, el agente **no lo vuelve a ver**.

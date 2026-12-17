@@ -1702,6 +1702,11 @@ async def main():
             await A.select_option('[data-co="3"]', ''); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(800)
             co = sql("select call_order from public.teams where name = 'Team Matías'")[0]['call_order']
             ok(co == ['voiso', 'omega'] and await A.evaluate("callOrder().join()") == 'voiso,omega', f'el admin guarda el orden ({co!r})')
+            # VoiceSpin, la cuarta línea (17/12/2026): se puede elegir en el orden y viaja a la extensión
+            await A.click('#eqPool [data-hy=orden]'); await A.wait_for_timeout(300)
+            await A.select_option('[data-co="1"]', 'voicespin'); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(800)
+            co = sql("select call_order from public.teams where name = 'Team Matías'")[0]['call_order']
+            ok(co == ['voiso', 'voicespin'] and await A.evaluate("callOrder().join()") == 'voiso,voicespin' and 'VoiceSpin' in (await A.get_attribute('#eqPool [data-hy=orden]', 'title') or ''), f'el admin pone VoiceSpin en el orden ({co!r})')
             sql("update public.teams set call_order = array['omega','omega','voiso','gizat']"); await A.evaluate("teamInfo.call_order=['omega','omega','voiso','gizat']")
             # el Manager del team leader: su botón brillante; la Agenda es un botón más para todos
             await D.evaluate("navRoles()"); await A.evaluate("navRoles()")
@@ -1832,11 +1837,13 @@ async def main():
             pid2 = sql("select id from public.processors where name='Sinterio'")[0]['id']
             await addM(pid2, 'SPEI', 'México')
             # arrastrar: las cajas entre sí y un método de una caja a otra
-            await A.drag_and_drop(f'#bkpBody [data-drag=proc][data-id="{pid2}"] > .bk-bh > .bk-grip', f'#bkpBody [data-drag=proc][data-id="{pid}"] > .bk-bh'); await A.wait_for_timeout(1200)
+            async def arrastra(src, dst): # el destino primero a la vista: si Playwright tiene que desplazar la página en medio del arrastre, Chrome pierde el soltar (17/12/2026)
+                await A.locator(dst).evaluate("e=>e.scrollIntoView({block:'center'})"); await A.drag_and_drop(src, dst)
+            await arrastra(f'#bkpBody [data-drag=proc][data-id="{pid2}"] > .bk-bh > .bk-grip', f'#bkpBody [data-drag=proc][data-id="{pid}"] > .bk-bh'); await A.wait_for_timeout(1200)
             ok([r['name'] for r in sql("select name from public.processors where parent_id is null order by sort")] == ['Sinterio', 'Kushki'], 'arrastrar una caja sobre otra la pone en su lugar y el orden queda guardado')
-            await A.drag_and_drop(f'#bkpBody [data-drag=meth][data-id="{cid}"] .bk-grip', f'#bkpBody [data-drag=sub][data-id="{sid}"] .bk-ml'); await A.wait_for_timeout(1200)
+            await arrastra(f'#bkpBody [data-drag=meth][data-id="{cid}"] .bk-grip', f'#bkpBody [data-drag=sub][data-id="{sid}"] .bk-ml'); await A.wait_for_timeout(1200)
             ok(sql(f"select processor_id from public.methods where id='{cid}'")[0]['processor_id'] == sid, 'un método arrastrado a la cajita cambia de caja')
-            await A.drag_and_drop(f'#bkpBody [data-drag=meth][data-id="{cid}"] .bk-grip', f'#bkpBody [data-drag=proc][data-id="{pid}"] > .bk-ml'); await A.wait_for_timeout(1200)
+            await arrastra(f'#bkpBody [data-drag=meth][data-id="{cid}"] .bk-grip', f'#bkpBody [data-drag=proc][data-id="{pid}"] > .bk-ml'); await A.wait_for_timeout(1200)
             ok(sql(f"select processor_id from public.methods where id='{cid}'")[0]['processor_id'] == pid, 'y vuelve a la caja grande')
             # con un país elegido, solo las cajas de ese país (el dueño, 2/12/2026: "cuando selecciono Panamá me aparecen todos los procesadores")
             await A.click('#bkpBody [data-bka=padd]'); await A.fill('#bpN', 'Nuvei'); await A.check('.mbox [name=bpC][value="Panamá"]'); await A.click('.mbox .mf .pri'); await A.wait_for_timeout(1500)

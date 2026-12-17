@@ -42,7 +42,7 @@ function cmData(){
   rows.sort((a,b)=>ord[a.tu.k]-ord[b.tu.k]||(b.newN+b.talk)-(a.newN+a.talk)||a.m.name.localeCompare(b.m.name));
   // lo que hay que atender (el dueño, 27/11/2026, sacó la tarjeta "Para atender ya" y dejó solo esto; home lo muestra en "para hacer ahora", una fila por tipo): cada aviso lleva `t` (texto corto) para esa fila
   const al=[];
-  // con uno en Talking no se llama a otro (lo dijo el dueño, 27/11/2026): un toque en Omega/Gizat/Voiso a otro cliente mientras tiene uno en Talking es un aviso. El primer contacto puede durar lo que sea.
+  // con uno en Talking no se llama a otro (lo dijo el dueño, 27/11/2026): un toque en Omega/Gizat/Voiso/VoiceSpin a otro cliente mientras tiene uno en Talking es un aviso. El primer contacto puede durar lo que sea.
   {const byU=new Map();for(const x of cur)if(x.talk&&x.u&&x.r.since){const s=Date.parse(x.r.since);const o=byU.get(x.u);if(!o||s>o.s)byU.set(x.u,{x,s})}
     for(const [u,{x,s}] of byU){const others=calls.filter(c=>c.uid===u&&c.at>s&&norm(c.id)!==norm(x.r.id));if(!others.length)continue;const ids=[...new Set(others.map(c=>c.id))],last=Math.max(...others.map(c=>c.at));
       al.push({w:2,k:'talk',uid:u,key:'talk:'+u+':'+norm(x.r.id)+':'+ids.join(','),msg:`Tenés a ${x.r.id} en Talking y llamaste a ${ids.join(', ')}. Con uno en Talking no se llama a otro: cerralo primero.`,id:x.r.id,t:`${memberName(u)}: ${x.r.id} en Talking ${cmHace(now-s)} y llamó a ${ids.length===1?ids[0]:ids.length+' más'}`,html:`<b>${esc(memberName(u))}</b> tiene a <b>${esc(x.r.id)}</b> en <b>Talking</b> ${cmHace(now-s)} y llamó a ${ids.length===1?`<b>${esc(ids[0])}</b>`:`<b>${ids.length}</b> leads más`} (${cmHace(now-last)}): con uno en Talking no se llama a otro`})}}

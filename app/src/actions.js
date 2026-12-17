@@ -681,7 +681,7 @@ function ayuda(){
   <h4>News y leads</h4><dl>
     <dt>Solo news y FTDs</dt><dd>Vitalis mira dos cosas del CRM: los <b>news</b> (New y Talking) y los <b>depósitos</b>. Nada de otros status: cuando un lead pasa a otro status en el CRM, Vitalis ya no lo cuenta como new. Un new es new una sola vez.</dd>
     <dt>De quién es cada new</dt><dd>Del Sales Rep que se ve en el CRM. Si lo rotan dentro de la mesa, cambia solo. La conversión es del primero que lo llamó.</dd>
-    <dt>Velocidad al new</dt><dd>Del registro a la primera llamada (el primer toque en Omega, Gizat o Voiso, o el paso a Talking). Se ve en el Manager, en Equipo y en el cierre del día.</dd></dl>
+    <dt>Velocidad al new</dt><dd>Del registro a la primera llamada (el primer toque en Omega, Gizat, Voiso o VoiceSpin, o el paso a Talking). Se ve en el Manager, en Equipo y en el cierre del día.</dd></dl>
   <h4>La mesa</h4><dl>
     <dt>El período</dt><dd>En <b>equipo</b> (tecla 7) elegís <b>día</b>, <b>semana</b> o <b>mes</b> y vas para atrás con ‹ › (ayer: día y ‹). Vale para la mesa y para qué filtrar. Cada número se compara con su "antes": el día con los 10 días de trabajo anteriores, la semana con la anterior y el mes con el anterior.</dd>
     <dt>La mesa</dt><dd>Los FTDs contra el target, lo que hay que mirar, los FTDs por día y <b>quién vende</b>. El team leader ve de cada agente su CR (%), cuánto tarda en llegar al new, su RMO y dónde cierra el mes; tocar a uno abre su ficha. Abajo: venta por venta, leads new por día, el embudo, el pronóstico del mes y la curva del agente nuevo.</dd>

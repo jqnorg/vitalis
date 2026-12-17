@@ -26,7 +26,7 @@ const sess = {
 
 /* ---------- modo prueba: la extensión sola, sin Vitalis (vTL y vAgente) ----------
    El zip de prueba trae prueba.json {role, url, key}: todo va directo a la base con el código de la mesa y el nombre (como aparece en el CRM).
-   Solo lee el CRM: los news (New y Talking), las llamadas (Omega/Gizat/Voiso) y la info de la campaña. Nada de Vitalis ni snippets.
+   Solo lee el CRM: los news (New y Talking), las llamadas (Omega/Gizat/Voiso/VoiceSpin) y la info de la campaña. Nada de Vitalis ni snippets.
    La agenda de la prueba (15/12/2026) vive solo en este Chrome (`items` con k 'tr:<ID>', las mismas alarmas y tarjetas que la de Vitalis). */
 let TRIAL = null;
 const trialReady = fetch(chrome.runtime.getURL('prueba.json')).then((r) => (r.ok ? r.json() : null)).then((c) => { TRIAL = c && c.url && c.key ? { role: c.role === 'tl' ? 'tl' : 'agent', url: String(c.url).replace(/\/$/, ''), key: c.key } : null; return TRIAL; }).catch(() => null);
@@ -339,8 +339,8 @@ function ftdOverlayRemove(k) {
   if (!stack.children.length) host.remove();
 }
 
-// donde la tarjeta molesta (el softphone de Voiso): ahí no se muestra; aparece en la próxima pestaña que abras
-const NOCARD = /^https?:\/\/([^/]+\.)?voiso\.com(\/|$)/i;
+// donde la tarjeta molesta (el softphone de Voiso, y el de VoiceSpin si lo abren en Chrome): ahí no se muestra; aparece en la próxima pestaña que abras
+const NOCARD = /^https?:\/\/([^/]+\.)?(voiso|voicespin)\.com(\/|$)/i;
 const cardOk = (t) => !!t && t.id != null && !NOCARD.test(t.url || t.pendingUrl || '');
 async function cardTab() { // la pestaña activa de la última ventana normal que usaste (no la ventanita de Voiso ni otros popups)
   let t = null;
@@ -498,7 +498,7 @@ async function crmSeen(rows) {
   const q = new Map(crmQ.map((r) => [r.ln || r.full || r.ros ? r.k : seenKey(r), r])); // las llamadas, la lista completa y las partes de la lista de leads tienen su propia clave
   for (const r of rows.slice(0, 1000)) {
     const id = cl(r.id, 60); if (!id) continue;
-    if (/^(omega|gizat|voiso)$/.test(r.ln || '')) { // una llamada: va aparte, cada una con su clave
+    if (/^(omega|gizat|voiso|voicespin)$/.test(r.ln || '')) { // una llamada: va aparte, cada una con su clave
       const at = new Date(r.at); const row = { id, brand: cl(r.brand, 40), ln: r.ln, at: isFinite(at) ? at.toISOString() : new Date(now).toISOString() };
       if (Number.isFinite(+r.dur) && r.dur !== null && r.dur !== '') { row.dur = Math.max(0, Math.min(36000, Math.round(+r.dur))); row.res = cl(r.res, 40); } // lo que dice el CRM de la llamada (duración real)
       row.k = 'call|' + seenKey(row) + '|' + row.ln + '|' + row.at + (row.dur != null ? '|d' + row.dur : ''); q.set(row.k, row); continue;

@@ -184,7 +184,7 @@ renderTrial().then((t) => { if (t) return; render(); renderWatch(); renderStatio
   const c = document.getElementById('lo'); if (!c) return;
   const { lineOrder, desk } = await chrome.storage.local.get(['lineOrder', 'desk']); c.checked = lineOrder !== false;
   const o = desk && Array.isArray(desk.order) && desk.order.length ? desk.order : ['omega', 'omega', 'voiso', 'gizat'];
-  document.getElementById('loOrd').textContent = '(' + o.map((x) => x[0].toUpperCase() + x.slice(1)).join(', ') + ')';
+  document.getElementById('loOrd').textContent = '(' + o.map((x) => x === 'voicespin' ? 'VoiceSpin' : x[0].toUpperCase() + x.slice(1)).join(', ') + ')';
   c.addEventListener('change', () => chrome.storage.local.set({ lineOrder: c.checked }));
   const a = document.getElementById('alm'); if (!a) return; // Almendra se apaga desde el ícono (15/12/2026, como en la de prueba): sus tarjetas en Chrome
   a.checked = (await chrome.storage.local.get('almOn')).almOn !== false; a.addEventListener('change', () => chrome.storage.local.set({ almOn: a.checked }));

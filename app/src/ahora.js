@@ -208,7 +208,7 @@ async function crmLog(id){ // New ↔ Talking ↔ FTD y rotaciones, en orden
 // lo que mandó la extensión: los clientes vistos en el CRM (la base se queda solo con los news y los FTDs)
 async function crmSeenFromExt(rows){
   if(!ready||readOnly)return {err:'Vitalis todavía está cargando'};
-  // las llamadas (toques en Omega, Gizat, Voiso) van aparte
+  // las llamadas (toques en Omega, Gizat, Voiso, VoiceSpin) van aparte
   const callR=rows.slice(0,500).filter(r=>r&&r.ln);
   if(callR.length){try{await callsFromExt(callR)}catch(e){return {err:/calls_add|PGRST202|42883/.test(String(e&&(e.message||e.code)))?'falta actualizar la base':errMsg(e)}}}
   if(callR.length===rows.slice(0,500).length)return {keys:callR.map(r=>String(r.k||''))};
@@ -260,7 +260,7 @@ function convCardsX(uid){ // con el registro del CRM: conversión de verdad; sin
 /* ---------- el new y su reloj (lo definió el dueño, 27/11/2026) ----------
    New = sin gestionar. Talking = lo está gestionando ahora. El agente, apenas lo ve, lo pasa a Talking (conteste o no) y al terminar el primer contacto a otro status: nunca vuelve a New.
    El reloj corre desde que lo tiene el agente (cuando Vitalis lo vio por primera vez, o la última rotación de hoy hacia él), no desde que el cliente existe en el CRM.
-   Gestionado = pasó a Talking (o ya a otro status). Las llamadas de Omega/Gizat/Voiso son un dato más (RMO), no la prueba. */
+   Gestionado = pasó a Talking (o ya a otro status). Las llamadas de Omega/Gizat/Voiso/VoiceSpin son un dato más (RMO), no la prueba. */
 function assignedAt(r){ // desde cuándo lo tiene su agente
   const k=norm(r.id);let t=r.first?Date.parse(r.first):0;
   for(const x of (crm.rot||[]))if(norm(x.client_id)===k){const s=Date.parse(x.seen_at);if(s>t)t=s}
