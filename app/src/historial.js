@@ -100,7 +100,7 @@ V.historial={
     $('#hiBody').addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.hi-m')){hiOpen[d.dataset.ym]=d.open;if(d.open&&!d.querySelector('table'))this.render()}},true);
   },
   whoSelect(){
-    const sel=$('#hiWho'),lead=isLeader();sel.parentElement.hidden=!lead;if(!lead){hiWho='me';return}
+    const sel=$('#hiWho'),lead=isLeader();sel.parentElement.hidden=true;if(!lead){hiWho='me';return} // de quién se elige arriba, en #yoWho (17/12/2026)
     if(sel===document.activeElement)return;
     const ms=members.filter(m=>m.id!==me&&(m.active||team.some(f=>f.uid===m.id)));
     sel.innerHTML=`<option value="me">Yo</option>`+ms.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}${m.active?'':' (desvinculado)'}</option>`).join('');

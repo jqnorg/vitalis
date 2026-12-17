@@ -2618,3 +2618,69 @@ body.dark .step input{border-radius:0!important}
 .av-r{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px}
 .av-r b{font-weight:650;font-size:15px}.av-r small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
 .av-q{display:flex;align-items:center;gap:8px}.av-q input{width:auto}.av-q span{color:var(--dim)}
+
+/* "YO" ES LA FICHA (17/12/2026; el dueño eligió la A, solapas, entre tres capturas): la fila de personas del team leader, el período y lo plegado del resumen */
+.yo-who{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.yo-who button{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:0;border-radius:999px;padding:7px 16px 7px 7px;color:var(--fg);font:inherit;font-size:15px;cursor:pointer;min-height:42px}
+.yo-who button:not(:has(.av)){padding-left:16px}
+.yo-who button:hover{background:var(--raised)}
+.yo-who button.on{background:var(--pri);color:#fff}
+.yo-who .av{width:28px;height:28px;font-size:11px;flex:none}
+.yo-top{margin:0 0 16px}
+#v-inicio .hero-row{margin-bottom:18px}
+.yo-fa .fi-body{min-height:0}
+.yo-ex{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.yo-d{background:var(--panel);border-radius:var(--r)}
+.yo-d summary{display:flex;align-items:center;gap:12px;padding:16px 20px;cursor:pointer;list-style:none}
+.yo-d summary::-webkit-details-marker{display:none}
+.yo-d summary::after{content:"›";margin-left:auto;color:var(--dim);font-size:22px;line-height:1}
+.yo-d[open] summary::after{content:"⌄"}
+.yo-d summary b{font-size:17px}.yo-d summary span{color:var(--dim)}
+.yo-d summary .ic{width:20px;height:20px;color:var(--pri)}
+.yo-d .yo-dl{padding:0 20px 18px}
+
+/* ---------- EL MENÚ DE TRES (el dueño, 17/12/2026): la casita de home arriba, a la derecha del logo; abajo yo · Almendra (al centro) · equipo ---------- */
+@media (min-width:821px){
+  #side{position:relative}
+  #side #nav .sd-tabs #navHome{position:absolute;top:19px;right:14px;width:40px;height:40px;border-radius:12px}
+  #side #nav .sd-tabs #navHome .nm{display:none}
+  #side #nav .sd-tabs #navHome .nb{top:3px;right:3px}
+  #side #nav .sd-tabs #navHome+button{border-left:0}
+  #side #nav .sd-tabs #navAlm{margin:0;box-shadow:none;color:#fff;background:linear-gradient(120deg,#7c5cf5,#a78bfa 45%,#f3dcc2 100%);background-size:220% 100%;overflow:hidden}
+  #side #nav .sd-tabs #navAlm:hover{color:#fff;background:linear-gradient(120deg,#7c5cf5,#a78bfa 45%,#f3dcc2 100%);background-size:220% 100%;filter:brightness(1.08)}
+  #side #nav .sd-tabs #navAlm svg.al-nav{width:34px;height:34px;border-radius:10px}
+  #side #nav .sd-tabs #navAlm .nm{display:none} /* Almendra, sin texto (el dueño, 17/12/2026): solo su cara */
+  body.dir #side #nav .sd-tabs #navAlm .nm{display:inline;font-family:var(--mono);font-size:10.5px} /* al director le queda sola: con su nombre */
+}
+
+/* ---------- EL BUSCADOR DE LA BARRA (el dueño eligió "en la barra", 17/12/2026; buscar.js) ---------- */
+.bq{position:relative;flex:1 1 280px;max-width:430px;min-width:190px}
+.bq-b{display:flex;align-items:center;gap:10px;height:38px;padding:0 16px;border-radius:999px;background:var(--panel);box-shadow:var(--sh);color:var(--dim);cursor:text}
+.bq-b .ic{width:17px;height:17px;flex:none}
+.bq-b input{flex:1;min-width:0;border:0;background:none;outline:0;box-shadow:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--fg);padding:0;height:auto}
+.bq-b input::placeholder{color:var(--dim);font-weight:450}
+.bq:focus-within .bq-b{box-shadow:0 0 0 2px var(--vio,#7c5cf5)}
+.bq-r{position:fixed;z-index:60;width:min(560px,calc(100vw - 24px));max-height:min(72vh,580px);overflow:auto;padding:8px;border-radius:22px;background:var(--panel);box-shadow:0 24px 60px -12px rgba(0,0,0,.55),0 0 0 1px var(--line)}
+.bq-o{display:flex;align-items:center;gap:14px;width:100%;padding:10px 12px;border:0;border-radius:16px;background:none;color:var(--fg);text-align:left;cursor:pointer;font:inherit}
+.bq-o.on,.bq-o:hover{background:var(--soft)}
+.bq-i{width:40px;height:40px;flex:none;border-radius:999px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);overflow:hidden}
+.bq-i .ic{width:19px;height:19px}
+.bq-i .al-ic{width:40px;height:40px;border-radius:999px}
+.bq-x{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.bq-x b{font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bq-x span{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bq-g{flex:none;font-size:12px;color:var(--dim);background:var(--soft);border-radius:999px;padding:4px 10px}
+.bq-o.on .bq-g,.bq-o:hover .bq-g{background:var(--bg)}
+.bq-h{padding:10px 12px 6px;font-size:12.5px;color:var(--dim);border-top:1px solid var(--line);margin-top:6px}
+.bq-h:first-child{border-top:0;margin-top:0;padding-top:6px}
+.bq-h b{color:var(--fg);font-weight:600}
+.bq-w{display:flex;align-items:center;gap:12px;padding:12px;font-weight:600}
+body.dir .bq,body.dir .bq-r{display:none}
+@media (max-width:1220px){
+  .bq{flex:0 0 auto;width:40px;min-width:0}
+  .bq-b{padding:0;justify-content:center;gap:0;cursor:pointer}
+  .bq-b input{flex:0 0 0;width:0}
+  .bq:focus-within{width:min(340px,72vw)}
+  .bq:focus-within .bq-b{padding:0 14px;justify-content:flex-start;gap:10px;cursor:text}
+  .bq:focus-within .bq-b input{flex:1;width:auto}
+}

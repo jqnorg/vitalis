@@ -174,6 +174,13 @@ const srv = http.createServer(async (req, res) => {
         const f = d.filas || [], top = f[0] || {};
         return fin({ texto: f.length ? `en todo el piso el que más vende es **${top.vendedor}** con **${top.ftds}**` : 'no hay ventas', columnas: ['FTDs'], filas: f.slice(0, 3).map((x) => ({ dato: x.vendedor, valores: [String(x.ftds)] })) });
       }
+      // el buscador de la barra: "llamadas" va a las llamadas de la mesa; si nombra a alguien de la lista, a sus ventas; "cuánto/quién" es para Almendra; "inventá" devuelve un lugar que no existe
+      if (body && body.modo === 'ir') {
+        const q = String(body.q || '').toLowerCase(), D = (body.datos && body.datos.destinos || []).map((d) => d.id), g = (body.datos && body.datos.gente || []).find((n) => q.includes(String(n).split(' ')[0].toLowerCase())) || '';
+        if (/invent/.test(q)) return send(res, 200, { destino: 'lugar_que_no_existe', persona: '', periodo: '' });
+        if (/cuanto|cuánto|quien|quién/.test(q)) return send(res, 200, { destino: 'almendra', persona: '', periodo: '' });
+        return send(res, 200, { destino: /llam/.test(q) && D.includes('llamadas_mesa') && !g ? 'llamadas_mesa' : g ? 'ventas' : 'home', persona: g, periodo: /ayer/.test(q) ? 'ayer' : '' });
+      }
       if (body && body.modo === 'charla') return send(res, 200, { texto: 'respuesta de prueba: llevás **' + ((body.datos && body.datos.mesa && body.datos.mesa.ftds_del_mes) ?? '?') + '** en la mesa', columnas: ['ahora', 'antes', 'diferencia'], filas: [{ dato: 'FTDs', valores: ['3', '2', '+1'] }] });
       if (body && body.modo === 'dia') return send(res, 200, { saludo: 'buen día de prueba', mesa: 'la mesa de prueba', atacar: 'atacá la de prueba', lates: '' });
       if (body && body.modo === 'cierre') return send(res, 200, { texto: 'cierre de prueba\nrenglón 2' });

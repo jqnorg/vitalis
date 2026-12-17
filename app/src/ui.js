@@ -137,29 +137,75 @@ let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
 function cliBadge(){const c=$('#nbCli');if(c){c.textContent=curCl?curCl.id:'';c.title=curCl?'Lead actual: '+(curCl.name||curCl.id):''}} // el cliente actual, en el botón del menú
-// el menú (4/12/2026): arriba, la fila de tres botones como la de Hack The Box: home · yo (mis números; al team leader "por agente") · la mesa; debajo tu estado (sideMe) y la lista: agenda · tareas · chat | banking · docs · knowledgebase · cuestionario | turnos · sueldo (grupos separados por una línea)
+// el menú (4/12/2026): arriba, la fila de tres botones como la de Hack The Box: home · yo (al team leader "por agente") · la mesa; debajo tu estado (sideMe) y la lista: agenda · tareas · chat | banking · docs · knowledgebase · cuestionario (grupos separados por una línea).
+// Turnos y sueldo son solapas de "yo" desde el 17/12/2026 (compactar pestañas, docs/claude/yo.md)
 const GROUPS=[
   {g:'home',views:['home']}, // lo de hoy, tuyo y de la mesa: el turno, ayer, la mesa hoy y, para team leader/admin, el Manager
   {g:'agenda',views:['agenda']},
   {g:'tareas',views:['tareas']},
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},
   {g:'amigo',views:['amigo']}, // amigo invisible (8/12/2026): aparece en diciembre (amigo.js, aiVisible)
-  {g:'rend',views:['inicio','historial','analisis'],tabs:['tu mes','historial','análisis']}, // rendimiento → mis números (el team leader: "por agente", sin "tu mes")
-  {g:'mesa',views:['lamesa','piso','equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','el piso','equipo','gerencia','ventas','leads','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; equipo, gerencia y clientes son de team leader y admin)
+  {g:'rend',views:['inicio','historial','turnos','analisis','sueldo'],tabs:['resumen','ventas','turnos','la semana','sueldo']}, // "yo" es la ficha (17/12/2026): resumen (inicio) · ventas (historial) · turnos · la semana (análisis) · sueldo; qué solapas hay lo dice yoTabs()
+  {g:'mesa',views:['lamesa','piso','equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','el piso','gestión','gerencia','ventas','leads','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; equipo, gerencia y clientes son de team leader y admin)
   {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el lead?','procesadores','bancos'],def:'banking'},
   {g:'legal',views:['legal']}, // docs (antes "legalizar"): legalizar la cuenta, qué POI y POR sirven (1/12/2026)
   {g:'kb',views:['kb']},
   {g:'cuest',views:['cuest']}, // utilidades → cuestionario: el simulador del cuestionario de la plataforma (2/12/2026)
-  {g:'turnos',views:['turnos']}, // lo mío
-  {g:'sueldo',views:['sueldo']},
   {g:'gerencia',views:['gerencia']}, // el director solo ve esto (su botón propio)
   {g:'ajustes',views:['config','snippets'],tabs:['ajustes','snippets']},
 ];
 // lo del menú que depende del rol: Equipo y el Manager (team leader y admin); el team leader no tiene Cliente (no tiene clientes)
-function navRoles(){$('#navGer').hidden=!isDirector();document.body.classList.toggle('dir',isDirector());$('#navMesa').dataset.v='lamesa';$('#navSueldo').hidden=tlView();const r=$('#navRend');if(r){r.querySelector('.nm').textContent=tlView()?'por agente':'yo';r.dataset.v=tlView()?'analisis':'inicio'}}
+function navRoles(){$('#navGer').hidden=!isDirector();document.body.classList.toggle('dir',isDirector());$('#navMesa').dataset.v='lamesa';$('#navSueldo').hidden=tlView();const r=$('#navRend');if(r){r.querySelector('.nm').textContent=tlView()?'agentes':'yo';r.title=tlView()?'Agentes: la ficha de cada uno, sus ventas y su semana (9)':'Yo: tu resumen, tus ventas, tus turnos, tu semana y tu sueldo (9)'}}
 const groupOf=v=>GROUPS.find(G=>G.views.includes(v))||GROUPS[0];
 let lastTab=local.get('tabs',{});
-function goGroup(g){const G=GROUPS.find(x=>x.g===g);if(!G)return;let v=lastTab[g];if(g==='rend'&&tlView()&&(!v||v==='inicio'))v='analisis';go(G.views.includes(v)?v:G.def||G.views[0])} // el team leader: "por agente" (su "tu mes" es el de la mesa, que ya está en home)
+function goGroup(g){const G=GROUPS.find(x=>x.g===g);if(!G)return;const v=lastTab[g];go(G.views.includes(v)?v:G.def||G.views[0])}
+// "yo" es la ficha (el dueño, 17/12/2026, eligió la A entre tres capturas: solapas; y sueldo como solapa): una sola página para "cómo vengo".
+// yo.uid = de quién se mira (el agente, siempre él; team leader y admin eligen arriba, en #yoWho); yo.mesa = "toda la mesa" en la semana;
+// yo.st = el período de la ficha (día · semana · mes), que las otras solapas siguen (yoSync)
+const yo={uid:'',mesa:true,st:{per:'mes',ref:'',t:'resumen'},moved:false,synced:{}};
+const yoGente=()=>members.filter(m=>m.id!==me&&m.role!=='director'&&(m.active||team.some(f=>f.uid===m.id)));
+function yoUid(){ // sin elegir (yo.uid vacío): yo, o el primero de la mesa para el team leader, que no vende
+  if(!isLeader())return me;
+  const g=yoGente();
+  if(yo.uid&&(yo.uid===me||g.some(m=>m.id===yo.uid)))return yo.uid;
+  return tlView()&&g.length?g[0].id:me;
+}
+// qué solapas hay: lo mío, todas (el team leader no tiene sueldo ni ventas propias); de otro, lo que se analiza (sus turnos, agenda, leads y tareas van plegados en el resumen)
+function yoTabs(){const u=yoUid();return u!==me?['inicio','historial','analisis']:tlView()?['inicio','turnos']:['inicio','historial','turnos','analisis','sueldo']}
+// llegar directo a una solapa que es solo de uno (turnos, sueldo) cambia a "vos"; a una que el team leader no tiene, al primero de la mesa
+function yoFit(v){
+  if(!isLeader())return;
+  if(v==='turnos'||v==='sueldo')yo.uid=me;
+  else if((v==='historial'||v==='analisis')&&tlView()&&yoUid()===me){const g=yoGente();if(g.length)yo.uid=g[0].id;if(v==='analisis')yo.mesa=true} // la semana, sin elegir a nadie: toda la mesa
+}
+function yoPick(id){
+  if(id==='mesa')yo.mesa=true;else{yo.uid=id;yo.mesa=false}
+  if(typeof hiOpen!=='undefined')hiOpen={}; // los meses abiertos eran de otro
+  go(yoTabs().includes(cur)?cur:'inicio');
+}
+// las otras solapas siguen a quien se eligió y, si se movió el período en el resumen, también al período
+function yoSync(v){
+  const u=yoUid(),lead=isLeader();
+  if(typeof hiWho!=='undefined')hiWho=u===me?'me':u;
+  if(typeof anWho!=='undefined')anWho=lead?yoAn():me;
+  if(!yo.moved||!yo.st.ref)return;
+  const k=yo.st.per+yo.st.ref;if(yo.synced[v]===k)return;yo.synced[v]=k; // solo cuando el período del resumen cambió: lo que se movió después en esa solapa se respeta
+  const ref=yo.st.ref,ym=ref.slice(0,7),te=todayS();
+  if(v==='sueldo'&&typeof suYm!=='undefined')suYm=ym;
+  if(v==='turnos'&&typeof tuPer!=='undefined'){if(ym!==te.slice(0,7)){tuYm=ym}else{tuYm='';tuPer=yo.st.per==='dia'&&ref===te?'hoy':yo.st.per==='sem'?(weekStart(ref)===weekStart(te)?'semana':weekStart(ref)===addDays(weekStart(te),-7)?'semanaP':'mes'):'mes'}}
+  if(v==='analisis'&&typeof anWk!=='undefined'){const lim=weekStart(te),w=weekStart(ref);anWk=w>lim?lim:w<addDays(lim,-35)?addDays(lim,-35):w}
+}
+// la semana solo tiene a los que venden (anAgents): si el elegido no está ahí, es toda la mesa
+const yoAn=()=>{const u=yoUid();return yo.mesa||typeof anAgents!=='function'||!anAgents().some(m=>m.id===u)?'mesa':u};
+function yoWhoDraw(G,v){
+  const el=$('#yoWho');if(!el)return;
+  const on=G.g==='rend'&&isLeader()&&!isDirector();el.hidden=!on;if(!on){el.innerHTML='';return}
+  const mesa=v==='analisis',an=mesa?yoAn():'',u=mesa?an:yoUid(),ag=mesa&&typeof anAgents==='function'?new Set(anAgents().map(m=>m.id)):null;
+  const chip=(id,name,sel,extra)=>`<button type="button" data-yo="${esc(id)}" class="${sel?'on':''}" aria-pressed="${sel}">${name?avatar(name):''}<span>${extra||esc(name)}</span></button>`;
+  const yoChip=ag&&!ag.has(me)?'':chip(me,memberName(me),u===me,'vos');
+  el.innerHTML=(mesa?chip('mesa','',an==='mesa','toda la mesa'):'')+(tlView()?'':yoChip)+yoGente().filter(m=>!ag||ag.has(m.id)).map(m=>chip(m.id,m.name,u===m.id,esc(m.name)+(m.active?'':' (desvinculado)'))).join('')+(tlView()?yoChip:'');
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#yoWho [data-yo]');if(b)yoPick(b.dataset.yo)});
 const NAVKEYS={1:'home',2:'agenda',3:'tareas',4:'chat',5:'banking',6:'kb',7:'mesa',8:'legal',9:'rend',0:'ajustes'}; // grupos (las de antes no cambiaron; mis números en la 9); letras: B Banking, T Tareas, C Chat, F Filtros, E Equipo
 function go(v,opts){
   pass++;
@@ -171,12 +217,14 @@ function go(v,opts){
   if(v==='clientes'&&!isLeader())v='lamesa'; // la solapa Clientes es del team leader (y el admin)
   if(v!=='chat'&&typeof chatPadOff==='function')chatPadOff(); // el teclado del PIN del chat no se queda escuchando en otra sección
   if(v!=='amigo'&&typeof aiHide==='function')aiHide(); // a quién le regalás se vuelve a esconder
+  if(groupOf(v).g==='rend'&&VIEWS.includes(v)){yoFit(v);if(!yoTabs().includes(v))v='inicio';yoSync(v)} // "yo": cada solapa, de quien se eligió
   cur=v;hideTip();document.body.dataset.view=v;
   $$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
   const G=groupOf(v);lastTab[G.g]=v;local.set('tabs',lastTab);
   $$('#nav [data-g]').forEach(b=>{const on=b.dataset.g===G.g;b.classList.toggle('on',on);if(on){b.dataset.v=v;b.setAttribute('aria-current','page')}else b.removeAttribute('aria-current')});
   {const a=$('#navAjustes');if(a)a.classList.toggle('on',G.g==='ajustes')}
-  const sn=$('#subnav'),tabs=G.views.filter(x=>((x!=='equipo'&&x!=='clientes')||isLeader())&&(x!=='gerencia'||isMgmt())&&(x!=='inicio'||!tlView()));sn.hidden=tabs.length<2;
+  const sn=$('#subnav'),tabs=G.views.filter(x=>((x!=='equipo'&&x!=='clientes')||isLeader())&&(x!=='gerencia'||isMgmt())&&(G.g!=='rend'||yoTabs().includes(x)));sn.hidden=tabs.length<2;
+  yoWhoDraw(G,v);
   sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===v}"${x===v?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>`).join('');
   try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
   $('#main').scrollTop=0;stuckSync();

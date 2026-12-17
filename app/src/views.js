@@ -36,28 +36,60 @@ function racha(uid){
   for(let i=0;i<500;i++){if(days.has(d))n++;else if(!noTrabajo(d)||(cfg.faltas||[]).some(x=>x.d===d))break;d=addDays(d,-1)}
   return {n,hoy};
 }
+// "yo" es la ficha (el dueño, 17/12/2026: eligió la A, solapas, entre tres capturas): esta es la solapa "resumen".
+// Arriba el período (día · semana · mes), después la tarjeta de tu mes (solo lo tuyo y en el mes que corre) y la ficha entera (fiDraw, fichaag.js);
+// abajo, plegado, lo que en la ventana de la ficha son pestañas (yoExtras). El team leader y el admin eligen de quién en #yoWho (ui.js).
+const YO_EX={turnos:['turnos','i-turnos'],agenda:['agenda','i-agenda'],leads:['leads','i-user'],tareas:['tareas','i-tareas']};
+function yoExtras(u,R){
+  if(!fiFull(u))return '';
+  const self=u===me,ks=self?['leads']:['turnos','agenda','leads','tareas'];
+  return `<div class="yo-ex">${ks.map(k=>`<details class="yo-d" data-yx="${k}"${yo.open&&yo.open[k]?' open':''}><summary><svg class="ic" aria-hidden="true"><use href="#${YO_EX[k][1]}"/></svg><b>${k==='agenda'?(self?'tu':'su'):(self?'tus':'sus')} ${YO_EX[k][0]}</b><span>${esc(R.lab)}</span></summary><div class="yo-dl">${fiList(u,k,R.from,R.to)}</div></details>`).join('')}</div>`;
+}
 V.inicio={
   k:'',
-  build(){},
+  build(){
+    $('#v-inicio').addEventListener('click',e=>{
+      if(!e.target.closest('#yoTop,#yoBody'))return;
+      const r=fiClick(e,yo.st);if(!r)return;
+      yo.moved=true;
+      if(r==='ventas'){const R=fiRange(yo.st.per,yo.st.ref),u=yoUid();go('ventas',{who:u===me?'me':u,f:{desde:R.from.slice(0,7),hasta:R.to.slice(0,7)}});return}
+      this.render();
+    });
+    $('#yoBody').addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.yo-d')){yo.open=yo.open||{};yo.open[d.dataset.yx]=d.open}},true);
+  },
   render(){
+    const u=yoUid(),self=u===me,m=members.find(x=>x.id===u);
+    if(!yo.st.ref||!yo.moved)yo.st.ref=todayS(); // sin tocar el período, siempre hoy (la pestaña puede quedar abierta de un mes al otro)
+    yo.st.t='resumen';
+    $('#iHola').textContent=self?(tlView()?'vos':'yo'):memberName(u);
+    $('#iFecha').textContent=self?(tlView()?'la mesa este mes: el target y quién está en turno':'todo lo tuyo en un lugar: por día, semana o mes'):`${m?roleTxt(m.role):''} · ${turnoHoy(u).txt==='—'?'sin entrada hoy':turnoHoy(u).txt} · todo lo suyo, por día, semana o mes`;
+    const TL=tlView(),enMes=self&&(TL||(yo.st.per==='mes'&&yo.st.ref.slice(0,7)===ymNow())),showHero=enMes&&!TL; // la tarjeta de tu mes: solo lo tuyo y mirando el mes que corre
+    $('#iHeroRow').hidden=!enMes;
+    if(enMes&&TL){$('#iHero').innerHTML=mesaHero();$('#iKpis').innerHTML=mesaSide()} // el team leader no vende: en "vos" lo suyo es la mesa (el target y quién está en turno)
+    if(showHero){
     const now=new Date(),te=todayS(),ym=ymNow(),s=calc(ym),P=sueldoPesos(s),h=now.getHours(),mes=MES[+ym.slice(5,7)-1];
-    $('#iHola').textContent=tlView()?'la mesa este mes':'tu rendimiento';
-    $('#iFecha').textContent=`${mes} · tu mes, hoy, la semana y la racha`;
     const hoy=ftds.filter(f=>f.date===te),t=openTurno()||turnos[te],m=t?metr(t):null;
     const sub=s.extra?`${s.loaded} cargados + ${s.extra} sin detalle`:`tus leads depositaron ${money(s.monto)} USD`;
     const msg=s.next?`Faltan <b>${s.next[0]-s.n}</b> para el bono de <b>${s.next[1]} USD</b>`:s.n?'<b>Bono máximo.</b> Esto merece un mate 🧉':'La primera venta del mes pone el mate en marcha.';
-    const TL=tlView(); // el team leader ve la mesa entera
     const cr=convPeriod(ym+'-01',te,me); // CR (%) del mes: de tus news del mes, cuántos depositaron (el segundo dato del rendimiento)
-    if(TL)$('#iHero').innerHTML=mesaHero();else $('#iHero').innerHTML=`<div class="top"><div><div class="n">${s.n}</div><div class="lab">Tus FTDs en ${esc(mes)}</div><div class="msg">${msg}</div>${utLine(s.n)}<div class="cr" title="CR (%): conversión del mes. De tus leads new del mes, cuántos depositaron."><b class="cr-t">CR (%)</b> <b class="cr-v">${cr.rate==null?'—':esc(pct(cr.rate))}</b> <span class="d">${cr.leads?`${plural(cr.ftd,'FTD')} de ${plural(cr.leads,'new')} este mes`:'sin news este mes todavía'}</span></div></div><span class="grow"></span>
+    $('#iHero').innerHTML=`<div class="top"><div><div class="n">${s.n}</div><div class="lab">Tus FTDs en ${esc(mes)}</div><div class="msg">${msg}</div>${utLine(s.n)}<div class="cr" title="CR (%): conversión del mes. De tus leads new del mes, cuántos depositaron."><b class="cr-t">CR (%)</b> <b class="cr-v">${cr.rate==null?'—':esc(pct(cr.rate))}</b> <span class="d">${cr.leads?`${plural(cr.ftd,'FTD')} de ${plural(cr.leads,'new')} este mes`:'sin news este mes todavía'}</span></div></div><span class="grow"></span>
       <div class="usd"><div class="v">${money(s.usd)} <small>USD</small></div><div class="s">${cfg.porftd} USD por FTD${s.bono?` + bono ${s.bono}`:''} · ${esc(sub)}</div></div></div>${bonoTrack(s.n,false,utOf(me))}`;
     const ws=weekStart(te),wN=ftds.filter(f=>f.date>=ws&&f.date<=te).length,pw=addDays(ws,-7),pwN=ftds.filter(f=>f.date>=pw&&f.date<=addDays(te,-7)).length;
-    $('#iKpis').innerHTML=TL?mesaSide():
+    $('#iKpis').innerHTML=
       kpi('Hoy',`${hoy.length} <small>FTD${hoy.length===1?'':'s'}</small>`,`${money(hoy.reduce((a,f)=>a+(+f.amount||0),0))} USD${m&&m.fph!=null&&hoy.length?' · '+nf(m.fph,2)+' por hora':''}`)+
       kpi('Esta semana',`${wN} <small>FTD${wN===1?'':'s'}</small>`,`A esta altura la semana pasada: ${pwN}`)+
       (()=>{const r=racha(me);return kpi('Racha',`<svg class="ic" aria-hidden="true"><use href="#i-racha"/></svg>${r.n} <small>día${r.n===1?'':'s'}</small>`,(r.n?(r.hoy?'Vendiendo seguido, hoy incluido':'Vendé hoy para no cortarla'):'Tu primera venta la arranca')+rachaCal(me),'racha'+(r.n>=3?' on':''))})();
+    }
     $('#iBank').hidden=true; // las fallas de pago van en home
     crmLoad();
-    {const dl=TL?'':diaLine();$('#iDia').hidden=!dl;$('#iDia').innerHTML=dl} // tu día según a qué hora llegó el primer FTD
+    {const dl=showHero?diaLine():'';$('#iDia').hidden=!dl;$('#iDia').innerHTML=dl} // tu día según a qué hora llegó el primer FTD
+    if(!m||(TL&&self)){$('#yoTop').innerHTML='';$('#yoBody').innerHTML='';this.k='';return} // el team leader no vende: en "vos" va la mesa del mes, sin ficha de vendedor
+    const st=yo.st,R=fiRange(st.per,st.ref),key=st.per+st.ref;
+    if(this.k!==u+key){this.k=u+key;$('#yoBody').innerHTML=''} // otra persona u otro período: "Cargando…" en vez de los números de antes
+    fiDraw($('#yoTop'),$('#yoBody'),u,st,[],()=>cur==='inicio'&&yoUid()===u).then(()=>{
+      const el=$('#yoBody');if(cur!=='inicio'||yoUid()!==u||st.per+st.ref!==key||el.querySelector('.yo-ex')||!el.querySelector('.fa-grid'))return;
+      el.insertAdjacentHTML('beforeend',yoExtras(u,R));lowerize(el);iconize(el);
+    });
   },
 };
 function timeline(t,now){
@@ -871,6 +903,7 @@ function boot(){
   $('#ver').textContent='Vitalis '+VERSION;
   for(const v of VIEWS)V[v].build();
   V.cuenta.build();
+  bqBuild(); // el buscador de la barra (buscar.js)
   window.addEventListener('hashchange',()=>{if(!ready)return;let h='';try{h=location.hash.slice(1)}catch(e){}if(VIEWS.includes(h)&&h!==cur)go(h)});
   let lastW=0;try{new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(Math.abs(w-lastW)>8){lastW=w;refresh()}}).observe($('#main'))}catch(e){}
   status();
