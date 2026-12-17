@@ -1436,6 +1436,17 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   r = await as(DR, 'select count(*)::int c from public.sales'); ok(!r.error && r.rows[0].c > 0, 'el director lee las ventas de la mesa');
   r = await as(DR, 'select count(*)::int c from public.crm_clients'); ok(!r.error, 'y los clientes del CRM');
   r = await as(DR, 'select count(*)::int c from public.rmo_days'); ok(!r.error, 'y el RMO guardado');
+  // la ficha completa (el dueño, 17/12/2026: "El director tiene que ver todo"): turnos, agenda, ajustes y faltas de su mesa, solo leer
+  const ag1 = (await db.query("select id from public.profiles where team_id = (select team_id from public.profiles where id = $1) and role = 'agent' and active limit 1", [DR])).rows[0].id;
+  await db.query("insert into public.shifts (user_id, date, data) values ($1, '2026-12-01', '{\"in\": 1}') on conflict do nothing", [ag1]);
+  await db.query("insert into public.agenda (user_id, client_id, due) values ($1, '990077', '2026-12-01T10:00')", [ag1]);
+  r = await as(DR, 'select count(*)::int c from public.shifts where user_id = $1', [ag1]); ok(!r.error && r.rows[0].c > 0, 'el director lee los turnos de la mesa (para la ficha)');
+  r = await as(DR, 'select count(*)::int c from public.agenda where user_id = $1', [ag1]); ok(!r.error && r.rows[0].c > 0, 'y la agenda');
+  r = await as(DR, 'select count(*)::int c from public.team_days()'); ok(!r.error && r.rows[0].c > 0, 'y las faltas (team_days)');
+  r = await as(DR, 'select count(*)::int c from public.shifts s join public.profiles p on p.id = s.user_id where p.team_id <> public.my_team()'); ok(!r.error && r.rows[0].c === 0, 'pero no los turnos de otra mesa');
+  r = await as(DR, "update public.shifts set data = '{}' where user_id = $1 returning 1", [ag1]); ok(r.error || r.rows.length === 0, 'ni cambia los turnos de nadie');
+  r = await as(DR, "delete from public.agenda where user_id = $1 returning 1", [ag1]); ok(r.error || r.rows.length === 0, 'ni borra la agenda de nadie');
+  await db.query("delete from public.agenda where client_id = '990077'");
   r = await as(DR, 'select public.in_chat($1) ic', [TC]); ok(!r.error && r.rows[0].ic === false, 'no tiene chat, ni el de la mesa');
   r = await as(DR, 'select count(*)::int c from public.messages'); ok(!r.error && r.rows[0].c === 0, 'y no lee ningún mensaje');
   r = await as(DR, "select public.set_min_calls(100) j"); ok(!!r.error, 'no cambia nada de la mesa');

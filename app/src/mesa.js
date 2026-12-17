@@ -17,11 +17,11 @@ async function mesaFetch(lead){
     lead?QO(sb.rpc('team_days')):N()]);
   return {lead:!!lead,tg,ut,ag,sh,adj,dd};
 }
-async function loadMesa(){mesaApply(await mesaFetch(isLeader()))}
+async function loadMesa(){mesaApply(await mesaFetch(isMgmt()))} // el director también: la ficha completa (17/12/2026)
 function mesaApply(x){
   mesaOk=!!x.tg;targets=Object.fromEntries((x.tg||[]).filter(r=>r.team_id===profile.team_id).map(r=>[r.ym,+r.ftds]));
   utOk=!!x.ut;utargets={};for(const r of x.ut||[])(utargets[r.user_id]||(utargets[r.user_id]={}))[r.ym]=+r.ftds;
-  if(!isLeader()||!x.lead){teamAg=[];teamSh={};teamAdj={};teamDays={};return}
+  if(!isMgmt()||!x.lead){teamAg=[];teamSh={};teamAdj={};teamDays={};return}
   const {ag,sh,adj,dd}=x;
   teamAg=ag.map(r=>({...A2P(r),uid:r.user_id}));
   teamSh={};for(const r of sh)(teamSh[r.user_id]||(teamSh[r.user_id]={}))[r.date]=shiftOf(r);
@@ -123,53 +123,7 @@ function turnoHoy(uid){ // estado del turno de hoy de alguien
 }
 function agOf(uid){return uid===me?pend:teamAg.filter(p=>p.uid===uid)}
 function agStats(uid){const now=new Date(),te=todayS(),L=agOf(uid).filter(p=>!p.done);return {hoy:L.filter(p=>p.due.slice(0,10)===te).length,venc:L.filter(p=>parseDue(p.due)<=now).length,open:L.length}}
-function fichaModal(uid,tab='mes'){
-  if(!isLeader())return;
-  const m=members.find(x=>x.id===uid);if(!m)return;
-  const ym=ymNow(),te=todayS(),mFrom=ym+'-01';
-  const L=team.filter(f=>f.uid===uid&&f.date.slice(0,7)===ym),extra=uid===me?(ajustes[ym]||0):((teamAdj[uid]||{})[ym]||0);
-  const sh=uid===me?turnos:(teamSh[uid]||{}),days=uid===me?{faltas:cfg.faltas||[]}:(teamDays[uid]||{faltas:[]});
-  const draw=(api,t)=>{
-    api.box.querySelectorAll('#fiTabs [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-    const el=api.q('#fiBody');
-    if(t==='mes'){
-      const cv=convPeriod(mFrom,te,uid),late=L.filter(isLate).length,dias=new Set(L.map(f=>f.date)).size,fal=(days.faltas||[]).filter(x=>x.d.slice(0,7)===ym);
-      const k=(lb,v,s2)=>`<div class="kpi"><div class="lb">${esc(lb)}</div><div class="v">${v}</div><div class="s">${s2}</div></div>`;
-      el.innerHTML=`<div class="pf-k">${k('FTDs del mes',L.length+extra,extra?`${L.length} cargados + ${extra} sin detalle`:`${late} late · ${L.length-late} new`)}${k('Depositado',esc(money(L.reduce((a,f)=>a+(+f.amount||0),0))),'USD')}${k('Conversión',cv.rate==null?'—':esc(pct(cv.rate)),`${plural(cv.ftd,'FTD')} de ${plural(cv.leads,'lead new','leads new')}`)}
-        ${k('Días con ventas',dias,`de ${plural(mesaMes(ym).pas,'día hábil','días hábiles')}`)}${k('Faltas',fal.length,fal.length?fal.map(x=>`${dm(x.d)}${x.j?' (just.)':''}`).join(', '):'ninguna este mes')}${k('Hoy',L.filter(f=>f.date===te).length,esc(turnoHoy(uid).txt))}${(()=>{const t=utOf(uid,ym),n=L.length+extra;return t?k('Target',`${n} de ${t}`,n>=t?'cumplido':`faltan ${t-n}`):''})()}</div>
-        <div class="pf-ch"><div class="lb">FTDs por día <span class="pf-lg"><span class="sw"></span>new <span class="sw s2"></span>late</span></div><div id="fiChart"></div></div>
-        <div class="fi-acts"><button type="button" class="btn sm" data-fi="ventas">Ver sus ventas</button></div>`;
-      const [Y,M]=ym.split('-').map(Number),n=new Date(Y,M,0).getDate(),data=[];
-      for(let d=1;d<=n;d++){const k2=`${ym}-${z(d)}`,l=L.filter(f=>f.date===k2),dw=new Date(Y,M-1,d).getDay();data.push({lab:String(d),d,dw,a:l.filter(f=>!isLate(f)).length,b:l.filter(isLate).length,m:l.reduce((s,f)=>s+(+f.amount||0),0),labC:dw===0||dw===6?'color-mix(in srgb,var(--dim) 55%,transparent)':''})}
-      colChart(api.q('#fiChart'),data,{h:150,int:true,minTop:3,capMin:14,label:'FTDs por día',empty:'Sin FTDs este mes.',
-        tip:d=>({title:`${DIAL[d.dw]} ${z(d.d)}/${z(M)}`,rows:[{v:String(d.a+d.b),l:'FTDs'},{key:'var(--s1)',v:String(d.a),l:'new'},{key:'var(--s2)',v:String(d.b),l:'late'},{v:money(d.m),l:'USD'}]})});
-    }else if(t==='agenda'){
-      const now=new Date(),A=agOf(uid),open=A.filter(p=>!p.done).sort(byDue),hechos=A.filter(p=>p.done&&p.doneAt&&p.doneAt.slice(0,7)===ym).length;
-      const it=p=>{const d=parseDue(p.due),v=d<=now;return `<div class="fi-it${v?' hot':''}"><span class="wh">${esc(whenTxt(d))}</span><b>${esc(p.id)}</b><span class="dim">${esc(p.kw)}</span>${v?'<span class="badge bad">vencido</span>':''}</div>`};
-      el.innerHTML=`<p class="p-sub">${plural(open.length,'contacto pendiente','contactos pendientes')} · ${plural(open.filter(p=>parseDue(p.due)<=now).length,'vencido')} · ${plural(hechos,'hecho')} este mes</p>`+
-        (open.length?`<div class="fi-list">${open.slice(0,60).map(it).join('')}</div>`:'<div class="p-empty">Nada pendiente.</div>');
-    }else if(t==='turnos'){
-      const rows=Object.values(sh).filter(x=>x.date&&x.date.slice(0,7)===ym&&x.in).sort((a,b)=>a.date<b.date?1:-1);
-      const tot=rows.reduce((a,x)=>a+((x.out||(x.date===te?Date.now():x.in))-x.in),0);
-      el.innerHTML=`<p class="p-sub">${plural(rows.length,'día trabajado','días trabajados')} este mes · ${esc(dur(tot))} en total</p>`+(rows.length?`<table class="pt"><thead><tr><th>Día</th><th>Entrada</th><th>Salida</th><th class="r">Horas</th><th class="r">Descansos</th></tr></thead><tbody>${rows.map(x=>{
-        const end=x.out||(x.date===te?Date.now():null),br=x.breaks||[],bm=br.reduce((a,b)=>a+((b.e||end||b.s)-b.s),0);
-        return `<tr><td>${esc(DIA[parseYMD(x.date).getDay()])} ${dm(x.date)}</td><td>${hhmm(x.in)}</td><td>${x.out?hhmm(x.out):x.date===te?'<span class="ok">en turno</span>':'—'}</td><td class="r">${end?esc(durS(end-x.in)):'—'}</td><td class="r">${br.length?`${br.length} · ${esc(dur(bm))}`:'—'}</td></tr>`}).join('')}</tbody></table>`:'<div class="p-empty">Sin turnos marcados este mes.</div>');
-    }else if(t==='clientes'){
-      const C=leads.filter(l=>leadOwner(l)===uid&&l.date.slice(0,7)===ym).sort((a,b)=>a.date<b.date?1:-1),hoy=C.filter(l=>l.date===te).length,cv=convPeriod(te,te,uid);
-      el.innerHTML=`<p class="p-sub">${plural(C.length,'lead new','leads new')} este mes · ${hoy} hoy${cv.rate!=null?` · conversión de hoy ${pct(cv.rate)}`:''}</p>`+
-        (C.length?`<table class="pt"><thead><tr><th>Día</th><th>ID</th><th>País</th></tr></thead><tbody>${C.slice(0,80).map(l=>`<tr><td>${dm(l.date)}</td><td><b>${esc(l.id)}</b></td><td>${esc(l.country)}</td></tr>`).join('')}</tbody></table>`:'<div class="p-empty">Sin leads new este mes.</div>');
-    }else if(t==='tareas'){
-      const rows=taskPeople.filter(p=>p.user_id===uid).map(p=>({p,t:taskOf(p.task_id)})).filter(x=>x.t).sort((a,b)=>(!!a.p.done_at-!!b.p.done_at)||b.t.t-a.t.t);
-      el.innerHTML=rows.length?`<div class="fi-list">${rows.slice(0,40).map(({p,t})=>`<div class="fi-it"><span class="wh">${esc(tkWhen(t.at))}</span><b>${esc(clip(taskTxt(t),90))}</b>${p.done_at?`<span class="badge">hecha ${esc(tkWhen(p.done_at))}</span>`:`<span class="badge bad">pendiente</span>`}</div>`).join('')}</div>`:'<div class="p-empty">No tiene tareas.</div>';
-    }
-  };
-  const tabs=[['mes','Mes'],['agenda','Agenda'],['turnos','Turnos'],['clientes','Leads'],['tareas','Tareas']];
-  modal({title:'Ficha',wide:true,body:`<div class="pf"><div class="pf-h">${avatar(m.name,'xl')}<div><h2>${esc(m.name)}</h2><p>${esc(roleTxt(m.role))} · ${esc(mLong(ym))} · ${esc(turnoHoy(uid).txt)}</p></div></div>
-      <span class="seg fi-tabs" id="fiTabs">${tabs.map(([k,l])=>`<button type="button" data-t="${k}">${l}</button>`).join('')}</span><div id="fiBody" class="fi-body"></div>
-      <p class="note">El sueldo de cada uno es privado: acá no aparece.</p></div>`,
-    onOpen:api=>{draw(api,tab);api.box.addEventListener('click',e=>{const b=e.target.closest('#fiTabs [data-t]');if(b)return draw(api,b.dataset.t);
-      if(e.target.closest('[data-fi=ventas]')){api.close();go('ventas',{who:uid===me?'me':uid,f:{desde:ym,hasta:ym}})}})}});
-}
+// la ficha de cada uno: fichaag.js
 
 /* ---------- inicio del team leader: la mesa entera ---------- */
 function targetTrack(S){ // la pista del hero con el target: el mate avanza con la mesa

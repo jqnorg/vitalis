@@ -40,9 +40,9 @@ function gerTabla(R,rows,prevRows){
   const T={ftd:team.filter(f=>inR(f,R.from,R.to)&&!isLeadUid(f.uid)).length,pf:team.filter(f=>inR(f,R.prev.from,R.prev.to)&&!isLeadUid(f.uid)).length,c:convPeriod(R.from,R.to,null),pc:convPeriod(R.prev.from,R.prev.to,null)};
   const deadAll=per.filter(p=>p.rmo).map(p=>p.rmo.dead),dAvg=deadAll.length?deadAll.reduce((a,b)=>a+b,0)/deadAll.length:null;
   const cr=(c,pc)=>c.rate==null?'<span class="d">—</span>':`<b>${pct(c.rate)}</b> ${arrow(c.rate,pc.rate)}<span class="d"> ${c.ftd} de ${c.leads}</span>`;
-  const tr=per.map(p=>`<tr><td><span class="eq-who">${avatar(p.m.name)}${esc(p.m.name)}</span></td>
+  const tr=per.map(p=>`<tr><td><button type="button" class="eq-who lnkp" data-act="ficha" data-uid="${esc(p.m.id)}" title="Ver la ficha de ${esc(p.m.name)}">${avatar(p.m.name)}${esc(p.m.name)}</button></td>
     <td class="r"><b>${p.ftd}</b> ${arrow(p.ftd,p.pf)}</td><td class="r">${cr(p.c,p.pc)}</td><td>${rmoTxt(p.rmo)}${p.rmo&&p.prmo?` ${arrow(p.rmo.dead,p.prmo.dead,true)}`:''}</td></tr>`).join('');
-  return `<section class="card ger-t"><div class="card-h"><h3>La mesa, por agente</h3><span class="p-sub">${esc(R.l)} · ${esc(R.t)} · la flecha compara con ${esc(R.prev.l)}</span></div>
+  return `<section class="card ger-t"><div class="card-h"><h3>La mesa, por agente</h3><span class="p-sub">${esc(R.l)} · ${esc(R.t)} · la flecha compara con ${esc(R.prev.l)} · tocá uno para ver su ficha</span></div>
     ${per.length?`<div class="p-tablewrap"><table class="pt"><thead><tr><th>Agente</th><th class="r">FTDs</th><th class="r" title="CR (%): de los registrados en el período, cuántos depositaron el mismo día">CR (%)</th><th title="RMO: el ritmo del día (t1 el tercio de la mesa con menos tiempo muerto, t3 el de más) y el tiempo muerto">RMO</th></tr></thead>
     <tbody>${tr}</tbody><tfoot><tr><td><b>La mesa</b></td><td class="r"><b>${T.ftd}</b> ${arrow(T.ftd,T.pf)}</td><td class="r">${cr(T.c,T.pc)}</td><td>${dAvg==null?'<span class="d">—</span>':`<span class="qb q${qOf(dAvg)}">t${qOf(dAvg)}</span> <span class="d">${esc(minsTxt(dAvg))}${R.k==='hoy'?'':'/día'} muertos en promedio</span>`}</td></tr></tfoot></table></div>`
     :'<div class="p-empty">Sin datos en el período.</div>'}</section>`;
