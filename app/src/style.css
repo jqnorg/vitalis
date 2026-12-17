@@ -2646,9 +2646,11 @@ body.dark .step input{border-radius:0!important}
   #side #nav .sd-tabs #navHome .nm{display:none}
   #side #nav .sd-tabs #navHome .nb{top:3px;right:3px}
   #side #nav .sd-tabs #navHome+button{border-left:0}
-  #side #nav .sd-tabs #navAlm{margin:0;box-shadow:none;color:#fff;background:linear-gradient(120deg,#7c5cf5,#a78bfa 45%,#f3dcc2 100%);background-size:220% 100%;overflow:hidden}
+  #side #nav .sd-tabs #navAlm,#side #nav .sd-tabs #navAlm+button{border-left:0} /* sin la raya oscura a los lados del morado (el dueño, 17/12/2026: "un borde negro al lado del ícono de Almendra muy feo") */
+  #side #nav .sd-tabs #navAlm{margin:0;box-shadow:none;animation-name:alFondo;color:#fff;background:linear-gradient(120deg,#7c5cf5,#a78bfa 45%,#f3dcc2 100%);background-size:220% 100%;overflow:hidden}
   #side #nav .sd-tabs #navAlm:hover{color:#fff;background:linear-gradient(120deg,#7c5cf5,#a78bfa 45%,#f3dcc2 100%);background-size:220% 100%;filter:brightness(1.08)}
   #side #nav .sd-tabs #navAlm svg.al-nav{width:34px;height:34px;border-radius:10px}
+  @keyframes alFondo{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}} /* el brillo de siempre, sin el marco ni el resplandor: en la fila de tres hacían un borde alrededor del morado */
   #side #nav .sd-tabs #navAlm .nm{display:none} /* Almendra, sin texto (el dueño, 17/12/2026): solo su cara */
   body.dir #side #nav .sd-tabs #navAlm .nm{display:inline;font-family:var(--mono);font-size:10.5px} /* al director le queda sola: con su nombre */
 }
