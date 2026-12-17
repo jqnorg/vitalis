@@ -255,7 +255,7 @@ async def main():
             ok(await A.locator('#lmChart svg, #lmChart canvas, #lmChart .cc').count() >= 1 or len((await A.inner_text('#lmChart')).strip()) > 0, 'la mesa: FTDs por día del período')
             tot = await A.evaluate("(()=>{const R=lmRange(),n=team.filter(f=>f.date>=R.from&&f.date<=R.to).length;return [n,lmCalc(R).FA.length,+document.querySelector('#lmBody .lm-q tfoot td.r b').textContent]})()")
             ok(tot[0] == tot[1] == tot[2] and tot[0] > 0, f'los FTDs de la mesa cuentan todas las ventas del período, también las de Trade24Seven, como el target ({tot})')
-            ok('en qué quedaron' in LowStr(await A.inner_text('#lmBody .an-grid')), 'mes: debajo del gráfico, en qué quedaron los news del período')
+            ok(('en qué quedaron' in LowStr(await A.inner_text('#lmBody .an-grid'))) == (await A.evaluate("lmCalc(lmRange()).tot.n>0")), 'mes: debajo del gráfico, en qué quedaron los news del período (si hubo news)')
             await A.click('#lmBody .lm-rows details[data-k=lm-emb] summary'); await A.wait_for_timeout(300)
             ok(await A.locator('#lmBody details[data-k=lm-emb][open]').count() == 1 and len((await A.inner_text('#lmBody details[data-k=lm-emb] .yo-dl')).strip()) > 0, 'el embudo se abre ahí mismo')
             await A.click('#lmBar [data-lmp=semana]'); await A.wait_for_selector('#lmBody .lm-rows', timeout=8000)
@@ -631,7 +631,7 @@ async def main():
             pt = LowStr(await D.inner_text('#fqBody .lm-t')) if await D.locator('#fqBody .lm-t').count() else LowStr('')
             prow = D.locator('#fqBody .lm-t tr[data-lmk]:has-text("hianzaduria")').first
             pcells = [LowStr(x.strip()) for x in await prow.locator('td').all_inner_texts()] if await prow.count() else []
-            ok('lusida phianzaduria' in pt and '🔥 3 hoy' in pt and len(pcells) > 6 and pcells[5].startswith('1') and pcells[6] == '2', f'qué filtrar → todas las campañas (hoy): la campaña caliente con su FTD de la mesa y los 2 del piso ({pcells!r})')
+            ok('lusida phianzaduria' in pt and '🔥 3 hoy' in pt and len(pcells) > 7 and pcells[1] == 'copiar' and pcells[6].startswith('1') and pcells[7] == '2', f'qué filtrar → todas las campañas (hoy): la campaña caliente con su FTD de la mesa y los 2 del piso ({pcells!r})')
             fn = LowStr(await D.inner_text('#fqNow .fq-now'))
             ok('lusida phianzaduria' in fn and '3 ftds hoy' in fn and await D.locator('#fqNow .fq-now .lt-camp').count() >= 1, f'qué filtrar → ahora: la campaña caliente y por qué, a la vista ({fn[:140]!r})')
             await D.screenshot(path=OUT / 'e1b_piso.png')
@@ -2682,6 +2682,9 @@ async def main():
             await D.click('#lmBody .lm-rows details[data-k=lm-emb] summary'); await D.wait_for_timeout(300)
             em = LowStr(await D.inner_text('#lmBody details[data-k=lm-emb] .emb'))
             ok('news' in em and 'llamados' in em and 'depositaron' in em and await D.locator('#lmBody details[data-k=lm-emb] .emb .ar').count() == 0, f'el embudo del día, de los news que ya trajo la página y sin flechas (un día no tiene con qué compararse) ({em[:100]!r})')
+            await D.evaluate("lmP={k:'semana',d:ayerDate()};go('lamesa')"); await D.wait_for_selector('#lmChart', timeout=8000); await D.wait_for_timeout(800)
+            ok('en qué quedaron' in LowStr(await D.inner_text('#lmBody .an-grid')) and await D.locator('#lmBody .an-grid .tr-st').count() == 1, 'la semana: debajo de FTDs por día, en qué quedaron los news del período')
+            await D.evaluate("lmP={k:'dia',d:ayerDate()};go('lamesa')"); await D.wait_for_selector('#lmBody .lm-rows', timeout=8000); await D.wait_for_timeout(600)
             ok('camp tráfico' in tr and 'es la que mejor anduvo' in tr and 'camp fría' in tr and 'ningún depósito' in tr, 'en palabras: la campaña que mejor anduvo y la que no dio nada')
             ok('tardaron más de 5 min' in tr and 'elias' in tr, 'y los news que tardaron en gestionarse, con quién (al team leader)')
             await D.screenshot(path=OUT / 'tr1_trafico.png', full_page=True)
