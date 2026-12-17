@@ -103,10 +103,12 @@ function hotPanelHTML(){
   const head=`<div class="hp-h"><h3>🔥 caliente ahora</h3><button type="button" class="x" data-hot-x aria-label="Cerrar">×</button></div><p class="p-sub hp-s">campañas que conviene filtrar en el CRM ahora, y por qué</p>`;
   if(!H.length)return head+'<p class="p-sub">Ahora no hay campañas calientes.</p>';
   if(trInfoStale())trInfoLoad().then(()=>{const p=$('#hotPop');if(p&&!p.hidden&&!trInfoStale())hotPopDraw()}); // el mínimo y qué ve
-  return head+H.slice(0,8).map(h=>{const pa=paisOf(h.country)||'',{min,ad}=hotAd(h);
-    const box=min||ad?`<div class="lt-ad">${min?`<div><span>mínimo</span> <b class="keep">${esc(min)}</b></div>`:''}${ad?`<div><span>qué ve</span> <q class="keep">${esc(ad)}</q></div>`:''}</div>`:'';
-    return `<div class="lt-camp"><div class="lt-ch"><span class="hot-fl">${bandera(pa)}</span><div><b class="t keep">${esc(h.txt)}</b><p class="lt-why">${hotWhy(h)}.</p>${box}</div></div></div>`;
-  }).join('')+'<div class="hp-f"><button type="button" class="btn" data-hot-mesa>ver todo en la mesa</button></div>'; // el análisis de cada campaña, en la mesa hoy por campaña
+  return head+H.slice(0,8).map(hotItem).join('')+'<div class="hp-f"><button type="button" class="btn" data-hot-mesa>ver todas las campañas</button></div>'; // el análisis de cada campaña, en qué filtrar (hoy)
+}
+function hotItem(h){ // una campaña caliente: por qué filtrarla, el mínimo y qué ve (también en "ahora" de qué filtrar, trafico.js)
+  const pa=paisOf(h.country)||'',{min,ad}=hotAd(h);
+  const box=min||ad?`<div class="lt-ad">${min?`<div><span>mínimo</span> <b class="keep">${esc(min)}</b></div>`:''}${ad?`<div><span>qué ve</span> <q class="keep">${esc(ad)}</q></div>`:''}</div>`:'';
+  return `<div class="lt-camp"><div class="lt-ch"><span class="hot-fl">${bandera(pa)}</span><div><b class="t keep">${esc(h.txt)}</b><p class="lt-why">${hotWhy(h)}.</p>${box}</div></div></div>`;
 }
 let hotHtml='';
 function hotPlace(){ // la lista se abre debajo de la pastilla
@@ -126,7 +128,7 @@ function hotPill(){ // la pastilla 🔥: solo mientras haya una campaña calient
 }
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
   if(t.closest('#sHot')){hotPop();return}
-  if(t.closest('[data-hot-mesa]')){hotPop(false);lmP={k:'dia',d:todayS()};lmVer='camp';lmPais='';go('lamesa');return}
+  if(t.closest('[data-hot-mesa]')){hotPop(false);lmP={k:'dia',d:todayS()};lmVer='camp';lmPais='';go('filtrar');return}
   if(t.closest('[data-hot-x]')||!t.closest('#hotPop'))hotPop(false)},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hotPop(false)});
 addEventListener('resize',()=>hotPlace());
@@ -199,7 +201,7 @@ const campRadar=perPass(()=>{
 });
 function radarCard(){
   const R=campRadar(),li=(o,cls)=>`<li><b>${esc(o.txt)}</b><span class="${cls}">${o.b} → ${o.a}</span></li>`;
-  return `<section class="card"><div class="card-h"><h3>Radar de campañas</h3><span class="p-sub">FTDs de las últimas 2 semanas contra las 2 anteriores · Novara</span></div>
+  return `<section class="card"><div class="card-h"><h3>Nacen y se apagan</h3><span class="p-sub">campañas: FTDs de las últimas 2 semanas contra las 2 anteriores · Novara</span></div>
     ${!R.n?rdFew():`<div class="rd-2"><div><h4>Nacen o crecen</h4>${R.up.length?`<ul class="rd-l">${R.up.map(o=>li(o,'ok b')).join('')}</ul>`:'<p class="p-sub">Ninguna por ahora.</p>'}</div>
     <div><h4>Se apagan</h4>${R.dn.length?`<ul class="rd-l">${R.dn.map(o=>li(o,'hot b')).join('')}</ul>`:'<p class="p-sub">Ninguna por ahora.</p>'}</div></div>
     <p class="p-sub rd-foot">Una campaña da lo mejor en sus primeras semanas: a las que nacen, llamarlas primero.</p>`}</section>`;
@@ -305,11 +307,5 @@ function curvaCard(){
     ${ref(1)!=null&&ref(2)!=null&&ref(1)<ref(2)*.75?'<p class="p-sub rd-foot">El primer mes rinde bastante menos que el segundo: es lo normal.</p>':''}`;
 }
 
-/* ---------- la sección Radar (en Análisis) ---------- */
-V.radar={
-  build(){},
-  render(){
-    $('#rdSub').textContent=rdNote();
-    $('#rdBody').innerHTML=`<div class="rd-grid">${mapCard()}${cobroCardRd()}${radarCard()}${lateCard()}</div>`;
-  },
-};
+/* El radar fue una solapa hasta el 17/12/2026. Sus tarjetas viven en "qué filtrar" (V.filtrar, trafico.js): el mapa del día arriba ("a qué hora"),
+   nacen y se apagan a la vista, y días de cobro y afiliadores que maduran tarde en filas que se abren. El pronóstico y la curva, en la mesa. */

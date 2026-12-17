@@ -662,6 +662,7 @@ function ayuda(){
   <h4>Dónde está cada cosa</h4><dl>
     <dt>El buscador</dt><dd>Arriba de todo. Escribí lo que buscás (<b>nequi</b>, <b>sueldo</b>, un nombre, una campaña) y te lleva. También entiende frases: <b>ventas de Sofía</b>, <b>llamadas de mi mesa</b>. Si no lo encuentra, <b>preguntale a Almendra</b>: te lleva al lugar o te contesta.</dd>
     <dt>El menú</dt><dd>La casita al lado del logo vuelve a home. Abajo: <b>yo</b> (todo lo tuyo), <b>Almendra</b> y <b>equipo</b> (la mesa en números).</dd>
+    <dt>Equipo</dt><dd>Tres solapas: <b>la mesa</b> (quién vende y cómo viene), <b>qué filtrar</b> (las campañas, el piso y a qué hora) y, para el team leader, <b>gestión</b> (target, descuentos, llamadas y estación). Lo demás se abre desde una fila de abajo.</dd>
     <dt>Yo</dt><dd>Todo lo tuyo en un lugar: <b>resumen</b> (tu ficha, por día, semana o mes), <b>ventas</b>, <b>turnos</b>, <b>la semana</b> y <b>sueldo</b>. El team leader y el administrador eligen arriba de quién mirar.</dd></dl>
   <h4>Inicio</h4><dl>
     <dt>Lo tuyo</dt><dd>Tus FTDs del mes, cuánto falta para el próximo bono y para tu target (si el team leader te puso uno), el líquido, tu turno y tu agenda de hoy.</dd>
@@ -682,9 +683,11 @@ function ayuda(){
     <dt>De quién es cada new</dt><dd>Del Sales Rep que se ve en el CRM. Si lo rotan dentro de la mesa, cambia solo. La conversión es del primero que lo llamó.</dd>
     <dt>Velocidad al new</dt><dd>Del registro a la primera llamada (el primer toque en Omega, Gizat o Voiso, o el paso a Talking). Se ve en el Manager, en Equipo y en el cierre del día.</dd></dl>
   <h4>La mesa</h4><dl>
-    <dt>El piso</dt><dd>En <b>equipo → el piso</b>: qué vende el resto del piso, a qué hora y en qué se diferencia de la mesa. El piso son los depósitos de vendedores que no están en tu mesa: no cuentan para la mesa.</dd>
-    <dt>Una página</dt><dd>En <b>equipo → la mesa</b> (tecla 7): elegís el período (hoy, ayer, la semana o el mes; ‹ › para ir para atrás), cómo verlo (por agente, campaña, afiliador o país) y el país. Cada número se compara con su "antes": el día con los 10 días de trabajo anteriores, la semana con la anterior y el mes con el anterior.</dd>
-    <dt>Campañas</dt><dd>Por campaña: news, cuántos depositaron, en qué quedaron, los FTDs de la mesa y los del piso (las otras mesas) y el mínimo del anuncio. Tocá una para ver el anuncio y sus news, y cargarlo o pedir el cambio. Las que llevan 2 FTDs o más hoy salen en el 🔥 de arriba.</dd></dl>
+    <dt>El período</dt><dd>En <b>equipo</b> (tecla 7) elegís <b>día</b>, <b>semana</b> o <b>mes</b> y vas para atrás con ‹ › (ayer: día y ‹). Vale para la mesa y para qué filtrar. Cada número se compara con su "antes": el día con los 10 días de trabajo anteriores, la semana con la anterior y el mes con el anterior.</dd>
+    <dt>La mesa</dt><dd>Los FTDs contra el target, lo que hay que mirar, los FTDs por día y <b>quién vende</b>. El team leader ve de cada agente su CR (%), cuánto tarda en llegar al new, su RMO y dónde cierra el mes; tocar a uno abre su ficha. Abajo: venta por venta, leads new por día, el embudo, el pronóstico del mes y la curva del agente nuevo.</dd>
+    <dt>Qué filtrar</dt><dd>Arriba, las campañas que conviene filtrar <b>ahora</b> y a qué hora deposita cada país. Después, todas las campañas (o por afiliador o país): news, cuántos depositaron, los FTDs de la mesa y los del piso, el mínimo del anuncio y <b>copiar</b> para pegar en el filtro del CRM. Tocá una para ver el anuncio y sus news.</dd>
+    <dt>El piso</dt><dd>En <b>equipo → qué filtrar</b>, más abajo: qué vende el resto del piso, a qué hora y en qué se diferencia de la mesa. El piso son los depósitos de vendedores que no están en tu mesa: no cuentan para la mesa.</dd>
+    <dt>Lo demás</dt><dd>Al pie de qué filtrar, en filas que se abren: lo más vendido para copiar, días de cobro, afiliadores que maduran tarde y lead quality.</dd></dl>
   <h4>RMO (tu ritmo del día)</h4><dl>
     <dt>Qué es</dt><dd>RMO es la medida del ritmo del día: cuántas llamadas, cuánto tiempo muerto y en qué franja vas. Se ve en el Inicio, en el Manager y en Equipo; "Ver qué pasó" lo abre con el detalle.</dd>
     <dt>Qué se mide</dt><dd>Solo lo que depende de vos: cuando no estás hablando, que marques una llamada tras otra. Hablar no suma ni resta (no depende de vos que atiendan).</dd>
@@ -700,7 +703,7 @@ function ayuda(){
     <dt>Cuando entra un new</dt><dd>Te avisa con el ID (y, con la extensión, con una tarjeta y sonido). En el CRM, la mini ficha te muestra su campaña, qué ofrecerle para depositar (según Banking) y los comentarios de la mesa.</dd>
     <dt>En New</dt><dd>La pastilla roja de la barra cuenta los tuyos que están en New: llamalos ya. Se va cuando los llamás.</dd>
     <dt>🔥</dt><dd>Aparece arriba cuando una campaña se está vendiendo hoy (2 FTDs o más entre la mesa y el piso). Tocalo: te dice qué campaña conviene filtrar en el CRM y por qué, con el mínimo y qué ve la persona en el anuncio, para traer lates.</dd>
-    <dt>La hora de cada país</dt><dd>El Radar sabe a qué hora deposita cada país: al Agendar, aparece un botón con la hora que más deposita el país del lead.</dd></dl>
+    <dt>La hora de cada país</dt><dd>Vitalis sabe a qué hora deposita cada país (está en equipo → qué filtrar): al Agendar, aparece un botón con la hora que más deposita el país del lead.</dd></dl>
   <h4>Leads</h4><dl>
     <dt>Registro</dt><dd>Con la extensión, los news que ves en el CRM se guardan con su registro, campaña y agente (los otros status no). Una sola pestaña se actualiza sola: la que elegís con <b>Actualizar esta pestaña</b>; esa avisa cuando entra un new.</dd>
     <dt>CR (%) (conversión)</dt><dd>De los registrados en el período, cuántos depositaron el mismo día (new) y cuántos después (late). Late es cuando el FTD cae otro día calendario que el registro.</dd></dl>
@@ -737,7 +740,8 @@ function ayuda(){
     <dt>/vitalis <small class="dim">(admin y team leader)</small></dt><dd>Escribí <b>/vitalis</b> y tu mensaje en el chat para que lo mande Vitalis. Sin elegir chat va a toda la mesa.</dd>
     <dt>Avisos</dt><dd>Llegan al instante, acá y (con la extensión) en la pestaña que estés. Silenciar un chat (desde su encabezado) solo calla ese chat. Si te nombran o te responden, el aviso llega igual; si es el team leader con @todos o @vos, llega aunque tengas todo silenciado.</dd>
     <dt>Colores</dt><dd>Rojo: urgente (agenda, descansos). Cuero: importante (tareas, leads new, el team leader). Celeste: chat y social. Verde: logros.</dd></dl>
-  <h4>Filtros</h4><dl>
+  <h4>Lo más vendido, para copiar</h4><dl>
+    <dt>Dónde</dt><dd>En <b>equipo → qué filtrar</b>, la fila "lo más vendido, para copiar" (tecla F).</dd>
     <dt>Qué muestra</dt><dd>Con las ventas de toda la mesa en el período que elijas: campañas, afiliadores, países y combinaciones que más venden, si suben o bajan contra el período anterior y cuándo fue la última.</dd>
     <dt>Lates</dt><dd>Qué campañas y afiliadores convierten lates (leads que se registraron otro día y depositaron después), y de cuántos FTDs de cada una.</dd>
     <dt>Usarlo</dt><dd>Tocá un valor para copiarlo y pegarlo en el filtro del CRM. El team leader lo puede mandar como tarea.</dd></dl>
@@ -764,7 +768,7 @@ function ayuda(){
     <dt>Agendas vencidas</dt><dd>El Manager avisa cuando alguien tiene una agenda vencida hace más de 30 minutos sin cerrar (agrupadas por agente).</dd>
     <dt>Cierre del día</dt><dd>A las 17:35 Vitalis le manda al team leader y al administrador, en su privado, el resumen de la mesa: FTDs, llamadas contra el mínimo, RMO, CR (%) del día, velocidad al new y agendas vencidas. Los viernes, con el ranking de la semana.</dd></dl>
   <h4>Gerencia (team leader, admin y director)</h4><dl>
-    <dt>Qué es</dt><dd>La mesa en números para los de arriba, por período: Hoy, cada semana del mes y el mes (y los meses anteriores). Cada número lleva una flecha contra el período anterior.</dd>
+    <dt>Qué es</dt><dd>La mesa en números para los de arriba, por período: Hoy, cada semana del mes y el mes (y los meses anteriores). Cada número lleva una flecha contra el período anterior. Es la página del director; en equipo, lo mismo está repartido entre la mesa (por agente, el embudo) y qué filtrar (lead quality). Tecla G.</dd>
     <dt>La mesa, por agente</dt><dd>FTDs, CR (%) y RMO de cada uno y de la mesa.</dd>
     <dt>El embudo</dt><dd>De los news del período: cuántos se llamaron y cuántos depositaron (el mismo día o después); abajo, por agente (del primero que lo llamó).</dd>
     <dt>Lead Quality</dt><dd>Por afiliador y campaña: cuántos leads mandan, cuántos se llamaron, cuántos depositan (y cuántos late), a los cuántos días, y cuántos siguen en New, en llamada o depositaron.</dd>
@@ -790,7 +794,7 @@ function ayuda(){
     <dt>Qué ve la mesa</dt><dd>Ventas, leads, snippets compartidos y el target. Tu sueldo es solo tuyo. Tu agenda, turnos, faltas y FTDs sin detalle los ves vos y el team leader.</dd>
     <dt>CSV</dt><dd>Exportar incluye registro, tipo y marca. Importar acepta el export de la plataforma y no duplica.</dd></dl>
   <h4>Atajos de teclado</h4><dl>
-    <dt><kbd>Ctrl</kbd>+<kbd>K</kbd></dt><dd>El buscador</dd><dt><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd></dt><dd>Secciones (1 home, 2 agenda, 3 tareas, 4 chat, 5 banking, 6 knowledgebase, 7 equipo, 8 docs, 9 yo; 0 ajustes)</dd><dt><kbd>K</kbd></dt><dd>Knowledgebase</dd><dt><kbd>B</kbd></dt><dd>Banking</dd><dt><kbd>E</kbd></dt><dd>Gestión (team leader)</dd><dt><kbd>C</kbd></dt><dd>Chat</dd><dt><kbd>F</kbd></dt><dd>Filtros</dd><dt><kbd>T</kbd></dt><dd>Tareas</dd><dt><kbd>A</kbd></dt><dd>Agendar</dd><dt><kbd>/</kbd></dt><dd>Buscar ventas</dd><dt><kbd>?</kbd></dt><dd>Esta ayuda</dd></dl>
+    <dt><kbd>Ctrl</kbd>+<kbd>K</kbd></dt><dd>El buscador</dd><dt><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd></dt><dd>Secciones (1 home, 2 agenda, 3 tareas, 4 chat, 5 banking, 6 knowledgebase, 7 equipo, 8 docs, 9 yo; 0 ajustes)</dd><dt><kbd>K</kbd></dt><dd>Knowledgebase</dd><dt><kbd>B</kbd></dt><dd>Banking</dd><dt><kbd>E</kbd></dt><dd>Gestión (team leader)</dd><dt><kbd>C</kbd></dt><dd>Chat</dd><dt><kbd>F</kbd></dt><dd>Lo más vendido, para copiar</dd><dt><kbd>T</kbd></dt><dd>Tareas</dd><dt><kbd>A</kbd></dt><dd>Agendar</dd><dt><kbd>/</kbd></dt><dd>Buscar ventas</dd><dt><kbd>?</kbd></dt><dd>Esta ayuda</dd></dl>
   </div>`});
 }
 

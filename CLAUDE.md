@@ -17,6 +17,7 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 | `docs/claude/diseno.md` | Temas (noche Hack The Box, claro Revolut), letra, minúsculas, íconos, banderas, el menú lateral |
 | `docs/claude/ficha.md` | **La ficha de cada agente**: día · semana · mes contra la mesa, dónde puede vender más, el calendario; quién ve qué |
 | `docs/claude/yo.md` | **"yo" es la ficha** (resumen · ventas · turnos · la semana · sueldo), el menú de tres (yo · Almendra · equipo) y **el buscador de la barra** con preguntas a Almendra |
+| `docs/claude/equipo.md` | **Equipo en tres solapas** (la mesa · qué filtrar · gestión): qué hay en cada una, el período único, lo que cuelga de cada solapa y los nombres viejos (piso, filtros, radar) |
 | `docs/claude/pantallas.md` | Menú y teclas, home, Manager, mis números, avisos, targets de la mesa |
 | `docs/claude/crm.md` | Clientes del CRM (news y FTDs), New/Talking, cliente actual, el piso, la estación, sin nombres de clientes |
 | `docs/claude/turno.md` | Entrada, descansos, baño, pedir ayuda, descuentos y "¿estabas en los 10?", llamadas, RMO, cierre del día |

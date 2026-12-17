@@ -1,5 +1,5 @@
 /* ============================================================
-   Campañas: la unidad es afiliador · campaña · país (en todo Vitalis). Información para todos: la tabla vive en la mesa → ver por campaña (trafico.js) y el detalle en campDetail.
+   Campañas: la unidad es afiliador · campaña · país (en todo Vitalis). Información para todos: la tabla vive en equipo → qué filtrar (lmTable, trafico.js) y el detalle en campDetail.
    De los registrados en el período (los news que vio la extensión en el CRM): cuántos se llamaron, cuántos depositaron
    (en el mismo día o después) y en qué quedaron (en New, en llamada, depositó). Los FTD del período salen de las ventas.
    Lo que promete el anuncio, de campaign_info. Solo news y FTDs (el dueño, 24/11/2026): nada de otros status.
@@ -88,7 +88,7 @@ function campDetail(k,from,to,perTxt){
     onOpen:api=>api.box.addEventListener('click',e=>{
       const o=e.target.closest('[data-cmo]');if(o){openFicha(o.dataset.cmo);return} // copia el ID
       const a=e.target.closest('[data-cma]');if(!a)return;
-      const after=async()=>{await campLoad(from,to,true);if(typeof trInfo!=='undefined')trInfo.at=0;api.close();campDetail(k,from,to,perTxt);if(cur==='lamesa')V.lamesa.render()};
+      const after=async()=>{await campLoad(from,to,true);if(typeof trInfo!=='undefined')trInfo.at=0;api.close();campDetail(k,from,to,perTxt);if(cur==='filtrar')V.filtrar.render()};
       if(a.dataset.cma==='req')return campReqModal(d,g.camp);
       campModal(d,g.camp,a.dataset.cma==='edit',after);
     }),actions:[{l:'Cerrar'}]});

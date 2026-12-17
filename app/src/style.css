@@ -527,6 +527,7 @@ body.ro .wr{display:none!important}
   #nav .sd-tabs{display:contents}
   #nav{flex-direction:row;gap:2px}
   #nav button{padding:7px 10px;font-size:13.5px;white-space:nowrap}
+  #nav #navAlm{flex:none;width:auto} /* que no se achique: con overflow:hidden el nombre salía cortado ("Almenc") */
   #nav kbd{display:none}
   .brand.mini{display:flex}.brand.mini .mark{width:28px;height:28px}.brand.mini .word{font-size:22px}
   #bar{padding:8px 12px}
@@ -734,7 +735,7 @@ body.dark .badge.glob{color:#e8c9a8}
 @media (max-width:600px){.tk-f{grid-template-columns:1fr;gap:2px}.tk-h .badge{margin-left:0}}
 
 /* ---------- filtros ---------- */
-#v-filtros .tools{display:flex;gap:8px;flex-wrap:wrap}
+.fq-tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .fl-few{margin:0 0 12px}
 .fl-rec{border-left:4px solid var(--pri)}
 .fl-rr{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:baseline;padding:6px 0}
@@ -1277,8 +1278,6 @@ h3 svg.ic{color:var(--acc)}
 .rd-hot .card-h .ic{width:18px;height:18px;color:var(--pri)}
 .rd-hot-r{padding:9px 0;border-top:1px solid var(--soft)}
 .rd-ids{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;align-items:center}
-.rd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px;align-items:start}
-.rd-grid>.card{margin:0}
 .rd-now{margin:2px 0 12px;font-size:14px}
 .rd-foot{margin:10px 2px 0}
 table.rd-map{border-collapse:separate;border-spacing:2px;font-size:12px;width:100%}
@@ -1956,7 +1955,7 @@ tr.an-miss td{background:color-mix(in srgb,var(--err) 6%,transparent)}
 
 /* ---------- la mesa: una página con período, "ver por" y países (2/12/2026) ---------- */
 .lm-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
-.lm-l{color:var(--dim);font-weight:600;font-size:14px}
+
 .lm-pa{margin-left:auto}.lm-pa button{display:inline-flex;align-items:center;gap:6px}
 .lm-t tr[data-lmk]{cursor:pointer}.lm-t tr[data-lmk]:hover td{background:var(--raised)}
 .lm-t .chip.hot{font-size:11.5px;padding:2px 8px;white-space:nowrap}
@@ -2345,6 +2344,25 @@ body.dark :focus-visible{outline-color:var(--pri)}
 .eq-who.lnkp b{font-family:inherit}
 .ag-go{display:inline-flex}
 #v-lamesa .an-grid{margin-bottom:16px}
+/* ---- EQUIPO EN TRES SOLAPAS (17/12/2026): la mesa · qué filtrar · gestión. Lo que antes era otra solapa, en filas que se abren o llevan ---- */
+.subnav .sn-sub{align-self:center;padding:0 12px 0 4px;font-weight:700;font-size:14.5px;color:var(--fg);white-space:nowrap}
+button.eq-r{display:flex;align-items:center;gap:12px;width:100%;padding:16px 20px;border:0;border-radius:var(--r);background:var(--panel);color:inherit;font:inherit;text-align:left;cursor:pointer}
+button.eq-r::after{content:"›";margin-left:auto;color:var(--dim);font-size:22px;line-height:1}
+button.eq-r b{font-size:17px;white-space:nowrap}button.eq-r span{color:var(--dim)}button.eq-r .ic{width:20px;height:20px;flex:none;color:var(--pri)}
+button.eq-r:hover b,.eq-x .yo-d summary:hover b{color:var(--pri)}button.eq-r:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.eq-x .yo-d summary .ic{flex:none}.eq-x .yo-d summary b{white-space:nowrap}.fq-foot{margin:2px 4px 0}
+body .yo-d .eq-in>.card{background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:0!important;margin:0} /* lo que se abre en una fila no es otra tarjeta adentro */
+body .yo-d .eq-in #flBody .card{background:var(--raised)!important;box-shadow:none!important}
+.eq-in>.card>.card-h h3{display:none}.eq-in.nh>.card>.card-h{display:none}.eq-in>.card>.card-h{margin-bottom:10px}.eq-in>.card>.sh-btn{display:none}
+.lm-rows,.fq-more{margin-top:16px}.fq-more:empty{display:none}
+#v-filtrar .an-grid{margin-bottom:16px}#v-filtrar #rdBody>.card{margin-top:16px}
+.fq-h2{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;scroll-margin-top:70px}.fq-h2 .p-sub{font-weight:400}
+#fqCopy{scroll-margin-top:70px}
+.fq-now .lt-camp:first-of-type{margin-top:0}.fq-none{margin:4px 2px}
+.lm-q tr[data-lmk]{cursor:pointer}
+#v-filtrar .lm-pa{margin-left:0}.lm-t td.lm-cp{width:1%;white-space:nowrap;padding-left:0}
+#eqErr>.card{margin-top:16px}#eqMore{margin-top:16px}#eqMore:empty{display:none}
+@media (max-width:820px){button.eq-r,.eq-x .yo-d summary{flex-wrap:wrap;row-gap:2px}button.eq-r span,.eq-x .yo-d summary span{flex-basis:100%;order:3;padding-left:32px}} /* solo las filas de equipo (.eq-x): las de "yo" quedan como estaban */
 
 /* el mes, sobrio y con los bonos (4/12/2026, el dueño eligió la B: la del hexágono y los rombos era "muy tecnológica para vitalis") */
 #side #nav .sd-me .sd-c.sd-m{padding:13px 14px 12px}

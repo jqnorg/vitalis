@@ -1,5 +1,7 @@
 # Análisis: la mesa, gerencia, mis números, la previa y el coaching
 
+> **17/12/2026**: equipo pasó de ocho solapas a tres (la mesa · qué filtrar · gestión). Dónde quedó cada cosa de este archivo (la tabla por agente, el embudo, lead quality, filtros, gerencia), en `equipo.md`.
+
 Leelo antes de tocar: `trafico.js`, `gerencia.js`, `historial.js`, `analisis.js`, `previa.js`, `campanas.js`, `radar.js`, `filtros.js`.
 
 - En Análisis → Leads, el gráfico "Leads new por día" sale de `crm_clients` (registrados por día, del primero que los llamó) cuando hay datos del CRM del período (`cohortCovers`); si no, del registro viejo `leads` (auditoría 23/11).

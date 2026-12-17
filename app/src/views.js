@@ -619,7 +619,6 @@ V.equipo={
     $('#eqMes').addEventListener('change',e=>{eqYm=e.target.value;this.render({})});
     const step=d=>{const o=[...$('#eqMes').options].map(x=>x.value),i=o.indexOf(eqYm),j=i-d;if(j>=0&&j<o.length){eqYm=o[j];this.render({})}};
     $('#eqPrev').onclick=()=>step(-1);$('#eqNext').onclick=()=>step(1);
-    $('#eqRank').addEventListener('click',e=>{const b=e.target.closest('[data-uid]');if(b)go('ventas',{who:b.dataset.uid===me?'me':b.dataset.uid,f:{desde:eqYm,hasta:eqYm}})});
   },
   render(){
     if(!isLeader())return go('inicio');
@@ -635,28 +634,15 @@ V.equipo={
     per.sort((a,b)=>b.n-a.n||b.monto-a.monto||a.m.name.localeCompare(b.m.name));
     const conV=per.filter(p=>p.n).length;
     $('#eqSub').textContent=`${teamInfo?teamInfo.name:''} · ${plural(act.length,'agente')}`;
-    const k=(lb,v,s2,hero)=>`<div class="kpi${hero?' hero':''}"><div class="lb">${esc(lb)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s2)}</div></div>`;
-    const T=targets[eqYm]||0;
     $('#eqTarget').innerHTML=eqTargetCard(eqYm);
-    {const pr=eqYm===now?pronCard():'';$('#eqPron').hidden=!pr;$('#eqPron').innerHTML=pr;const cv=eqYm===now?curvaCard():'';$('#eqCurva').hidden=!cv;$('#eqCurva').innerHTML=cv} // pronóstico y curva del agente nuevo: solo team leader y admin
     {const dc=eqYm===now?dedCard():'';$('#eqDed').hidden=!dc;$('#eqDed').innerHTML=dc} // los descuentos de la jornada de hoy (reunión, capacitación…)
     {const pm=eqYm===now?callsMesaCard():'';$('#eqPool').hidden=!pm;$('#eqPool').innerHTML=pm} // las llamadas de hoy de cada uno
     rmoLoad(eqYm+'-01',eqYm===now?todayS():(([y,m])=>eqYm+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0'))(eqYm.split('-').map(Number))).then(rows=>{if(cur!=='equipo')return;const h=rmoHistCard(rows,act.filter(m=>!isLeadUid(m.id)),'RMO por día');const el=$('#eqRmo');el.hidden=!h;el.innerHTML=h}); // la historia del ritmo
+    {const dr=()=>{if(cur==='equipo')$('#eqErr').innerHTML=errsCard()};dr();errLoad().then(dr)} // errores de la semana (antes, al pie de gerencia)
+    $('#eqMore').innerHTML=isGlobal()?eqRow('grid','gerencia','todas las mesas, mesa contra mesa, y las mesas de prueba','data-go="gerencia"'):''; // gerencia quedó como la página del director; al dueño le sirve para las otras mesas
     stDraw();if(!stLoaded||stInHours()&&!quieto())stLoad().then(()=>{if(cur==='equipo')stDraw()}); // la estación: hace cuánto se leyó cada vista del CRM (fuera de horario no lee: no hay nada nuevo)
     if(!quieto())crmLoad(); // quieta, con lo que ya está (7/12/2026: el Manager abierto el domingo pedía los clientes cada 20 s)
-    $('#eqKpis').innerHTML=k('FTDs de la mesa',nf(R.n),T?`de ${T} de target · ${pct(R.n/T)}`:mLong(eqYm),true)+k('Monto',money(R.monto)+' USD',`prom ${nf(R.prom,1)} por FTD`)+
-      k('Lates',`${R.lates} · ${pct(R.latePct)}`,R.lates?`prom ${nf(R.lateDias,1)} días`:'todos new')+
-      k('Agentes con ventas',`${conV} de ${act.length}`,`${nf(conV?R.n/conV:0,1)} FTDs por agente`)+
-      (()=>{const c=convPeriod(mFrom,mTo,null);return k('CR (%) de la mesa',c.rate==null?'—':pct(c.rate),`${plural(c.ftd,'FTD')} de ${plural(c.leads,'lead new','leads new')}`)})()+
-      (per[0]&&per[0].n?k('Primero',per[0].m.name,plural(per[0].n,'FTD')):'');
-    const max=Math.max(1,...per.map(p=>p.n));
-    $('#eqRank').innerHTML=`<div class="rk" style="--vw:${Math.max(6,...per.map(p=>(`${p.n} · ${money(p.monto)}${p.late?' · '+p.late+' late':''}`).length))}ch">`+
-      per.map(p=>`<button type="button" class="rk-row" data-uid="${esc(p.m.id)}" title="${esc(p.m.name)}: ${p.n} FTDs · ${money(p.monto)} USD"><span class="rk-name">${esc(p.m.name)}${p.m.id===me?' <span class="dim">(vos)</span>':''}</span><span class="rk-track"><span class="rk-bar" style="width:${p.n/max*100}%${p.n?'':';min-width:0'}"></span></span><span class="rk-val">${p.n} <span class="m">· ${money(p.monto)}${p.late?' · '+p.late+' late':''}</span></span></button>`).join('')+'</div>';
-    const [Y,M]=eqYm.split('-').map(Number),days=eqYm===now?+todayS().slice(8,10):new Date(Y,M,0).getDate(),bd={};
-    for(const f of list){const d=+f.date.slice(8,10),o=bd[d]||(bd[d]={a:0,b:0,m:0});if(isLate(f))o.b++;else o.a++;o.m+=+f.amount||0}
-    const data=[];for(let d=1;d<=new Date(Y,M,0).getDate();d++){const o=bd[d]||{a:0,b:0,m:0},dw=new Date(Y,M-1,d).getDay();data.push({lab:String(d),a:o.a,b:o.b,m:o.m,d,dw,labC:dw===0||dw===6?'color-mix(in srgb,var(--dim) 55%,transparent)':''})}
-    colChart($('#eqChart'),data,{h:210,capMin:18,int:true,label:'FTDs por día de la mesa',empty:'Sin FTDs este mes.',
-      tip:d=>({title:`${DIAL[d.dw]} ${z(d.d)}/${z(M)}`,rows:[{v:String(d.a+d.b),l:'FTDs'},{key:'var(--s1)',v:String(d.a),l:'new'},{key:'var(--s2)',v:String(d.b),l:'late'},{v:money(d.m),l:'USD depositados'}]})});
+    const [Y,M]=eqYm.split('-').map(Number),days=eqYm===now?+todayS().slice(8,10):new Date(Y,M,0).getDate();
     $('#eqCount').textContent=`${plural(conV,'agente')} con ventas · ${nf(days?R.n/days:0,2)} FTDs por día`;
     $('#eqTable').innerHTML=`<table class="pt"><thead><tr><th>Agente</th><th>Hoy</th><th class="r">FTDs</th>${utOk?'<th>Target</th>':''}<th class="r">New</th><th class="r">Late</th><th class="r">Monto USD</th><th class="r">Leads new</th><th class="r" title="CR (%): conversión">CR (%)</th><th class="r">Agenda</th><th>Último FTD</th><th class="act"></th></tr></thead><tbody>`+
       per.map(p=>{const act_=p.m.role!=null,th=act_?turnoHoy(p.m.id):{txt:'',cls:'d'},ag=act_?agStats(p.m.id):null;
@@ -904,7 +890,7 @@ function boot(){
   for(const v of VIEWS)V[v].build();
   V.cuenta.build();
   bqBuild(); // el buscador de la barra (buscar.js)
-  window.addEventListener('hashchange',()=>{if(!ready)return;let h='';try{h=location.hash.slice(1)}catch(e){}if(VIEWS.includes(h)&&h!==cur)go(h)});
+  window.addEventListener('hashchange',()=>{if(!ready)return;let h='';try{h=location.hash.slice(1)}catch(e){}if((VIEWS.includes(h)||Object.hasOwn(VIEW_OLD,h))&&h!==cur)go(h)});
   let lastW=0;try{new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(Math.abs(w-lastW)>8){lastW=w;refresh()}}).observe($('#main'))}catch(e){}
   status();
   start();

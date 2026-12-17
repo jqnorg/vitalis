@@ -1,12 +1,12 @@
 // ---------- el piso contra la mesa (el dueño, 10/12/2026) ----------
 // "¿Qué está vendiendo el resto del piso? ¿a qué hora? ¿cuáles son las diferencias con nosotros?" Entre tres capturas eligió la C:
-// tres tarjetas, cada una contesta una pregunta con una frase. Solapa propia en el grupo la mesa, para toda la mesa.
+// tres tarjetas, cada una contesta una pregunta con una frase. Fue solapa propia hasta el 17/12/2026: ahora es un bloque de "qué filtrar"
+// (el dueño eligió "bloque en qué filtrar"), con el período y el país de esa página (lmRange, lmPais) en vez de su "esta semana · este mes".
 // La regla (30/11 y 1/12/2026, repetida el 10/12): si el Sales Rep está registrado y activo en la mesa, la venta es nuestra (`team`);
 // cualquier otro nombre es de otra mesa (`floor`, floor_sales) y no cuenta para la mesa en nada.
-let psP='mes';
 const PS_MIN=20; // con menos ventas del piso que esto, es una pista y lo dice
-function psRange(){const t=todayS();return psP==='sem'?[weekStart(t),t]:[t.slice(0,8)+'01',t]}
-const psIn=(f,a,b)=>f.date>=a&&f.date<=b&&!(typeof isArch==='function'&&isArch(f.brand));
+function psRange(){const R=lmRange();return [R.from,R.to]}
+const psIn=(f,a,b)=>f.date>=a&&f.date<=b&&!(typeof isArch==='function'&&isArch(f.brand))&&(!lmPais||paisOf(f.country)===lmPais);
 const psHour=f=>{const h=parseInt(String(f.time||'').slice(0,2),10);return isNaN(h)?null:h};
 function psCamps(list){const m=new Map();for(const f of list){const k=comboKey(f.aff,f.camp,f.country);const o=m.get(k)||{k,aff:f.aff,camp:f.camp,country:f.country,n:0};o.n++;m.set(k,o)}return m}
 function psWin(list){const c={};let tot=0;for(const f of list){const h=psHour(f);if(h==null)continue;c[h]=(c[h]||0)+1;tot++}
@@ -22,8 +22,7 @@ function psCalc(){const [a,b]=psRange(),M=team.filter(f=>psIn(f,a,b));
   const cm=psCamps(M),cp=psCamps(P),top=[...cp.values()].sort((x,y)=>y.n-x.n);
   const last=floor.reduce((d,f)=>f.date>d?f.date:d,'');
   return {a,b,M,P,cm,cp,top,wm:psWin(M),wp:psWin(P),last}}
-function psHTML(){const S=psCalc(),{M,P,top,cm,cp,wm,wp}=S,per=psP==='sem'?'esta semana':'este mes';
-  const bar=`<div class="lm-bar"><div class="seg ps-per">${[['sem','Esta semana'],['mes','Este mes']].map(([k,l])=>`<button type="button" class="${psP===k?'on':''}" data-psp="${k}">${l}</button>`).join('')}</div></div>`;
+function psHTML(){const S=psCalc(),{M,P,top,cm,cp,wm,wp}=S,per=`(${esc(lmRange().lab)}${lmPais?' · '+esc(lmPais):''})`,bar='';
   const stale=!S.last||S.last<addDays(todayS(),-6);
   const warn=stale?`<p class="ps-warn">${ico('quest')}<span>${S.last?`La última venta del piso que vio vitalis es del ${dm(S.last)}.`:'Vitalis todavía no vio ventas del piso.'} ${isLeader()?'En la pestaña Transactions de la estación hay que sacar el filtro de mesa para que liste los depósitos de todo el piso.':'Avisale a tu team leader: la estación no está viendo el piso.'}</span></p>`:'';
   if(!P.length)return `${bar}${warn}<section class="card"><p class="p-sub bk-hint">Sin ventas del piso ${per}. La mesa lleva ${M.length} ${M.length===1?'FTD':'FTDs'}.</p></section>${psFoot()}`;
@@ -51,6 +50,6 @@ function psHTML(){const S=psCalc(),{M,P,top,cm,cp,wm,wp}=S,per=psP==='sem'?'esta
   return `${bar}${warn}${few}<div class="ps-three">${c1}${c2}${c3}</div>${psFoot()}`}
 const psFoot=()=>`<p class="ps-foot">El piso son los depósitos de vendedores que no están en ${esc(teamInfo&&teamInfo.name||'la mesa')}. No cuentan para la mesa. Lo lee la estación, solo mirando la lista de Transactions.</p>`;
 V.piso={
-  build(){$('#psBody').addEventListener('click',e=>{const b=e.target.closest('[data-psp]');if(b){psP=b.dataset.psp;this.render()}})},
+  build(){},
   render(){$('#psBody').innerHTML=psHTML()},
 };

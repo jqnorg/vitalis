@@ -56,7 +56,7 @@ function embudoDe(rows){
   return o;
 }
 function gerEmbudo(R,rows,prev){
-  const E=embudoDe(rows),P=embudoDe(prev),st=[['News',E.reg,P.reg,null],['Llamados',E.at,P.at,E.reg],['Depositaron',E.ftd,P.ftd,E.at]];
+  const E=embudoDe(rows),P=prev?embudoDe(prev):{},st=[['News',E.reg,P.reg,null],['Llamados',E.at,P.at,E.reg],['Depositaron',E.ftd,P.ftd,E.at]];
   const mx=E.reg||1;
   const steps=st.map(([l,v,pv,base],i)=>`<div class="emb-s"><div class="emb-l"><span>${l}</span><b>${nf(v)}</b> ${arrow(v,pv)}</div><div class="emb-b"><i style="width:${Math.max(v?2:0,v/mx*100)}%"></i></div><div class="emb-p">${i?`${E.reg?pct(v/E.reg):'—'} de los news${base?` · ${pct(v/base)} del paso anterior`:''}${i===2&&E.ftd?` · ${E.nw} el mismo día, ${E.lt} late`:''}`:`${E.no?`${pct(E.no/E.reg)} todavía sin llamar`:'todos llamados'}`}</div></div>`).join('');
   // por agente

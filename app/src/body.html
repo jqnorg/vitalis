@@ -317,10 +317,19 @@
   <div class="snips" id="snList"></div>
 </section>
 
-<section class="view" id="v-filtros" hidden>
-  <div class="vh"><div><h1>Filtros</h1><p class="sub">Qué se está vendiendo en la mesa, para saber qué filtrar en el CRM. Tocá un valor para copiarlo.</p></div><span class="grow"></span>
-    <div class="tools"><span class="seg" id="flPer" aria-label="Período"></span><span class="seg" id="flBr" aria-label="Marca"></span></div></div>
-  <div id="flBody"></div>
+<section class="view" id="v-filtrar" hidden>
+  <div class="vh"><div><h1>qué filtrar</h1><p class="sub" id="fqSub"></p></div></div>
+  <div id="fqBar"></div>
+  <div id="fqNow"></div>
+  <div id="fqBody"></div>
+  <h2 class="ger-h2 fq-h2" id="fqPiso">el piso <span class="p-sub">qué vende el resto del piso, a qué hora y en qué se diferencia de la mesa</span></h2>
+  <div id="psBody"></div>
+  <div id="rdBody"></div>
+  <div class="yo-ex eq-x">
+    <details class="yo-d" id="fqCopy"><summary><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><b>lo más vendido, para copiar</b><span>campañas, afiliadores y países con más FTDs · tocá un valor y pegalo en el CRM</span></summary>
+      <div class="yo-dl eq-in"><div class="tools fq-tools"><span class="seg" id="flPer" aria-label="Período"></span><span class="seg" id="flBr" aria-label="Marca"></span></div><div id="flBody"></div></div></details>
+  </div>
+  <div class="yo-ex eq-x fq-more" id="fqMore"></div>
 </section>
 
 <section class="view" id="v-tareas" hidden>
@@ -417,14 +426,6 @@
   </div>
 </section>
 
-<section class="view" id="v-piso" hidden>
-  <div class="vh"><div><h1>El piso</h1><p class="sub">Qué vende el resto del piso, a qué hora y en qué se diferencia de la mesa.</p></div></div>
-  <div id="psBody"></div>
-</section>
-<section class="view" id="v-radar" hidden>
-  <div class="vh"><div><h1>Radar</h1><p class="sub" id="rdSub"></p></div></div>
-  <div id="rdBody"></div>
-</section>
 <section class="view" id="v-gerencia" hidden>
   <div class="vh"><div><h1>Gerencia</h1><p class="sub">La mesa en números: por agente, el embudo y la calidad de los leads.</p></div></div>
   <div id="gerBody"></div>
@@ -434,18 +435,13 @@
   <div class="vh"><div><h1>Gestión</h1><p class="sub" id="eqSub"></p></div><span class="grow"></span>
     <div class="tools"><button type="button" class="btn sm icon" id="eqPrev" aria-label="Mes anterior">‹</button><select id="eqMes" aria-label="Mes"></select><button type="button" class="btn sm icon" id="eqNext" aria-label="Mes siguiente">›</button></div></div>
   <section class="card ms" id="eqTarget" aria-label="Target del mes"></section>
-  <div class="kpis" id="eqKpis"></div>
-  <div class="g-wide">
-    <section class="card"><div class="card-h"><h3>FTDs por agente</h3><span class="p-sub">Tocá uno para ver sus ventas</span></div><div id="eqRank"></div></section>
-    <section class="card"><div class="card-h"><h3>FTDs por día de la mesa</h3><div class="legend"><span><i class="sw s1"></i>New</span><span><i class="sw s2"></i>Late</span></div></div><div class="chart" id="eqChart"></div></section>
-  </div>
-  <section class="card" id="eqPron" aria-label="Pronóstico del mes" hidden></section>
   <section class="card" id="eqDed" aria-label="Descuentos de hoy" hidden></section>
   <section class="card" id="eqPool" aria-label="Llamadas de hoy de cada uno" hidden></section>
   <section class="card" id="eqRmo" aria-label="RMO por día" hidden></section>
   <section class="card" id="eqStation" aria-label="Estación del CRM" hidden></section>
-  <section class="card" id="eqCurva" aria-label="Curva del agente nuevo" hidden></section>
   <section class="card"><div class="card-h"><h3>Agentes</h3><span class="p-sub" id="eqCount"></span><span class="grow"></span><span class="p-sub">Tocá <b>Ficha</b> para ver su agenda, turnos, leads y tareas</span></div><div class="p-tablewrap" id="eqTable"></div></section>
+  <div id="eqErr"></div>
+  <div class="yo-ex eq-x" id="eqMore"></div>
 </section>
 
 </main>

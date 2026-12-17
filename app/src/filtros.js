@@ -1,5 +1,6 @@
 /* ============================================================
-   Filtros: qué se está vendiendo en la mesa, para saber qué filtrar en el CRM.
+   Filtros: qué se está vendiendo en la mesa, para saber qué filtrar en el CRM. Desde el 17/12/2026 no es una solapa: es la fila
+   "lo más vendido, para copiar" de qué filtrar (#fqCopy, trafico.js), con su período propio (los últimos días).
    Campañas, afiliadores, países y combinaciones que más venden (con tendencia),
    qué campañas y afiliadores convierten lates y a qué hora se cierran.
    ============================================================ */
@@ -54,7 +55,7 @@ function flRec(D){ // lo que conviene filtrar ahora
     lates.length&&`<div class="fl-rr"><span class="lb">Para lates</span><span class="fl-cs">${chips(lates)}<span class="p-sub">las campañas que más convierten lates</span></span></div>`,
     paises.length&&`<div class="fl-rr"><span class="lb">Países</span><span class="fl-cs">${chips(paises)}</span></div>`].filter(Boolean).join('');
   const per=FL_PER.find(p=>p[0]===flDays)[1].toLowerCase(),txt=[camps.length&&'Campañas: '+ks(camps),affs.length&&'Afiliadores: '+ks(affs),lates.length&&'Para lates: '+ks(lates),paises.length&&'Países: '+ks(paises)].filter(Boolean).join(' · ');
-  return `<section class="card fl-rec"><div class="card-h"><h3>Para filtrar ahora</h3><span class="p-sub">Con ${plural(D.list.length,'FTD')} de la mesa ${flDays===1?'de hoy':`de los últimos ${per}`}${flBrand!=='all'?' · '+esc(flBrand):''}</span></div>
+  return `<section class="card fl-rec"><div class="card-h"><h3>Lo que más se vendió</h3><span class="p-sub">Con ${plural(D.list.length,'FTD')} de la mesa ${flDays===1?'de hoy':`de los últimos ${per}`}${flBrand!=='all'?' · '+esc(flBrand):''}</span></div>
     ${rows||'<div class="p-empty">Sin datos en este período.</div>'}
     ${rows?`<div class="fl-ra"><button type="button" class="btn sm" data-copy="${esc(txt)}">Copiar todo</button>${isLeader()?`<button type="button" class="btn sm pri" id="flTask">Mandar como tarea</button>`:''}</div>`:''}</section>`;
 }
@@ -64,7 +65,7 @@ V.filtros={
     $('#flBr').innerHTML=[['Novara Markets','Novara'],['all','Todas'],['Trade24Seven','Trade24Seven (archivo)']].map(([k,l])=>`<button type="button" data-b="${esc(k)}">${l}</button>`).join('');
     $('#flPer').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;flDays=+b.dataset.d;local.set('flDays',flDays);this.render({})});
     $('#flBr').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;flBrand=b.dataset.b;local.set('flBrand2',flBrand);this.render({})});
-    $('#v-filtros').addEventListener('click',async e=>{
+    $('#fqCopy').addEventListener('click',async e=>{
       const m=e.target.closest('[data-more]');if(m){flMore[m.dataset.more]=!flMore[m.dataset.more];this.render({});return}
       if(e.target.closest('#flTask')){const D=flData();taskNew({what:'Repasar',camps:D.G.camp.slice(0,3).map(x=>x.cp||x.k),affs:D.G.aff.slice(0,3).map(x=>x.k)});return}
       const c=e.target.closest('[data-copy]');

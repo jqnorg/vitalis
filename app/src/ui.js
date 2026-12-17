@@ -132,7 +132,9 @@ function colChart(el,data,o={}){
 }
 
 /* ---------- navegación ---------- */
-const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','cuest','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtros','radar','amigo','piso'];
+const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','cuest','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtrar','amigo'];
+// el piso, filtros y el radar eran solapas: desde el 17/12/2026 son bloques de "qué filtrar" (docs/claude/equipo.md); el nombre viejo sigue llevando ahí (teclas, buscador, links guardados)
+const VIEW_OLD={piso:'piso',filtros:'copiar',radar:'cuando'};
 let cur='home';
 const V={}; // vistas: {build(), render()}
 // el menú: pocas secciones; las que tienen varias partes, con solapas arriba (recuerda la última que usaste)
@@ -146,7 +148,9 @@ const GROUPS=[
   {g:'chat',views:['chat','social'],tabs:['chat','mate y toques']},
   {g:'amigo',views:['amigo']}, // amigo invisible (8/12/2026): aparece en diciembre (amigo.js, aiVisible)
   {g:'rend',views:['inicio','historial','turnos','analisis','sueldo'],tabs:['resumen','ventas','turnos','la semana','sueldo']}, // "yo" es la ficha (17/12/2026): resumen (inicio) · ventas (historial) · turnos · la semana (análisis) · sueldo; qué solapas hay lo dice yoTabs()
-  {g:'mesa',views:['lamesa','piso','equipo','gerencia','ventas','clientes','filtros','radar'],tabs:['la mesa','el piso','gestión','gerencia','ventas','leads','filtros','radar'],def:'lamesa'}, // rendimiento → la mesa (la página: tráfico y campañas juntos; equipo, gerencia y clientes son de team leader y admin)
+  // equipo (17/12/2026, el dueño eligió "A · tres solapas"): la mesa · qué filtrar · gestión (team leader y admin). Ventas y leads se abren desde la mesa y gerencia desde gestión
+  // (sub: páginas sin solapa propia; queda marcada la solapa de la que cuelgan). El piso, filtros y el radar son bloques de "qué filtrar" (VIEW_OLD).
+  {g:'mesa',views:['lamesa','filtrar','equipo','ventas','clientes','gerencia'],tabs:['la mesa','qué filtrar','gestión','ventas','leads','gerencia'],sub:{ventas:'lamesa',clientes:'lamesa',gerencia:'equipo'},def:'lamesa'},
   {g:'banking',views:['banking','bkprocs','bkbancos'],tabs:['¿cómo paga el lead?','procesadores','bancos'],def:'banking'},
   {g:'legal',views:['legal']}, // docs (antes "legalizar"): legalizar la cuenta, qué POI y POR sirven (1/12/2026)
   {g:'kb',views:['kb']},
@@ -158,7 +162,7 @@ const GROUPS=[
 function navRoles(){$('#navGer').hidden=!isDirector();document.body.classList.toggle('dir',isDirector());$('#navMesa').dataset.v='lamesa';$('#navSueldo').hidden=tlView();const r=$('#navRend');if(r){r.querySelector('.nm').textContent=tlView()?'agentes':'yo';r.title=tlView()?'Agentes: la ficha de cada uno, sus ventas y su semana (9)':'Yo: tu resumen, tus ventas, tus turnos, tu semana y tu sueldo (9)'}}
 const groupOf=v=>GROUPS.find(G=>G.views.includes(v))||GROUPS[0];
 let lastTab=local.get('tabs',{});
-function goGroup(g){const G=GROUPS.find(x=>x.g===g);if(!G)return;const v=lastTab[g];go(G.views.includes(v)?v:G.def||G.views[0])}
+function goGroup(g){const G=GROUPS.find(x=>x.g===g);if(!G)return;const v=lastTab[g];go(G.views.includes(v)&&!(G.sub&&G.sub[v])?v:G.def||G.views[0])}
 // "yo" es la ficha (el dueño, 17/12/2026, eligió la A entre tres capturas: solapas; y sueldo como solapa): una sola página para "cómo vengo".
 // yo.uid = de quién se mira (el agente, siempre él; team leader y admin eligen arriba, en #yoWho); yo.mesa = "toda la mesa" en la semana;
 // yo.st = el período de la ficha (día · semana · mes), que las otras solapas siguen (yoSync)
@@ -209,7 +213,8 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 const NAVKEYS={1:'home',2:'agenda',3:'tareas',4:'chat',5:'banking',6:'kb',7:'mesa',8:'legal',9:'rend',0:'ajustes'}; // grupos (las de antes no cambiaron; mis números en la 9); letras: B Banking, T Tareas, C Chat, F Filtros, E Equipo
 function go(v,opts){
   pass++;
-  if(v==='campanas'){lmVer='camp';v='lamesa'} // campañas y tráfico viven en la mesa (2/12/2026)
+  if(v==='campanas'){lmVer='camp';v='filtrar'} // las campañas viven en "qué filtrar" (17/12/2026; antes, en la mesa)
+  if(Object.hasOwn(VIEW_OLD,v)){opts=Object.assign({sec:VIEW_OLD[v]},opts);v='filtrar'} // el piso, filtros y el radar: su bloque de "qué filtrar"
   if(v==='trafico'){lmP={k:'dia',d:trDay||ayerDate()};v='lamesa'}
   if(!VIEWS.includes(v)||(v==='equipo'&&!isLeader())||(v==='gerencia'&&!isMgmt()))v=VIEWS.includes(v)&&v!=='gerencia'?'ventas':'home';
   if(v==='callman')v='home'; // el Manager vive en home
@@ -220,12 +225,12 @@ function go(v,opts){
   if(groupOf(v).g==='rend'&&VIEWS.includes(v)){yoFit(v);if(!yoTabs().includes(v))v='inicio';yoSync(v)} // "yo": cada solapa, de quien se eligió
   cur=v;hideTip();document.body.dataset.view=v;
   $$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
-  const G=groupOf(v);lastTab[G.g]=v;local.set('tabs',lastTab);
+  const G=groupOf(v),tabOn=G.sub&&G.sub[v]||v;lastTab[G.g]=tabOn;local.set('tabs',lastTab);
   $$('#nav [data-g]').forEach(b=>{const on=b.dataset.g===G.g;b.classList.toggle('on',on);if(on){b.dataset.v=v;b.setAttribute('aria-current','page')}else b.removeAttribute('aria-current')});
   {const a=$('#navAjustes');if(a)a.classList.toggle('on',G.g==='ajustes')}
-  const sn=$('#subnav'),tabs=G.views.filter(x=>((x!=='equipo'&&x!=='clientes')||isLeader())&&(x!=='gerencia'||isMgmt())&&(G.g!=='rend'||yoTabs().includes(x)));sn.hidden=tabs.length<2;
+  const sn=$('#subnav'),tabs=isDirector()?[]:G.views.filter(x=>!(G.sub&&G.sub[x])&&((x!=='equipo'&&x!=='clientes')||isLeader())&&(x!=='gerencia'||isMgmt())&&(G.g!=='rend'||yoTabs().includes(x)));sn.hidden=tabs.length<2;
   yoWhoDraw(G,v);
-  sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===v}"${x===v?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>`).join('');
+  sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===tabOn}"${x===tabOn?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>${x===tabOn&&tabOn!==v?`<span class="sn-sub">› ${esc(G.tabs[G.views.indexOf(v)])}</span>`:''}`).join(''); // en una página que cuelga de una solapa: la solapa marcada y "› ventas" pegado a ella; tocar la solapa vuelve
   try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
   $('#main').scrollTop=0;stuckSync();
   if(ready){V[v].render(opts||{});hoyBand();hotPill();lowerize($('#main'));iconize($('#main'))}
