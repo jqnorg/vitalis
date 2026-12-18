@@ -54,9 +54,7 @@ kbd{font:inherit;font-size:11px;font-weight:600;border:1px solid var(--line);bor
 #nav button{display:flex;align-items:center;gap:11px;width:100%;border:0;background:none;padding:9px 10px;border-radius:12px;cursor:pointer;color:var(--dim);font-weight:600;font-size:14.5px;text-align:left}
 #nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #nav .nm{flex:1}
-#nav kbd{opacity:0;transition:opacity .15s}
 #nav button:hover{background:var(--soft);color:var(--fg)}
-#nav button:hover kbd{opacity:1}
 #nav button.on{background:var(--pri-soft);color:var(--pri)}
 body.dark #nav button.on{color:var(--pri-h)}
 #nav .nb{min-width:20px;text-align:center;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 7px;background:var(--soft);color:var(--fg)}
@@ -528,7 +526,6 @@ body.ro .wr{display:none!important}
   #nav{flex-direction:row;gap:2px}
   #nav button{padding:7px 10px;font-size:13.5px;white-space:nowrap}
   #nav #navAlm{flex:none;width:auto} /* que no se achique: con overflow:hidden el nombre salía cortado ("Almenc") */
-  #nav kbd{display:none}
   .brand.mini{display:flex}.brand.mini .mark{width:28px;height:28px}.brand.mini .word{font-size:22px}
   #bar{padding:8px 12px}
   #sLiq,#sClock{display:none}
@@ -965,7 +962,6 @@ body.dark .cb-d.pay{color:#1e1300}body.dark .cb-d.pay .o,body.dark .cb-d.pay .w{
 @media (max-width:600px){.cb-strip{width:100%;justify-content:space-between}.cb-d{min-width:0;flex:1;padding:5px 4px}.cb-n{font-size:56px}}
 
 /* ---------- Ahora: la cola en el orden de la mesa ---------- */
-#nav button.on kbd{display:none}
 .ah-g .card-h{gap:10px}
 .ah-n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--pri-soft);color:var(--pri);font-weight:800;font-size:13px;flex:none}
 body.dark .ah-n{color:var(--pri-h)}
@@ -1372,12 +1368,11 @@ details[data-k=seg][open]>summary{margin-bottom:10px}
 /* Cliente en el menú: verde vivo, con un brillo que respira y un destello que pasa (lo pidió el dueño) */
 #nav button.nv-cli{position:relative;overflow:hidden;color:#fff;background:linear-gradient(135deg,#19c48a,#0f7a55 70%);box-shadow:0 0 0 1px rgba(25,196,138,.45),0 4px 14px rgba(16,185,129,.35);animation:cliGlow 2.4s ease-in-out infinite;margin:2px 0}
 #nav button.nv-cli svg{color:#fff;position:relative;z-index:1}
-#nav button.nv-cli .nm,#nav button.nv-cli .nb,#nav button.nv-cli kbd{position:relative;z-index:1}
+#nav button.nv-cli .nm,#nav button.nv-cli .nb{position:relative;z-index:1}
 #nav button.nv-cli::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.42) 50%,transparent 65%);transform:translateX(-120%);animation:cliShine 4.2s ease-in-out infinite;pointer-events:none}
 #nav button.nv-cli:hover{color:#fff;background:linear-gradient(135deg,#1fd497,#0f7a55 70%)}
 #nav button.nv-cli.on{color:#fff;background:linear-gradient(135deg,#19c48a,#0f7a55 70%);outline:2px solid #19c48a;outline-offset:2px}
 body.dark #nav button.nv-cli.on{color:#fff}
-#nav button.nv-cli kbd{color:#0f3d2b;background:rgba(255,255,255,.85);border-color:transparent}
 #nav .nb.cli{background:rgba(255,255,255,.22);color:#fff;font-weight:600;font-variant-numeric:tabular-nums;max-width:9ch;overflow:hidden;text-overflow:ellipsis}
 @keyframes cliGlow{0%,100%{box-shadow:0 0 0 1px rgba(25,196,138,.45),0 3px 10px rgba(16,185,129,.28)}50%{box-shadow:0 0 0 1px rgba(25,196,138,.75),0 6px 24px rgba(16,185,129,.62)}}
 @keyframes cliShine{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
@@ -1552,7 +1547,7 @@ svg.ic.sg-fl{width:17px;height:17px;color:var(--acc);flex:none}
 .fi-combo .fi-camps{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}.fi-combo .fi-camps>.p-sub{display:block;margin:0 0 4px;font-weight:700}
 .turno-mini .marks{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--dim);font-size:13px}.turno-mini .marks b{color:var(--fg)}
 /* menú: "Manager" en una sola línea */
-#nav button .nm{white-space:nowrap}#nav button#navCm kbd{display:none}#nav button#navCm{gap:9px}
+#nav button .nm{white-space:nowrap}#nav button#navCm{gap:9px}
 /* celular: la barra en una fila que se desliza (el candado no queda solo en una línea) */
 @media (max-width:820px){#bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#bar::-webkit-scrollbar{display:none}#bar .pill{flex:none}#bar .grow{display:none}#bar .pill.lk .lk-t{display:none}}
 
@@ -2257,7 +2252,6 @@ body.dark .lg-op.on,body.dark .bk-tile.on{background:var(--vio);border-color:var
   #side #nav .sd-tabs button+button{border-left:1px solid var(--line)}
   #side #nav .sd-tabs button svg{width:21px;height:21px;margin:0;color:inherit}
   #side #nav .sd-tabs .nm{font-family:var(--mono);font-size:10.5px;font-weight:500;line-height:1;flex:none}
-  #side #nav .sd-tabs kbd{display:none}
   #side #nav .sd-tabs .nb{position:absolute;top:7px;right:calc(50% - 26px)}
   #side #nav .sd-tabs button:hover{color:var(--fg);background:var(--soft)}
   #side #nav .sd-tabs button.on{background:var(--soft);color:var(--fg)}

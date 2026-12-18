@@ -62,7 +62,7 @@ const BQ_DEST=[
   {id:'cuest',t:'cuestionario',s:'el cuestionario de la plataforma',ic:'i-quest',k:'cuestionario preguntas de la plataforma simulador test de idoneidad',ia:'el simulador del cuestionario de la plataforma',go:()=>go('cuest')},
   {id:'ajustes',t:'ajustes',s:'tu nombre → ajustes',ic:'i-config',k:'ajustes configuracion mi cuenta pin tema claro noche apariencia sonido avisos notificaciones foto',ia:'los ajustes de la cuenta: PIN, tema, sonidos y avisos',go:()=>go('config')},
   {id:'snippets',t:'snippets',s:'tu nombre → ajustes → snippets',ic:'i-snippets',k:'snippets atajos textos rapidos plantillas mensajes guardados',ia:'los snippets: textos rápidos con atajo',go:()=>go('snippets')},
-  {id:'ayuda',t:'ayuda',s:'cómo funciona Vitalis',ic:'i-ayuda',k:'ayuda como funciona vitalis como se usa teclas',ia:'la ayuda: cómo funciona Vitalis',go:()=>ayuda()},
+  {id:'ayuda',t:'ayuda',s:'cómo funciona Vitalis',ic:'i-ayuda',k:'ayuda como funciona vitalis como se usa',ia:'la ayuda: cómo funciona Vitalis',go:()=>ayuda()},
 ];
 const bqDests=()=>BQ_DEST.filter(d=>!d.ok||d.ok());
 const BQ_STOP=new Set('de del la el los las mi mis tu tus su sus un una y o a en que quiero ver mostrame mostra mostrar muestrame muestra donde esta estan como veo ir llevame abrir abri dame decime por para con lo al es son hay me se te necesito busco buscar encontrar encuentro tengo esto eso'.split(' '));
@@ -221,6 +221,4 @@ function bqBuild(){
   R.addEventListener('click',e=>{const b=e.target.closest('[data-bq]');if(b)bqPick(+b.dataset.bq)});
   B.addEventListener('click',e=>{if(e.target.closest('.bq-b'))I.focus()});
   document.addEventListener('mousedown',e=>{if(!R.hidden&&!e.target.closest('#bq,#bqR'))bqClose(false)});
-  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&ready&&!modals.length&&!padUp()&&!e.defaultPrevented&&!(e.target&&e.target.isContentEditable)&&!isDirector()){ // en el editor de guías Ctrl+K es "poner link"
-  e.preventDefault();I.focus();I.select()}});
 }

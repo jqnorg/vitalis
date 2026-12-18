@@ -133,7 +133,7 @@ function colChart(el,data,o={}){
 
 /* ---------- navegación ---------- */
 const VIEWS=['gerencia','home','inicio','historial','analisis','banking','bkprocs','bkbancos','legal','cuest','kb','ventas','clientes','lamesa','agenda','turnos','sueldo','snippets','chat','social','config','equipo','tareas','filtrar','amigo'];
-// el piso, filtros y el radar eran solapas: desde el 17/12/2026 son bloques de "qué filtrar" (docs/claude/equipo.md); el nombre viejo sigue llevando ahí (teclas, buscador, links guardados)
+// el piso, filtros y el radar eran solapas: desde el 17/12/2026 son bloques de "qué filtrar" (docs/claude/equipo.md); el nombre viejo sigue llevando ahí (buscador, links guardados)
 const VIEW_OLD={piso:'piso',filtros:'copiar',radar:'cuando'};
 let cur='home';
 const V={}; // vistas: {build(), render()}
@@ -210,7 +210,6 @@ function yoWhoDraw(G,v){
   el.innerHTML=(mesa?chip('mesa','',an==='mesa','toda la mesa'):'')+(tlView()?'':yoChip)+yoGente().filter(m=>!ag||ag.has(m.id)).map(m=>chip(m.id,m.name,u===m.id,esc(m.name)+(m.active?'':' (desvinculado)'))).join('')+(tlView()?yoChip:'');
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#yoWho [data-yo]');if(b)yoPick(b.dataset.yo)});
-const NAVKEYS={1:'home',2:'agenda',3:'tareas',4:'chat',5:'banking',6:'kb',7:'mesa',8:'legal',9:'rend',0:'ajustes'}; // grupos (las de antes no cambiaron; mis números en la 9); letras: B Banking, T Tareas, C Chat, F Filtros, E Equipo
 function go(v,opts){
   pass++;
   if(v==='campanas'){lmVer='camp';v='filtrar'} // las campañas viven en "qué filtrar" (17/12/2026; antes, en la mesa)

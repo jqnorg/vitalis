@@ -18,7 +18,7 @@ Antes equipo tenía **ocho solapas** (la mesa, el piso, gestión, gerencia, vent
 `GROUPS` (`ui.js`), grupo `mesa`: `views:['lamesa','filtrar','equipo','ventas','clientes','gerencia']`, con `sub:{ventas:'lamesa',clientes:'lamesa',gerencia:'equipo'}`.
 - **Solapas**: la mesa (`lamesa`) · qué filtrar (`filtrar`) · gestión (`equipo`, solo team leader y admin). El agente ve dos.
 - **Páginas que cuelgan de una solapa** (`sub`): ventas y leads cuelgan de la mesa; gerencia, de gestión. No tienen solapa: queda marcada la solapa madre y al lado dice "› ventas" (`.sn-sub`); tocar la solapa vuelve. `goGroup` y `lastTab` recuerdan la solapa, no la página colgada.
-- **Los nombres de antes siguen andando** (`VIEW_OLD` en `ui.js`): `go('piso')`, `go('filtros')` y `go('radar')` llevan a qué filtrar, a su bloque (`opts.sec`: piso baja a `#fqPiso`, filtros abre `#fqCopy`). `go('campanas')` va a qué filtrar; `go('trafico')`, a la mesa en ese día. Las teclas no cambiaron (7 equipo, F lo más vendido, E gestión, G gerencia, `/` ventas) ni los destinos del buscador (`BQ_DEST` en `buscar.js`, con los caminos nuevos).
+- **Los nombres de antes siguen andando** (`VIEW_OLD` en `ui.js`): `go('piso')`, `go('filtros')` y `go('radar')` llevan a qué filtrar, a su bloque (`opts.sec`: piso baja a `#fqPiso`, filtros abre `#fqCopy`). `go('campanas')` va a qué filtrar; `go('trafico')`, a la mesa en ese día. No cambiaron los destinos del buscador (`BQ_DEST` en `buscar.js`, con los caminos nuevos).
 - **Un solo período para las dos páginas**: día · semana · mes con ‹ › (`lmP`, `lmRange`, `lmPer`, `lmStep`, `lmBarClick` en `trafico.js`). "Ayer" ya no es un botón: día y ‹ (`trStep` para en los días de trabajo y en el sábado, domingo o feriado que se trabajó, `extraDays` de `home.js`; solo el fin de semana pegado a hoy, que es lo que esa lista trae). Lo elegido en una página es lo mismo en la otra. Los países (`lmPais`) y "ver por" (`lmVer`: campaña · afiliador · país) son de qué filtrar.
 
 ### la mesa (`V.lamesa`, `trafico.js`): la gente
@@ -38,7 +38,7 @@ Antes equipo tenía **ocho solapas** (la mesa, el piso, gestión, gerencia, vent
 Target del mes, descuentos de hoy, llamadas de hoy, RMO por día, estación, agentes (turno de hoy, target de cada uno, agenda, ficha) y **errores de la semana** (`errsCard`, antes al pie de gerencia). Los números, el ranking, el gráfico, el pronóstico y la curva pasaron a la mesa. Al dueño (`isGlobal()`) le queda al pie la fila **gerencia** (todas las mesas, crear mesa, mesas de prueba).
 
 ### gerencia (`V.gerencia`)
-Sigue igual por dentro: es la página del director (que solo ve eso) y la tecla G. Ya no es solapa.
+Sigue igual por dentro: es la página del director (que solo ve eso). Ya no es solapa.
 
 ## Para no romperlo
 - **Pocas consultas**: el embudo y lead quality salen de los news que la página ya trajo (`T.R` de `lmCalc`), no de `campLoad`. Lo único que se suma es el RMO del período en la mesa (`rmo_days`, cada 3 min como mucho, solo líderes) y los errores de la semana en gestión (`errLoad`). Los news del período se vuelven a pedir cada 5 min como mucho (`LM_TTL`; con hoy adentro antes era cada minuto) y un pedido que falla no se reintenta hasta que venza (`trFetch`). La base está al límite: no sumar consultas al abrir estas páginas.
