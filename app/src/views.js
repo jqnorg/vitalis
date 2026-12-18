@@ -93,9 +93,9 @@ V.inicio={
   },
 };
 function timeline(t,now){
-  const end=t.out||now,tgt=salidaDe(t),span=Math.max(end,tgt)-t.in||1,P=ms=>Math.max(0,Math.min(100,(ms-t.in)/span*100));
+  const end=turnoEnd(t,now),tgt=salidaDe(t),span=Math.max(end,tgt)-t.in||1,P=ms=>Math.max(0,Math.min(100,(ms-t.in)/span*100));
   let s=`<div class="seg wk" style="left:0;width:${P(end)}%"></div>`;
-  for(const b of t.breaks){const e=b.e||end,ex=!isBano(b)&&e-b.s>b.k*6e4+6e4;s+=`<div class="seg br${ex?' x':''}" style="left:${P(b.s)}%;width:${Math.max(.8,P(e)-P(b.s))}%" title="${brTxt(b)} ${hhmm(b.s)}–${b.e?hhmm(b.e):'…'}${b.v?' (lo contestó al volver)':''}"></div>`}
+  for(const b of t.breaks){const e=b.e||end,ex=!isBano(b)&&e-b.s>b.k*6e4+6e4;s+=`<div class="seg br${ex?' x':''}" style="left:${P(b.s)}%;width:${Math.max(.8,P(e)-P(b.s))}%" title="${brTxt(b)} ${hhmm(b.s)}–${b.e?hhmm(b.e):'…'}${b.v===2?' (lo anotó Vitalis: no contestó)':b.v?' (lo contestó al volver)':''}"></div>`}
   s+=`<div class="seg" style="left:calc(${P(tgt)}% - 2px);width:0;border-left:2px dashed var(--fg);opacity:.7" title="fin de jornada ${hhmm(tgt)}"></div>`;
   if(!t.out)s+=`<div class="now" style="left:calc(${P(now)}% - 1px)"></div>`;
   return `<div class="tl" role="img" aria-label="Jornada desde ${hhmm(t.in)}">${s}</div><div class="tll"><span>${hhmm(t.in)}</span><span>${t.out?'salida '+hhmm(t.out):'fin '+hhmm(tgt)}</span></div>`;
@@ -603,7 +603,7 @@ V.config={
     const L=cfg.libres||[];
     $('#cfLibres').innerHTML=L.length?L.map(x=>`<button type="button" class="chip on" data-lib="${x}" title="Quitar">${+x.slice(3,5)}/${+x.slice(0,2)} ✕</button>`).join(''):'<span class="p-sub">Ninguno</span>';
     $('#cfDiasSub').textContent='';
-    $('#cfDb').textContent=teamInfo?teamInfo.name:'';$('#cfSub').textContent=`Vitalis ${VERSION}`;
+    $('#cfDb').textContent=teamInfo?teamInfo.name:'';$('#cfSub').textContent=`Vitalis ${VNAME}`;
     V.cuenta.render();
     $('#cfExt').innerHTML=extOn()?sp('ok b','Extensión conectada')+`: ${plural(extN,'aviso programado','avisos programados')}, ${plural(activeSnips().length,'snippet')}.`:'La extensión no está conectada en esta pestaña. Con ella tenés avisos en cualquier pestaña, el botón del CRM, el registro de leads new y los snippets.';
     datosCard();auditCard();
@@ -886,7 +886,7 @@ function onReady(){
 }
 function boot(){
   applyTheme(local.get('tema','oscuro'));
-  $('#ver').textContent='Vitalis '+VERSION;
+  $('#ver').textContent='Vitalis '+VNAME;
   for(const v of VIEWS)V[v].build();
   V.cuenta.build();
   bqBuild(); // el buscador de la barra (buscar.js)

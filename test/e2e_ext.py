@@ -227,8 +227,18 @@ async def main():
             ok(len(rows) == 0, f'la lista de Novara (NA, Call Again, Hang Up) se lee pero no entra nadie: solo news y FTDs ({rows})')
             ok(sql("select count(*)::int c from public.crm_clients where status ilike '%no answer, %' or client_id ilike 'search%'")[0]['c'] == 0, 'la fila de filtros no es un cliente')
             nvp = Nv.locator('#ftd-crm-button')
-            ok(await nvp.locator('.vv').inner_text() == json.loads((pathlib.Path(EXT) / 'manifest.json').read_text())['version'], 'el panel del CRM muestra la versión de la extensión')
+            ok(await nvp.locator('.vv').inner_text() == json.loads((pathlib.Path(EXT) / 'manifest.json').read_text())['version_name'], 'el panel del CRM muestra la versión de la extensión')
             ok('5 leads a la vista' in await nvp.locator('#wst').inner_text() and await nvp.locator('[data-diag]').count() == 0, 'y cuántos clientes ve, sin pedir diagnóstico')
+            # se guarda al costado: una pestañita con el logo pegada al borde derecho, que se despliega hacia la izquierda (el dueño, 18/12/2026)
+            w0 = (await nvp.bounding_box())['width']
+            await nvp.locator('#min').click(); await Nv.wait_for_timeout(300)
+            bb = await nvp.bounding_box(); vw = await Nv.evaluate('document.documentElement.clientWidth')
+            ok(bb['width'] < 70 and abs(bb['x'] + bb['width'] - vw) <= 1 and not await nvp.locator('#wst').is_visible() and await sw.evaluate("chrome.storage.local.get('crmMin').then(s=>s.crmMin===true)"), f'el panel del CRM se guarda al borde derecho y no tapa la lista ({bb["width"]:.0f} px de {w0:.0f}, queda guardado)')
+            await Nv.screenshot(path=OUT / 'x2c_panel_guardado.png')
+            await nvp.locator('.box').click(); await Nv.wait_for_timeout(400)
+            bb = await nvp.bounding_box()
+            ok(bb['width'] >= 270 and await nvp.locator('#wst').is_visible() and await sw.evaluate("chrome.storage.local.get('crmMin').then(s=>s.crmMin===false)"), f'con un toque se despliega de nuevo ({bb["width"]:.0f} px)')
+            await Nv.screenshot(path=OUT / 'x2d_panel_abierto.png')
             await Nv.screenshot(path=OUT / 'x2b_crm_novara.png')
             # el cliente abierto en el CRM (su ficha) queda como "cliente actual" en Vitalis
             Cu = await ctx.new_page(); await Cu.goto('https://ant-crm.crmnovaramarkets.com/user/712345?authToken=x'); await Cu.wait_for_timeout(2500)
@@ -705,6 +715,12 @@ async def main():
             nc = await Wp.evaluate('window.__clicks||0')
             ok(await sw.evaluate("chrome.storage.local.get('desk').then(s=>'calls' in s.desk&&s.desk.calls===null)") and ((nc >= 1 and 'se actualiza sola' in wt) if jor else (nc == 0 and '8:30' in wt)), f'sin llamadas de la mesa, de 8:30 a 00:30 se actualiza igual (y fuera, quieta hasta las 8:30) (jornada={jor}, {nc} toques, {wt[:70]!r})')
             ok(await sw.evaluate("(()=>{const D=(d,h,m)=>new Date(2026,11,d,h,m),c={first:+D(19,10,0),last:+D(19,10,5)};return [jornadaOn(D(17,8,29)),jornadaOn(D(17,8,30)),jornadaOn(D(18,23,59)),jornadaOn(D(19,0,29)),jornadaOn(D(19,0,30)),jornadaOn(D(19,11,0)),jornadaOn(D(19,11,0),c),jornadaOn(D(19,11,0),null,'2026-12-19')].join()})()") == 'false,true,true,true,false,false,true,true', 'la jornada: de 8:30 a 00:30 (la de 0:00 a 0:30 es del día anterior); sábado y domingo solo con llamadas de la mesa o "hoy trabajo"')
+            ok(await sw.evaluate("(()=>{const D=(d,h,m)=>new Date(2026,11,d,h,m),c={first:+D(17,10,0),last:+D(17,10,5)},o={off:['2026-12-17']},j={jornada:{from:360,to:1080}};return [jornadaOn(D(17,9,0),null,'',o),jornadaOn(D(17,9,0),c,'',o),jornadaOn(D(18,0,10),null,'',o),jornadaOn(D(18,9,0),null,'',o),jornadaOn(D(17,7,0)),jornadaOn(D(17,7,0),null,'',j),jornadaOn(D(17,18,0),null,'',j),jornadaOn(D(17,9,0),null,'',{jornada:{from:5,to:5}})].join()})()") == 'false,true,false,true,false,true,false,true', 'si Vitalis manda feriados (desk.off) valen como fin de semana, y si manda otro horario (desk.jornada) se usa ese; sin nada, 8:30 a 00:30')
+            ok(await sw.evaluate("[seenWait(null),seenWait({n:1}),seenWait({n:2}),seenWait({n:6})].join()") == '0,30000,60000,300000', 'si la base falla, la espera para reintentar se duplica de 30 s a 5 min')
+            wid = await sw.evaluate("allW().then(a=>+Object.keys(a)[0])")  # Chrome se reabre: la pestaña del agente vuelve con otro número y se sigue con esa
+            await sw.evaluate(f"moveW({wid},987654).then(()=>allW()).then(a=>tickOne(Object.values(a)[0]))"); await F.wait_for_timeout(600)
+            wid2 = await sw.evaluate("allW().then(a=>Object.keys(a).map(Number))")
+            ok(wid2 == [wid], f'al reabrir Chrome (la pestaña con otro número) la del agente se sigue actualizando, sin elegirla de nuevo ({wid} → {wid2})')
             await setc(31 * 60000); await sw.evaluate(asAgent); await F.wait_for_timeout(800); await Wp.evaluate('window.__clicks=0'); await F.wait_for_timeout(13000)
             ok((await Wp.evaluate('window.__clicks||0') >= 1) == await sw.evaluate('stHours()'), '30 min sin llamadas ya no la apaga')
             sql("delete from public.calls where client_id = '999001'"); sql("update public.calls set at = at + interval '2 days'")  # como estaba
@@ -798,6 +814,12 @@ async def main():
             st2 = await sw.evaluate("chrome.storage.local.get('station').then(s=>s.station.views.news)")
             t2 = await sw.evaluate(f"chrome.tabs.get({st2['tabId']}).then(t=>({{pinned:t.pinned,active:t.active,url:t.url}})).catch(()=>null)")
             ok(st2['tabId'] != tid and t2 and t2['pinned'] and not t2['active'] and t2['url'].endswith('/st/news'), f'si se cierra, se vuelve a abrir sola ({t2})')
+            # Chrome se reabre: la pestaña fijada vuelve con otro número. La estación sigue con esa, no abre otra (18/12/2026)
+            await sw.evaluate("stUpd(s=>({...s,views:{...s.views,news:{...s.views.news,tabId:987654}}})).then(()=>stRun('news',{reopenAt:0})).then(()=>stTick())"); await A2.wait_for_timeout(1500)
+            st3 = await sw.evaluate("chrome.storage.local.get('station').then(s=>s.station.views.news)")
+            n3 = await sw.evaluate("chrome.tabs.query({url:'https://crmnovaramarkets.com/st/news'}).then(t=>t.length)")
+            ok(st3['tabId'] == st2['tabId'] and n3 == 1, f'al reabrir Chrome (la pestaña con otro número) la estación sigue con la misma, sin abrir otra ({st3["tabId"]} / {st2["tabId"]}, {n3} abiertas)')
+            ok(await sw.evaluate("adoptTab('https://crmnovaramarkets.com/st/news',true)") is None, 'una pestaña que ya es de la estación no se adopta de nuevo')
             # fuera de horario no toca el CRM: ni la actualiza ni la vuelve a abrir
             await sw.evaluate("chrome.storage.local.set({stationHours:{days:[],from:0,to:0}})")
             await sw.evaluate(f"chrome.tabs.remove({st2['tabId']})"); await A2.wait_for_timeout(500)
@@ -808,7 +830,10 @@ async def main():
             # sin sesión del CRM: la vista lo dice, la base lo guarda y Vitalis le avisa al team leader
             Lg = await ctx.new_page(); await Lg.goto('https://crmnovaramarkets.com/st/login'); await Lg.wait_for_timeout(1500)
             await sw.evaluate("chrome.tabs.query({url:'https://crmnovaramarkets.com/st/login'}).then(([t])=>stationSet(t,'trx'))"); await Lg.wait_for_timeout(2500)
-            run = await sw.evaluate("chrome.storage.session.get('stRuns').then(s=>s.stRuns.trx||{})")
+            for _ in range(12):  # si justo había una vuelta de la estación en curso, la de esta vista entra en la siguiente
+                run = await sw.evaluate("chrome.storage.session.get('stRuns').then(s=>s.stRuns.trx||{})")
+                if run.get('problem'): break
+                await Lg.wait_for_timeout(1000)
             ok(run.get('problem') == 'login', f'una vista sin sesión del CRM queda marcada ({run.get("problem")})')
             await sw.evaluate("stTick()"); await A2.wait_for_timeout(2500)  # vuelve a abrir la de News
             await A2.evaluate('stSent=0'); await sw.evaluate('stFlush()'); await A2.wait_for_timeout(2500)
@@ -871,7 +896,7 @@ async def main():
             pgs = await Sl.evaluate('window.__pg')
             ok(await Sl.evaluate('window.__clicks||0') >= 1, 'antes de recorrerla, la actualiza (⟳) para tener lo último')
             sti = (await Sl.locator('#ftd-crm-button #stids').inner_text()).lower()
-            ok('todos los status' in sti and 'última lectura: 5 leads' in sti, f'el panel dice cómo tiene que quedar y cuánto leyó ({sti[-90:]!r})')
+            ok('todos los status' in sti and f'última lectura: {len(_exp)} lead' in sti, f'el panel dice cómo tiene que quedar y cuánto leyó ({sti[-90:]!r})')
             ok(run.get('swN') == len(_exp) and not run.get('swProb') and run.get('swPages', 0) >= 2, f'recorre la lista página por página y corta al llegar a los de antes del mes ({run.get("swN")} de {len(_exp)}, páginas {run.get("swPages")}, {run.get("swProb")!r}, clics {pgs})')
             ok(pgs == sorted(pgs[:-1]) + [1] and len(pgs) == len(set(pgs[:-1])) + 1, f'un clic por página, sin saltearse ninguna, y vuelve a la primera ({pgs})')
             await A2.wait_for_timeout(6000)

@@ -561,7 +561,7 @@ window.addEventListener('message',e=>{
   }
   if(!d||d.type!=='ftd-agenda-ack'||d.v!==1)return;
   const was=extOn();extOk=Date.now();extN=+d.scheduled||0;extVer=String(d.ver||'').slice(0,12);
-  if(extOld()&&!extWarned){extWarned=1;toast(`Tu extensión de Chrome es vieja${extVer?' ('+esc(extVer)+')':''}: bajá la ${esc(EXT_VER)} en Ajustes, cargala de nuevo y recargá el CRM.`,'warn')}
+  if(extOld()&&!extWarned){extWarned=1;toast(`Tu extensión de Chrome es vieja: bajá la ${esc(EXT_NAME)} en Ajustes, cargala de nuevo y recargá el CRM.`,'warn')}
   if(!was){status();dockSoon();if(cur==='config'||cur==='agenda')V[cur].render({})}
 });
 

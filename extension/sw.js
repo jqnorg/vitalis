@@ -448,7 +448,7 @@ async function sync(msg) {
     if (it.due > now) { await chrome.alarms.create('p:' + it.k, { when: it.due }); scheduled++; }
     else if (now - it.due < MAX_LATE) await alertItem(it);
   }
-  return { scheduled, cmds: st.cmds, imports: st.importQ, leads: upd.leadQ || st.leadQ, seen: st.crmQ.slice(0, 500) };
+  return { scheduled, cmds: st.cmds, imports: st.importQ, leads: upd.leadQ || st.leadQ, seen: (await seenHold()) ? [] : st.crmQ.slice(0, 500) };
 }
 
 /* ---------- clientes new del CRM → registro de Vitalis ---------- */
@@ -523,23 +523,31 @@ async function crmFull(ids) {
   await deliverSeen();
   return { ok: true };
 }
+// si Vitalis contesta con error (la base caída o lenta), no se insiste cada 30 s desde las 13 compus: la espera se duplica, de 30 s a 5 min
+// (18/12/2026, auditoría; la base es chica y el 16/12 se cayó dos veces). Con la primera entrega buena vuelve a lo normal.
+const seenWait = (f) => (f && f.n ? Math.min(3e4 * 2 ** (f.n - 1), 5 * 6e4) : 0);
+const seenHold = async () => { const f = await sess.get('seenFail', null); return !!f && Date.now() - f.at < seenWait(f) - 2000; };
 let delivering = false;
 async function deliverSeen() {
   if (delivering) return false; delivering = true;
   try {
     if (await trialCfg()) return await trialDeliver();
+    if (await seenHold()) return false;
     for (let round = 0; round < 10; round++) {
       let crmQ = await crmQGet();
       if (crmQ.some((r) => r.ros && Date.now() - (r.at || 0) > SW.old)) { await crmQMut((q) => q.filter((r) => !(r.ros && Date.now() - (r.at || 0) > SW.old))); crmQ = await crmQGet(); } // una lista de leads de hace rato ya no sirve (Vitalis estuvo cerrado)
       if (!crmQ.length) return true;
-      let done = false;
+      let done = false, failed = false;
       for (const t of await vitalisTabs()) {
         try {
           let nr = 0; const batch = crmQ.filter((r) => !r.ros || ++nr <= 2).slice(0, 500); // las partes de la lista de leads son grandes: de a dos
           const r = await withTimeout(chrome.tabs.sendMessage(t.id, { type: 'seen', rows: batch }), 20000);
           if (r && !r.noPanel && !r.err) { await seenDone(r.keys || []); done = true; break; }
+          if (r && r.err) failed = true; // contestó con error (si hay otra pestaña de Vitalis, se prueba: el error puede ser de esa sola)
         } catch (e) {}
       }
+      if (done) { if (await sess.get('seenFail', null)) await sess.set('seenFail', null); }
+      else if (failed) { const f = (await sess.get('seenFail', null)) || { n: 0 }; await sess.set('seenFail', { n: Math.min(f.n + 1, 6), at: Date.now() }); }
       if (!done) return false; // Vitalis cerrado (o sin la base nueva): quedan en cola
     }
     return true;
@@ -579,7 +587,7 @@ function revive(tabId) {
     if (now - (at[tabId] || 0) < 6e4) return null; // ya se probó hace poco
     for (const k of Object.keys(at)) if (now - at[k] > 6e4) delete at[k];
     at[tabId] = now; await sess.set('reviveAt', at);
-    try { await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['crm.js'] }); return true; } catch (e) { return false; } // false: no se puede (p. ej. Chrome muestra su página de error)
+    try { const r = await withTimeout(chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['crm.js'] }), 8000); return r === null ? null : true; } catch (e) { return false; } // null: no terminó en 8 s (un marco colgado): no se sabe // false: no se puede (p. ej. Chrome muestra su página de error)
   });
 }
 function safeReload(tabId) {
@@ -639,9 +647,45 @@ async function watchStart0(tab) {
   const old = all[tab.id];
   all[tab.id] = { tabId: tab.id, url: tab.url, title: tab.title, seen: old ? old.seen : {}, base: old ? old.base : false, since: old ? old.since : Date.now(), lastRefresh: old ? old.lastRefresh : 0, loginAt: old ? old.loginAt : 0, inNew: old ? old.inNew : null };
   await chrome.storage.local.set({ watches: all });
+  await tabOkAdd(tab.id);
   try { await chrome.tabs.update(tab.id, { autoDiscardable: false, pinned: true }); } catch (e) {} // que Chrome no la duerma para ahorrar memoria; fijada, así el agente no la cierra ni la pierde por error (como en la prueba, 1.28.0)
   return { ok: true };
 }
+// Al reabrir Chrome, las pestañas fijadas vuelven con otro número (18/12/2026, auditoría): la estación abría una pestaña más por vista cada mañana
+// (y la de ayer quedaba fijada, huérfana) y la del agente dejaba de actualizarse sin avisar. Antes de darla por cerrada se busca una pestaña fijada
+// del mismo CRM, que no sea de nadie, con la misma dirección (loose: o la única fijada de ese CRM, para el agente) y se sigue con esa.
+// Chrome además vuelve a numerar desde el principio: el número guardado ayer hoy puede ser OTRA pestaña (p. ej. Vitalis). Por eso un número vale
+// solo si se confirmó en este arranque (tabOk, en storage.session: se borra al cerrar Chrome) o si sigue siendo una pestaña fijada de ese CRM.
+const BOOT_MS = 9e4; // recién arrancado, Chrome todavía puede estar restaurando pestañas: se espera antes de soltar o reabrir
+const bootAt = () => lock('boot', async () => { let b = await sess.get('bootAt', 0); if (!b) { b = Date.now(); await sess.set('bootAt', b); } return b; }); bootAt();
+const booting = async () => Date.now() - (await bootAt()) < BOOT_MS;
+const tabOkAdd = (id) => lock('tabOk', async () => { const o = await sess.get('tabOk', {}); if (!o[id]) { o[id] = 1; await sess.set('tabOk', o); } });
+const tabHost = (u) => { try { return new URL(u).hostname; } catch (e) { return ''; } };
+async function sameTab(id, url) { // la pestaña guardada con ese número, si sigue siendo ella (null: no está, o ese número ahora es de otra)
+  let tab = null; try { tab = await chrome.tabs.get(id); } catch (e) {} if (!tab) return null;
+  if ((await sess.get('tabOk', {}))[id]) return tab;
+  const h = tabHost(url); if (!(tab.pinned && h && tabHost(tab.url || tab.pendingUrl || '') === h)) return null;
+  await tabOkAdd(id); return tab;
+}
+async function adoptTab(url, loose) {
+  const host = tabHost(url); if (!host) return null;
+  let tabs = []; try { tabs = await chrome.tabs.query({ pinned: true }); } catch (e) { return null; }
+  const ok = await sess.get('tabOk', {}), used = new Set([...Object.keys(await allW()).map(Number), ...Object.values((await stGet()).views || {}).map((c) => c.tabId)].filter((id) => ok[id])); // los números sin confirmar no cuentan: son de otro arranque
+  const U = (t) => t.url || t.pendingUrl || '', norm = (u) => String(u || '').replace(/\/+$/, '');
+  const free = tabs.filter((t) => !used.has(t.id) && tabHost(U(t)) === host).sort((a, b) => a.windowId - b.windowId || a.index - b.index);
+  return free.find((t) => norm(U(t)) === norm(url)) || (loose && free.length === 1 ? free[0] : null);
+}
+// las vistas de la estación primero (dirección exacta), y de a una adopción por vez: así la pestaña del agente/admin no se queda con una de la estación
+const stAdopt = () => lock('adopt', async () => {
+  for (const [v, cfg] of Object.entries((await stGet()).views || {})) {
+    if (await sameTab(cfg.tabId, cfg.url)) continue;
+    const a = await adoptTab(cfg.url, false); if (!a) continue;
+    await stUpd((st) => (st.views[v] ? { ...st, views: { ...st.views, [v]: { ...st.views[v], tabId: a.id } } } : null)); await tabOkAdd(a.id);
+    try { await chrome.tabs.update(a.id, { autoDiscardable: false }); } catch (e) {}
+    await stRun(v, { nextAt: Date.now() + 8000, noTable: 0 });
+  }
+});
+const moveW = (from, to) => lock('w', async () => { const all = await allW(), w = all[from]; if (!w || all[to]) return false; delete all[from]; all[to] = { ...w, tabId: to }; await chrome.storage.local.set({ watches: all }); return true; });
 async function watchGo() { const w = Object.values(await allW())[0]; if (!w) return; try { const t = await chrome.tabs.get(w.tabId); await chrome.tabs.update(t.id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); } catch (e) {} }
 async function watchPrune() { // de la versión anterior (todas las pestañas): queda solo la más reciente (el team leader puede tener varias)
   const ws = Object.values(await allW()); if (ws.length <= 1 || (await deskRole()) === 'leader') return;
@@ -649,10 +693,17 @@ async function watchPrune() { // de la versión anterior (todas las pestañas): 
   await chrome.storage.local.set({ watches: { [keep.tabId]: keep } });
 }
 watchPrune();
-async function watchStop(tabId) { await setW(tabId, null); try { await chrome.tabs.update(tabId, { pinned: false }); } catch (e) {} if (!Object.keys(await allW()).length) { loopOn = false; clearTimeout(loopT); await chrome.alarms.clear('crm-watch'); } }
+async function watchStop(tabId, keepPin) { await setW(tabId, null); if (!keepPin) { try { await chrome.tabs.update(tabId, { pinned: false }); } catch (e) {} } if (!Object.keys(await allW()).length) { loopOn = false; clearTimeout(loopT); await chrome.alarms.clear('crm-watch'); } }
 async function tickOne(w) {
-  let tab = null; try { tab = await chrome.tabs.get(w.tabId); } catch (e) {}
-  if (!tab || !(await isCrmUrl(tab.url))) return watchStop(w.tabId); // se cerró o se fue del CRM
+  const tab = await sameTab(w.tabId, w.url);
+  if (!tab) { // no está (o ese número ya es de otra): ¿Chrome se reabrió y es la misma con otro número?
+    await stAdopt();
+    const tc = await trialCfg(), agent = tc ? tc.role === 'agent' : (await deskRole()) === 'agent'; // el agente tiene una sola: vale la única fijada de ese CRM; los demás, solo la de la misma dirección
+    const moved = await lock('adopt', async () => { const a = await adoptTab(w.url, agent); if (!(a && await moveW(w.tabId, a.id))) return false; await tabOkAdd(a.id); try { await chrome.tabs.update(a.id, { autoDiscardable: false }); } catch (e) {} return true; });
+    if (moved || await booting()) return;
+    return watchStop(w.tabId, true); // se cerró (no se le saca el fijado a ese número: puede ser otra pestaña)
+  }
+  if (!(await isCrmUrl(tab.url))) return watchStop(w.tabId); // se fue del CRM
   // fuera de la jornada no se toca el CRM, tampoco la pestaña que se actualiza sola (7/12/2026: apretaba "Search" cada 10 s de noche y el
   // fin de semana si la compu quedaba prendida, y eso el CRM lo ve). Vuelve sola a las 8:30 (stHours). Como la estación y el modo prueba.
   if (!(await stHours())) return;
@@ -692,7 +743,7 @@ async function ensureLoop() {
 chrome.runtime.onStartup.addListener(() => ensureLoop());
 ensureLoop(); // Chrome apaga y prende este proceso: al volver, el temporizador de 10 s arranca enseguida (no espera a la alarma)
 chrome.storage.local.remove('watch'); // la vigilancia vieja (una sola pestaña, con opciones)
-chrome.tabs.onRemoved.addListener(async (tabId) => { if (await getW(tabId)) await watchStop(tabId); });
+chrome.tabs.onRemoved.addListener(async (tabId, info) => { if (info && info.isWindowClosing) return; if (await getW(tabId)) await watchStop(tabId, true); }); // al cerrar Chrome no se suelta: mañana se sigue con la misma (tickOne la adopta, o la suelta si no volvió)
 async function crmClients(tabId, m) {
   const w = await getW(tabId);
   if (!w) return { watched: false };
@@ -765,19 +816,23 @@ const hoursOf = (s) => s.stationHours || (s.desk && s.desk.hours ? { days: ST_HO
 // (en Toty casi no llegan llamadas a Vitalis: solo dos agentes, la primera a las 11:38, y la estación quedaba quieta toda la mañana).
 // Sábado y domingo, solo si alguien de la mesa llamó ese día o se marcó "Hoy trabajo" (7/12/2026: un CRM tocado el fin de semana sin nadie llama la atención).
 const JORNADA = { from: 8 * 60 + 30, to: 30 }; // minutos desde las 0:00; termina pasada la medianoche (de 0:00 a 0:30 es del día anterior)
-const jornadaOn = (d = new Date(), calls = null, wd = '') => {
-  const m = d.getHours() * 60 + d.getMinutes(); if (!(m >= JORNADA.from || m < JORNADA.to)) return false;
-  const j = new Date(+d - JORNADA.to * 6e4), k = dayKey(j); // el día de la jornada
-  return (j.getDay() >= 1 && j.getDay() <= 5) || wd === k || (!!calls && calls.last > 0 && dayKey(new Date(calls.last)) === k);
+// 18/12/2026 (Alpha-1.0, para no reinstalar por un cambio de horario): si Vitalis manda desk.jornada ({from,to} en minutos) se usa ese, y los días
+// de desk.off (feriados, 'AAAA-MM-DD') valen como sábado y domingo. Hoy Vitalis no manda ninguno de los dos: sigue de 8:30 a 00:30.
+const jorOf = (desk) => { const j = desk && desk.jornada; return j && j.from >= 0 && j.from < 1440 && j.to >= 0 && j.to < 1440 && j.from !== j.to ? j : JORNADA; };
+const jornadaOn = (d = new Date(), calls = null, wd = '', desk = null) => {
+  const J = jorOf(desk), x = J.to <= J.from, m = d.getHours() * 60 + d.getMinutes(); if (x ? !(m >= J.from || m < J.to) : !(m >= J.from && m < J.to)) return false;
+  const j = new Date(+d - (x ? J.to : 0) * 6e4), k = dayKey(j), off = !!desk && Array.isArray(desk.off) && desk.off.includes(k); // el día de la jornada
+  return (j.getDay() >= 1 && j.getDay() <= 5 && !off) || wd === k || (!!calls && calls.last > 0 && dayKey(new Date(calls.last)) === k);
 };
 async function stHours() {
   const s = await chrome.storage.local.get(['stationHours', 'workDay', 'desk']), h = hoursOf(s), d = new Date(), m = d.getHours() * 60 + d.getMinutes();
   if (!s.stationHours && s.desk && 'calls' in s.desk && !(await trialCfg())) { // Vitalis al día: la jornada fija de 8:30 a 00:30
-    return jornadaOn(d, s.desk.calls, s.workDay);
+    return jornadaOn(d, s.desk.calls, s.workDay, s.desk);
   }
   return (h.days.includes(d.getDay()) || s.workDay === dayKey(d)) && m >= h.from && m < h.to;
 }
 let stCache = { views: {} }; chrome.storage.local.get('station').then((s) => { stCache = s.station || { views: {} }; }); chrome.storage.onChanged.addListener((ch) => { if (ch.station) stCache = ch.station.newValue || { views: {} }; });
+const stViewOf = async (tabId) => (Object.entries((await stGet()).views || {}).find(([, c]) => c.tabId === tabId) || [null])[0]; // leído de verdad: recién despierto, stCache todavía puede estar vacío
 const stationOf = (tabId) => (Object.entries(stCache.views || {}).find(([, c]) => c.tabId === tabId) || [null])[0];
 async function stationSet(tab, view) { // "Esta pestaña es la de…" desde el botón del CRM ('' = ya no es parte de la estación)
   if (!['leader', 'admin'].includes(await deskRole())) return { err: 'Solo el team leader o el administrador' };
@@ -790,6 +845,7 @@ async function stationSet(tab, view) { // "Esta pestaña es la de…" desde el b
     if (view) { if (views[view]) freed.push(views[view].tabId); views[view] = { tabId: tab.id, url: tab.url, title: tab.title || '', at: Date.now() }; }
     return { ...s, views };
   });
+  if (view) await tabOkAdd(tab.id);
   for (const id of freed) if (id !== tab.id) { try { await chrome.tabs.update(id, { pinned: false }); } catch (e) {} } // la que tenía esa vista antes queda como una pestaña común
   try { await chrome.tabs.update(tab.id, view ? { pinned: true, autoDiscardable: false } : { pinned: false }); } catch (e) {}
   if (view) {
@@ -811,7 +867,7 @@ async function stReopen(v, cfg, s) { // se cerró: la abro de nuevo, fija y en s
   for (const o of Object.values(s.views)) { if (o.tabId === cfg.tabId) continue; try { windowId = (await chrome.tabs.get(o.tabId)).windowId; break; } catch (e) {} }
   if (windowId == null) { try { const w = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }); windowId = w && w.id; } catch (e) {} }
   try {
-    const t = await chrome.tabs.create({ url: cfg.url, pinned: true, active: false, ...(windowId != null ? { windowId } : {}) });
+    const t = await chrome.tabs.create({ url: cfg.url, pinned: true, active: false, ...(windowId != null ? { windowId } : {}) }); await tabOkAdd(t.id);
     try { await chrome.tabs.update(t.id, { autoDiscardable: false }); } catch (e) {}
     await stUpd((st) => (st.views[v] ? { ...st, views: { ...st.views, [v]: { ...st.views[v], tabId: t.id } } } : null));
     await stRun(v, { nextAt: Date.now() + 8000, noTable: 0 }); // recién abierta: se lee sola al cargar
@@ -829,13 +885,15 @@ let stBusy = false;
 async function stTick() {
   if (stBusy) return; stBusy = true;
   try {
+    if (!Object.keys((await stGet()).views || {}).length) return;
+    await stAdopt(); // Chrome se reabrió: cada vista sigue con su pestaña de ayer (si no, se abría una más por vista cada mañana). No toca el CRM
     const s = await stGet(), views = Object.entries(s.views);
-    if (!views.length) return;
     if (!(await stHours())) { await stVitalis(); return; } // fuera de la jornada no se toca el CRM; pero Vitalis queda abierto: por ahí llegan las llamadas de la mesa (el fin de semana)
     const runs = await sess.get('stRuns', {}), now = Date.now();
     for (const [v, cfg] of views) {
       const r = runs[v] || {};
-      let tab = null; try { tab = await chrome.tabs.get(cfg.tabId); } catch (e) {}
+      const tab = await sameTab(cfg.tabId, cfg.url);
+      if (!tab && await booting()) continue; // Chrome recién abre: todavía puede estar restaurándola
       if (!tab || !(await isCrmUrl(tab.url || tab.pendingUrl || ''))) {
         if (now - (r.reopenAt || 0) < 6e4) continue; // no la abro una y otra vez
         await stRun(v, { reopenAt: now });
@@ -879,7 +937,7 @@ async function stSweepTick(tab, r, now) {
   }
   if (r.problem === 'login' || tab.status !== 'complete') return;
   const hs = await chrome.storage.local.get(['stationHours', 'desk']), h = hoursOf(hs), d = new Date(now), byC = !hs.stationHours && hs.desk && 'calls' in hs.desk && !(await trialCfg());
-  const late = byC ? (d.getHours() * 60 + d.getMinutes() >= JORNADA.to - 20 && d.getHours() * 60 + d.getMinutes() < JORNADA.to) : d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre el cierre (con la jornada, de 0:10 a 0:30)
+  const dl = (jorOf(hs.desk).to - d.getHours() * 60 - d.getMinutes() + 1440) % 1440, late = byC ? (dl > 0 && dl <= 20) : d.getHours() * 60 + d.getMinutes() > h.to - 20; // la del mes no arranca sobre el cierre (con la jornada, de 0:10 a 0:30)
   const dueFull = (!r.swFullAt || now - r.swFullAt > SW.full) && !late, due = dueFull || !r.swAt || now - r.swAt > SW.quick;
   if (!due || (r.swTry && now < r.swTry)) return;
   if (!r.swPrep || now - r.swPrep > 6e4) { // primero, lo último del CRM en la primera página
@@ -896,7 +954,7 @@ async function stSweepTick(tab, r, now) {
   if (res && res.busy) await stRun('leads', { swBusy: now, swSeen: now });
 }
 async function stRoster(tabId, m) { // lo que leyó la pestaña de Leads
-  if (stationOf(tabId) !== 'leads') return { ok: false };
+  if ((await stViewOf(tabId)) !== 'leads') return { ok: false };
   const now = Date.now(), err = String(m.err || '').slice(0, 12), cl = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
   if (!m.ok || !Array.isArray(m.rows) || !m.rows.length) { await stSweepFail(err, m.diag); return { ok: true }; }
   const rows = m.rows.slice(0, 30000).map((r) => ({ id: cl(r.id, 60), country: cl(r.country, 60), reg: REG_RE.test(r.reg || '') ? r.reg : '', agent: cl(r.agent, 80), status: cl(r.status, 60), camp: cl(r.camp, 120), aff: cl(r.aff, 60), desk: cl(r.desk, 80) })).filter((r) => r.id && r.reg);
@@ -969,7 +1027,7 @@ async function tellCrm(res) {
 async function dockSet(d) {
   const dk = { ...(d && typeof d === 'object' ? d : { off: 1 }), at: Date.now() };
   await sess.set('dock', dk);
-  if (dk.board && dk.board.tl) tlCards(dk.board).catch(() => {});
+  if (dk.board && dk.board.tl) lock('tl', () => tlCards(dk.board)).catch(() => {}); // de a uno: dos tableros casi juntos sonaban dos veces por el mismo new
   for (const t of await chrome.tabs.query({ url: await crmUrls() })) { if (stationOf(t.id)) continue; try { chrome.tabs.sendMessage(t.id, { type: 'dock', d: dk }).catch(() => {}); } catch (e) {} }
 }
 async function toVitalis(cmd) { // solo si Vitalis está abierto (marcar el baño con Vitalis cerrado no puede quedar para después)
@@ -987,7 +1045,7 @@ async function sendCmd(cmd) { // "hecho" desde el aviso: se lo paso a Vitalis si
   for (const t of tabs) {
     try { const r = await chrome.tabs.sendMessage(t.id, { type: 'cmds', cmds: [cmd] }); if (r && r.ok) return true; } catch (e) {}
   }
-  await mut((st) => ({ cmds: [...st.cmds, cmd] }));
+  await mut((st) => ({ cmds: [...st.cmds, cmd].slice(-200) })); // con Vitalis cerrado no crece sin fin
   return false;
 }
 
@@ -1079,7 +1137,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return true;
   }
   if (msg.type === 'crm-seen' && Array.isArray(msg.rows)) { crmSeen(msg.rows).then(reply).catch(() => reply(null)); return true; }
-  if (msg.type === 'crm-full' && Array.isArray(msg.ids) && sender.tab && stationOf(sender.tab.id) === 'news') { crmFull(msg.ids).then(reply).catch(() => reply(null)); return true; }
+  if (msg.type === 'crm-full' && Array.isArray(msg.ids) && sender.tab) { stViewOf(sender.tab.id).then((v) => (v === 'news' ? crmFull(msg.ids) : null)).then(reply).catch(() => reply(null)); return true; }
   if (msg.type === 'seen-done' && Array.isArray(msg.keys)) { seenDone(msg.keys).then(() => deliverSeen()); return false; } // si quedaron más en cola, siguen
   if (msg.type === 'crm-watch-stop' && sender.tab) {
     watchStop(sender.tab.id).then(async () => {
@@ -1143,7 +1201,7 @@ async function idleMs() {
 }
 async function tickVitalis() {
   const idle = await idleMs();
-  for (const t of await vitalisTabs()) { try { await chrome.tabs.sendMessage(t.id, { type: 'tick', idle }); } catch (e) {} }
+  for (const t of await vitalisTabs()) { try { await withTimeout(chrome.tabs.sendMessage(t.id, { type: 'tick', idle }), 4000); } catch (e) {} } // una pestaña congelada no frena el resto
   // lo que quedó en cola (Vitalis estaba cargando o cerrado) se vuelve a intentar; y el aviso pendiente sigue a la vista
   const st = await state();
   if (st.crmQ.length) deliverSeen();

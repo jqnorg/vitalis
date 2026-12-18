@@ -70,14 +70,20 @@ function afkTick(idle){
   if(typeof idle!=='number'||!isFinite(idle)||!ready||!afkWho())return;
   const now=Date.now(),act=now-idle,prev=afkPrev;afkPrev=act;
   afk=afkGet();
+  if(afk&&afk.e)afkAuto(); // volvió y no contestó: si ya está llamando, se anota solo
   if(afk){
     if(!afk.e&&idle<9e4){afk.e=Math.max(afk.s,act);local.set('afk',afk);afkShow();return} // volvió: ahora sé hasta cuándo
-    if(afkShownK!==afkKey())afkShow(); // otra pestaña lo abrió, recargué, o ya pasó de 15 min sin volver ("¿estabas en la media?")
-    if(!afk.e||idle<AFK_MS)return; // espera la respuesta
-  }
+    if(afkShownK!==afkKey())afkShow(); // otra pestaña lo abrió o recargué
+  } // con una pregunta sin contestar igual se mira el rato nuevo: si se fue de nuevo, al volver la reemplaza
+  // la pregunta sale recién al volver, con el rato entero (el dueño, 18/12/2026: "que cuando estés AFK 10 minutos no te pregunte a los 10 minutos si
+  // estabas en los 10, sino que espere a ver cuándo volvés a la compu, tome el tiempo total y ahí pregunte mejor"): mientras sigue afuera solo se
+  // guarda desde cuándo (`afkP`, también por si Vitalis se recarga en el medio)
   let span=null;
-  if(idle>=AFK_MS){span=afkSpan(act,null);if(span&&span[1]>=now-6e4)span[1]=null} // sigue sin usarla: pregunto ya (lo ve al volver); si el rato sin cubrir terminó antes, va con su fin
-  else if(prev&&act-prev>=AFK_MS&&idle<9e4)span=afkSpan(prev,act); // la compu durmió o la pestaña estuvo frenada: me entero recién ahora
+  if(idle>=AFK_MS){local.set('afkP',act);return}
+  let ap=+local.get('afkP',0)||0;if(ap&&ymd(new Date(ap))!==todayS()){ap=0;local.set('afkP',0)} // lo que quedó de ayer (se fue y apagó) no es un rato de hoy
+  const p0=Math.min(prev||Infinity,ap||Infinity);
+  if(idle<9e4&&isFinite(p0)&&act-p0>=AFK_MS)span=afkSpan(p0,act); // volvió (o la compu durmió, o la pestaña estuvo frenada)
+  if(idle<9e4&&ap)local.set('afkP',0);
   if(!span||(afk&&afk.s>=span[0]))return;
   afk={s:span[0],e:span[1]};local.set('afk',afk);afkShow();
 }
@@ -98,7 +104,7 @@ async function afkAnswer(r){
   const [s,e]=span;
   if(r==='d10'||r==='d30'||r==='bano'){
     const t=openTurno();if(!t)return;
-    const k=r==='d10'?10:r==='d30'?30:0,ya=t.breaks.filter(x=>(x.k||0)===k).length,ex=k?e-s-k*6e4:0;
+    const k=r==='bano'?0:afkKind(r,e-s,t),ya=t.breaks.filter(x=>(x.k||0)===k).length,ex=k?e-s-k*6e4:0;
     if(!await B.saveTurno({...t,breaks:[...t.breaks,{k,s,e,v:1}].sort((x,y)=>x.s-y.s)}))return;
     toast(k?`☕ Anotado: descanso de ${k}' de <b>${hhmm(s)}</b> a <b>${hhmm(e)}</b>${ex>=6e4?' · '+sp('warn','+'+mins(ex)+' min'):''}${ya?' · '+sp('warn',(ya+1)+`º de ${k}' hoy`):''}.`:`Anotado: baño de <b>${hhmm(s)}</b> a <b>${hhmm(e)}</b>.`);
     turnoBar(true);
@@ -109,8 +115,49 @@ async function afkAnswer(r){
   }
   pass++;refresh();
 }
+// qué descanso fue, por lo que duró (18/12/2026, el dueño: "mejoremos la detección de los descansos y el fin de la jornada"; el 16 y el 17, 5 medias
+// de media hora quedaron guardadas como "los 10" con 20 min de exceso, porque la pregunta se contestó con el botón de cuando iban 10 min):
+// 20 min o más sin la media de hoy es la media; menos de 15 sin los 10 de hoy, los 10. Si ese ya está tomado, queda lo que contestó.
+const AFK_MEDIA=20*6e4;
+function afkKind(r,len,t){
+  const has=k=>(t.breaks||[]).some(b=>+b.k===k);
+  if(r==='d10'&&len>=AFK_MEDIA&&!has(30))return 30;
+  if(r==='d30'&&len<AFK_LONG&&!has(10))return 10;
+  return r==='d10'?10:30;
+}
+// no contestó la pregunta y ya volvió a llamar (el 17/12, 5 de 12 agentes quedaron sin la media o sin los 10 anotados): a los 2 min de su primera
+// llamada, Vitalis lo anota solo por lo que duró (la media si no la tomó y fueron 20 min o más; los 10 si no los tomó y fueron hasta 15), y lo dice
+// con un aviso fijo y una tarjeta de la extensión (está en el CRM, llamando) que traen "no era descanso" para sacarlo. La pregunta queda, sin anotar
+// nada, si ese descanso ya está tomado hoy (no se inventa un tercero), si fueron entre 15 y 20 min (no se sabe cuál fue) o si lo último antes del rato
+// fue una llamada de la que el CRM todavía no dijo cuánto duró (puede haber sido una charla larga sin tocar la compu).
+let afkAutoOn=false;const AFK_AUTO=2*6e4;
+async function afkAuto(){
+  if(afkAutoOn||!ready||!liveData||readOnly||!afkWho())return;const a=afkGet();if(!a||!a.e)return;
+  let first=Infinity;for(const c of calls)if(c.uid===me&&c.at>=a.e-6e4&&c.at<first)first=c.at;
+  if(!isFinite(first)||Date.now()-first<AFK_AUTO)return;
+  const t=openTurno();if(!t||breakAbierto(t))return;
+  const span=afkSpan(a.s,Math.min(a.e,first));if(!span){afk=a;afkClear();return}
+  const [s,e]=span,len=e-s,has=k=>t.breaks.some(b=>+b.k===k),k=len>=AFK_MEDIA?30:len<=AFK_LONG?10:0;if(!k||has(k))return;
+  let lastC=null;for(const c of calls)if(c.uid===me&&c.at<=s&&(!lastC||c.at>lastC.at))lastC=c;
+  if(lastC&&s-lastC.at<5*6e4&&lastC.dur==null)return;
+  afkAutoOn=true;
+  try{
+    if(!await B.saveTurno({...t,breaks:[...t.breaks,{k,s,e,v:2}].sort((x,y)=>x.s-y.s)}))return;
+    afk=a;afkClear();turnoBar(true);pass++;refresh();
+    const que=k===30?'la media':'los 10',tx=`de ${hhmm(s)} a ${hhmm(e)}`;
+    toast(`☕ No contestaste: anoté <b>${que}</b> ${tx}.`,'imp',{key:'afkA',sticky:true,actions:[{l:'está bien',fn:()=>extSocialClose('afk:'+s)},{l:'no era descanso',fn:()=>afkUndo(s)}]});
+    extSocial({k:'so:afk:'+s,lvl:'imp',title:`Anoté ${que}`,id:'No contestaste la pregunta',kw:tx[0].toUpperCase()+tx.slice(1)+'.',meta:'',btns:[['r:ok','está bien',1],['r:undo','no era descanso',0]]});
+  }finally{afkAutoOn=false}
+}
+async function afkUndo(s){
+  closeToast('afkA');extSocialClose('afk:'+s);
+  const u=turnos[todayS()]||openTurno();if(!u||!u.breaks.some(b=>b.s===s&&b.v===2)||!noRO())return;
+  if(await B.saveTurno({...u,breaks:u.breaks.filter(b=>!(b.s===s&&b.v===2))})){turnoBar(true);pass++;refresh();toast('Listo: ese rato no cuenta como descanso.')}
+}
 function afkCmd(d){ // desde la tarjeta de la extensión
-  const s=+String(d.k||'').slice(4),r=String(d.r||'');if(d.cmd!=='reply'||!AFK_ALL[r])return;
+  const s=+String(d.k||'').slice(4),r=String(d.r||'');if(d.cmd!=='reply')return;
+  if(r==='undo')return afkUndo(s);if(r==='ok')return closeToast('afkA'); // la tarjeta de "lo anoté solo"
+  if(!AFK_ALL[r])return;
   afk=afkGet();if(afk&&afk.s===s)afkAnswer(r);
 }
 addEventListener('storage',e=>{ // otra pestaña de Vitalis contestó (o abrió) el aviso
