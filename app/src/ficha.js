@@ -7,7 +7,7 @@ const paisOf=c=>{const k=norm(c).trim();return PAISES.find(p=>norm(p)===k)||Stri
 
 /* ---------- los datos de la ficha ---------- */
 async function fichaData(id,force){
-  const c=fichaCache.get(id);if(c&&!force&&Date.now()-c.at<30e3)return c.d;
+  const c=fichaCache.get(id);if(c&&!force&&(Date.now()-c.at<30e3||apiCooling()))return c.d; // la base anda mal: lo que ya tenía
   let r=null,log=[];
   try{[r,log]=await Promise.all([crm.ok===false?null:crmOne(id),crm.ok===false?[]:crmLog(id)])}catch(e){}
   if(!r)r=crmStatusOf(id);

@@ -27,13 +27,13 @@ const stQuiet=()=>stRows.length&&stInHours()&&stLive()&&Date.now()-stBeatAt()>ST
 
 async function stLoad(force){
   if(!ready||!isLeader())return;
-  if(!force&&Date.now()-stAt<50e3)return;
+  if(!force&&(Date.now()-stAt<50e3||apiCooling()))return;
   stAt=Date.now();
   try{stRows=await Q(sb.from('station_state').select('vista,last_ok,last_try,n,total,off_pct,problem,updated_at'))||[];stLoaded=true;stWorkSee()}catch(e){}
 }
 // lo que manda la extensión de esta compu (si es la estación): a la base, como mucho cada 20 s
 async function stationFromExt(views){
-  if(!ready||readOnly||!isLeader()||Date.now()-stSent<2e4&&views.length)return;
+  if(!ready||readOnly||!isLeader()||Date.now()-stSent<2e4&&views.length||apiCooling())return; // la base anda mal: el latido espera
   stSent=Date.now();
   const clean=views.slice(0,10).map(v=>({vista:String(v.vista||'').slice(0,8),ok:v.ok||null,try:v.try||null,n:+v.n||0,total:v.total==null?null:+v.total,problem:String(v.problem||'').slice(0,12),
     statuses:v.statuses&&typeof v.statuses==='object'?Object.fromEntries(Object.entries(v.statuses).slice(0,80).map(([k,n])=>[String(k).slice(0,60),Math.max(0,Math.min(999999,+n||0))])):{}}));

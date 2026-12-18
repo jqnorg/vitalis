@@ -351,7 +351,8 @@
       const k = norm(c.brand) + '|' + norm(c.id), sig = [c.status, c.reg, c.agent, c.camp, c.aff, c.name, c.country, c.call, c.note, c.ftd, c.desk].join('|');
       if ((sentSig.get(k) === sig && now - (sentAt.get(k) || 0) < HEART) || flying.get(k) === sig) continue;
       flying.set(k, sig);
-      rows.push({ k, sig, row: { id: c.id, brand: c.brand, name: '', country: c.country, status: c.status, reg: c.reg, agent: c.agent, camp: c.camp, aff: c.aff, call: c.call, note: c.note, ftd: c.ftd, desk: c.desk } });
+      // fresh: un New o Talking que esta pestaña nunca había mandado (un new que recién entra; pasar de página en otros status no apura nada): la extensión lo entrega al instante, lo demás lo junta (18/12/2026)
+      rows.push({ k, sig, row: { id: c.id, brand: c.brand, name: '', country: c.country, status: c.status, reg: c.reg, agent: c.agent, camp: c.camp, aff: c.aff, call: c.call, note: c.note, ftd: c.ftd, desk: c.desk, ...(sentSig.has(k) || !/^(new|talking)$/i.test(String(c.status || '').trim()) ? {} : { fresh: 1 }) } });
     }
     for (let i = 0; i < rows.length; i += 300) {
       const part = rows.slice(i, i + 300);
@@ -460,7 +461,10 @@
   const DUR_RE = /actual call duration\s*:?\s*(\d{1,3}):(\d{2}):(\d{2})\s*([^|]{0,40})/i;
   const LN_RE = new RegExp('\\b(' + LN_ALT + ')', 'i');
   const txtOf = (e) => { const a = []; for (const n of textNodes(e)) { const v = (n.nodeValue || '').replace(/\s+/g, ' ').trim(); if (v) a.push(v); if (a.length > 60) break; } return a.join(' '); };
-  const logSent = new Set(); // cliente|línea|hora|dur ya mandados en esta pestaña
+  // cliente|línea|hora|dur ya mandados en esta pestaña; queda guardado al recargar el CRM, así el historial visible no se manda entero de nuevo
+  // (18/12/2026: con cada recarga iban otra vez las llamadas de los últimos 7 días que se ven en la ficha)
+  const logSent = new Set((() => { try { return JSON.parse(sessionStorage.getItem('vitalis-calls') || '[]'); } catch (e) { return []; } })());
+  const logSave = () => { try { sessionStorage.setItem('vitalis-calls', JSON.stringify([...logSent].slice(-3000))); } catch (e) {} };
   let logAt = 0;
   function callLog() {
     // en la prueba solo se leen las llamadas de la ficha para la línea que toca y Almendra: no se manda nada (el dueño, 15/12/2026: "que no cuente
@@ -491,7 +495,7 @@
       if (out.length >= 100) break;
     }
     for (const id of cmNew) { cmSave(id); if (curSent && String(curSent).replace(/\D/g, '') === id) sendCurrent(curSent, curName, true); }
-    if (out.length) sendSure({ type: 'crm-seen', rows: out }).then((r) => { if (!r) for (const x of out) logSent.delete(x.id + '|' + x.ln + '|' + new Date(x.at).getTime() + '|' + x.dur); });
+    if (out.length) sendSure({ type: 'crm-seen', rows: out }).then((r) => { if (!r) { for (const x of out) logSent.delete(x.id + '|' + x.ln + '|' + new Date(x.at).getTime() + '|' + x.dur); } else logSave(); });
   }
 
   // en la pestaña que se actualiza: un New o Talking que desaparece de la lista ya cambió de status en el CRM (dejó de ser new).

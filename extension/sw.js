@@ -511,9 +511,14 @@ async function crmSeen(rows) {
   }
   return [...q.values()].slice(-5000);
   });
-  await deliverSeen();
+  // un new que recién entra, uno que sale de new o un toque en una línea van al instante; lo demás (un cambio de nota, el "sigue ahí" de cada 20 min, el historial de
+  // llamadas) espera 2,5 s y sale junto con lo que llegue mientras tanto: un pedido a la base en vez de varios (18/12/2026)
+  if (rows.some((r) => r && (r.fresh || r.gone || (r.ln && (r.dur == null || r.dur === ''))))) { clearTimeout(seenT); seenT = null; await deliverSeen(); }
+  else if (!seenT) seenT = setTimeout(() => { seenT = null; deliverSeen(); }, SEEN_WAIT);
   return { ok: true };
 }
+const SEEN_WAIT = 2500;
+let seenT = null;
 // la lista completa de la estación de news: va por la misma cola, una sola (la última), y Vitalis la manda a crm_full
 async function crmFull(ids) {
   const cl = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);

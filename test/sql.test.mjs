@@ -1048,6 +1048,43 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(r.rows[0].first_agent === 'Joaquín Or' && r.rows[1].first_agent === 'Dahiana Le' && r.rows[0].t && r.rows[1].t && r.rows[0].salio && r.rows[1].salio, `primer agente: rotado antes de llamarlo → el que llamó; llamado y después rotado → el primero (${JSON.stringify(r.rows)})`);
   r = await as(B, "insert into public.crm_agent_log (team_id, brand, client_id) values (public.my_team(), 'x', 'y')");
   ok(!!r.error, 'nadie escribe las rotaciones a mano');
+  // "sigue en la lista" (last_seen) y "cambió" (changed_at): crm_cambios_20261218
+  {
+    const seen = (rows) => rpc(B, 'select public.crm_seen($1::jsonb) j', [JSON.stringify(rows)]);
+    const row = async () => (await db.query("select changed_at, last_seen, status, ros_at, left_new_at from public.crm_clients where client_id = 'CH1'")).rows[0];
+    const back = async (set) => { await db.exec('alter table public.crm_clients disable trigger crm_clients_zchg'); await db.exec(`update public.crm_clients set ${set} where client_id = 'CH1'`); await db.exec('alter table public.crm_clients enable trigger crm_clients_zchg'); };
+    await seen([{ id: 'CH1', status: 'New', agent: 'Dahiana Le' }]);
+    let c = await row();
+    ok(!!c && !!c.changed_at, 'un lead nuevo entra con su hora de "cambió"');
+    await back("changed_at = now() - interval '1 hour', last_seen = now() - interval '1 minute'");
+    const c1 = await row();
+    await seen([{ id: 'CH1', status: 'New', agent: 'Dahiana Le' }]);
+    c = await row();
+    ok(+c.changed_at === +c1.changed_at && +c.last_seen === +c1.last_seen, 'el mismo lead sin cambios, visto hace menos de 5 min: no se escribe nada');
+    await back("last_seen = now() - interval '10 minutes'");
+    await seen([{ id: 'CH1', status: 'New', agent: 'Dahiana Le' }]);
+    c = await row();
+    ok(+c.changed_at === +c1.changed_at && Date.now() - c.last_seen < 60e3, 'sin cambios pero visto hace más de 5 min: se renueva "sigue en la lista", no "cambió"');
+    await seen([{ id: 'CH1', status: 'Talking', agent: 'Dahiana Le' }]);
+    c = await row();
+    ok(c.status === 'Talking' && +c.changed_at > +c1.changed_at, 'un cambio de status mueve "cambió"');
+    await back("changed_at = now() - interval '1 hour'");
+    const c2 = await row();
+    await db.query("update public.crm_clients set ros_at = now(), ros_miss = 0 where client_id = 'CH1'");
+    c = await row();
+    ok(+c.changed_at === +c2.changed_at && !!c.ros_at, 'la cuenta interna de la lista de leads se guarda sin contar como cambio');
+    await back("status = 'New', status_group = 'new', left_new_at = null, changed_at = now() - interval '1 hour'");
+    await seen([{ id: 'CH1', brand: 'Novara Markets', gone: 1 }]);
+    c = await row();
+    ok(!!c.left_new_at && +c.changed_at > +c2.changed_at, 'dejar de ser new mueve "cambió" (antes no le llegaba a la mesa hasta la vuelta de 9 min)');
+    await back("left_new_at = null, first_seen = now() - interval '1 hour', changed_at = now() - interval '1 hour'");
+    await rpc(M, 'select public.crm_full($1::jsonb) j', [JSON.stringify([{ id: 'OTRO1', brand: 'Novara Markets' }])]);
+    c = await row();
+    ok(!!c.left_new_at && Date.now() - c.changed_at < 60e3, 'si la lista completa de la estación ya no lo tiene, también mueve "cambió"');
+    await db.query("delete from public.crm_clients where client_id = 'CH1'");
+    r = await db.query("select indexname from pg_indexes where indexname in ('crm_clients_chg','crm_clients_aff','crm_status_log_day') order by 1");
+    ok(r.rows.map((x) => x.indexname).join() === 'crm_clients_aff,crm_clients_chg,crm_status_log_day', 'índices de "cambió", del afiliador y de los status del día');
+  }
   // registro de accesos
   r = await as(B, "insert into public.sales (date, client_id, amount, tx) values ('2026-11-19', '900009', 100, 'TXAUD1') returning id");
   const sid = r.rows[0].id;

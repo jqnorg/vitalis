@@ -3,7 +3,7 @@
    VITALIS — asistente de ventas para la mesa.
    Datos en Supabase: ventas compartidas en la mesa; sueldo, agenda, turnos y ajustes privados.
    ============================================================ */
-const VERSION='1.69.0',VNAME='Alpha-1.0'; // VNAME es el nombre que se ve (el dueño, 18/12/2026); VERSION, el número de adentro
+const VERSION='1.70.0',VNAME='Alpha-1.1'; // VNAME es el nombre que se ve (el dueño, 18/12/2026); VERSION, el número de adentro
 // la pestaña se actualiza sola cuando hay una versión nueva (1/12/2026: una pestaña fijada de la estación seguía con el código viejo y cargó la venta de Dayana Se a la mesa)
 const BUILD='__BUILD__';let newBuild=false,lastInput=Date.now();
 addEventListener('pointerdown',()=>{lastInput=Date.now()},true);addEventListener('keydown',()=>{lastInput=Date.now()},true);
@@ -135,7 +135,7 @@ const canEdit=f=>f&&(f.uid===me||isLeader());
 let botU=null,pisoPpl=null; // pisoPpl: quién es quién en todo el piso (mesas.js): {at, p:{id:{name,team_id,role,bot}}, t:{id:{name,slug}}}
 const isBot=uid=>(!!botU&&uid===botU.id)||!!(pisoPpl&&pisoPpl.p[uid]&&pisoPpl.p[uid].bot); // también el Vitalis de otra mesa (en todo el piso)
 function setMembers(list){botU=list.find(m=>m.bot)||null;members=list.filter(m=>!m.bot)}
-let mesaCh=null,crmPingAt=0;function mesaPing(ev){try{if(mesaCh)mesaCh.send({type:'broadcast',event:ev,payload:{}})}catch(e){}}
+let mesaCh=null,crmPingAt=0,crmPingT=null;function mesaPing(ev){try{if(mesaCh)mesaCh.send({type:'broadcast',event:ev,payload:{}})}catch(e){}}
 const memberName=uid=>{if(botU&&uid===botU.id)return botU.name;const m=members.find(x=>x.id===uid)||oldPeople.find(x=>x.id===uid)||(pisoPpl&&pisoPpl.p[uid]);return m?m.name:'—'}; // lo último: alguien de otra mesa, en todo el piso
 let oldPeople=[],oldTeams=[]; // el chat viejo de quien se cambió de mesa (chat_archive): la gente de esos chats y de qué mesa eran
 const S2F=r=>({_id:r.id,uid:r.user_id,n:r.n,date:r.date,time:r.time||'',id:r.client_id,country:r.country||'',name:'',aff:r.aff||'',camp:r.camp??'',
@@ -504,7 +504,7 @@ async function reprobe(){
 function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde otro dispositivo
   if(chan)sb.removeChannel(chan);
   // canal de la mesa, solo para avisarse "cambió algo del CRM" (sin datos): así un new cuenta para todos apenas alguien lo ve, sin esperar los 45 s
-  try{if(mesaCh)sb.removeChannel(mesaCh);mesaCh=sb.channel('vitalis-mesa-'+profile.team_id,{config:{broadcast:{self:false}}}).on('broadcast',{event:'crm'},()=>{touch();if(Date.now()-crmPingAt>4000){crmPingAt=Date.now();crmSoon(600)}}).on('broadcast',{event:'poll'},()=>{if(cur==='chat'&&chatCur)pollsLoad(chatCur,true)}).subscribe()}catch(e){mesaCh=null}
+  try{if(mesaCh)sb.removeChannel(mesaCh);mesaCh=sb.channel('vitalis-mesa-'+profile.team_id,{config:{broadcast:{self:false}}}).on('broadcast',{event:'crm'},()=>{touch();crmPingAt=Date.now();if(!crmPingT)crmPingT=setTimeout(()=>{crmPingT=null;crmDelta()},600)}).on('broadcast',{event:'poll'},()=>{if(cur==='chat'&&chatCur)pollsLoad(chatCur,true)}).subscribe()}catch(e){mesaCh=null}
   const gen=++rtGen;rtOk=false;
   const up=(arr,item,key='_id')=>{const i=arr.findIndex(x=>x[key]===item[key]);if(i>=0)arr[i]=item;else arr.push(item)};
   chan=sb.channel('vitalis-'+me)
