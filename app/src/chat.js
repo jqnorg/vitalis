@@ -225,7 +225,7 @@ function chatEvent(m){
   if(m.uid===me)return;
   const c=chatOf(m.chat);if(!c)return;
   if(c.kind==='floor'){ // todo el piso no avisa cada mensaje ni cada FTD: solo si te nombran o te responden
-    if(memberName(m.uid)==='—')pisoPplLoad(true);
+    if(memberName(m.uid)==='—')pisoPplLoad(true,m.uid);
     if(isBot(m.uid))for(const k in pisoPf)delete pisoPf[k]; // un FTD nuevo en el piso: los perfiles guardados ya no valen (mesas.js)
     if(isBot(m.uid)&&Date.now()-m.t<6e4){pisoHoyAsk=0;if(chatViewing(c.id))pisoHoyLoad(true)} // la franja de hoy: se pide solo con el piso a la vista (si no, al abrirlo)
     if(isBot(m.uid)||!(mentionsMe(m.body)||(!!m.reply&&(msgById(m.reply)||{}).uid===me))){if(chatViewing(c.id))markRead(c.id);return}

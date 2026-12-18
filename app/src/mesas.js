@@ -3,7 +3,7 @@
 // un laberinto de información), que sea casi una red social colectiva." Eligió entre capturas (18/12/2026): un interruptor
 // "mi mesa · todas las mesas" adentro de equipo → la mesa, y un chat de todo el piso (chat.js, kind 'floor'). Se ven las mesas y sus agentes;
 // lo ven todos. Nunca: sueldo, agenda, turnos, descuentos ni leads. El detalle, en docs/claude/mesas.md.
-let lmTodas=false,pisoSel='',pisoC={},pisoAsk=0,pisoRe=0,pisoHoy=null,pisoHoyAsk=0,pisoVer=0;
+let lmTodas=false,pisoSel='',pisoC={},pisoAsk=0,pisoHoy=null,pisoHoyAsk=0,pisoVer=0;
 const pisoBusy={},pisoNoSe=new Set();
 const pisoChat=()=>chats.find(c=>c.kind==='floor'&&!c._old);
 const pisoOk=()=>!!pisoChat()&&!isDirector(); // la base ya tiene todo el piso (piso_20261218.sql): si no, no se ofrece nada de esto
@@ -15,20 +15,25 @@ const pisoSub=n=>{const k=pisoPpl?Object.keys(pisoPpl.t).length:0;return (k?plur
 const mesaChip=tid=>{const n=pisoMesaNom(tid);return n?`<span class="ch-mesa keep${tid===profile.team_id?' mia':''}">${esc(n)}</span>`:''};
 const pisoChip=uid=>mesaChip(pisoMesa(uid));
 const pisoLider=t=>(pisoPpl&&Object.keys(pisoPpl.p).find(u=>pisoPpl.p[u].team_id===t.id&&pisoPpl.p[u].role==='leader'&&pisoPpl.p[u].name===t.leader))||''; // el team leader de una mesa (piso_mesas trae solo su nombre)
-// quién es quién: una vez cada 6 horas (queda guardado en la compu); si aparece alguien que no conozco, de nuevo (una vez por minuto como mucho)
-async function pisoPplLoad(force){
+// quién es quién: una vez cada 6 horas (queda guardado en la compu). Si aparece alguien que no conozco (uid), se pide ya, una vez por
+// persona (pisoNoSe); sin eso, un pedido forzado por minuto como mucho.
+let pisoPplBusy=false,pisoOtra=false;
+async function pisoPplLoad(force,uid){
   if(!pisoOk())return;
   if(!pisoPpl){const c=local.get('piso',null);if(c&&c.at&&c.p&&c.t){pisoPpl=c;chatSig=''}} // lo guardado, al toque
   if(!ready)return;
   pisoPfProbe();
+  const nuevo=!!uid&&!pisoNoSe.has(uid);if(uid)pisoNoSe.add(uid);
   if(pisoPpl&&!force&&Date.now()-pisoPpl.at<6*36e5)return;
-  if(Date.now()-pisoAsk<6e4){if(force&&!pisoRe)pisoRe=setTimeout(()=>{pisoRe=0;pisoPplLoad(true)},6e4-(Date.now()-pisoAsk)+500);return} // pedido hace nada: lo que falta saber se pide apenas se pueda
-  pisoAsk=Date.now();
+  if(pisoPplBusy){if(nuevo)pisoOtra=true;return} // hay un pedido en curso que puede ser de antes de que existiera: otro al terminar
+  if(!nuevo&&Date.now()-pisoAsk<6e4)return;
+  pisoAsk=Date.now();pisoPplBusy=true;
   try{
     const r=await Q(sb.rpc('piso_people'));if(!r||!r.people)return;
     const p={},t={};for(const x of r.people)p[x.id]={name:x.name,team_id:x.team_id,role:x.role,bot:!!x.bot};for(const x of r.teams||[])t[x.id]={name:x.name,slug:x.slug};
     pisoPpl={at:Date.now(),p,t};local.set('piso',pisoPpl);chatSig='';pisoVer++;refresh();
   }catch(e){}
+  finally{pisoPplBusy=false;if(pisoOtra){pisoOtra=false;pisoAsk=0;pisoPplLoad(true)}}
 }
 // la franja de "hoy" del chat: los FTDs de hoy por mesa (la versión corta de piso_mesas), cada 5 min como mucho
 async function pisoHoyLoad(force){
@@ -124,8 +129,8 @@ function pisoRender(R,b,again){
   const k=R.from+'|'+R.to,c=pisoC[k],viejo=!c||Date.now()-c.at>LM_TTL;
   // alguien que vende y todavía no sé quién es (entró hoy a otra mesa): pido de nuevo quién es quién, una vez por persona, así su nombre se puede tocar
   const nuevos=pisoPpl&&c&&c.d?(c.d.people||[]).filter(p=>!pisoPpl.p[p.id]&&p.team_id!==profile.team_id&&!pisoNoSe.has(p.id)):[]; // los de mi mesa que ya no están no cuentan
-  for(const p of nuevos)pisoNoSe.add(p.id);
-  pisoPplLoad(nuevos.length>0);
+  for(const p of nuevos.slice(1))pisoNoSe.add(p.id);
+  pisoPplLoad(nuevos.length>0,nuevos.length?nuevos[0].id:'');
   if(!c||(!c.d&&viejo)){b.innerHTML='<section class="card"><div class="p-empty">Trayendo las mesas…</div></section>';pisoLoad(R).then(again);return}
   if(!c.d){b.innerHTML='<section class="card"><div class="p-empty">No pude traer las mesas. Probá de nuevo en un rato.</div></section>';return}
   const op=openKeys(b);b.innerHTML=pisoHTML(c.d,R);reopen(b,op);pisoChart(c.d,R);
