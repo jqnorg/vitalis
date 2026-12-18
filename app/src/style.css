@@ -643,7 +643,7 @@ body.dark .ch-who{color:hsl(var(--h) 60% 72%)}
 .ch-tx .ch-tm{float:right;margin:5px 0 -3px 10px;font-size:11px}
 .ch-tx a{color:var(--info);text-decoration:underline;text-underline-offset:2px}
 .ch-at{font-weight:700;color:var(--pri)}
-button.ch-at{border:0;background:none;padding:0;margin:0;font:inherit;font-weight:700;cursor:pointer;border-radius:4px}button.ch-at:hover{text-decoration:underline;text-underline-offset:3px}
+button.ch-at{border:0;background:none;padding:0;margin:0;font:inherit;font-weight:700;cursor:pointer;border-radius:4px;user-select:text;-webkit-user-select:text}button.ch-at:hover{text-decoration:underline;text-underline-offset:3px}
 .at-pick{display:flex;flex-direction:column;gap:10px}.at-pick .btn{justify-content:flex-start;gap:12px;padding:12px 16px;font-size:16px}
 .ch-ruta{font-weight:600;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 body.dark .ch-at{color:var(--pri-h)}

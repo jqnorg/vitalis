@@ -363,21 +363,26 @@ Object.assign(B,{
 /* ---------- pantalla ---------- */
 // a quién nombra un @ (el dueño, 18/12/2026: "cada vez que un usuario sea mencionado, se pueda clickear para ver su ficha"): por el primer nombre,
 // entre los de la mesa (los activos primero). @todos, Vitalis y los de otra mesa (todo el piso) no tienen ficha acá: quedan como texto.
-function atWho(n){const f=nn(n);if(!f)return [];const L=members.filter(m=>!isBot(m.id)&&m.role!=='director'&&nn(String(m.name||'').split(/\s+/)[0])===f),a=L.filter(m=>m.active);return a.length?a:L}
+const atFirst=s=>nn(String(s||'').split(/\s+/)[0]).split(' ')[0]; // el primer tramo de letras del nombre ("Jean-Pierre" → jean), como lo corta el @
+function atWho(n,c){
+  const f=atFirst(n);if(!f||(c&&c._old))return []; // en el chat de la mesa anterior los nombres son de otra gente
+  if(c&&c.kind==='floor'&&(!pisoPpl||Object.keys(pisoPpl.p).some(u=>pisoPpl.p[u].team_id!==profile.team_id&&!pisoPpl.p[u].bot&&atFirst(pisoPpl.p[u].name)===f)))return []; // en todo el piso puede ser alguien de otra mesa
+  const L=members.filter(m=>!isBot(m.id)&&m.role!=='director'&&atFirst(m.name)===f),a=L.filter(m=>m.active);return a.length?a:L;
+}
 function atOpen(n){
-  const L=atWho(n);if(!L.length)return;
+  const L=atWho(n,cur==='chat'?chatOf(chatCur):null);if(!L.length)return;
   if(L.length===1){fichaModal(L[0].id);return}
   // dos con el mismo nombre: se elige
   modal({title:'¿De quién?',body:`<div class="at-pick">${L.map(m=>`<button type="button" class="btn" data-atp="${esc(m.id)}">${avatar(m.name)}<span>${esc(m.name)}</span></button>`).join('')}</div>`,
     onOpen:api=>api.box.addEventListener('click',e=>{const p=e.target.closest('[data-atp]');if(!p)return;api.close();fichaModal(p.dataset.atp)})});
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-at]');if(!b||!ready)return;e.preventDefault();atOpen(b.dataset.at)});
-function fmtBody(t){
+function fmtBody(t,c){ // c: el chat donde se dibuja (para saber a quién nombra un @)
   let h=esc(t);
   h=h.replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g,u=>{
     const r=rutaDe(u);if(r)return `<a href="${esc(r.h)}" class="ch-ruta" title="Abrir en Vitalis">${esc(r.t)}</a>`; // un enlace de Vitalis se abre acá mismo, con su nombre (rutas.js)
     return `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`});
-  h=h.replace(/(^|\s)@([A-Za-zÀ-ÿ]+)/g,(x,s,n)=>atWho(n).length?`${s}<button type="button" class="ch-at" data-at="${n}" title="Ver su ficha">@${n}</button>`:`${s}<span class="ch-at">@${n}</span>`); // un @ de alguien de la mesa se toca y abre su ficha
+  h=h.replace(/(^|\s)@([A-Za-zÀ-ÿ]+)/g,(x,s,n)=>atWho(n,c).length?`${s}<button type="button" class="ch-at" data-at="${n}" title="Ver su ficha">@${n}</button>`:`${s}<span class="ch-at">@${n}</span>`); // un @ de alguien de la mesa se toca y abre su ficha
   return h.replace(/\n/g,'<br>');
 }
 function chDay(d){const t=todayS();return d===t?'Hoy':d===addDays(t,-1)?'Ayer':`${DIAL[parseYMD(d).getDay()]} ${dm(d)}`}
@@ -634,7 +639,7 @@ V.chat={
     const el=$('#chMsgs'),l=msgs[c.id]||[];
     if(c.kind==='floor')pisoHoyLoad();else readsLoad(c.id); // en todo el piso no se mira quién leyó (son todas las mesas)
     const lastM=l.length?l[l.length-1]:null,seenSig=lastM?readersOf(lastM).yes.join(','):'',editable=l.filter(m=>m.uid===me&&Date.now()-m.t<6e4).length;
-    const sig=c.id+'|'+l.length+'|'+(l.length?l[l.length-1]._id:'')+'|'+chatMore[c.id]+'|'+todayS()+'|'+reactVer+'|'+seenSig+'|'+editable+'|'+l.filter(m=>m.edited).length+'|'+audVer+'|'+(audCur?audCur.id:'')+(c.kind==='floor'?'|'+pisoVer:'');
+    const sig=c.id+'|'+l.length+'|'+(l.length?l[l.length-1]._id:'')+'|'+chatMore[c.id]+'|'+todayS()+'|'+reactVer+'|'+seenSig+'|'+editable+'|'+l.filter(m=>m.edited).length+'|'+audVer+'|'+(audCur?audCur.id:'')+(c.kind==='floor'?'|'+pisoVer:'')+'|'+members.length;
     if(sig!==chatSig){
       const same=chatSig.split('|')[0]===c.id,atBottom=!same||el.scrollHeight-el.scrollTop-el.clientHeight<90;
       chatSig=sig;
@@ -654,7 +659,7 @@ V.chat={
           return `<button type="button" class="ch-seen" data-seen="${esc(m._id)}" title="Quién lo leyó">${yes.length?`Leído por ${esc(yes.slice(0,4).map(nm_).join(', '))}${yes.length>4?` y ${yes.length-4} más`:''}`:'Nadie lo leyó todavía'}${yes.length&&no.length?` <span class="d">· faltan ${no.length}</span>`:''}</button>`})():'';
         h+=`<div class="ch-m${mine?' mine':''}${head?' head':''}${m.aviso?' aviso':''}" data-mid="${esc(m._id)}">`+
           (mine?'':head?(isBot(m.uid)||c._old||!isMember(m.uid)?`<span class="avb">${avatar(nm)}</span>`:`<button type="button" class="avb" data-prof="${esc(m.uid)}" title="Ver el perfil de ${esc(nm)}">${avatar(nm)}</button>`):'<span class="ch-sp"></span>')+
-          `<div class="ch-b">${!mine&&head&&c.kind!=='dm'?(c.kind==='floor'?'<span class="ch-wl">':'')+(isBot(m.uid)||c._old||!isMember(m.uid)?`<span class="ch-who" style="--h:${avHue(nm)}">${esc(nm)}</span>`:`<button type="button" class="ch-who" data-prof="${esc(m.uid)}" style="--h:${avHue(nm)}">${esc(nm)}</button>`)+(c.kind==='floor'?pisoChip(m.uid)+'</span>':''):''}<div class="ch-tx${im||gf?' pic':''}${cd||pl?' crd':''}${au?' aud':''}">${m.aviso?'<span class="ch-aviso"><svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg>Aviso</span>':''}${quote}${au?audHTML(m,au):gf?gifHTML(gf):pl?pollHTML(c.id,pollOf(c.id,pl.id),pl):cd?`<div class="ch-card${cards[cd.id]&&cards[cd.id].html?'':' wait'}" data-card="${esc(cd.id)}"><div class="chc-b">${cards[cd.id]&&cards[cd.id].html?cards[cd.id].html:'<span class="d">Trayendo los datos…</span>'}</div><div class="chc-f"><b>${esc(cd.title||'Datos')}</b><span class="chc-w">${cards[cd.id]&&cards[cd.id].at?' · datos '+cardWhen(cards[cd.id].at):''}</span></div></div>${cd.rest?`<span class="ch-cap">${fmtBody(cd.rest)}</span>`:''}`:im?`<button type="button" class="ch-img${imgs[im.id]&&imgs[im.id].url?'':' wait'}" data-img="${esc(im.id)}" title="Ver la imagen" style="${im.w?`width:min(100%,${Math.min(300,im.w)}px);aspect-ratio:${im.w}/${im.h}`:''}"><img alt="Imagen"${imgs[im.id]&&imgs[im.id].url?` src="${imgs[im.id].url}"`:''}></button>${im.rest?`<span class="ch-cap">${fmtBody(im.rest)}</span>`:''}`:fmtBody(m.body)}<span class="ch-tm">${m.edited?'<i class="ch-ed" title="Editado">editado · </i>':''}${hhmm(m.t)}</span></div>${rxs}${seenLine}</div>${tools}</div>`;
+          `<div class="ch-b">${!mine&&head&&c.kind!=='dm'?(c.kind==='floor'?'<span class="ch-wl">':'')+(isBot(m.uid)||c._old||!isMember(m.uid)?`<span class="ch-who" style="--h:${avHue(nm)}">${esc(nm)}</span>`:`<button type="button" class="ch-who" data-prof="${esc(m.uid)}" style="--h:${avHue(nm)}">${esc(nm)}</button>`)+(c.kind==='floor'?pisoChip(m.uid)+'</span>':''):''}<div class="ch-tx${im||gf?' pic':''}${cd||pl?' crd':''}${au?' aud':''}">${m.aviso?'<span class="ch-aviso"><svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg>Aviso</span>':''}${quote}${au?audHTML(m,au):gf?gifHTML(gf):pl?pollHTML(c.id,pollOf(c.id,pl.id),pl):cd?`<div class="ch-card${cards[cd.id]&&cards[cd.id].html?'':' wait'}" data-card="${esc(cd.id)}"><div class="chc-b">${cards[cd.id]&&cards[cd.id].html?cards[cd.id].html:'<span class="d">Trayendo los datos…</span>'}</div><div class="chc-f"><b>${esc(cd.title||'Datos')}</b><span class="chc-w">${cards[cd.id]&&cards[cd.id].at?' · datos '+cardWhen(cards[cd.id].at):''}</span></div></div>${cd.rest?`<span class="ch-cap">${fmtBody(cd.rest,c)}</span>`:''}`:im?`<button type="button" class="ch-img${imgs[im.id]&&imgs[im.id].url?'':' wait'}" data-img="${esc(im.id)}" title="Ver la imagen" style="${im.w?`width:min(100%,${Math.min(300,im.w)}px);aspect-ratio:${im.w}/${im.h}`:''}"><img alt="Imagen"${imgs[im.id]&&imgs[im.id].url?` src="${imgs[im.id].url}"`:''}></button>${im.rest?`<span class="ch-cap">${fmtBody(im.rest,c)}</span>`:''}`:fmtBody(m.body,c)}<span class="ch-tm">${m.edited?'<i class="ch-ed" title="Editado">editado · </i>':''}${hhmm(m.t)}</span></div>${rxs}${seenLine}</div>${tools}</div>`;
         pu=m.uid;pt=m.t;
       }
       el.innerHTML=h;imgPaint(el);audPaint();for(const k of el.querySelectorAll('[data-card]'))cardPaint(k);shAvatars(el);
