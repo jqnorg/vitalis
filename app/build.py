@@ -11,7 +11,8 @@ fav_svg="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'>"+re.sub(r'
 fav="data:image/svg+xml,"+urllib.parse.quote(fav_svg)
 js='\n'.join((S/f).read_text() for f in ['core.js','ui.js','dock.js','actions.js','views.js','pregunta.js','buscar.js','almendra.js','almcharla.js','almagente.js','almdia.js','almficha.js','almcoach.js','social.js','chat.js','chatmedia.js','botcmd.js','tasks.js','filtros.js','mesa.js','fichaag.js','ahora.js','flags.js','banking.js','legal_emp.js','legal.js','cuestionario.js','kb.js','ficha.js','hoy.js','jornada.js','campanas.js','radar.js','piso.js','estacion.js','callman.js','tlavisos.js','home.js','gerencia.js','historial.js','analisis.js','trafico.js','mesas.js','previa.js','share.js','rutas.js','amigo.js','lock.js','auth.js'])
 js=js.replace('\nboot();\n','\n')+'\nboot();\n'
-js=js.replace('__EXT_VER__', json.loads((ROOT/'extension'/'manifest.json').read_text())['version'])   # la versión de la extensión que se descarga   # boot() al final, después de auth.js
+_m=json.loads((ROOT/'extension'/'manifest.json').read_text())
+js=js.replace('__EXT_VER__', _m['version']).replace('__EXT_NAME__', _m.get('version_name') or _m['version'])   # la versión de la extensión que se descarga   # boot() al final, después de auth.js
 cfg=json.loads((ROOT/'app'/'config.json').read_text())
 import hashlib, subprocess
 # achicar el código y el estilo (1/12/2026): con esbuild si está (cd test && npm install); los nombres de arriba quedan iguales (no es un módulo)
@@ -85,6 +86,6 @@ for role,label in [('tl','TL'),('agente','Agente')]:
         z.writestr('prueba.json', json.dumps({'role':'tl' if role=='tl' else 'agent','url':cfg['url'],'key':cfg['key']}))
 # la página pública de invitación a la prueba
 (D/'prueba').mkdir(exist_ok=True)
-pr=(ROOT/'app'/'prueba.html').read_text().replace('__URL__',cfg['url']).replace('__KEY__',cfg['key']).replace('__VER__',man['version']).replace('__LOGO_INNER__',re.sub(r'\s+',' ',logo))
+pr=(ROOT/'app'/'prueba.html').read_text().replace('__URL__',cfg['url']).replace('__KEY__',cfg['key']).replace('__VER__',man.get('version_name') or man['version']).replace('__LOGO_INNER__',re.sub(r'\s+',' ',logo))
 (D/'prueba'/'index.html').write_text(pr)
 print('site/:', sorted(p.name for p in D.iterdir()), len(html))

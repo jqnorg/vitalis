@@ -3,7 +3,7 @@
    VITALIS — asistente de ventas para la mesa.
    Datos en Supabase: ventas compartidas en la mesa; sueldo, agenda, turnos y ajustes privados.
    ============================================================ */
-const VERSION='1.69.0';
+const VERSION='1.69.0',VNAME='Alpha-1.0'; // VNAME es el nombre que se ve (el dueño, 18/12/2026); VERSION, el número de adentro
 // la pestaña se actualiza sola cuando hay una versión nueva (1/12/2026: una pestaña fijada de la estación seguía con el código viejo y cargó la venta de Dayana Se a la mesa)
 const BUILD='__BUILD__';let newBuild=false,lastInput=Date.now();
 addEventListener('pointerdown',()=>{lastInput=Date.now()},true);addEventListener('keydown',()=>{lastInput=Date.now()},true);
@@ -24,7 +24,7 @@ function verBusy(){ // algo a medio hacer que se perdería: un modal, un campo c
 const VER_WAIT=Math.random()*20*6e4;let newBuildAt=0;
 function verReload(){if(newBuild&&Date.now()-newBuildAt>=VER_WAIT&&!verBusy()&&(document.hidden||Date.now()-lastInput>3*6e4))location.reload()}
 setInterval(verCheck,5*6e4);setInterval(verReload,6e4);document.addEventListener('visibilitychange',()=>{if(document.hidden)verReload()});
-const EXT_VER='__EXT_VER__'; // la extensión que se baja desde Ajustes (la pone build.py)
+const EXT_VER='__EXT_VER__',EXT_NAME='__EXT_NAME__'; // la extensión que se baja desde Ajustes (la pone build.py)
 const $=s=>document.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 

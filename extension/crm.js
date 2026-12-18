@@ -28,6 +28,7 @@
   const escH = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
   const VER = (() => { try { return chrome.runtime.getManifest().version; } catch (e) { return ''; } })();
+  const VNAME = (() => { try { return chrome.runtime.getManifest().version_name || VER; } catch (e) { return VER; } })(); // el nombre que se ve (Alpha-1.0); VER es el número, que es lo que compara la app
   const send = (msg) => new Promise((res) => { try { chrome.runtime.sendMessage(msg, (r) => res(chrome.runtime.lastError ? null : r)); } catch (e) { res(null); } });
 
   // lo que no se puede perder (una llamada, un cliente nuevo): si la extensión no contesta, pruebo de nuevo
@@ -213,7 +214,7 @@
   let known = null, queued = new Set();
   const qset = (q) => new Set((q || []).map((x) => norm(x.brand) + '|' + norm(x.id)));
   const prep = () => { if (known && !known.idSet) { known.idSet = new Set(known.ids || []); known.txSet = new Set(known.txs || []); } };
-  chrome.storage.local.get(['known', 'importQ', 'watches', 'station', 'stationHours', 'workDay', 'desk']).then((s) => { deskHrs = (s.desk && s.desk.hours) || null; deskCalls = s.desk && 'calls' in s.desk ? s.desk.calls : undefined; known = s.known || null; queued = qset(s.importQ); setWatch(s.watches); setStation(s.station); stHoursCfg = s.stationHours || null; workDay = s.workDay || ''; refresh(); }).catch(() => {});
+  chrome.storage.local.get(['known', 'importQ', 'watches', 'station', 'stationHours', 'workDay', 'desk']).then((s) => { deskJ(s.desk); deskHrs = (s.desk && s.desk.hours) || null; deskCalls = s.desk && 'calls' in s.desk ? s.desk.calls : undefined; known = s.known || null; queued = qset(s.importQ); setWatch(s.watches); setStation(s.station); stHoursCfg = s.stationHours || null; workDay = s.workDay || ''; refresh(); }).catch(() => {});
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== 'local') return;
     if (ch.known) known = ch.known.newValue || null;
@@ -221,7 +222,7 @@
     if (ch.watches) setWatch(ch.watches.newValue);
     if (ch.station) setStation(ch.station.newValue);
     if (ch.stationHours) stHoursCfg = ch.stationHours.newValue || null;
-    if (ch.desk) { deskHrs = (ch.desk.newValue && ch.desk.newValue.hours) || null; deskCalls = ch.desk.newValue && 'calls' in ch.desk.newValue ? ch.desk.newValue.calls : undefined; }
+    if (ch.desk) { deskJ(ch.desk.newValue); deskHrs = (ch.desk.newValue && ch.desk.newValue.hours) || null; deskCalls = ch.desk.newValue && 'calls' in ch.desk.newValue ? ch.desk.newValue.calls : undefined; }
     if (ch.workDay) workDay = ch.workDay.newValue || '';
     if (ch.known || ch.importQ || ch.watches || ch.station || ch.stationHours || ch.workDay || ch.desk) refresh();
     if (ch.dockMin && TOP) { dMin = !!ch.dockMin.newValue; dockDraw(); } // minimizada en una pestaña, minimizada en todas
@@ -237,9 +238,12 @@
   let stProb = '';
   const ST_HOURS = { days: [1, 2, 3, 4, 5], from: 9 * 60, to: 17 * 60 + 30 };
   let station = { views: {} }, stView = '', stHoursCfg = null, deskHrs = null, workDay = '';
+  let deskJor = null, deskOff = []; // desk.jornada y desk.off (jorOf en sw.js): el horario y los feriados, si Vitalis los manda
+  const deskJ = (dk) => { const j = dk && dk.jornada; deskJor = j && j.from >= 0 && j.from < 1440 && j.to >= 0 && j.to < 1440 && j.from !== j.to ? j : null; deskOff = dk && Array.isArray(dk.off) ? dk.off : []; };
+  const jorTxt = () => { const J = deskJor || { from: 510, to: 30 }, f = (m, p) => String(Math.floor(m / 60)).padStart(p, '0') + ':' + String(m % 60).padStart(2, '0'); return f(J.from, 1) + ' a ' + f(J.to, 2); };
   let deskCalls; // 16/12/2026: primera y última llamada de hoy de la mesa (desk.calls); undefined = Vitalis viejo o modo prueba: el horario de antes
   const byCalls = () => !stHoursCfg && deskCalls !== undefined && !trial;
-  const jornadaOn = () => { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (!(m >= 8 * 60 + 30 || m < 30)) return false; const j = new Date(+d - 30 * 6e4), k = dayKey(j); return (j.getDay() >= 1 && j.getDay() <= 5) || workDay === k || (!!deskCalls && deskCalls.last > 0 && dayKey(new Date(deskCalls.last)) === k); }; // 17/12/2026: de 8:30 a 00:30; sábado y domingo, con llamadas de la mesa (JORNADA en sw.js)
+  const jornadaOn = () => { const J = deskJor || { from: 510, to: 30 }, x = J.to <= J.from, d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (x ? !(m >= J.from || m < J.to) : !(m >= J.from && m < J.to)) return false; const j = new Date(+d - (x ? J.to : 0) * 6e4), k = dayKey(j); return (j.getDay() >= 1 && j.getDay() <= 5 && !deskOff.includes(k)) || workDay === k || (!!deskCalls && deskCalls.last > 0 && dayKey(new Date(deskCalls.last)) === k); }; // 17/12/2026: de 8:30 a 00:30; sábado y domingo, con llamadas de la mesa (JORNADA en sw.js)
   const hrs = () => stHoursCfg || (deskHrs ? { days: ST_HOURS.days, ...deskHrs } : ST_HOURS); // el de la mesa (desk.hours, 15/12/2026); stationHours, el de las pruebas
   const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   function setStation(s) { station = s || { views: {} }; stView = myTab == null ? '' : (Object.entries(station.views || {}).find(([, c]) => c.tabId === myTab) || [''])[0]; }
@@ -578,7 +582,7 @@
       .ok{color:#34d399}.warn{color:#f7a25b}.err{color:#ff6b6b}
       .lnk{all:unset;cursor:pointer;color:#a78bfa;text-decoration:underline;margin-left:6px}
       .min .sec{display:none}
-    </style><div class="box"><div class="h">${SEAL}<span class="tag">vitalis</span><span class="vv">${escH(VER)}</span><span class="t" id="t"></span><button class="x" id="min" title="Minimizar" aria-label="Minimizar">–</button></div>
+    </style><div class="box"><div class="h">${SEAL}<span class="tag">vitalis</span><span class="vv">${escH(VNAME)}</span><span class="t" id="t"></span><button class="x" id="min" title="Minimizar" aria-label="Minimizar">–</button></div>
       <div class="sec" id="sSales"><div class="row" id="whoRow" hidden style="margin-bottom:7px"><span class="st" style="margin:0">De</span><select id="who" style="flex:1" title="A quién se le cargan las ventas"></select></div><button class="go" id="go"></button><div class="ids" id="ids"></div><div class="msg" id="msg"></div></div>
       <div class="sec" id="sWatch"><div class="st" id="wst"></div><button class="go" id="wbtn"></button><div class="ids" id="wids"></div></div>
       <div class="sec" id="sStation" hidden><div class="st" id="stst"></div><select id="stv" aria-label="Qué vista de la estación es esta pestaña"></select><div class="ids" id="stids"></div></div></div>`;
@@ -652,7 +656,7 @@
       if (sel.dataset.sig !== sig) { sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${escH(l)}</option>`).join(''); sel.dataset.sig = sig; }
       sel.value = stView;
       const sv = SV.find((x) => x[0] === stView), nv = Object.keys(station.views || {}).length;
-      $('stst').innerHTML = stView ? `<span class="on">Estación: la pestaña de ${escH(sv ? sv[1].replace(/ \(.*/, '') : stView)}</span>${stInHours() ? '' : stOffDay() ? ' · hoy no es día hábil, quieta. ¿Te tocó trabajar?' + WORK_BTN : (byCalls() ? ' · quieta (anda de 8:30 a 00:30)' : ' · fuera de horario, quieta')}` : `Estación${nv ? ` · ${plural(nv, 'vista', 'vistas')}` : ''}: ¿qué vista es esta pestaña?`;
+      $('stst').innerHTML = stView ? `<span class="on">Estación: la pestaña de ${escH(sv ? sv[1].replace(/ \(.*/, '') : stView)}</span>${stInHours() ? '' : stOffDay() ? ' · hoy no es día hábil, quieta. ¿Te tocó trabajar?' + WORK_BTN : (byCalls() ? ` · quieta (anda de ${jorTxt()})` : ' · fuera de horario, quieta')}` : `Estación${nv ? ` · ${plural(nv, 'vista', 'vistas')}` : ''}: ¿qué vista es esta pestaña?`;
       const LP = { paginado: 'No encuentro el paginado de la lista.', columnas: 'Le faltan columnas: tiene que tener ID, la fecha de registro, Sales Rep y Sales Status.', orden: 'No está ordenada por fecha de registro: tocá esa columna hasta que quede la más nueva arriba.',
         tope: 'Son demasiadas páginas: filtrala por tu mesa y poné 100 por página.', filtro: 'No está filtrada por tu mesa.', 'sin-lectura': 'No pude leerla entera tres veces seguidas: fijate que cargue bien y que el paginado ande.' };
       const lp = stView === 'leads' && !stMsg ? LP[stProb] : '';
@@ -668,7 +672,7 @@
       if (clients && !sales) head.push(`${n} en new`);
       const tot = seen && seen.length ? ` · ${plural(seen.length, 'lead')} a la vista` : '';
       if (watched) {
-        $('wst').innerHTML = `<span class="on">${stInHours() ? 'Esta pestaña se actualiza sola cada 10 s' : stOffDay() ? 'Hoy no es día hábil: esta pestaña no se actualiza.' : (byCalls() ? 'Quieta: se actualiza de 8:30 a 00:30 (el fin de semana, con la primera llamada de la mesa)' : 'Fuera de horario: esta pestaña no se actualiza (vuelve a las 9)')}</span>${stOffDay() ? ' ¿Te tocó trabajar?' + WORK_BTN : ''}${multiWatch() && nWatch() > 1 ? ` · ${nWatch()} pestañas en total` : ''}${clients ? ' · ' + plural(n, 'lead') + ' en new' : ''}${watch && watch.lastRefresh ? ' · ' + new Date(watch.lastRefresh).toTimeString().slice(0, 8) : ''}`;
+        $('wst').innerHTML = `<span class="on">${stInHours() ? 'Esta pestaña se actualiza sola cada 10 s' : stOffDay() ? 'Hoy no es día hábil: esta pestaña no se actualiza.' : (byCalls() ? 'Quieta: se actualiza de ' + jorTxt() + ' (el fin de semana, con la primera llamada de la mesa)' : 'Fuera de horario: esta pestaña no se actualiza (vuelve a las 9)')}</span>${stOffDay() ? ' ¿Te tocó trabajar?' + WORK_BTN : ''}${multiWatch() && nWatch() > 1 ? ` · ${nWatch()} pestañas en total` : ''}${clients ? ' · ' + plural(n, 'lead') + ' en new' : ''}${watch && watch.lastRefresh ? ' · ' + new Date(watch.lastRefresh).toTimeString().slice(0, 8) : ''}`;
         b.textContent = 'Dejar de actualizar'; b.className = 'go alt';
       } else if (owner && multiWatch()) {
         $('wst').innerHTML = `Se ${nWatch() === 1 ? 'actualiza otra pestaña' : `actualizan ${nWatch()} pestañas`}. Esta suma leads al registro${tot}.`;

@@ -14,7 +14,7 @@ async function render() {
   const { items = [], lastSync = 0, snips = [], leadQ = [], me = '', curLast = null } = await chrome.storage.local.get(['items', 'lastSync', 'snips', 'leadQ', 'me', 'curLast']);
   const st = document.getElementById('st'), ul = document.getElementById('list');
   document.getElementById('who').textContent = me;
-  st.textContent = (lastSync ? `Sincronizado ${ago(lastSync)}.` : 'Abrí Vitalis en este Chrome para sincronizar.') + ` Versión ${chrome.runtime.getManifest().version}.`
+  st.textContent = (lastSync ? `Sincronizado ${ago(lastSync)}.` : 'Abrí Vitalis en este Chrome para sincronizar.') + ` Versión ${chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version}.`
     + (curLast ? ` Lead actual: ${curLast.id} (${ago(curLast.at)}${curLast.sent ? ', en Vitalis' : ', Vitalis no estaba abierto'}).` : ' Todavía no vi un lead abierto en el CRM.');
   const stats = document.getElementById('stats'); stats.textContent = '';
   for (const [n, l] of [[items.length, items.length === 1 ? 'pendiente' : 'pendientes'], [snips.length, 'snippets'], [leadQ.length, 'leads en cola']]) {
@@ -56,7 +56,7 @@ async function renderWatch() { // páginas del CRM que se actualizan solas
   const last = Math.max(0, ...ws.map((w) => w.lastRefresh || 0)), inNew = ws.reduce((a, w) => a + (w.inNew || 0), 0);
   el.hidden = false;
   const { stationHours: sh = null, workDay: wd = '', desk: dk = null } = await chrome.storage.local.get(['stationHours', 'workDay', 'desk']), hh = sh || (dk && dk.hours ? { days: [1, 2, 3, 4, 5], ...dk.hours } : { days: [1, 2, 3, 4, 5], from: 540, to: 1050 }), dd = new Date(), mm = dd.getHours() * 60 + dd.getMinutes(), enH = (hh.days.includes(dd.getDay()) || wd === dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0') + '-' + String(dd.getDate()).padStart(2, '0')) && mm >= hh.from && mm < hh.to;
-  if (byCalls(sh, dk)) { const on = jornadaOn(dk.calls, wd); dotLine(el, on ? '' : 'off', `${ws.length === 1 ? 'Una pestaña' : ws.length + ' pestañas'} del CRM se ${ws.length === 1 ? 'actualiza' : 'actualizan'} sola${ws.length === 1 ? '' : 's'} ${on ? 'cada 10 s' : 'de 8:30 a 00:30 (ahora no)'}${inNew ? ' · ' + inNew + ' en new' : ''}${last ? ' · ' + new Date(last).toTimeString().slice(0, 5) : ''}`); return; }
+  if (byCalls(sh, dk)) { const on = jornadaOn(dk.calls, wd, dk); dotLine(el, on ? '' : 'off', `${ws.length === 1 ? 'Una pestaña' : ws.length + ' pestañas'} del CRM se ${ws.length === 1 ? 'actualiza' : 'actualizan'} sola${ws.length === 1 ? '' : 's'} ${on ? 'cada 10 s' : `de ${jorTxt(dk)} (ahora no)`}${inNew ? ' · ' + inNew + ' en new' : ''}${last ? ' · ' + new Date(last).toTimeString().slice(0, 5) : ''}`); return; }
   dotLine(el, enH ? '' : 'off', `${ws.length === 1 ? 'Una pestaña' : ws.length + ' pestañas'} del CRM se ${ws.length === 1 ? 'actualiza' : 'actualizan'} sola${ws.length === 1 ? '' : 's'} ${enH ? 'cada 10 s' : 'en horario (ahora no)'}${inNew ? ' · ' + inNew + ' en new' : ''}${last ? ' · ' + new Date(last).toTimeString().slice(0, 5) : ''}`);
 }
 async function renderStation() { // la estación (el Chrome del team leader): cuántas vistas tiene y si está leyendo
@@ -65,16 +65,17 @@ async function renderStation() { // la estación (el Chrome del team leader): cu
   if (!vs.length) { el.hidden = true; return; }
   let runs = {}; try { runs = (await chrome.storage.session.get('stRuns')).stRuns || {}; } catch (e) {}
   const h = stationHours || (desk && desk.hours ? { days: [1, 2, 3, 4, 5], ...desk.hours } : { days: [1, 2, 3, 4, 5], from: 540, to: 1050 }), d = new Date(), m = d.getHours() * 60 + d.getMinutes(), on = (h.days.includes(d.getDay()) || workDay === d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')) && m >= h.from && m < h.to;
-  const viaCalls = byCalls(stationHours, desk), on2 = viaCalls ? jornadaOn(desk.calls, workDay) : on;
+  const viaCalls = byCalls(stationHours, desk), on2 = viaCalls ? jornadaOn(desk.calls, workDay, desk) : on;
   const bad = vs.filter((v) => runs[v] && runs[v].problem), last = Math.max(0, ...vs.map((v) => (runs[v] && runs[v].lastOk) || 0));
   el.hidden = false;
-  dotLine(document.getElementById('stTxt'), !on2 ? 'off' : bad.length ? 'bad' : '', `Estación: ${plural(vs.length, 'vista', 'vistas')} · ${!on2 ? (viaCalls ? 'quieta (anda de 8:30 a 00:30)' : 'fuera de horario') : bad.length ? plural(bad.length, 'con problema', 'con problemas') : last ? 'leyendo, ' + ago(last) : 'arrancando'}`);
+  dotLine(document.getElementById('stTxt'), !on2 ? 'off' : bad.length ? 'bad' : '', `Estación: ${plural(vs.length, 'vista', 'vistas')} · ${!on2 ? (viaCalls ? `quieta (anda de ${jorTxt(desk)})` : 'fuera de horario') : bad.length ? plural(bad.length, 'con problema', 'con problemas') : last ? 'leyendo, ' + ago(last) : 'arrancando'}`);
   document.getElementById('stOff').onclick = () => chrome.runtime.sendMessage({ type: 'station-off' }, () => renderStation());
 }
 // con Vitalis al día (desk.calls): de 8:30 a 00:30 todos los días (17/12/2026; del 16/12 al 17/12 fue de la primera llamada a 30 min después de la última)
 const dk0 = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const byCalls = (sh, dk) => !sh && dk && 'calls' in dk;
-const jornadaOn = (c, wd) => { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (!(m >= 8 * 60 + 30 || m < 30)) return false; const j = new Date(+d - 30 * 6e4), k = dk0(j); return (j.getDay() >= 1 && j.getDay() <= 5) || wd === k || (!!c && c.last > 0 && dk0(new Date(c.last)) === k); }; // 17/12/2026: de 8:30 a 00:30; sábado y domingo, con llamadas de la mesa
+const jornadaOn = (c, wd, dk) => { const q = dk && dk.jornada, J = q && q.from >= 0 && q.from < 1440 && q.to >= 0 && q.to < 1440 && q.from !== q.to ? q : { from: 510, to: 30 }, x = J.to <= J.from, d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (x ? !(m >= J.from || m < J.to) : !(m >= J.from && m < J.to)) return false; const j = new Date(+d - (x ? J.to : 0) * 6e4), k = dk0(j); return (j.getDay() >= 1 && j.getDay() <= 5 && !(dk && Array.isArray(dk.off) && dk.off.includes(k))) || wd === k || (!!c && c.last > 0 && dk0(new Date(c.last)) === k); }; // 17/12/2026: de 8:30 a 00:30; sábado y domingo, con llamadas de la mesa
+const jorTxt = (dk) => { const q = dk && dk.jornada, J = q && q.from >= 0 && q.from < 1440 && q.to >= 0 && q.to < 1440 && q.from !== q.to ? q : { from: 510, to: 30 }, f = (m, p) => String(Math.floor(m / 60)).padStart(p, '0') + ':' + String(m % 60).padStart(2, '0'); return f(J.from, 1) + ' a ' + f(J.to, 2); };
 const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
 async function renderCrm() { // en un sitio https que no es Vitalis: ofrecer usarlo como CRM
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

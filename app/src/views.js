@@ -603,7 +603,7 @@ V.config={
     const L=cfg.libres||[];
     $('#cfLibres').innerHTML=L.length?L.map(x=>`<button type="button" class="chip on" data-lib="${x}" title="Quitar">${+x.slice(3,5)}/${+x.slice(0,2)} ✕</button>`).join(''):'<span class="p-sub">Ninguno</span>';
     $('#cfDiasSub').textContent='';
-    $('#cfDb').textContent=teamInfo?teamInfo.name:'';$('#cfSub').textContent=`Vitalis ${VERSION}`;
+    $('#cfDb').textContent=teamInfo?teamInfo.name:'';$('#cfSub').textContent=`Vitalis ${VNAME}`;
     V.cuenta.render();
     $('#cfExt').innerHTML=extOn()?sp('ok b','Extensión conectada')+`: ${plural(extN,'aviso programado','avisos programados')}, ${plural(activeSnips().length,'snippet')}.`:'La extensión no está conectada en esta pestaña. Con ella tenés avisos en cualquier pestaña, el botón del CRM, el registro de leads new y los snippets.';
     datosCard();auditCard();
@@ -886,7 +886,7 @@ function onReady(){
 }
 function boot(){
   applyTheme(local.get('tema','oscuro'));
-  $('#ver').textContent='Vitalis '+VERSION;
+  $('#ver').textContent='Vitalis '+VNAME;
   for(const v of VIEWS)V[v].build();
   V.cuenta.build();
   bqBuild(); // el buscador de la barra (buscar.js)
