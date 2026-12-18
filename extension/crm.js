@@ -582,7 +582,13 @@
       .ok{color:#34d399}.warn{color:#f7a25b}.err{color:#ff6b6b}
       .lnk{all:unset;cursor:pointer;color:#a78bfa;text-decoration:underline;margin-left:6px}
       .min .sec{display:none}
-    </style><div class="box"><div class="h">${SEAL}<span class="tag">vitalis</span><span class="vv">${escH(VNAME)}</span><span class="t" id="t"></span><button class="x" id="min" title="Minimizar" aria-label="Minimizar">–</button></div>
+      .chev{display:none;color:#a9b6cc;font-size:17px;font-weight:700;line-height:1}
+      .box.min{min-width:0;padding:8px 8px 8px 9px;border-radius:10px 0 0 10px;border-right:0;cursor:pointer}.box.min:hover{background:#242f40}
+      .min .tag,.min .vv,.min .t,.min .x{display:none}.min .chev{display:block}.min .h{gap:5px}
+      .box.min:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
+      @keyframes vin{from{transform:translateX(32px);opacity:0}}.box.anim{animation:vin .18s ease-out}
+      @media(prefers-reduced-motion:reduce){.box.anim{animation:none}}
+    </style><div class="box"><div class="h"><span class="chev" aria-hidden="true">‹</span>${SEAL}<span class="tag">vitalis</span><span class="vv">${escH(VNAME)}</span><span class="t" id="t"></span><button class="x" id="min" title="Guardar al costado" aria-label="Guardar al costado">›</button></div>
       <div class="sec" id="sSales"><div class="row" id="whoRow" hidden style="margin-bottom:7px"><span class="st" style="margin:0">De</span><select id="who" style="flex:1" title="A quién se le cargan las ventas"></select></div><button class="go" id="go"></button><div class="ids" id="ids"></div><div class="msg" id="msg"></div></div>
       <div class="sec" id="sWatch"><div class="st" id="wst"></div><button class="go" id="wbtn"></button><div class="ids" id="wids"></div></div>
       <div class="sec" id="sStation" hidden><div class="st" id="stst"></div><select id="stv" aria-label="Qué vista de la estación es esta pestaña"></select><div class="ids" id="stids"></div></div></div>`;
@@ -596,7 +602,23 @@
       clearTimeout(stMsgT); stMsgT = setTimeout(() => { stMsg = null; render(); }, 8000); render();
     });
     root.getElementById('who').addEventListener('change', (e) => { whoSel = e.target.value; render(); });
-    root.getElementById('min').addEventListener('click', () => root.querySelector('.box').classList.toggle('min'));
+    // Guardado: queda una pestañita con el logo pegada al borde derecho y se despliega hacia la izquierda (el dueño, 18/12/2026: "en pantallas
+    // chicas tapa información importante. Que se pueda desplegar de derecha a izquierda"). Queda como se dejó, en todas las pestañas (crmMin).
+    const box = root.querySelector('.box');
+    const setMin = (v, save) => {
+      if (box.classList.contains('min') === v) return;
+      box.classList.toggle('min', v); box.classList.toggle('anim', !v); h.style.right = v ? '0' : '16px';
+      if (v) { box.title = 'Abrir vitalis'; box.tabIndex = 0; box.setAttribute('role', 'button'); box.setAttribute('aria-label', 'Abrir vitalis'); }
+      else { box.removeAttribute('title'); box.removeAttribute('tabindex'); box.removeAttribute('role'); box.removeAttribute('aria-label'); }
+      if (save) { try { chrome.storage.local.set({ crmMin: v }); } catch (e) {} }
+    };
+    root.getElementById('min').addEventListener('click', (e) => { e.stopPropagation(); setMin(true, true); });
+    box.addEventListener('click', () => { if (box.classList.contains('min')) setMin(false, true); });
+    box.addEventListener('keydown', (e) => { if (box.classList.contains('min') && e.target === box && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setMin(false, true); } });
+    try {
+      chrome.storage.local.get('crmMin').then((x) => { if (x.crmMin) setMin(true, false); }).catch(() => {});
+      chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.crmMin) setMin(!!ch.crmMin.newValue, false); });
+    } catch (e) {}
     root.getElementById('wids').addEventListener('click', (e) => { if (e.target.closest('[data-diag]')) diagClients(); });
     root.getElementById('stids').addEventListener('click', (e) => { if (e.target.closest('[data-pgdiag]')) navigator.clipboard.writeText(pagerDiag()).then(() => setMsg('Copiado (sin datos de leads). Mandáselo a quien mantiene Vitalis.', 'ok', 10000), () => setMsg('No pude copiar.', 'err')); });
     root.getElementById('msg').addEventListener('click', (e) => { if (e.target.closest('[data-open]')) send({ type: 'open-panel' }); });

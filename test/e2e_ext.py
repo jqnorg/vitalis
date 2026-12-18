@@ -229,6 +229,16 @@ async def main():
             nvp = Nv.locator('#ftd-crm-button')
             ok(await nvp.locator('.vv').inner_text() == json.loads((pathlib.Path(EXT) / 'manifest.json').read_text())['version_name'], 'el panel del CRM muestra la versión de la extensión')
             ok('5 leads a la vista' in await nvp.locator('#wst').inner_text() and await nvp.locator('[data-diag]').count() == 0, 'y cuántos clientes ve, sin pedir diagnóstico')
+            # se guarda al costado: una pestañita con el logo pegada al borde derecho, que se despliega hacia la izquierda (el dueño, 18/12/2026)
+            w0 = (await nvp.bounding_box())['width']
+            await nvp.locator('#min').click(); await Nv.wait_for_timeout(300)
+            bb = await nvp.bounding_box(); vw = await Nv.evaluate('document.documentElement.clientWidth')
+            ok(bb['width'] < 70 and abs(bb['x'] + bb['width'] - vw) <= 1 and not await nvp.locator('#wst').is_visible() and await sw.evaluate("chrome.storage.local.get('crmMin').then(s=>s.crmMin===true)"), f'el panel del CRM se guarda al borde derecho y no tapa la lista ({bb["width"]:.0f} px de {w0:.0f}, queda guardado)')
+            await Nv.screenshot(path=OUT / 'x2c_panel_guardado.png')
+            await nvp.locator('.box').click(); await Nv.wait_for_timeout(400)
+            bb = await nvp.bounding_box()
+            ok(bb['width'] >= 270 and await nvp.locator('#wst').is_visible() and await sw.evaluate("chrome.storage.local.get('crmMin').then(s=>s.crmMin===false)"), f'con un toque se despliega de nuevo ({bb["width"]:.0f} px)')
+            await Nv.screenshot(path=OUT / 'x2d_panel_abierto.png')
             await Nv.screenshot(path=OUT / 'x2b_crm_novara.png')
             # el cliente abierto en el CRM (su ficha) queda como "cliente actual" en Vitalis
             Cu = await ctx.new_page(); await Cu.goto('https://ant-crm.crmnovaramarkets.com/user/712345?authToken=x'); await Cu.wait_for_timeout(2500)
