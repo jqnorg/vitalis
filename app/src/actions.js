@@ -768,7 +768,7 @@ function ayuda(){
     <dt>Agendas vencidas</dt><dd>El Manager avisa cuando alguien tiene una agenda vencida hace más de 30 minutos sin cerrar (agrupadas por agente).</dd>
     <dt>Cierre del día</dt><dd>A las 17:35 Vitalis le manda al team leader y al administrador, en su privado, el resumen de la mesa: FTDs, llamadas contra el mínimo, RMO, CR (%) del día, velocidad al new y agendas vencidas. Los viernes, con el ranking de la semana.</dd></dl>
   <h4>Gerencia (team leader, admin y director)</h4><dl>
-    <dt>Qué es</dt><dd>La mesa en números para los de arriba, por período: Hoy, cada semana del mes y el mes (y los meses anteriores). Cada número lleva una flecha contra el período anterior. Es la página del director; en equipo, lo mismo está repartido entre la mesa (por agente, el embudo) y qué filtrar (lead quality). Tecla G.</dd>
+    <dt>Qué es</dt><dd>La mesa en números para los de arriba, por período: Hoy, cada semana del mes y el mes (y los meses anteriores). Cada número lleva una flecha contra el período anterior. Es la página del director; en equipo, lo mismo está repartido entre la mesa (por agente, el embudo) y qué filtrar (lead quality).</dd>
     <dt>La mesa, por agente</dt><dd>FTDs, CR (%) y RMO de cada uno y de la mesa.</dd>
     <dt>El embudo</dt><dd>De los news del período: cuántos se llamaron y cuántos depositaron (el mismo día o después); abajo, por agente (del primero que lo llamó).</dd>
     <dt>Lead Quality</dt><dd>Por afiliador y campaña: cuántos leads mandan, cuántos se llamaron, cuántos depositan (y cuántos late), a los cuántos días, y cuántos siguen en New, en llamada o depositaron.</dd>

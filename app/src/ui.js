@@ -159,7 +159,7 @@ const GROUPS=[
   {g:'ajustes',views:['config','snippets'],tabs:['ajustes','snippets']},
 ];
 // lo del menú que depende del rol: Equipo y el Manager (team leader y admin); el team leader no tiene Cliente (no tiene clientes)
-function navRoles(){$('#navGer').hidden=!isDirector();document.body.classList.toggle('dir',isDirector());$('#navMesa').dataset.v='lamesa';$('#navSueldo').hidden=tlView();const r=$('#navRend');if(r){r.querySelector('.nm').textContent=tlView()?'agentes':'yo';r.title=tlView()?'Agentes: la ficha de cada uno, sus ventas y su semana (9)':'Yo: tu resumen, tus ventas, tus turnos, tu semana y tu sueldo (9)'}}
+function navRoles(){$('#navGer').hidden=!isDirector();document.body.classList.toggle('dir',isDirector());$('#navMesa').dataset.v='lamesa';$('#navSueldo').hidden=tlView();const r=$('#navRend');if(r){r.querySelector('.nm').textContent=tlView()?'agentes':'yo';r.title=tlView()?'Agentes: la ficha de cada uno, sus ventas y su semana':'Yo: tu resumen, tus ventas, tus turnos, tu semana y tu sueldo'}}
 const groupOf=v=>GROUPS.find(G=>G.views.includes(v))||GROUPS[0];
 let lastTab=local.get('tabs',{});
 function goGroup(g){const G=GROUPS.find(x=>x.g===g);if(!G)return;const v=lastTab[g];go(G.views.includes(v)&&!(G.sub&&G.sub[v])?v:G.def||G.views[0])}
