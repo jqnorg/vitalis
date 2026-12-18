@@ -1609,6 +1609,8 @@ async def main():
             ok(ap == [True, 0], f'un rato sin usar la compu que quedó guardado de ayer no se pregunta hoy ({ap})')
             ok(sv['out'] == '16:22' and sv['auto'] == 1 and sv['br'] == 1, f'un día anterior que quedó sin salida se cierra solo a la hora de su última llamada ({sv})')
             sql("delete from public.calls where client_id in ('SV1','SV2')")
+            sn = await A.evaluate("(async()=>{const d=addDays(todayS(),-12),i=msAt(d,'09:10'),bak=turnos[d];turnos[d]={date:d,in:i,out:null,breaks:[]};const h0=Math.round(metr(turnos[d]).total/36e5*10)/10;await B.saveTurno(turnos[d]);salVieja=false;await salidaVieja();const t=turnos[d],r={h0,out:t.out?hhmm(t.out):null,auto:t.auto};if(bak)await B.saveTurno(bak);else await B.delTurno(d);return r})()")
+            ok(sn['h0'] == 7.5 and sn['out'] == '16:40' and sn['auto'] == 1, f'un día viejo sin salida ni llamadas no cuenta días enteros: son 7:30 desde la entrada, y queda cerrado a esa hora (el dueño, 18/12/2026: "algunas de 78, 80 horas") ({sn})')
             # la salida (el dueño, 15/12/2026: "El horario de salida deben ser 7:30hs después de la primer llamada")
             ho = await A.evaluate("""(()=>{const C=calls,te=todayS(),t={date:te,in:msAt(te,'08:57'),out:null,breaks:[]},r={};
               calls=C.filter(c=>c.uid!==me);r.sin=hhmm(salidaDe(t));

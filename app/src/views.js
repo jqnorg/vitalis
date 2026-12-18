@@ -93,7 +93,7 @@ V.inicio={
   },
 };
 function timeline(t,now){
-  const end=t.out||now,tgt=salidaDe(t),span=Math.max(end,tgt)-t.in||1,P=ms=>Math.max(0,Math.min(100,(ms-t.in)/span*100));
+  const end=turnoEnd(t,now),tgt=salidaDe(t),span=Math.max(end,tgt)-t.in||1,P=ms=>Math.max(0,Math.min(100,(ms-t.in)/span*100));
   let s=`<div class="seg wk" style="left:0;width:${P(end)}%"></div>`;
   for(const b of t.breaks){const e=b.e||end,ex=!isBano(b)&&e-b.s>b.k*6e4+6e4;s+=`<div class="seg br${ex?' x':''}" style="left:${P(b.s)}%;width:${Math.max(.8,P(e)-P(b.s))}%" title="${brTxt(b)} ${hhmm(b.s)}–${b.e?hhmm(b.e):'…'}${b.v===2?' (lo anotó Vitalis: no contestó)':b.v?' (lo contestó al volver)':''}"></div>`}
   s+=`<div class="seg" style="left:calc(${P(tgt)}% - 2px);width:0;border-left:2px dashed var(--fg);opacity:.7" title="fin de jornada ${hhmm(tgt)}"></div>`;

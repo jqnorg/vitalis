@@ -1006,8 +1006,12 @@ const breakAbierto=t=>t&&t.breaks.find(b=>!b.e);
 const isBano=b=>!b.k; // el baño: un descanso sin tiempo fijo (no tiene exceso ni alarma)
 const brTxt=b=>isBano(b)?'baño':`descanso de ${b.k}'`;
 function lastMark(t){let m=t.in;for(const b of t.breaks){m=Math.max(m,b.s,b.e||0)}return Math.max(m,t.out||0)}
+// hasta cuándo va un turno sin salida (el dueño, 18/12/2026: "quedan jornadas larguísimas porque el agente no marca la salida. Hay algunas de 78, 80
+// horas"): solo el de hoy (o el de ayer que cruzó la medianoche) sigue corriendo; un día anterior que quedó abierto termina a su hora de salida
+// (7:30 después de la entrada) o en su última marca, y `salidaVieja` (hoy.js) lo deja guardado con la hora de su última llamada
+const turnoEnd=(t,now=Date.now())=>t.out||(t.date===todayS()||t===openTurno()?now:Math.min(now,Math.max(lastMark(t),t.in+SAL_MS)));
 function metr(t,now=Date.now()){
-  const end=t.out||now,total=end-t.in;
+  const end=turnoEnd(t,now),total=end-t.in;
   let desc=0,exceso=0;
   const br=t.breaks.map(b=>{const e=b.e||end,d=e-b.s,ex=isBano(b)?0:Math.max(0,d-b.k*6e4);desc+=d;exceso+=ex;return {...b,d,ex}});
   const ftd=ftds.filter(f=>f.date===t.date).length;

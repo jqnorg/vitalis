@@ -109,18 +109,21 @@ function autoSalida(){
   autoSal=B.saveTurno(nt).then(ok=>{autoSal=null;if(!ok)return;turnoBar(true);toast(msg)}).catch(()=>{autoSal=null});
 }
 setInterval(()=>{autoSalida();salidaVieja()},6e4); // también en modo quieto: se prende con la misma media hora sin llamadas
-// los días anteriores que quedaron sin salida (18/12/2026: `autoSalida` necesita Vitalis abierto media hora después de la salida, y quien cierra la
-// compu al irse dejaba el día abierto para siempre; el 15/12, 9 de 14): una vez por sesión, cada día sin salida de la última semana se cierra a la
-// hora de su última llamada de ese día (una consulta chica por día abierto; cerrado, no se vuelve a pedir). Sin llamadas ese día, queda como está.
+// los días anteriores que quedaron sin salida (18/12/2026, el dueño: "quedan jornadas larguísimas porque el agente no marca la salida. Hay algunas
+// de 78, 80 horas (no tiene sentido), tenemos que buscar una forma de detectar el final de jornada"; `autoSalida` necesita Vitalis abierto media hora
+// después de la salida, y quien cierra la compu al irse dejaba el día abierto para siempre; el 15/12, 9 de 14): una vez por sesión, cada día anterior
+// sin salida (hasta 15 por vez, del más nuevo al más viejo; las llamadas se guardan 90 días) se cierra a la hora de su última llamada de ese día + 2 min
+// y, si ese día no tiene llamadas, a su hora de salida (7:30 después de la entrada) o en su última marca (`turnoEnd`). Una consulta chica por día
+// abierto; cerrado, no se vuelve a pedir. También para el team leader (sin llamadas: su entrada + 7:30).
 let salVieja=false;
 async function salidaVieja(){
-  if(salVieja||!ready||!liveData||readOnly||!profile||!sb||isLeadUid(me))return;salVieja=true;
-  const te=todayS(),op=openTurno(),L=Object.values(turnos).filter(t=>t&&t.in&&!t.out&&t!==op&&t.date<te&&t.date>=addDays(te,-7)).sort((a,b)=>a.date<b.date?-1:1);
+  if(salVieja||!ready||!liveData||readOnly||!profile||!sb)return;salVieja=true;
+  const te=todayS(),op=openTurno(),L=Object.values(turnos).filter(t=>t&&t.in&&!t.out&&t!==op&&t.date<te).sort((a,b)=>a.date<b.date?1:-1).slice(0,15);
   for(const t of L){
-    let r;try{r=await Q(sb.from('calls').select('at,dur').eq('user_id',me).gte('at',new Date(t.in).toISOString()).lt('at',new Date(Math.min(t.in+16*36e5,parseYMD(t.date).getTime()+26*36e5)).toISOString()).order('at',{ascending:false}).limit(1))}catch(e){salVieja=false;return} // sin red: se prueba de nuevo
-    const u=turnos[t.date];if(!r||!r.length||!u||u.out)continue; // mientras tanto lo cerraron en otro lado
-    const lc=Date.parse(r[0].at)+(r[0].dur||0)*1000,out=Math.max(lc+2*6e4,...(t.breaks||[]).map(b=>b.e||0));
-    await B.saveTurno({...u,out,auto:1,breaks:(u.breaks||[]).filter(b=>b.e||b.s<out).map(b=>b.e?b:{...b,e:out})});
+    let r=[];if(t.date>=addDays(te,-90)){try{r=await Q(sb.from('calls').select('at,dur').eq('user_id',me).gte('at',new Date(t.in).toISOString()).lt('at',new Date(Math.min(t.in+16*36e5,parseYMD(t.date).getTime()+26*36e5)).toISOString()).order('at',{ascending:false}).limit(1))||[]}catch(e){salVieja=false;return}} // sin red: se prueba de nuevo
+    const u=turnos[t.date];if(!u||u.out)continue; // mientras tanto lo cerraron en otro lado
+    const lc=r.length?Date.parse(r[0].at)+(r[0].dur||0)*1000:0,out=lc?Math.max(lc+2*6e4,...(u.breaks||[]).map(b=>b.e||0)):turnoEnd(u);
+    if(!await B.saveTurno({...u,out,auto:1,breaks:(u.breaks||[]).filter(b=>b.e||b.s<out).map(b=>b.e?b:{...b,e:out})}))break;
   }
   if(L.length){pass++;refresh()}
 }
