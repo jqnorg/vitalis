@@ -2952,7 +2952,7 @@ async def main():
             await A.evaluate("modals.slice().forEach(m=>m.close())"); await A.click('.lm-sw [data-lmm="0"]'); await A.wait_for_timeout(1200)
             await A.locator('#v-lamesa .sh-btn:visible').first.click(); await A.wait_for_timeout(500)
             ops2 = [x.lower() for x in await A.locator('.mbox [name=chat] option').all_inner_texts()]
-            ok('privado con pepe' in ops and len(ops2) >= 1 and 'privado con pepe' not in ops2, f'mesa contra mesa se le puede compartir; lo de mi mesa (ventas, fichas, leads) no se ofrece mandárselo ({ops} · {ops2})')
+            ok(any(o.startswith('privado con pepe · ') for o in ops) and len(ops2) >= 1 and not any(o.startswith('privado con pepe') for o in ops2), f'mesa contra mesa se le puede compartir; lo de mi mesa (ventas, fichas, leads) no se ofrece mandárselo ({ops} · {ops2})')
             await A.evaluate("modals.slice().forEach(m=>m.close())")
             # «nuevo chat»: la gente de las otras mesas, con buscador; un toque abre el privado
             await A.evaluate("go('chat');chatNew()"); await A.wait_for_selector('.mbox .ch-otras', timeout=5000)
