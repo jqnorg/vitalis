@@ -19,11 +19,13 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 | `docs/claude/yo.md` | **"yo" es la ficha** (resumen · ventas · turnos · la semana · sueldo), el menú de tres (yo · Almendra · equipo) y **el buscador de la barra** con preguntas a Almendra |
 | `docs/claude/equipo.md` | **Equipo en tres solapas** (la mesa · qué filtrar · gestión): qué hay en cada una, el período único, lo que cuelga de cada solapa y los nombres viejos (piso, filtros, radar) |
 | `docs/claude/pantallas.md` | Menú (sin atajos de teclado), home, Manager, mis números, avisos, targets de la mesa |
-| `docs/claude/crm.md` | Clientes del CRM (news y FTDs), New/Talking, cliente actual, el piso, la estación, sin nombres de clientes |
+| `docs/claude/crm.md` | Clientes del CRM (news y FTDs), New/Talking, cliente actual, sin nombres de clientes |
+| `docs/claude/piso-estacion.md` | El piso (depósitos de las otras mesas, el piso contra la mesa) y la estación del team leader |
 | `docs/claude/turno.md` | Entrada, descansos, baño, pedir ayuda, descuentos y "¿estabas en los 10?", llamadas, RMO, cierre del día |
 | `docs/claude/rmo.md` | El RMO medido: llamadas repetidas, el fin del día y la salida sin marcar, la media y los 10 sin marcar, **las franjas t1 · t2 · t3 (tercios de la mesa)**, **VoiceSpin (la cuarta línea)** |
 | `docs/claude/agenda-tareas.md` | Agendar, la hora de cada país, agendas vencidas, tareas |
-| `docs/claude/analisis.md` | La mesa, Gerencia, historial, análisis de la semana, la previa, coaching, filtros |
+| `docs/claude/analisis.md` | La mesa, Gerencia, historial, análisis de la semana, filtros |
+| `docs/claude/previa-coaching.md` | La previa y el coaching de la semana |
 | `docs/claude/campanas.md` | Campañas (afiliador · campaña · país), **el 🔥: qué campaña filtrar ahora y por qué (para traer lates)**, el Radar y la hora de cada país |
 | `docs/claude/almendra.md` | **Almendra** (la IA): resumen del día en home, avisos de campañas, preguntas con números, agendados que pueden depositar, cierre en Toda la mesa |
 | `docs/claude/chat.md` | Chat, encuestas, GIFs y audios, compartir, social, Vitalis (el bot) |
@@ -32,12 +34,14 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 | `docs/claude/kb.md` | Knowledgebase |
 | `docs/claude/cuentas.md` | Entrada con PIN, roles, varias mesas, sesión vencida, bloquear, registro de accesos |
 | `docs/claude/sueldo.md` | Dólar BROU, aguinaldo, cobro, faltas |
-| `docs/claude/extension.md` | La extensión de Chrome: avisos, CRM, estación, mini ficha, tablero, estética |
+| `docs/claude/extension.md` | La extensión de Chrome: avisos, CRM, estación, cuándo toca el CRM |
+| `docs/claude/extension-ficha.md` | La extensión: mini ficha en el CRM, la línea que toca, tablero, estética |
 | `docs/claude/prueba.md` | La extensión de prueba (vTL y vAgente) para otras mesas |
 | `docs/claude/velocidad.md` | Arranque, caché, tiempo real, modo quieto, actualización sola |
 | `docs/claude/amigo.md` | Amigo invisible de la mesa: anotarse, lista de deseos, sorteo, mensajes anónimos |
 | `docs/claude/leads.md` | **Leads exactos**: la pestaña Leads de la estación recorre la lista entera del CRM; de quién es cada lead y cuáles ya no son de la mesa |
 | `docs/claude/avisos-tl.md` | **Mis avisos del team leader**: qué le llega a la extensión (cada new, minutos del sin gestionar, FTDs, agendas, descansos, sonido, no molestar) |
+| `docs/claude/enlaces.md` | **Enlaces directos**: cada sección y rincón tiene su dirección (`#vista?clave=valor`), atrás y adelante, qué nunca va en una dirección |
 
 **Cómo mantenerlo**: cada cambio se anota en el archivo de su parte (qué hace, nombres del código, las palabras del dueño y la fecha), no acá. Acá solo va lo que vale para todo. Este archivo no pasa de 150 renglones; un archivo de `docs/claude/` que pase de ~20 KB se parte en dos y se suma a la tabla.
 
