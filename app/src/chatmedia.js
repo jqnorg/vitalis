@@ -31,7 +31,7 @@ async function gifFromLink(url){try{const j=await fnPost('gifs',{url});return j&
 
 function gifHTML(g){
   const w=g.w||220,h=g.h||165;
-  return `<span class="ch-img ch-gif" style="width:min(100%,${Math.min(260,w)}px);aspect-ratio:${w}/${h}"><img src="${esc(g.u)}" alt="GIF" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>${g.rest?`<span class="ch-cap">${fmtBody(g.rest)}</span>`:''}`;
+  return `<span class="ch-img ch-gif" style="width:min(100%,${Math.min(260,w)}px);aspect-ratio:${w}/${h}"><img src="${esc(g.u)}" alt="GIF" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>${g.rest?`<span class="ch-cap">${fmtBody(g.rest,typeof chatOf==='function'?chatOf(chatCur):null)}</span>`:''}`;
 }
 
 /* el buscador: un campo y la grilla; tocás uno y se manda */

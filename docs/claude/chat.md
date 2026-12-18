@@ -18,3 +18,6 @@ Leelo antes de tocar: `chat.js`, `chatmedia.js`, `share.js`, `social.js`, `supab
 
 ## Todo el piso (18/12/2026)
 Un chat más, `kind='floor'`, donde escriben todas las mesas: segundo en la lista, callado (no suma al número del menú ni avisa salvo mención o respuesta), sin fotos, audios, encuestas ni avisos, con la mesa de cada uno al lado del nombre y los FTDs de hoy de cada mesa arriba. `chRank` ordena la lista (la mesa, el piso, el resto). El detalle y lo que eligió el dueño, en `mesas.md`.
+
+## El @ abre la ficha (18/12/2026)
+El dueño: **"Quiero que cada vez que un usuario sea mencionado, se pueda clickear para ver su ficha."** En un mensaje, el `@nombre` de alguien de la mesa es un botón (`button.ch-at[data-at]`, lo arma `fmtBody`) que abre su ficha (`fichaModal`): el team leader y el admin la ven entera; un agente, de un compañero, solo sus ventas (`ficha.md`). `atWho(n, chat)` busca por el primer nombre entre los de la mesa (los activos primero); si hay dos con ese nombre, `atOpen` pregunta "¿de quién?". Quedan como texto: `@todos`, Vitalis, todo @ de un chat viejo (la mesa anterior) y, en todo el piso, los de otra mesa (su ficha no se ve desde acá, `mesas.md`) y cualquier nombre que también tenga alguien de otra mesa (no se sabe a cuál nombran). El nombre de quien escribe sigue abriendo el perfil (`data-prof`), como antes.
