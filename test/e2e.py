@@ -2917,6 +2917,7 @@ async def main():
             await A.wait_for_function("location.hash.includes('perfil=')", timeout=5000)
             ok('Ana Pr' in await A.inner_text('.mbox .pf-h'), 'en «quién vende en el piso» el nombre de alguien de otra mesa abre su perfil (con su dirección)')
             await A.keyboard.press('Escape'); await A.wait_for_timeout(300)
+            ok(await A.evaluate("!modals.length&&!location.hash.includes('perfil=')"), 'un perfil (una ventana sin campos ni botón principal) también se cierra con Escape')
             await A.locator('#pmMesas [data-prof]:has-text("Pepe Pr")').first.focus(); await A.keyboard.press('Enter'); await A.wait_for_selector('.mbox .pf-piso', timeout=8000)
             pp = LowStr(await A.inner_text('.mbox .pf-piso'))
             ok('pepe pr' in pp and 'team leader' in pp and 'puesto de su mesa' in pp and await A.evaluate("!pisoSel"), f'el team leader de otra mesa también (con el teclado), sin elegir su mesa de paso ({pp[:120]!r})')

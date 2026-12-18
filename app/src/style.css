@@ -454,6 +454,7 @@ table.pt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 /* ventanas */
 .ov{position:fixed;inset:0;z-index:40;background:rgba(10,18,13,.45);display:grid;place-items:center;padding:16px;animation:fade .14s ease-out}
 @keyframes fade{from{opacity:0}}
+.mbox:focus{outline:none}
 .mbox{background:var(--panel);border:1px solid var(--line);border-radius:22px;width:100%;max-width:560px;max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 24px 70px rgba(0,0,0,.28);animation:pop .18s ease-out}
 @keyframes pop{from{transform:translateY(8px) scale(.98);opacity:0}}
 .mbox.wide{max-width:740px}

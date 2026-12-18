@@ -32,6 +32,7 @@ Hasta hoy "a los de otra mesa no se les abría el perfil" (el 18/12 el dueño no
 - **Quién es quién, al día**: si aparece alguien que la compu no conoce (en "quién vende en el piso" o escribiendo en el chat: entró hoy a otra mesa, o es el Vitalis de una mesa que hizo su primera venta), `pisoPplLoad(true, uid)` lo pide ya, una vez por persona (`pisoNoSe`); si justo hay un pedido en curso, hace otro al terminar. Sin un desconocido nuevo, sigue el tope de un pedido forzado por minuto.
 
 ## Cosas a saber
+- **Escape cierra el perfil** (18/12/2026): una ventana sin campos ni botón principal no tomaba el foco y Escape no la cerraba; ahora el foco entra a la ventana igual (`modal()` en `ui.js`, `box.focus()`).
 - "Escribirle en todo el piso" deja `@Nombre`, y el `@` avisa por el primer nombre (`mentionsMe`): si en el piso hay dos Camilas, a las dos les llega "te nombró". Ya era así con el menú del `@`; si molesta, se afina.
 - `piso_perfil` no dice si la persona está de baja (entre mesas eso no se ve).
 

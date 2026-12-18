@@ -63,7 +63,8 @@ function modal({title,body,actions=[],onOpen,onClose,wide,ruta}){ // ruta: la ve
   ov.appendChild(box);document.body.appendChild(ov);modals.push(api);if(ruta)rutaSoon();
   onOpen&&onOpen(api);
   setTimeout(()=>{ // el primer campo que se pueda usar (los plegados no toman el foco); si no hay, el botón principal
-    for(const f of [box.querySelector('[autofocus]'),...box.querySelectorAll('.mb input:not([type=hidden]),.mb select,.mb textarea'),mf.querySelector('.pri')]){if(!f)continue;f.focus();if(document.activeElement===f)break}},0);
+    for(const f of [box.querySelector('[autofocus]'),...box.querySelectorAll('.mb input:not([type=hidden]),.mb select,.mb textarea'),mf.querySelector('.pri')]){if(!f)continue;f.focus();if(document.activeElement===f)break}
+    if(!closed&&!box.contains(document.activeElement)){box.tabIndex=-1;try{box.focus({preventScroll:true})}catch(e){}}},0); // una ventana sin campos ni botón principal (un perfil): el foco entra igual, así Escape la cierra
   return api;
 }
 function confirmar(title,html,okL='confirmar',danger){
