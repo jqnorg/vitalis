@@ -2826,7 +2826,8 @@ async def main():
             await A.evaluate("modals.slice().forEach(m=>m.close())"); await A.click('.lm-sw [data-lmm="1"]'); await A.wait_for_selector('#pmMesas tr[data-pm]', timeout=8000)
             await A.click('[data-lmp="semana"]'); await A.wait_for_timeout(1500)
             ok(await A.locator('#pmChart').count() == 1 and await A.locator('#pmMesas tbody tr[data-pm]').count() == 2, 'en la semana, también FTDs por día (tu mesa y las otras)')
-            await A.evaluate("go('home')"); await A.evaluate("h=>{location.hash=h}", '#lamesa?piso=1'); await A.wait_for_selector('#pmMesas tr[data-pm]', timeout=8000)
+            await A.evaluate("go('home')"); await A.wait_for_timeout(300) # como en "enlaces directos": la barra se pone al día 80 ms después de ir a una sección
+            await A.evaluate("h=>{location.hash=h}", '#lamesa?piso=1'); await A.wait_for_selector('#pmMesas tr[data-pm]', timeout=8000)
             ok(await A.evaluate("cur==='lamesa'&&lmTodas"), 'el enlace con piso=1 abre todas las mesas')
             # el chat de todo el piso: mensajes y GIFs; sin fotos, audios ni encuestas; cada uno con su mesa al lado del nombre; no suma al número del menú
             await A.evaluate("go('chat');V.chat.open(pisoChat().id)"); await A.wait_for_timeout(1200)
