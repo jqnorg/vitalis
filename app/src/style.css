@@ -1925,7 +1925,7 @@ body.dark .h-ic.t-b{--t:#7aa7ff}body.dark .h-ic.t-a{--t:#f5b544}body.dark .h-ic.
 .an-wk{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border-radius:999px;padding:4px 6px;box-shadow:var(--sh);font-weight:600;font-size:13px}
 .an-wk .ib{border:0;background:none;width:28px;height:28px;border-radius:999px;cursor:pointer;color:var(--fg);font-size:16px}.an-wk .ib:hover{background:var(--raised)}.an-wk .ib:disabled{opacity:.3;cursor:default}
 tr.an-miss td{background:color-mix(in srgb,var(--err) 6%,transparent)}
-.an-t tr.an-row{cursor:pointer}.an-t tr.an-row:hover td{background:var(--raised)}.an-t .an-w{font-size:13px;color:var(--dim);max-width:420px}
+.an-t .an-w{font-size:13px;color:var(--dim);max-width:420px}
 
 /* la mesa → tráfico: los news de un día (2/12/2026) */
 #v-trafico .card{margin-top:16px}#v-trafico .an-grid{margin-top:16px}#v-trafico .an-grid>.card{margin-top:0}
@@ -2368,7 +2368,6 @@ body .yo-d .eq-in #flBody .card{background:var(--raised)!important;box-shadow:no
 .fq-h2{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;scroll-margin-top:70px}.fq-h2 .p-sub{font-weight:400}
 #fqCopy{scroll-margin-top:70px}
 .fq-now .lt-camp:first-of-type{margin-top:0}.fq-none{margin:4px 2px}
-.lm-q tr[data-lmk]{cursor:pointer}
 #v-filtrar .lm-pa{margin-left:0}.lm-t td.lm-cp{width:1%;white-space:nowrap;padding-left:0}
 #eqErr>.card{margin-top:16px}#eqMore{margin-top:16px}#eqMore:empty{display:none}
 @media (max-width:820px){button.eq-r,.eq-x .yo-d summary{flex-wrap:wrap;row-gap:2px}button.eq-r span,.eq-x .yo-d summary span{flex-basis:100%;order:3;padding-left:32px}} /* solo las filas de equipo (.eq-x): las de "yo" quedan como estaban */

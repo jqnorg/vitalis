@@ -210,9 +210,10 @@ function lmQuien(T,R){
   const spd=g=>g&&g.spIn.length?`${minTxt2(quant(g.spIn,.5))}${g.slow?` <span class="d hot" title="más de 5 min">${g.slow}</span>`:''}`:no;
   const cie=n=>{const p=n?proj(n,day):null;return p?`<b>${p.mid}</b>${p.hi>p.lo?` <span class="d">${p.lo}–${p.hi}</span>`:''}`:no}; // sin ventas no hay qué proyectar
   const deadAll=L.filter(x=>x.rmo).map(x=>x.rmo.dead),dAvg=deadAll.length?deadAll.reduce((a,b)=>a+b,0)/deadAll.length:null,ln=T.FA.filter(isLate).length;
-  const row=x=>`<tr data-lmk="${esc(String(x.uid))}" data-lml="${esc(x.name)}" tabindex="0"${x.uid===me?' class="lm-me"':''}><td><span class="eq-who">${avatar(x.name)}${esc(x.name)}</span></td>
+  // se abre tocando la foto o el nombre, no cualquier lugar de la fila (el dueño, 18/12/2026)
+  const row=x=>`<tr${x.uid===me?' class="lm-me"':''}><td><button type="button" class="eq-who lnkp" data-act="ficha" data-uid="${esc(String(x.uid))}" title="Ver la ficha de ${esc(x.name)}">${avatar(x.name)}${esc(x.name)}</button></td>
     <td class="r"><b>${x.f.n}</b>${x.f.lt?` <span class="d">${x.f.lt} late</span>`:''}</td><td class="r">${cr(x.c)}</td><td class="r">${spd(x.g)}</td><td>${rmoTxt(x.rmo)}</td>${pOk?`<td class="r">${cie(x.f.n)}</td>`:''}<td>${x.g&&x.g.n?stBar(x.g):''}</td></tr>`;
-  return `<section class="card tr-c lm-t lm-q"><div class="card-h"><h3>quién vende</h3><span class="p-sub">${esc(R.lab)} · tocá a uno para ver su ficha</span></div>
+  return `<section class="card tr-c lm-t lm-q"><div class="card-h"><h3>quién vende</h3><span class="p-sub">${esc(R.lab)} · tocá la foto o el nombre para ver su ficha</span></div>
     <div class="p-tablewrap"><table class="pt tr-t"><thead><tr><th>agente</th><th class="r" title="FTDs en el período (también los late de registros anteriores)">FTDs</th><th class="r" title="CR (%): de los leads registrados en el período, cuántos depositaron el mismo día">CR (%)</th><th class="r" title="mediana del registro a la gestión, en horario; en rojo, cuántos pasaron de 5 min">al new en</th><th title="RMO: el ritmo (t1 el tercio de la mesa con menos tiempo muerto, t3 el de más) y el tiempo muerto">RMO</th>${pOk?'<th class="r" title="dónde cierra el mes si sigue así, según cómo cerraron los meses anteriores">cierre probable</th>':''}<th title="en qué quedaron sus news del período">en qué quedaron</th></tr></thead>
     <tbody>${L.map(row).join('')}</tbody><tfoot><tr><td><b>la mesa</b></td><td class="r"><b>${T.FA.length}</b>${ln?` <span class="d">${ln} late</span>`:''}</td><td class="r">${cr(convPeriod(R.from,R.to,null))}</td><td class="r">${spd(T.tot)}</td><td>${dAvg==null?no:`<span class="qb q${qOf(dAvg)}">t${qOf(dAvg)}</span> <span class="d">${esc(minsTxt(dAvg))}${RR.k==='hoy'?'':'/día'} muertos en promedio</span>`}</td>${pOk?`<td class="r">${cie(T.FA.length)}</td>`:''}<td>${T.tot.n?stBar(T.tot):''}</td></tr></tfoot></table></div></section>`;
 }
@@ -266,10 +267,8 @@ V.lamesa={
       const pm=!e.target.closest('[data-prof]')&&e.target.closest('[data-pm]');if(pm&&lmTodas){pisoSel=pm.dataset.pm===pisoSel?'':pm.dataset.pm;this.render();const q=$('#pmQuien');if(q&&pisoSel)q.scrollIntoView({block:'nearest'});return}
       if(lmBarClick(e)){this.render();return}
       if(e.target.closest('[data-lmgo]')){const R=lmRange(),m=R.k==='mes';go('ventas',{who:'all',f:{desde:m?R.from.slice(0,7):R.from,hasta:m?R.from.slice(0,7):R.to}});return} // el mes entero, o los días del día o la semana elegidos
-      const tr=e.target.closest('tr[data-lmk]');if(tr&&isLeader())fichaModal(tr.dataset.lmk);
     });
-    v.addEventListener('keydown',e=>{const pm=e.target.closest&&!e.target.closest('[data-prof]')&&e.target.closest('tr[data-pm]');if(pm&&lmTodas&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pm.click();return}
-      const tr=e.target.closest&&e.target.closest('tr[data-lmk]');if(tr&&isLeader()&&(e.key==='Enter'||e.key===' ')){e.preventDefault();fichaModal(tr.dataset.lmk)}});
+    v.addEventListener('keydown',e=>{const pm=e.target.closest&&!e.target.closest('[data-prof]')&&e.target.closest('tr[data-pm]');if(pm&&lmTodas&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pm.click();return}});
   },
   render(){
     const R=lmRange(),te=todayS(),b=$('#lmBody');

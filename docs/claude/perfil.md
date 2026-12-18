@@ -16,7 +16,8 @@ Tablas con `eq-who` / `who-cell`: quién vende (mi mesa y el piso), home (la mes
 En el chat: el autor (también el de otra mesa en todo el piso), el **`@nombre`** (`atWho`/`atOpen`, `chat.js`: ahora abre el perfil y no la ficha; en todo el piso busca entre todos los del piso; con dos que se llaman igual pregunta "¿de quién?", con su mesa al lado) y **el nombre que escribe Vitalis** ("🔥 Camila Ro hizo un FTD": `nmLinks`, solo en mensajes del bot, busca el nombre completo entre la gente de la mesa de ese Vitalis).
 
 ## Dónde no, y por qué
-- Donde **la fila entera ya abre algo de esa persona**: para el team leader, "quién vende" de su mesa y las tablas con `data-act="ficha"` siguen abriendo la ficha de una (es su herramienta de todos los días); "por agente" de análisis elige al agente.
+- **Nunca la fila entera** (el dueño, 18/12/2026, sobre "quién vende": "el perfil se abre tocando en cualquier lugar de la fila. yo quiero que se abra solo tocando en su foto de perfil + nombre"): en una tabla de personas se toca **solo la foto y el nombre**. Se sacó el clic de fila de "quién vende" (`trafico.js`) y de "agentes" de análisis (`analisis.js`).
+- Para el team leader, en sus tablas de trabajo la foto y el nombre abren **la ficha** de una (`button.eq-who.lnkp[data-act="ficha"]`: "quién vende" de su mesa, llamadas, gerencia, la mesa) y en "agentes" de análisis eligen al agente (`data-anwho`). Las filas de mesas (`tr[data-pm]`) y de campañas (`tr[data-lmk]` en qué filtrar) no son personas: siguen tocándose enteras.
 - Donde el nombre **es para elegir** (casillas de a quién mandarle una tarea, un grupo, descuentos, el selector de "yo"), el menú del `@`, los resultados del buscador, la lista de chats, y los avisos que se van solos (toasts).
 - La entrada y el bloqueo (todavía no hay sesión).
 
