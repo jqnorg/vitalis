@@ -279,7 +279,7 @@ function pronCard(){
   const rows=sellers(team).filter(m=>!isLeadUid(m.id)||L.some(f=>f.uid===m.id)).map(m=>{const n=L.filter(f=>f.uid===m.id).length;return {m,n,p:proj(n,day),t:utOf(m.id,ym)}}).sort((a,b)=>b.n-a.n);
   return head+`<p class="rd-now">La mesa lleva <b>${L.length}</b> al día ${day}. Los meses así cierran entre <b>${P.lo} y ${P.hi}</b> (lo más probable, ${P.mid}).${tg?` Target ${tg}: ${verdict(P,tg)}.`:''}</p>
     <div class="p-tablewrap"><table class="pt"><thead><tr><th>Agente</th><th class="r">Lleva</th><th class="r">Cierre probable</th><th class="r">Rango</th><th class="r">Target</th><th></th></tr></thead><tbody>
-    ${rows.map(({m,n,p,t})=>`<tr><td><span class="eq-who">${avatar(m.name)}<b>${esc(m.name)}</b></span></td><td class="r">${n}</td><td class="r"><b>${p.mid}</b></td><td class="r d">${p.lo}–${p.hi}</td><td class="r">${t||'<span class="d">—</span>'}</td><td>${verdict(p,t)}</td></tr>`).join('')}
+    ${rows.map(({m,n,p,t})=>`<tr><td><span class="eq-who"${pfA(m.id)}>${avatar(m.name)}<b>${esc(m.name)}</b></span></td><td class="r">${n}</td><td class="r"><b>${p.mid}</b></td><td class="r d">${p.lo}–${p.hi}</td><td class="r">${t||'<span class="d">—</span>'}</td><td>${verdict(p,t)}</td></tr>`).join('')}
     </tbody></table></div><p class="p-sub rd-foot">El rango de un agente solo es más ancho que el de la mesa: tomalo como orientación.</p>`;
 }
 
@@ -302,7 +302,7 @@ function curvaCard(){
   return head+`<div class="rd-curve">${ok.map(x=>`<div class="rd-cb" title="${x.c} agentes"><i style="height:${Math.round(x.avg/mx*100)}%"></i><b>${nf(x.avg,1)}</b><span>mes ${x.k}</span></div>`).join('')}</div>
     ${C.fresh.length?`<div class="p-tablewrap"><table class="pt"><thead><tr><th>Agente</th><th class="r">Va por su</th><th class="r">Lleva este mes</th><th class="r">Lo normal al cierre</th><th></th></tr></thead><tbody>
     ${C.fresh.map(({m,k,n})=>{const r=ref(k),p=proj(n,day),v=r==null||!p?'':p.mid>=r?sp('ok b','arriba de la curva'):p.hi>=r?sp('warn','en la curva'):sp('hot b','debajo de la curva');
-      return `<tr><td><span class="eq-who">${avatar(m.name)}<b>${esc(m.name)}</b></span></td><td class="r">mes ${k}</td><td class="r"><b>${n}</b></td><td class="r">${r==null?'—':nf(r,1)}</td><td>${v}</td></tr>`}).join('')}</tbody></table></div>`
+      return `<tr><td><span class="eq-who"${pfA(m.id)}>${avatar(m.name)}<b>${esc(m.name)}</b></span></td><td class="r">mes ${k}</td><td class="r"><b>${n}</b></td><td class="r">${r==null?'—':nf(r,1)}</td><td>${v}</td></tr>`}).join('')}</tbody></table></div>`
       :'<p class="p-sub" style="margin-top:10px">Ahora no hay agentes en sus primeros 3 meses.</p>'}
     ${ref(1)!=null&&ref(2)!=null&&ref(1)<ref(2)*.75?'<p class="p-sub rd-foot">El primer mes rinde bastante menos que el segundo: es lo normal.</p>':''}`;
 }

@@ -40,7 +40,7 @@ function pop(){ // sonido corto y amable para lo social (distinto a la agenda)
 }
 const pageAway=()=>document.hidden||!document.hasFocus();
 function feedTxt(p){ // "Matias pide un mate", "Le pediste un mate a Sofía", "Sofía → vos: ¿salimos a los 10?"
-  const mine=p.from===me,X=`<b>${esc(first(p.from))}</b>`,Y=p.to===me?'vos':`<b>${esc(first(p.to||''))}</b>`;
+  const mine=p.from===me,X=`<b${pfA(p.from)}>${esc(first(p.from))}</b>`,Y=p.to===me?'vos':`<b${pfA(p.to)}>${esc(first(p.to||''))}</b>`;
   if(p.kind==='toque')return mine?`Le diste un toque a ${Y} 👉`:`${X} te dio un toque 👉`;
   if(p.kind==='ayuda')return mine?'<b>Vos</b> pediste ayuda':`${X} pidió ayuda`;
   if(p.kind==='mate'){
@@ -151,7 +151,7 @@ V.social={
     $('#soCount').textContent=list.length?plural(list.length,'pedido'):'';
     $('#soFeed').innerHTML=list.length?`<div class="so-feed">${list.map(p=>{
       const mine=p.from===me,k=KIND[p.kind]||KIND.msg;
-      const st=p.reply?`<span class="badge${p.reply==='si'?' paid':''}">${p.by===me?'Vos':esc(first(p.by))}: ${esc(replyTxt(p))}</span>`
+      const st=p.reply?`<span class="badge${p.reply==='si'?' paid':''}">${p.by===me?'Vos':nmB(p.by,esc(first(p.by)))}: ${esc(replyTxt(p))}</span>`
         :mine?`<span class="d">Esperando</span><button type="button" class="ib del" data-pr="del" data-id="${esc(p._id)}">Cancelar</button>`
         :forMe(p)&&soNo().has(p._id)?`<span class="d">Dijiste ahora no</span><button type="button" class="ib" data-pr="si" data-id="${esc(p._id)}">${esc(k.replies[0][1])}</button>` // te arrepentiste: todavía podés cebarlo
         :forMe(p)?k.replies.map(([r,l],i)=>`<button type="button" class="${i===0?'btn sm pri':'ib'}" data-pr="${r}" data-id="${esc(p._id)}">${esc(l)}</button>`).join(''):'';
@@ -187,7 +187,8 @@ function profStats(uid){
     pos:mes.length?1+cnt.filter(n=>n>mes.length).length:null,of:act.length,cv:convPeriod(ym+'-01',te,uid),last,total:L.length,days};
 }
 function openProfile(uid){
-  const m=members.find(x=>x.id===uid);if(!m)return;
+  if(isDirector())return; // el director mira, no da toques ni escribe
+  const m=members.find(x=>x.id===uid);if(!m){if(!isBot(uid)&&pisoOk()&&pisoPfHay())pisoPerfil(uid);return} // alguien de otra mesa: su perfil del piso (mesas.js)
   const own=uid===me,S=profStats(uid);
   const lastTxt=S.last?(()=>{const n=Math.round((parseYMD(todayS())-parseYMD(S.last.date))/864e5);return n===0?'hoy':n===1?'ayer':`hace ${n} días`})():'—';
   const k=(lb,v,s2)=>`<div class="kpi"><div class="lb">${esc(lb)}</div><div class="v">${v}</div><div class="s">${s2}</div></div>`;
@@ -219,6 +220,7 @@ function openProfile(uid){
     },onClose:()=>clearInterval(tm)});
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-prof]');if(!b||!ready)return;e.preventDefault();openProfile(b.dataset.prof)});
+document.addEventListener('keydown',e=>{if((e.key!=='Enter'&&e.key!==' ')||!ready)return;const b=e.target;if(!b||!b.matches||!b.matches('[data-prof][role="button"]'))return;e.preventDefault();openProfile(b.dataset.prof)}); // un nombre que no es un botón también se abre con el teclado
 
 /* ---------- fotos de perfil: cada uno sube la suya (recortada cuadrada y achicada); la ve toda la mesa ---------- */
 function b64Blob(b,mime){const bin=atob(b),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return new Blob([u8],{type:mime})}

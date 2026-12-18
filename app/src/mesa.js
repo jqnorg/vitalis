@@ -169,7 +169,7 @@ function hoyMesaCard(){
   const te=todayS(),L=team.filter(f=>f.date===te).sort((a,b)=>-byDate(a,b)),usd=L.reduce((a,f)=>a+(+f.amount||0),0),ag=new Set(L.map(f=>f.uid)).size;
   const per={};for(const f of L)per[f.uid]=(per[f.uid]||0)+1;
   const lead=Object.entries(per).sort((a,b)=>b[1]-a[1])[0];
-  const head=`<div class="card-h"><h3>Ventas de hoy</h3><span class="p-sub">${L.length?`toda la mesa · ${plural(L.length,'FTD')} · ${esc(money(usd))} USD · ${plural(ag,'agente')}${lead&&lead[1]>1?` · ${esc(first(lead[0]))} va primero con ${lead[1]}`:''}`:'toda la mesa'}</span><span class="grow"></span>${L.length?`<button type="button" class="btn sm" data-act="hoyVentas">Ver en Ventas</button>`:''}</div>`;
+  const head=`<div class="card-h"><h3>Ventas de hoy</h3><span class="p-sub">${L.length?`toda la mesa · ${plural(L.length,'FTD')} · ${esc(money(usd))} USD · ${plural(ag,'agente')}${lead&&lead[1]>1?` · ${nmB(lead[0],esc(first(lead[0])))} va primero con ${lead[1]}`:''}`:'toda la mesa'}</span><span class="grow"></span>${L.length?`<button type="button" class="btn sm" data-act="hoyVentas">Ver en Ventas</button>`:''}</div>`;
   if(!L.length)return head+'<div class="p-empty">Todavía no hay ventas hoy. La primera pone el mate en marcha 🧉</div>';
   const show=hoyAll?L:L.slice(0,12);
   return head+`<div class="hv">${show.map(f=>{const nm=memberName(f.uid),mine=f.uid===me;

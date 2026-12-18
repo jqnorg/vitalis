@@ -197,7 +197,7 @@ function lmQuien(T,R){
   const FM=lmCount(T.FA,LM_FK.ag),no='<span class="d">—</span>';
   if(!isLeader()){ // el agente: quién vende (sin la conversión ni la velocidad de los demás)
     const L=[...FM].map(([uid,c])=>({uid,...c})).sort((a,b)=>b.n-a.n||b.nw-a.nw);
-    return `<section class="card lm-q"><div class="card-h"><h3>quién vende</h3><span class="p-sub">FTDs de la mesa en el período</span></div>${L.length?`<div class="p-tablewrap"><table class="pt"><thead><tr><th>#</th><th>agente</th><th class="r">FTDs</th><th class="r">new</th><th class="r">late</th></tr></thead><tbody>${L.map((x,i)=>`<tr${x.uid===me?' class="lm-me"':''}><td>${i+1}</td><td><span class="eq-who">${avatar(memberName(x.uid))}${esc(memberName(x.uid))}</span></td><td class="r"><b>${x.n}</b></td><td class="r">${x.nw}</td><td class="r">${x.lt}</td></tr>`).join('')}</tbody></table></div>`:'<div class="p-empty">Todavía nadie vendió en este período.</div>'}</section>`;
+    return `<section class="card lm-q"><div class="card-h"><h3>quién vende</h3><span class="p-sub">FTDs de la mesa en el período</span></div>${L.length?`<div class="p-tablewrap"><table class="pt"><thead><tr><th>#</th><th>agente</th><th class="r">FTDs</th><th class="r">new</th><th class="r">late</th></tr></thead><tbody>${L.map((x,i)=>`<tr${x.uid===me?' class="lm-me"':''}><td>${i+1}</td><td><span class="eq-who"${pfA(x.uid)}>${avatar(memberName(x.uid))}${esc(memberName(x.uid))}</span></td><td class="r"><b>${x.n}</b></td><td class="r">${x.nw}</td><td class="r">${x.lt}</td></tr>`).join('')}</tbody></table></div>`:'<div class="p-empty">Todavía nadie vendió en este período.</div>'}</section>`;
   }
   // team leader y admin: cada agente con sus FTDs, su conversión, lo que tarda en llegar al new, su ritmo y (en el mes que corre) dónde cierra
   const te=todayS(),mesNow=R.k==='mes'&&R.from.slice(0,7)===te.slice(0,7),day=+te.slice(8,10),pOk=mesNow&&isMgmt()&&!!proj(0,day);
@@ -263,12 +263,12 @@ V.lamesa={
     const v=$('#v-lamesa');
     v.addEventListener('click',e=>{
       const sw=e.target.closest('[data-lmm]');if(sw){lmTodas=sw.dataset.lmm==='1';pisoSel='';this.render();return} // mi mesa · todas las mesas (mesas.js)
-      const pm=e.target.closest('[data-pm]');if(pm&&lmTodas){pisoSel=pm.dataset.pm===pisoSel?'':pm.dataset.pm;this.render();const q=$('#pmQuien');if(q&&pisoSel)q.scrollIntoView({block:'nearest'});return}
+      const pm=!e.target.closest('[data-prof]')&&e.target.closest('[data-pm]');if(pm&&lmTodas){pisoSel=pm.dataset.pm===pisoSel?'':pm.dataset.pm;this.render();const q=$('#pmQuien');if(q&&pisoSel)q.scrollIntoView({block:'nearest'});return}
       if(lmBarClick(e)){this.render();return}
       if(e.target.closest('[data-lmgo]')){const R=lmRange(),m=R.k==='mes';go('ventas',{who:'all',f:{desde:m?R.from.slice(0,7):R.from,hasta:m?R.from.slice(0,7):R.to}});return} // el mes entero, o los días del día o la semana elegidos
       const tr=e.target.closest('tr[data-lmk]');if(tr&&isLeader())fichaModal(tr.dataset.lmk);
     });
-    v.addEventListener('keydown',e=>{const pm=e.target.closest&&e.target.closest('tr[data-pm]');if(pm&&lmTodas&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pm.click();return}
+    v.addEventListener('keydown',e=>{const pm=e.target.closest&&!e.target.closest('[data-prof]')&&e.target.closest('tr[data-pm]');if(pm&&lmTodas&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pm.click();return}
       const tr=e.target.closest&&e.target.closest('tr[data-lmk]');if(tr&&isLeader()&&(e.key==='Enter'||e.key===' ')){e.preventDefault();fichaModal(tr.dataset.lmk)}});
   },
   render(){

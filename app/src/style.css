@@ -591,6 +591,13 @@ body.auth #side,body.auth #bar,body.auth #main{visibility:hidden}
 .avb:hover .av{box-shadow:0 0 0 2px var(--pri)}
 .lnkp{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
 .lnkp:hover{color:var(--pri)}
+/* cada nombre es un perfil (18/12/2026): lo que dibuja a una persona se toca y abre su perfil (pfA, ui.js) */
+[data-prof]{cursor:pointer}
+[data-prof][role="button"]{border-radius:6px;transition:color .12s}
+[data-prof][role="button"]:hover{color:var(--pri)}
+[data-prof][role="button"]:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.pf-piso .pf-h p{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pf-piso .note{margin:12px 0 0}
 body[data-view=chat] #main{display:flex;flex-direction:column;overflow:hidden;padding-bottom:22px}
 #v-chat:not([hidden]){flex:1;min-height:0;display:flex}
 .chat{flex:1;min-height:0;display:grid;grid-template-columns:310px minmax(0,1fr);gap:16px}

@@ -71,7 +71,7 @@ V.callman={
       kpi('News de hoy',`${D.hoyMesa}`,'registrados hoy en la mesa')+kpi('Llamadas de hoy',`${nf(D.callsN)}`,`mínimo ${minCalls()} por agente`)+
       (sp0=>kpi('Al new en',sp0.n?esc(minTxt2(sp0.med)):'—',sp0.n?`de que lo tiene el agente a Talking · ${sp0.slow?`${sp0.slow} de ${sp0.n} tardaron +5 min`:'todos antes de 5 min'}`:'sin news gestionados hoy'))(newSpeedOf(null,todayS(),todayS()));
     // dos listas (lo pidió el dueño, 27/11/2026): clientes en New con su agente, clientes en Talking con su agente
-    const who=x=>x.u?`<span class="eq-who">${avatar(memberName(x.u))}${esc(first(x.u))}</span>`:'<span class="hot">sin agente</span>';
+    const who=x=>x.u?`<span class="eq-who"${pfA(x.u)}>${avatar(memberName(x.u))}${esc(first(x.u))}</span>`:'<span class="hot">sin agente</span>';
     const cli=r=>`<button type="button" class="lnkp" data-hy="ficha" data-id="${esc(r.id)}"><b>${esc(r.id)}</b></button><div class="d">${esc(paisOf(r.country||'')||'')}${r.camp||r.aff?' · '+esc(campNom(clip(String(r.aff||''),14),clip(String(r.camp||''),22),'')):''}</div>`;
     const nRow=x=>`<tr class="${x.wait?'cm-wait':''}"><td>${cli(x.r)}</td><td>${who(x)}</td><td>${x.a?`<span class="${x.wait?'hot b':''}">${cmHace(D.now-x.a)}</span>`:'—'}</td></tr>`;
     const tRow=x=>{const s=x.r.since?Date.parse(x.r.since):0;return `<tr><td>${cli(x.r)}</td><td>${who(x)}</td><td>${s?cmHace(D.now-s):'—'}</td></tr>`};

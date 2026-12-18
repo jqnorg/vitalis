@@ -717,6 +717,21 @@ ok((await db.query('select count(*)::int c from public.chat_members where chat_i
   ok(!!R.error, 'sin sesión no');
   R = await rpc(B, "select public.piso_mesas('2025-01-01', '2026-01-08') j");
   ok(!!R.error && /BAD/.test(R.error), 'ni un período de más de tres meses');
+  // el perfil de alguien de otra mesa (18/12/2026: "cada mención a un nombre es un perfil"): sus FTDs por día y su puesto, nada más
+  R = await rpc(B, "select public.piso_perfil($1, '2025-12-26', '2026-01-08') j", [X]);
+  ok(!R.error && R.name === 'Xavier Ot' && R.team_id === t2 && R.days.length === 2 && R.days[1].late === 1 && R.total === 2 && R.last === '2026-01-08' && R.mes === 2 && R.pos_mesa === 1 && R.de_mesa === 1 && R.pos_piso >= 1 && R.mesa_mes === 2,
+    `un agente abre el perfil de alguien de otra mesa: sus FTDs por día, el total, el último y su puesto (${JSON.stringify(R)})`);
+  ok(!/amount|client|tx|active|"P1"|"P2"/.test(JSON.stringify(R)), 'sin leads ni montos (ni si está de baja)');
+  R = await rpc(B, "select public.piso_perfil($1, '2025-10-01', '2026-01-08') j", [X]);
+  ok(!!R.error && /BAD/.test(R.error), 'no más de 45 días');
+  R = await rpc(null, "select public.piso_perfil($1, '2025-12-26', '2026-01-08') j", [X]);
+  ok(!!R.error, 'sin sesión no');
+  R = await rpc(B, "select public.piso_perfil($1, '2025-12-26', '2026-01-08') j", ['00000000-0000-0000-0000-00000000dead']);
+  ok(R == null, 'alguien que no existe: nada');
+  await db.query('update public.profiles set bot = true where id = $1', [X]);
+  R = await rpc(B, "select public.piso_perfil($1, '2025-12-26', '2026-01-08') j", [X]);
+  await db.query('update public.profiles set bot = false where id = $1', [X]);
+  ok(R == null, `ni un bot (${JSON.stringify(R)})`);
   await db.query("delete from public.sales where client_id in ('P1', 'P2')");
   await db.query("delete from public.crm_clients where team_id = $1 and client_id in ('P1','P7','P8','P9','P10','P11')", [t2]);
   await db.query("delete from public.rmo_days where team_id = $1 and date in ('2026-01-07', '2026-01-08')", [t2]);
@@ -731,6 +746,9 @@ ok((await db.query('select count(*)::int c from public.chat_members where chat_i
   R = await rpc(X, 'select public.piso_people() j');
   const R2 = await rpc(X, "select public.piso_mesas('2026-01-07', '2026-01-08') j");
   ok((R == null || !!R.error) && !!R2.error && /FORBIDDEN/.test(R2.error), 'ni ve los números del piso');
+  R = await rpc(A, "select public.piso_perfil($1, '2025-12-26', '2026-01-08') j", [X]);
+  const R3 = await rpc(X, "select public.piso_perfil($1, '2025-12-26', '2026-01-08') j", [A]);
+  ok(R == null && !!R3.error && /FORBIDDEN/.test(R3.error), 'ni se le abre el perfil, ni abre el de nadie');
   await db.query('update public.teams set active = true where id = $1', [t2]);
   await db.query('delete from public.messages where chat_id = $1', [FL]);
 }
@@ -1524,6 +1542,9 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   r = await as(DR, "select count(*)::int c from public.chats where kind = 'floor'");
   R = await rpc(DR, "select public.piso_mesas('2026-01-07', '2026-01-08') j");
   ok(r.rows[0].c === 0 && !!R.error && (await say(DR, FL, 'hola')).error, 'el director no entra a todo el piso (ni al chat ni a mesa contra mesa)');
+  R = await rpc(DR, "select public.piso_perfil($1, '2025-12-26', '2026-01-08') j", [A]);
+  const Rd = await rpc(A, "select public.piso_perfil($1, '2025-12-26', '2026-01-08') j", [DR]);
+  ok(!!R.error && Rd == null, 'ni abre perfiles del piso, ni se abre el suyo');
   r = await as(DR, 'select count(*)::int c from public.crm_clients'); ok(!r.error, 'y los clientes del CRM');
   r = await as(DR, 'select count(*)::int c from public.rmo_days'); ok(!r.error, 'y el RMO guardado');
   // la ficha completa (el dueño, 17/12/2026: "El director tiene que ver todo"): turnos, agenda, ajustes y faltas de su mesa, solo leer

@@ -222,7 +222,7 @@ function rAbre(s){
 function rVentana(o,real){
   const u=rUid(o.ficha);
   if(u){fichaModal(u,rIn(o.fp,['dia','sem']),{ref:rFecha(o.fd),t:rTxt(o.ft)});return}
-  if(o.perfil&&rUid(o.perfil)&&!isDirector()){openProfile(o.perfil);return}
+  if(o.perfil&&!isDirector()&&(rUid(o.perfil)||(/^[0-9a-f-]{36}$/.test(o.perfil)&&pisoOk()&&pisoPfHay()))){openProfile(o.perfil);return} // también el de alguien de otra mesa (mesas.js)
   if(o.ayuda==='1'&&!isDirector()){ayuda();return}
   if(o.banco&&/^[0-9a-f-]{36}$/.test(o.banco)&&!isDirector()){ // los bancos pueden no haber llegado todavía
     const q=rSeq;let n=0;const t=()=>{if(q!==rSeq||modals.length)return;const b=bk.banks.find(x=>x.id===o.banco);if(b)bankView(b);else if(bk.ok==null&&n++<20)setTimeout(t,400)};

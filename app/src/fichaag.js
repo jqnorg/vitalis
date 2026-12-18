@@ -62,7 +62,7 @@ function fiOps(A,M){ // dónde puede vender más (reglas fijas) y lo que hace bi
   const yo=A.uid===me,v=(a,b)=>yo?b:a,out=[],good=[],tot=M.hrs.reduce((a,b)=>a+b,0);
   for(const [k,o] of Object.entries(A.pais).sort((a,b)=>b[1].n-a[1].n)){const m=M.pais[k];if(o.n<8||!m||!m.n||m.d/m.n<.04||o.d/o.n>=.5*(m.d/m.n))continue;
     const best=M.all.filter(a=>a.uid!==A.uid&&a.pais[k]&&a.pais[k].n>=8).sort((a,b)=>b.pais[k].d/b.pais[k].n-a.pais[k].d/a.pais[k].n)[0];
-    out.push({ic:'globe',t:`${bandera(k)} <b>En ${esc(k)}</b> ${plural(o.d,'FTD')} de ${plural(o.n,'new')} (${pct(o.d/o.n)}); la mesa convierte ${pct(m.d/m.n)}.${best&&best.pais[k].d?` Quien mejor lo hace ahí: <b>${esc(first(best.uid))}</b> (${pct(best.pais[k].d/best.pais[k].n)}).`:''}`})}
+    out.push({ic:'globe',t:`${bandera(k)} <b>En ${esc(k)}</b> ${plural(o.d,'FTD')} de ${plural(o.n,'new')} (${pct(o.d/o.n)}); la mesa convierte ${pct(m.d/m.n)}.${best&&best.pais[k].d?` Quien mejor lo hace ahí: <b${pfA(best.uid)}>${esc(first(best.uid))}</b> (${pct(best.pais[k].d/best.pais[k].n)}).`:''}`})}
   if(A.dead!=null&&M.dead&&A.dead>1.2*M.dead)out.push({ic:'clock',t:`<b>Tiempo muerto</b>: ${minsTxt(A.dead)} por día; la mesa, ${minsTxt(M.dead)}.`});
   if(A.sp!=null&&M.sp&&A.sp>1.5*M.sp&&A.sp>3)out.push({ic:'bolt',t:`<b>Al new</b> ${v('llega','llegás')} en ${minTxt2(A.sp)}; la mesa, en ${minTxt2(M.sp)}.${A.slow?` ${plural(A.slow,'new esperó','news esperaron')} más de 5 min.`:''}`});
   let hb=-1,hv=0;for(let h=7;h<22;h++){const v=M.hrs[h]+M.hrs[h+1];if(v>hv){hv=v;hb=h}}

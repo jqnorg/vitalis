@@ -242,7 +242,7 @@ V.ventas={
     const rows=[...list].sort((a,b)=>-byDate(a,b));
     $('#pCount').textContent=`${plural(rows.length,'venta')} · ${money(R.monto)} USD`;
     $('#pTable').innerHTML=rows.length?`<table class="pt"><thead><tr><th>Fecha</th><th>ID</th><th>País</th><th>Afiliador</th><th>Campaña</th><th class="r">Monto</th><th>Registro</th><th>Tipo</th><th>Marca</th>${pWho!=='me'?'<th>Vendedor</th>':''}<th class="act"></th></tr></thead><tbody>`+
-      rows.slice(0,pShow).map(f=>`<tr><td>${esc(dm(f.date))}/${f.date.slice(2,4)} <span class="d">${esc(f.time||'')}</span></td><td><b>${esc(f.id)}</b></td><td>${esc(f.country)}</td><td>${esc(f.aff)}</td><td class="trunc" title="${esc(f.camp)}">${esc(f.camp)}</td><td class="r">${money(f.amount)}</td><td class="d">${esc(f.reg?dm(String(f.reg).slice(0,10)):'')}</td><td title="${esc(demora(f)?'Depositó a '+demora(f)+' del registro':'')}">${isLate(f)?`<i class="dot"></i>late ${lateDays(f)} d`:`<i class="dot n"></i><span class="d">new${demora(f)?' · '+esc(demora(f)):''}</span>`}</td><td class="d">${esc(f.brand||'')}</td>${pWho!=='me'?`<td class="trunc">${esc(memberName(f.uid))}</td>`:''}<td class="act wr">${canEdit(f)?`<button type="button" class="ib" data-act="editFtd" data-id="${esc(f._id)}" title="Editar">Editar</button><button type="button" class="ib del" data-act="delFtd" data-id="${esc(f._id)}" title="Borrar">Borrar</button>`:''}</td></tr>`).join('')+'</tbody></table>'
+      rows.slice(0,pShow).map(f=>`<tr><td>${esc(dm(f.date))}/${f.date.slice(2,4)} <span class="d">${esc(f.time||'')}</span></td><td><b>${esc(f.id)}</b></td><td>${esc(f.country)}</td><td>${esc(f.aff)}</td><td class="trunc" title="${esc(f.camp)}">${esc(f.camp)}</td><td class="r">${money(f.amount)}</td><td class="d">${esc(f.reg?dm(String(f.reg).slice(0,10)):'')}</td><td title="${esc(demora(f)?'Depositó a '+demora(f)+' del registro':'')}">${isLate(f)?`<i class="dot"></i>late ${lateDays(f)} d`:`<i class="dot n"></i><span class="d">new${demora(f)?' · '+esc(demora(f)):''}</span>`}</td><td class="d">${esc(f.brand||'')}</td>${pWho!=='me'?`<td class="trunc">${nmB(f.uid,esc(memberName(f.uid)))}</td>`:''}<td class="act wr">${canEdit(f)?`<button type="button" class="ib" data-act="editFtd" data-id="${esc(f._id)}" title="Editar">Editar</button><button type="button" class="ib del" data-act="delFtd" data-id="${esc(f._id)}" title="Borrar">Borrar</button>`:''}</td></tr>`).join('')+'</tbody></table>'
       :'<div class="p-empty">Sin ventas para estos filtros.</div>';
     $('#pMore').hidden=rows.length<=pShow;
   },
@@ -272,7 +272,7 @@ let agAllDone=false;
 function agMesaHTML(now,te){
   if(!isLeader())return '';
   const open=teamAg.filter(p=>!p.done&&p.uid!==me).sort(byDue);if(!open.length)return '';
-  const it=p=>`<div class="ai"><span class="wh">${esc(whenTxt(parseDue(p.due)))}</span><span class="id">${esc(p.id)}</span><span class="kw">${esc(p.kw)}<small>${esc(memberName(p.uid))}</small></span><span></span></div>`;
+  const it=p=>`<div class="ai"><span class="wh">${esc(whenTxt(parseDue(p.due)))}</span><span class="id">${esc(p.id)}</span><span class="kw">${esc(p.kw)}<small${pfA(p.uid)}>${esc(memberName(p.uid))}</small></span><span></span></div>`;
   const venc=open.filter(p=>parseDue(p.due)<now),hoy=open.filter(p=>parseDue(p.due)>=now&&p.due.slice(0,10)===te),prox=open.filter(p=>p.due.slice(0,10)>te);
   const g=(t,l,c='')=>l.length?`<div class="grp"><h4 class="${c}">${t} (${l.length})</h4><div class="alist">${l.slice(0,80).map(it).join('')}</div></div>`:'';
   return `<h3 class="ag-mesa">Agendas de la mesa</h3>`+g('Vencidas',venc,'warn')+g('Hoy',hoy)+g('Próximas',prox);
@@ -692,7 +692,7 @@ V.cuenta={
     const list=members.filter(m=>!m.former).sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name)),fm=members.filter(m=>m.former).sort((a,b)=>a.name.localeCompare(b.name));
     const crmIn=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.crm;if(crmIn)return; // no pisar lo que estás escribiendo
     $('#cfMembers').innerHTML=`<div class="p-tablewrap"><table class="pt"><thead><tr><th>Nombre</th><th>Nombre en el CRM</th><th>Rol</th><th>PIN</th><th class="r">FTDs</th>${adm?'<th title="Puede escribir artículos en el Knowledgebase">Escribe guías</th><th class="act"></th>':'<th class="act"></th>'}</tr></thead><tbody>`+
-      list.map(m=>`<tr${m.active?'':' class="warn"'}><td><span class="who-cell">${avatar(m.name)}${esc(m.name)}${m.id===me?' <span class="dim">(vos)</span>':''}</span></td>
+      list.map(m=>`<tr${m.active?'':' class="warn"'}><td><span class="who-cell"${pfA(m.id)}>${avatar(m.name)}${esc(m.name)}${m.id===me?' <span class="dim">(vos)</span>':''}</span></td>
         <td><input data-crm="${esc(m.id)}" value="${esc(m.crm_name||'')}" placeholder="Se busca por «${esc(m.name)}»" aria-label="Nombre de ${esc(m.name)} en el CRM" style="width:190px;padding:4px 8px;font-size:13px"></td>
         <td>${!adm||m.id===me||!m.active?`<span class="d">${roleTxt(m.role)}</span>`:`<select data-role="${esc(m.id)}" aria-label="Rol de ${esc(m.name)}"><option value="agent"${m.role==='agent'?' selected':''}>Agente</option><option value="leader"${m.role==='leader'?' selected':''}>Team leader</option><option value="admin"${m.role==='admin'?' selected':''}>Administrador</option><option value="director"${m.role==='director'?' selected':''}>Director</option></select>`}</td>
         <td>${!m.login?'<span class="d">Cuenta vieja (email)</span>':m.pin_set?'<span class="badge paid">Creado</span>':'<span class="badge">0000, sin entrar</span>'}</td>
@@ -772,7 +772,7 @@ V.clientes={
     $('#clCount').textContent=rows.length?`${plural(rows.length,'lead')}, ${paidN} ${paidN===1?'ya depositó':'ya depositaron'}`:'';
     const many=clWho!=='me';
     $('#clTable').innerHTML=rows.length?`<table class="pt"><thead><tr><th>Día</th><th>ID</th><th>País</th>${many?'<th>Agente</th>':''}<th>Estado</th><th>Origen</th><th class="act"></th></tr></thead><tbody>`+
-      rows.slice(0,clShow).map(l=>{const f=sold.get(norm(l.id));return `<tr><td>${l.date===te?'Hoy':`${DIA[parseYMD(l.date).getDay()]} ${dm(l.date)}`}</td><td><button type="button" class="lnkp" data-cl="ficha" data-id="${esc(l._id)}" title="Ver la ficha"><b>${esc(l.id)}</b></button></td><td class="d">${esc(l.country)}</td>${many?`<td class="trunc">${esc(memberName(l.uid))}</td>`:''}
+      rows.slice(0,clShow).map(l=>{const f=sold.get(norm(l.id));return `<tr><td>${l.date===te?'Hoy':`${DIA[parseYMD(l.date).getDay()]} ${dm(l.date)}`}</td><td><button type="button" class="lnkp" data-cl="ficha" data-id="${esc(l._id)}" title="Ver la ficha"><b>${esc(l.id)}</b></button></td><td class="d">${esc(l.country)}</td>${many?`<td class="trunc">${nmB(l.uid,esc(memberName(l.uid)))}</td>`:''}
         <td>${f?`<span class="badge paid" title="${esc(money(f.amount))} USD">Depositó ${f.date===te?'hoy':dm(f.date)}</span>`:'<span class="d">Todavía no</span>'}</td><td class="d">${l.source==='manual'?'A mano':'CRM'}</td>
         <td class="act wr">${f?'':`<button type="button" class="ib" data-cl="ag" data-id="${esc(l._id)}">Agendar</button>`}${l.uid===me||isLeader()?`<button type="button" class="ib del" data-cl="del" data-id="${esc(l._id)}">Borrar</button>`:''}</td></tr>`}).join('')+'</tbody></table>'
       :`<div class="p-empty">${clQ?'No hay leads con esa búsqueda.':clPer==='hoy'?'Todavía no entró ningún lead hoy.':'Sin leads en este período.'}</div>`;
@@ -805,7 +805,7 @@ V.snippets={
       const other=x.uid!==me,shadow=other&&mine_.has(x.shortcut);
       return `<article class="sn${x.global?' glob':''}"><div class="h"><span class="sc">/${esc(x.shortcut)}</span><span class="tt">${esc(x.title)}</span>${x.global?'<span class="badge glob" title="Le funciona a toda la mesa. Solo el admin lo edita.">Global</span>':x.shared&&!other?'<span class="badge">Compartido</span>':''}</div>
         <div class="bd">${esc(x.body).replace(/\{(fecha|hora|yo|cursor)\}/g,'<span class="var">{$1}</span>')}</div>
-        <div class="ft">${x.global?`<span class="p-sub">De toda la mesa${shadow?' · usás el tuyo':''}</span>`:other?`<span class="who-cell p-sub">${avatar(memberName(x.uid))}De ${esc(memberName(x.uid).split(/\s+/)[0])}${shadow?', usás el tuyo':''}</span>`:''}<span class="grow"></span>
+        <div class="ft">${x.global?`<span class="p-sub">De toda la mesa${shadow?' · usás el tuyo':''}</span>`:other?`<span class="who-cell p-sub"${pfA(x.uid)}>${avatar(memberName(x.uid))}De ${esc(memberName(x.uid).split(/\s+/)[0])}${shadow?', usás el tuyo':''}</span>`:''}<span class="grow"></span>
           <button type="button" class="ib" data-sn="copy" data-id="${esc(x._id)}">Copiar</button>${canEditSnip(x)?`<button type="button" class="ib wr" data-sn="edit" data-id="${esc(x._id)}">Editar</button><button type="button" class="ib del wr" data-sn="del" data-id="${esc(x._id)}">Borrar</button>`:''}</div></article>`}).join('')
       :'<div class="sn-empty">Ningún snippet con esa búsqueda.</div>';
   },

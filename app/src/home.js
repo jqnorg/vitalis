@@ -140,7 +140,7 @@ function ayerAgTable(y,ag,byU,cnt,Rof,ex){ // el team leader: agente por agente 
   if(!L.length)return '';
   const libre=uid=>{const t=teamDays[uid];if(!t)return false;const L=t.libres||[];return (t.laborables&&!t.laborables.includes(parseYMD(y).getDay()))||L.includes(y)||L.includes(y.slice(5))}; // su día libre no es "no vino"
   const no=ex?[]:ag.filter(m=>!byU.has(m.id)&&!cnt.get(m.id)&&!(teamSh[m.id]||{})[y]&&!libre(m.id)),d='<span class="d">—</span>';
-  const row=({m,R,f})=>`<tr><td><span class="eq-who">${avatar(memberName(m.id))}${esc(memberName(m.id))}</span></td>
+  const row=({m,R,f})=>`<tr><td><span class="eq-who"${pfA(m.id)}>${avatar(memberName(m.id))}${esc(memberName(m.id))}</span></td>
     <td class="r">${R?`<b class="${ex?'':R.n>=R.req?'ok':R.ok?'':'hot'}">${nf(R.n)}</b>${ex?'':` <span class="d">de ${R.req}</span>`}`:d}</td>
     <td class="r">${R?`<span class="${ex||!R.talkOk?'':'ok'}">${esc(minsTxt(R.talk))}</span>`:d}</td>
     <td class="r">${R?`${esc(minsTxt(R.dead))} <span class="qb q${R.q}">t${R.q}</span>`:d}</td>
@@ -172,7 +172,7 @@ async function ayerCard(){
       </ul>${R&&!ex?`<p class="dia-f">${esc(cierreFrase({R,ftd:mine.length,venc:0}))}</p>`:''}`;
     }else{
       const ag=sellers(F),byU=new Map(rows.map(r=>[r.user_id,r])),cnt=new Map();for(const f of F)cnt.set(f.uid,(cnt.get(f.uid)||0)+1);
-      const top=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([u,n])=>`${esc(first(u))} ${n}`).join(' · ');
+      const top=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([u,n])=>`${nmB(u,esc(first(u)))} ${n}`).join(' · ');
       const con=ag.filter(m=>byU.has(m.id)),ok=con.filter(m=>{const R=Rof(byU.get(m.id));return R&&R.ok}),calls=con.reduce((a,m)=>a+byU.get(m.id).n,0),talk=con.reduce((a,m)=>a+byU.get(m.id).talk_ms,0);
       const Q=[1,2,3].map(q=>con.filter(m=>byU.get(m.id).q===q).map(m=>first(m.id)));
       body=!F.length&&!con.length?`<p class="p-sub" style="margin:4px 2px 0">${esc(dt)}: sin datos de la mesa.</p>`

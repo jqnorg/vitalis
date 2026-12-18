@@ -7,7 +7,7 @@ Se le mostraron tres capturas (skill `opciones-en-capturas`) y cuatro preguntas:
 - **A · en equipo** (la eligió): un interruptor "mi mesa · todas las mesas" adentro de equipo → la mesa. Sin sección nueva.
 - **B · chat todo el piso** (la eligió también): un chat más en la lista, donde escriben todas las mesas.
 - C · una tarjeta "el piso hoy" en home. **No la eligió**: no vuelve sin que la pida.
-- Qué se ve de otra mesa: eligió **"mesas y agentes"**: los números de cada mesa y el ranking de agentes del piso con sus FTDs. **No eligió "también la ficha"**: la ficha de un agente de otra mesa no se abre.
+- Qué se ve de otra mesa: eligió **"mesas y agentes"**: los números de cada mesa y el ranking de agentes del piso con sus FTDs. **No eligió "también la ficha"**: la ficha de un agente de otra mesa no se abre. Desde ese mismo día, por "cada mención a un nombre es un perfil", sí se abre **su perfil del piso** (solo FTDs; `perfil.md`).
 - Quién lo ve: **"todos"** (agentes y team leaders).
 - Nunca se ve de otra mesa: sueldo, agenda, turnos, descuentos, leads (ni su ID), montos, ni el chat de la mesa.
 
@@ -23,10 +23,10 @@ Se le mostraron tres capturas (skill `opciones-en-capturas`) y cuatro preguntas:
 - **equipo → la mesa**: `pisoSw()` pone el interruptor (`.lm-sw`, `data-lmm`), `lmTodas` lo recuerda mientras dure la sesión. Con "todas las mesas", `V.lamesa` llama a `pisoRender` en vez de lo suyo, con el mismo período (día · semana · mes):
   - cuatro números: FTDs del piso · tu mesa (su puesto) · depositaron · llamadas por agente;
   - **mesa contra mesa** (`#pmMesas`): FTDs, "de su target" (solo en el mes), depositaron (de los news del período, cuántos), llamadas por agente (por día). La mesa propia, marcada. Una mesa sin ventas, news ni llamadas dice "todavía no carga sus números en vitalis". **El target del piso sale solo si todas las mesas con datos tienen el suyo.**
-  - **quién vende en el piso** (`#pmQuien`): los diez primeros y el resto en una fila que se abre; cada uno con su mesa (`mesaChip`). Tocar una mesa (`pisoSel`) deja solo a su gente; "ver todas" vuelve.
+  - **quién vende en el piso** (`#pmQuien`): los diez primeros y el resto en una fila que se abre; cada uno con su mesa (`mesaChip`). Cada nombre se toca y abre su perfil (también el team leader de cada mesa, en mesa contra mesa). Tocar una mesa (`pisoSel`) deja solo a su gente; "ver todas" vuelve.
   - **FTDs por día** (`pisoChart`, semana y mes): tu mesa contra las otras (los dos colores de siempre).
   - Caché por período (`pisoC`, `LM_TTL`); un pedido que falla no se repite hasta que venza. La dirección: `#lamesa?piso=1`.
-- **chat → todo el piso** (`chat.js`, `kind==='floor'`): segundo en la lista, ícono del globo. Al lado de cada nombre, su mesa (`pisoChip`, `.ch-mesa`; la propia en morado). Arriba, la franja de hoy (`pisoHoyHTML`, `.ch-piso`: FTDs de hoy por mesa; tocarla lleva a todas las mesas en el día). A los de otra mesa no se les abre el perfil.
+- **chat → todo el piso** (`chat.js`, `kind==='floor'`): segundo en la lista, ícono del globo. Al lado de cada nombre, su mesa (`pisoChip`, `.ch-mesa`; la propia en morado). Arriba, la franja de hoy (`pisoHoyHTML`, `.ch-piso`: FTDs de hoy por mesa; tocarla lleva a todas las mesas en el día). El nombre de alguien de otra mesa abre su perfil del piso (`pisoPerfil`, `perfil.md`).
   - **Es callado** (decisión mía, para no llenar de avisos a nadie): no suma al número del menú (`unreadAll`), no suena ni avisa salvo que te nombren o te respondan, y los FTDs que anota Vitalis no cuentan como sin leer. Sin "quién lo leyó".
   - Sin fotos, audios ni encuestas (se esconden `#chPic`, `#chMic`, `#chPoll`), sin avisos.
   - **Compartir al piso: solo lo de "todas las mesas"** (`alPiso` en `shareModal`, `share.js`). Lo de cada mesa (ventas, sueldo, fichas, leads, campañas) no ofrece el piso como destino: el dueño eligió que eso no se ve entre mesas. En la tarjeta no sale "tu mesa" (`.pm-yo`), porque la lee gente de otra mesa. La base no puede mirar qué lleva una tarjeta: el límite lo pone la app. Si el dueño quiere compartir más cosas al piso, se abre de a una.

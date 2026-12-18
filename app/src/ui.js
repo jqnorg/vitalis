@@ -359,6 +359,13 @@ const avHue=s=>{let h=0;for(const c of String(s||''))h=(h*31+c.charCodeAt(0))%36
 const initials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
 const avatar=(name,cls='')=>{const m=members.find(x=>x.name===name)||(botU&&botU.name===name?botU:null),a=m&&avatars[m.id]; // con foto, si la subió (Vitalis también)
   return a?`<span class="av pic ${cls}" aria-hidden="true"><img src="${a.url}" alt=""></span>`:`<span class="av ${cls}" style="--h:${avHue(name)}" aria-hidden="true">${esc(initials(name))}</span>`};
+/* cada nombre es un perfil (el dueño, 18/12/2026: "tiene que ser como una red social. cada mención a un nombre es un perfil"):
+   pfA son los atributos que vuelven tocable a lo que ya dibuja a una persona (abre su perfil: social.js, data-prof); nmB envuelve
+   un nombre suelto. Quien no tiene perfil (Vitalis, alguien que ya no está, alguien de otra mesa si la base no tiene todo el piso)
+   queda como texto; el director no abre perfiles (no da toques ni escribe). Donde la fila entera ya abre algo de esa persona (la ficha, para el team leader), se deja como está. */
+const profOk=uid=>!!uid&&!isDirector()&&!isBot(uid)&&(members.some(m=>m.id===uid)||(pisoOk()&&pisoPfHay()&&!!pisoPpl&&!!pisoPpl.p[uid]));
+const pfA=uid=>profOk(uid)?` data-prof="${esc(uid)}" role="button" tabindex="0" title="Ver su perfil"`:'';
+const nmB=(uid,h)=>{const a=pfA(uid);return a?`<span${a}>${h}</span>`:h};
 const roleTxt=r=>r==='admin'?'Administrador':r==='leader'?'Team leader':r==='director'?'Director':'Agente';
 function status(){
   pass++;

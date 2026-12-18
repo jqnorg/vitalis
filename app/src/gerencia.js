@@ -63,7 +63,7 @@ function gerEmbudo(R,rows,prev){
   const by=new Map();for(const r of rows){const u=convOwner(r)||'';(by.get(u)||by.set(u,[]).get(u)).push(r)}
   const A=gerAgents().map(m=>({m,e:embudoDe(by.get(m.id)||[])})).filter(x=>x.e.reg).sort((a,b)=>b.e.ftd-a.e.ftd||b.e.reg-a.e.reg);
   const pc=(a,b)=>b?`<b>${pct(a/b)}</b> <span class="d">${a}</span>`:'<span class="d">—</span>';
-  const tr=A.map(({m,e})=>`<tr><td><span class="eq-who">${avatar(m.name)}${esc(m.name)}</span></td><td class="r">${e.reg}</td><td class="r">${pc(e.at,e.reg)}</td><td class="r">${pc(e.ftd,e.reg)}</td><td class="r">${e.ftd?`${e.nw} · ${e.lt}`:'<span class="d">—</span>'}</td></tr>`).join('');
+  const tr=A.map(({m,e})=>`<tr><td><span class="eq-who"${pfA(m.id)}>${avatar(m.name)}${esc(m.name)}</span></td><td class="r">${e.reg}</td><td class="r">${pc(e.at,e.reg)}</td><td class="r">${pc(e.ftd,e.reg)}</td><td class="r">${e.ftd?`${e.nw} · ${e.lt}`:'<span class="d">—</span>'}</td></tr>`).join('');
   return `<section class="card"><div class="card-h"><h3>El embudo</h3><span class="p-sub">de los news del período: cuántos se llamaron y cuántos depositaron · ${esc(R.l)}</span></div>
     ${E.reg?`<div class="emb">${steps}</div>${A.length?`<details class="ger-d" data-k="emb-ag"><summary>Por agente <span class="d">(del primero que lo llamó)</span></summary><div class="p-tablewrap"><table class="pt"><thead><tr><th>Agente</th><th class="r">News</th><th class="r">Llamados</th><th class="r">Depositaron</th><th class="r">New · late</th></tr></thead><tbody>${tr}</tbody></table></div></details>`:''}`
     :'<div class="p-empty">Sin news en el período.</div>'}</section>`;

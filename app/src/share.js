@@ -37,6 +37,7 @@ function shClean(html){
         if(n==='href'||n==='xlink:href'){if(!(svg&&tag==='use'&&/^#(i-[a-z0-9-]+|mate)$/i.test(a.value)))x.removeAttribute(n);continue}
         if(n==='data-ruta'){if(!/^#[a-z]{2,12}(\?[^\s"'<>]{0,600})?$/.test(a.value)||!rutaParse(a.value))x.removeAttribute(n);continue} // de dónde salió: solo una dirección de Vitalis
         if(n==='data-rs'){if(!/^[A-Za-z][\w-]{0,40}$/.test(a.value))x.removeAttribute(n);continue} // qué tarjeta de esa pantalla era (su id)
+        if(n==='data-prof'){if(!/^[0-9a-f-]{36}$/i.test(a.value))x.removeAttribute(n);continue} // un nombre que abre su perfil (cada nombre es un perfil)
         if(n==='data-av'){if(!/^[0-9a-f-]{36}$/i.test(a.value))x.removeAttribute(n);continue} // la foto de alguien de la mesa: se pone al mostrarla
         if(!SH_ATTR.has(n))x.removeAttribute(n);
       }

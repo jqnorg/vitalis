@@ -87,7 +87,7 @@ function aiEditor(drawn){
 function aiPeople(s){
   const ps=s.people||[];
   return `<section class="card ai-ppl"><div class="card-h"><h3>${s.ev.drawn?'participan':'anotados'} ${ps.length}</h3></div>
-    ${ps.length?`<p class="p-sub">✓ ya armó su lista de deseos</p><div class="ai-av">${ps.map(p=>{const n=memberName(p.uid);return `<span class="${p.list?'ai-y':''}">${avatar(n)}${esc(n)}</span>`}).join('')}</div>`:'<p class="ai-empty">Todavía no se anotó nadie.</p>'}</section>`;
+    ${ps.length?`<p class="p-sub">✓ ya armó su lista de deseos</p><div class="ai-av">${ps.map(p=>{const n=memberName(p.uid);return `<span class="${p.list?'ai-y':''}"${pfA(p.uid)}>${avatar(n)}${esc(n)}</span>`}).join('')}</div>`:'<p class="ai-empty">Todavía no se anotó nadie.</p>'}</section>`;
 }
 function aiOrg(s){
   if(!s.org)return '';const e=s.ev,n=(s.people||[]).length;
