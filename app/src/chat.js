@@ -361,12 +361,23 @@ Object.assign(B,{
 });
 
 /* ---------- pantalla ---------- */
+// a quién nombra un @ (el dueño, 18/12/2026: "cada vez que un usuario sea mencionado, se pueda clickear para ver su ficha"): por el primer nombre,
+// entre los de la mesa (los activos primero). @todos, Vitalis y los de otra mesa (todo el piso) no tienen ficha acá: quedan como texto.
+function atWho(n){const f=nn(n);if(!f)return [];const L=members.filter(m=>!isBot(m.id)&&m.role!=='director'&&nn(String(m.name||'').split(/\s+/)[0])===f),a=L.filter(m=>m.active);return a.length?a:L}
+function atOpen(n){
+  const L=atWho(n);if(!L.length)return;
+  if(L.length===1){fichaModal(L[0].id);return}
+  // dos con el mismo nombre: se elige
+  modal({title:'¿De quién?',body:`<div class="at-pick">${L.map(m=>`<button type="button" class="btn" data-atp="${esc(m.id)}">${avatar(m.name)}<span>${esc(m.name)}</span></button>`).join('')}</div>`,
+    onOpen:api=>api.box.addEventListener('click',e=>{const p=e.target.closest('[data-atp]');if(!p)return;api.close();fichaModal(p.dataset.atp)})});
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-at]');if(!b||!ready)return;e.preventDefault();atOpen(b.dataset.at)});
 function fmtBody(t){
   let h=esc(t);
   h=h.replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g,u=>{
     const r=rutaDe(u);if(r)return `<a href="${esc(r.h)}" class="ch-ruta" title="Abrir en Vitalis">${esc(r.t)}</a>`; // un enlace de Vitalis se abre acá mismo, con su nombre (rutas.js)
     return `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`});
-  h=h.replace(/(^|\s)@([A-Za-zÀ-ÿ]+)/g,(x,s,n)=>`${s}<span class="ch-at">@${n}</span>`);
+  h=h.replace(/(^|\s)@([A-Za-zÀ-ÿ]+)/g,(x,s,n)=>atWho(n).length?`${s}<button type="button" class="ch-at" data-at="${n}" title="Ver su ficha">@${n}</button>`:`${s}<span class="ch-at">@${n}</span>`); // un @ de alguien de la mesa se toca y abre su ficha
   return h.replace(/\n/g,'<br>');
 }
 function chDay(d){const t=todayS();return d===t?'Hoy':d===addDays(t,-1)?'Ayer':`${DIAL[parseYMD(d).getDay()]} ${dm(d)}`}
