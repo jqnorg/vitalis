@@ -108,7 +108,22 @@ function autoSalida(){
   if(!nt)return;
   autoSal=B.saveTurno(nt).then(ok=>{autoSal=null;if(!ok)return;turnoBar(true);toast(msg)}).catch(()=>{autoSal=null});
 }
-setInterval(autoSalida,6e4); // también en modo quieto: se prende con la misma media hora sin llamadas
+setInterval(()=>{autoSalida();salidaVieja()},6e4); // también en modo quieto: se prende con la misma media hora sin llamadas
+// los días anteriores que quedaron sin salida (18/12/2026: `autoSalida` necesita Vitalis abierto media hora después de la salida, y quien cierra la
+// compu al irse dejaba el día abierto para siempre; el 15/12, 9 de 14): una vez por sesión, cada día sin salida de la última semana se cierra a la
+// hora de su última llamada de ese día (una consulta chica por día abierto; cerrado, no se vuelve a pedir). Sin llamadas ese día, queda como está.
+let salVieja=false;
+async function salidaVieja(){
+  if(salVieja||!ready||!liveData||readOnly||!profile||!sb||isLeadUid(me))return;salVieja=true;
+  const te=todayS(),op=openTurno(),L=Object.values(turnos).filter(t=>t&&t.in&&!t.out&&t!==op&&t.date<te&&t.date>=addDays(te,-7)).sort((a,b)=>a.date<b.date?-1:1);
+  for(const t of L){
+    let r;try{r=await Q(sb.from('calls').select('at,dur').eq('user_id',me).gte('at',new Date(t.in).toISOString()).lt('at',new Date(Math.min(t.in+16*36e5,parseYMD(t.date).getTime()+26*36e5)).toISOString()).order('at',{ascending:false}).limit(1))}catch(e){salVieja=false;return} // sin red: se prueba de nuevo
+    const u=turnos[t.date];if(!r||!r.length||!u||u.out)continue; // mientras tanto lo cerraron en otro lado
+    const lc=Date.parse(r[0].at)+(r[0].dur||0)*1000,out=Math.max(lc+2*6e4,...(t.breaks||[]).map(b=>b.e||0));
+    await B.saveTurno({...u,out,auto:1,breaks:(u.breaks||[]).filter(b=>b.e||b.s<out).map(b=>b.e?b:{...b,e:out})});
+  }
+  if(L.length){pass++;refresh()}
+}
 
 /* ---------- el descanso termina con la siguiente llamada (el dueño, 7/12/2026: "que los descansos se terminen con la siguiente llamada, por
    ejemplo, si marco los treinta minutos, cuando llame un cliente se terminan. también con los 10, también con las aperturas y con el baño") ----------
