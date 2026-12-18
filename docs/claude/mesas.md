@@ -46,6 +46,7 @@ El dueño: **"Necesito poder enviar mensage cross-mesa. Ahora quiero enviarle un
   - **Dónde se abre**: el botón **"mensaje"** del perfil de alguien de otra mesa (`pisoPerfil`, `data-ppa="dm"`; sin la migración sigue "escribirle en todo el piso") y **chat → nuevo → "de otras mesas"** (`pisoOtras()`, `.ch-otras`: la gente por mesa, con buscador; un toque abre el privado). Entre mesas no hay grupos.
   - **Compartir**: como al piso, a alguien de otra mesa solo se le ofrece lo de "todas las mesas" (`alPiso` en `share.js`); el límite lo pone la app.
 - **Orden al publicar**: primero la app, después la migración. Una pestaña con la app vieja ve el privado que le abrió otra mesa como "chat viejo: solo para leer" hasta que se actualiza sola.
+- **Aplicada en Supabase el 18/12/2026** junto con `perfil_piso_20261218.sql`, en una sola migración: `perfil_dm_piso_20261218` (el commit de `main` de ese momento: `dd34d75`).
 - Pruebas: `sql.test.mjs` ("privados entre mesas"), `e2e.py` (z7d · z7e · z7f).
 
 ## Carga en la base
