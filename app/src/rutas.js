@@ -98,7 +98,7 @@ const RUTAS={
   clientes:{
     get:()=>({p:clPer!=='hoy'?clPer:''}),
     set(o){clPer=rIn(o.p,CLP.map(x=>x[0]))||'hoy';clQ='';clShow=60;const q=$('#clQ');if(q)q.value=''}},
-  lamesa:{get:rLmGet,set(o){rLmSet(o);lmOp=new Set(rKeys(o.abre))}},
+  lamesa:{get:()=>({...rLmGet(),piso:lmTodas&&pisoOk()?1:''}),set(o){rLmSet(o);lmOp=new Set(rKeys(o.abre));lmTodas=o.piso==='1';pisoSel=''}}, // piso=1: todas las mesas (mesas.js)
   filtrar:{
     get:()=>({...rLmGet(),ver:lmVer!=='camp'?lmVer:'',pais:lmPais,sec:$('#fqCopy')&&$('#fqCopy').open?'copiar':''}),
     set(o){

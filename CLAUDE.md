@@ -42,6 +42,7 @@ Antes de tocar una parte, leé su archivo (si el cambio toca varias, todas). Ah�
 | `docs/claude/leads.md` | **Leads exactos**: la pestaña Leads de la estación recorre la lista entera del CRM; de quién es cada lead y cuáles ya no son de la mesa |
 | `docs/claude/avisos-tl.md` | **Mis avisos del team leader**: qué le llega a la extensión (cada new, minutos del sin gestionar, FTDs, agendas, descansos, sonido, no molestar) |
 | `docs/claude/enlaces.md` | **Enlaces directos**: cada sección y rincón tiene su dirección (`#vista?clave=valor`), atrás y adelante, qué nunca va en una dirección |
+| `docs/claude/mesas.md` | **Todas las mesas se ven entre sí**: el interruptor "mi mesa · todas las mesas" en la mesa y el chat de todo el piso; qué se ve de otra mesa y qué nunca |
 
 **Cómo mantenerlo**: cada cambio se anota en el archivo de su parte (qué hace, nombres del código, las palabras del dueño y la fecha), no acá. Acá solo va lo que vale para todo. Este archivo no pasa de 150 renglones; un archivo de `docs/claude/` que pase de ~20 KB se parte en dos y se suma a la tabla.
 

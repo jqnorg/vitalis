@@ -879,7 +879,7 @@ function onReady(){
   document.body.classList.remove('auth');const A=$('#auth');if(A)A.remove();
   navRoles();
   {const first=local.get('dia:'+me,'')!==todayS(),l=landing();rutaEntrar(l,first)} // a donde se entra siempre, o a la dirección con la que se abrió la página (rutas.js)
-  status();check();setTimeout(avisoCheck,900);setTimeout(()=>imgCacheTrim(),8000);setInterval(check,15000);setInterval(tick,1000);turnoBar(true);autoEntrada();setTimeout(tcAuto,1500);setTimeout(aiInit,1200); // amigo invisible: si la base lo tiene, aparece en el menú
+  status();check();setTimeout(avisoCheck,900);setTimeout(()=>imgCacheTrim(),8000);setInterval(check,15000);setInterval(tick,1000);turnoBar(true);autoEntrada();setTimeout(tcAuto,1500);setTimeout(aiInit,1200);setTimeout(()=>pisoPplLoad(),2500); // amigo invisible: si la base lo tiene, aparece en el menú
   if(isLeader()){setTimeout(stationCheck,5000);setInterval(stationCheck,6e4)} // la estación del CRM: avisos a team leader y admin
   addEventListener('online',status);addEventListener('offline',status);
   if(!ftds.length&&!team.length)toast(`Bienvenido a Vitalis, ${esc(profile.name.split(/\s+/)[0])}. Las ventas entran solas desde el CRM con la extensión (se baja en Ajustes).`,'ok',{ms:12000});

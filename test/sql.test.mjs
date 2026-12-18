@@ -304,6 +304,7 @@ ok(R.ok === false && R.taken === true, 'si otro ya va, queda tomado');
 const team = (await db.query('select id from public.chats where kind = $1', ['team'])).rows;
 ok(team.length === 1, 'hay un chat de toda la mesa (aunque el SQL se corra dos veces)');
 const TC = team[0].id;
+const FL = (await db.query("select id from public.chats where kind = 'floor'")).rows.map((x) => x.id)[0];
 const rid = async (uid, q, params) => { const r = await as(uid, q, params); return r.error ? { error: r.error } : r.rows[0].j; };
 const say = (uid, cid, body) => as(uid, 'insert into public.messages (chat_id, body) values ($1, $2) returning id, user_id, body', [cid, body]);
 r = await say(A, TC, '  Buen día, mesa!  ');
@@ -382,8 +383,8 @@ r = await as(C, 'select id from public.messages where chat_id = $1', [G]);
 ok(r.rows.length === 0, 'C (fuera del grupo) no lo lee');
 r = await say(C, G, 'me meto');
 ok(!!r.error, 'C no escribe en el grupo');
-r = await as(C, 'select id from public.chats');
-ok(r.rows.length === 1, 'C solo ve el chat de la mesa');
+r = await as(C, "select id from public.chats where kind <> 'floor'");
+ok(r.rows.length === 1, 'C solo ve el chat de la mesa (y el de todo el piso)');
 r = await as(B, 'insert into public.chats (kind, name) values ($1, $2)', ['group', 'trucho']);
 ok(!!r.error, 'los grupos no se crean a mano (solo con la función)');
 r = await as(B, 'insert into public.chat_members (chat_id, user_id) values ($1, $2)', [G, C]);
@@ -671,6 +672,68 @@ R = await rid(X, 'select public.chat_dm($1)::text j', [A]);
 ok(!!R.error, 'ni abre un privado con alguien de la mesa');
 R = await rid(A, 'select public.chat_create($1, $2::uuid[])::text j', ['Con X', [X]]);
 ok((await db.query('select count(*)::int c from public.chat_members where chat_id = $1', [R])).rows[0].c === 1, 'no se puede meter a alguien de otra mesa en un grupo');
+// todo el piso (18/12/2026): un chat de todas las mesas activas; mesa contra mesa y quién es quién
+{
+  ok(!!FL && (await db.query("select count(*)::int c from public.chats where kind = 'floor'")).rows[0].c === 1, 'hay un solo chat de todo el piso (aunque el SQL se corra dos veces)');
+  r = await as(X, 'select id, kind from public.chats');
+  ok(r.rows.length === 2 && r.rows.some((c) => c.id === FL), 'alguien de otra mesa ve su chat y el de todo el piso');
+  let m1 = await say(A, FL, 'hola piso'), m2 = await say(X, FL, 'hola desde la otra mesa');
+  ok(!m1.error && !m2.error, 'los de las dos mesas escriben en todo el piso');
+  r = await as(X, 'select body from public.messages order by created_at');
+  ok(r.rows.length === 2 && r.rows[0].body === 'hola piso', `y se leen entre sí, sin ver nada más de la otra mesa (${JSON.stringify(r.rows)})`);
+  r = await as(X, "insert into public.message_reactions (message_id, chat_id, emoji) values ($1, $2, '🔥') returning emoji", [m1.rows[0].id, FL]);
+  ok(!r.error && r.rows.length === 1, 'y reaccionan');
+  r = await as(M, 'insert into public.messages (chat_id, body, aviso) values ($1, $2, true)', [FL, 'aviso a todo el piso']);
+  ok(!!r.error && /PISO/.test(r.error), 'en todo el piso no hay avisos');
+  R = await rpc(A, 'select public.poll_create($1, $2, $3::text[]) j', [FL, '¿mate?', ['sí', 'no']]);
+  ok(!!R.error && /PISO/.test(R.error), `ni encuestas (${R.error})`);
+  ok((await db.query('select count(*)::int c from public.polls where chat_id = $1', [FL])).rows[0].c === 0, 'y no queda la encuesta suelta');
+  r = await as(A, 'insert into public.chat_files (chat_id, mime, w, h, data) values ($1, $2, 1, 1, $3)', [FL, 'image/png', B64]);
+  ok(!!r.error && /PISO/.test(r.error), `ni se guarda una foto ahí (${r.error})`);
+  r = await as(A, "select public.audio_put($1, 'audio/webm', 4, false, $2)::text id", [FL, AUD]);
+  ok(!!r.error && /PISO/.test(r.error) && (await db.query('select count(*)::int c from public.chat_audios where chat_id = $1', [FL])).rows[0].c === 0, `ni un audio (${r.error})`);
+  await as(X, 'insert into public.chat_reads (chat_id, read_at) values ($1, now()) on conflict (user_id, chat_id) do update set read_at = excluded.read_at', [FL]);
+  r = await as(A, 'select * from public.chat_reads_of($1)', [FL]);
+  ok(!r.error && r.rows.length === 0, 'y no se mira quién de las otras mesas lo leyó');
+  R = await rpc(X, 'select public.piso_people() j');
+  ok(R.teams.length === 2 && R.people.some((p) => p.id === A) && R.people.some((p) => p.id === X) && Object.keys(R.people[0]).sort().join() === 'bot,id,name,role,team_id', `quién es quién: el nombre, la mesa y el rol, nada más (${Object.keys(R.people[0])})`);
+  R = await rpc(null, 'select public.piso_people() j');
+  ok(!!R.error || R == null, 'sin sesión no');
+  const d = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  await db.query("insert into public.sales (team_id, user_id, date, client_id, amount, tx, reg) values ($1, $2, '2026-01-07', 'P1', 100, 'P1', '2026-01-07 10:00'), ($1, $2, '2026-01-08', 'P2', 100, 'P2', '2026-01-02 10:00')", [t2, X]);
+  await db.query(`insert into public.crm_clients (team_id, brand, client_id, reg, status_group, ftd_at, gone_at) values
+    ($1, 'Novara Markets', 'P1', '2026-01-07 09:00', 'new', null, null), ($1, 'Novara Markets', 'P7', '2026-01-08 23:50', 'ftd', null, null), ($1, 'Novara Markets', 'P8', '2026-01-08 11:00', 'new', null, null),
+    ($1, 'Novara Markets', 'P9', '2026-01-08 11:00', 'new', null, now()), ($1, 'Novara Markets', 'P10', '2026-01-09 00:05', 'ftd', null, null), ($1, 'Trade24Seven', 'P11', '2026-01-08 11:00', 'ftd', null, null)`, [t2]);
+  await db.query("insert into public.rmo_days (team_id, user_id, date, n) values ($1, $2, '2026-01-07', 100), ($1, $2, '2026-01-08', 200)", [t2, X]);
+  await db.query("insert into public.targets (team_id, ym, ftds) values ($1, '2026-01', 40) on conflict (team_id, ym) do update set ftds = excluded.ftds", [t2]);
+  R = await rpc(B, "select public.piso_mesas('2026-01-07', '2026-01-08') j");
+  const o = R.teams && R.teams.find((t) => t.id === t2);
+  ok(!!o && o.ftd === 2 && o.late === 1 && R.people.some((p) => p.id === X && p.ftd === 2 && p.late === 1 && p.name === 'Xavier Ot') && R.days.filter((x) => x.t === t2).length === 2, `un agente ve mesa contra mesa: los FTDs y los lates de la otra mesa, quién vende y por día (${JSON.stringify(o)})`);
+  ok(!JSON.stringify(R).includes('P1') && !/amount|client|tx/.test(JSON.stringify(R)), 'sin leads ni montos');
+  ok(o.reg === 3 && o.dep === 2 && o.calls === 300 && o.call_days === 2 && o.target === 40, `y de los news del período (los que siguen siendo de la mesa, sin Trade24Seven) cuántos depositaron, las llamadas y el target (${JSON.stringify(o)})`);
+  R = await rpc(B, "select public.piso_mesas('2026-01-07', '2026-01-08', true) j");
+  ok(R.teams.find((t) => t.id === t2).ftd === 2 && !R.people, 'la versión corta trae solo los FTDs por mesa');
+  R = await rpc(null, "select public.piso_mesas('2026-01-07', '2026-01-08') j");
+  ok(!!R.error, 'sin sesión no');
+  R = await rpc(B, "select public.piso_mesas('2025-01-01', '2026-01-08') j");
+  ok(!!R.error && /BAD/.test(R.error), 'ni un período de más de tres meses');
+  await db.query("delete from public.sales where client_id in ('P1', 'P2')");
+  await db.query("delete from public.crm_clients where team_id = $1 and client_id in ('P1','P7','P8','P9','P10','P11')", [t2]);
+  await db.query("delete from public.rmo_days where team_id = $1 and date in ('2026-01-07', '2026-01-08')", [t2]);
+  await db.query("delete from public.targets where team_id = $1 and ym = '2026-01'", [t2]);
+  // una mesa dada de baja sale del piso
+  await db.query('update public.teams set active = false where id = $1', [t2]);
+  r = await as(X, 'select id from public.messages where chat_id = $1', [FL]);
+  m2 = await say(X, FL, 'sigo acá');
+  ok(r.rows.length === 0 && !!m2.error, 'una mesa dada de baja ya no lee ni escribe en todo el piso');
+  R = await rpc(A, 'select public.piso_people() j');
+  ok(R.teams.length === 1 && !R.people.some((p) => p.id === X), 'ni figura');
+  R = await rpc(X, 'select public.piso_people() j');
+  const R2 = await rpc(X, "select public.piso_mesas('2026-01-07', '2026-01-08') j");
+  ok((R == null || !!R.error) && !!R2.error && /FORBIDDEN/.test(R2.error), 'ni ve los números del piso');
+  await db.query('update public.teams set active = true where id = $1', [t2]);
+  await db.query('delete from public.messages where chat_id = $1', [FL]);
+}
 // sin inundar
 for (let i = 0; i < 15; i++) await say(M, TC, 'spam ' + i);
 r = await say(M, TC, 'uno más');
@@ -1348,11 +1411,15 @@ ok(!!r.error, 'el mes va como AAAA-MM');
 // ---------- Vitalis felicita las ventas de hoy ----------
 {
   const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-  const n0 = (await db.query("select count(*)::int c from public.messages m join public.profiles p on p.id = m.user_id where p.bot")).rows[0].c;
+  const n0 = (await db.query("select count(*)::int c from public.messages m join public.profiles p on p.id = m.user_id where p.bot and m.chat_id <> $1", [FL])).rows[0].c;
+  const f0 = (await db.query("select count(*)::int c from public.messages where chat_id = $1", [FL])).rows[0].c;
   r = await as(C, "insert into public.sales (date, client_id, amount, tx) values ('2026-01-05','88001',100,'88001') returning id");
-  ok(!r.error && (await db.query("select count(*)::int c from public.messages m join public.profiles p on p.id = m.user_id where p.bot")).rows[0].c === n0, 'una venta vieja no manda felicitación');
+  ok(!r.error && (await db.query("select count(*)::int c from public.messages m join public.profiles p on p.id = m.user_id where p.bot and m.chat_id <> $1", [FL])).rows[0].c === n0, 'una venta vieja no manda felicitación');
+  ok((await db.query("select count(*)::int c from public.messages where chat_id = $1", [FL])).rows[0].c === f0, 'ni cae en todo el piso');
   r = await as(C, "insert into public.sales (date, client_id, amount, tx) values ($1,'88002',100,'88002') returning id", [hoy]);
-  const bm = (await db.query("select m.body, m.chat_id, p.name, p.active, p.login from public.messages m join public.profiles p on p.id = m.user_id where p.bot order by m.created_at desc")).rows;
+  const bm = (await db.query("select m.body, m.chat_id, p.name, p.active, p.login from public.messages m join public.profiles p on p.id = m.user_id where p.bot and m.chat_id <> $1 order by m.created_at desc", [FL])).rows;
+  { const fm = (await db.query("select m.body, p.name, p.bot from public.messages m join public.profiles p on p.id = m.user_id where m.chat_id = $1 order by m.created_at desc", [FL])).rows;
+    ok(fm.length === f0 + 1 && fm[0].bot && /^🔥 Arlette .* hizo un FTD/.test(fm[0].body) && !/88002/.test(fm[0].body), `y cae sola en todo el piso, sin el lead (${fm[0] && fm[0].body})`); }
   ok(!r.error && bm.length === n0 + 1 && bm[0].name === 'Vitalis' && bm[0].chat_id === TC && bm[0].body.includes('Arlette'), `una venta de hoy: Vitalis felicita en el chat de la mesa (${bm[0] && bm[0].body})`);
   ok(bm[0] && bm[0].active === false && bm[0].login === null && !(await rpc(null, "select public.roster('matias') j")).people.some((p) => p.name === 'Vitalis'), 'Vitalis no entra ni aparece en la lista de nombres');
   r = await as(C, "insert into public.sales (date, client_id, amount, tx) values ($1,'88003',100,'88003') returning id", [hoy]);
@@ -1454,6 +1521,9 @@ ok(!!r.error, 'el mes va como AAAA-MM');
   ok(!R.error && R.ok, `el admin suma un director (${JSON.stringify(R)})`);
   const DR = R.id;
   r = await as(DR, 'select count(*)::int c from public.sales'); ok(!r.error && r.rows[0].c > 0, 'el director lee las ventas de la mesa');
+  r = await as(DR, "select count(*)::int c from public.chats where kind = 'floor'");
+  R = await rpc(DR, "select public.piso_mesas('2026-01-07', '2026-01-08') j");
+  ok(r.rows[0].c === 0 && !!R.error && (await say(DR, FL, 'hola')).error, 'el director no entra a todo el piso (ni al chat ni a mesa contra mesa)');
   r = await as(DR, 'select count(*)::int c from public.crm_clients'); ok(!r.error, 'y los clientes del CRM');
   r = await as(DR, 'select count(*)::int c from public.rmo_days'); ok(!r.error, 'y el RMO guardado');
   // la ficha completa (el dueño, 17/12/2026: "El director tiene que ver todo"): turnos, agenda, ajustes y faltas de su mesa, solo leer

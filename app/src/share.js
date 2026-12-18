@@ -102,7 +102,8 @@ function shareModal(el,o){ // o: {title, bare} para compartir una ventana entera
   let html=shSnap(el,30,ruta,o.bare);if(html.length>90000)html=shSnap(el,10,ruta,o.bare);
   if(html.length>90000){toast('Es demasiado grande para compartir. Filtrá un poco o compartí una parte.','warn');return}
   const title=o.title?clip(o.title,120):shTitle(el),lead=isLeader();
-  const L=[...chats].sort((a,b)=>(a.kind==='team'?0:a.kind==='group'?1:2)-(b.kind==='team'?0:b.kind==='group'?1:2)||chatName(a).localeCompare(chatName(b)));
+  const kr=c=>c.kind==='team'?0:c.kind==='floor'?1:c.kind==='group'?2:3,alPiso=cur==='lamesa'&&lmTodas&&pisoOk()&&!modals.length&&!!el.closest('#lmBody'),L=chats.filter(c=>!c._old&&(c.kind!=='floor'||alPiso)).sort( // a todo el piso solo se comparte lo de "todas las mesas": lo demás (ventas, sueldo, fichas, leads) es de cada mesa
+    (a,b)=>kr(a)-kr(b)||chatName(a).localeCompare(chatName(b)));
   const body=`<div class="sh-prev"><div class="ch-card"><div class="chc-b">${html}</div><div class="chc-f">${esc(title)} · datos de las ${hhmm(Date.now())}</div></div></div>
     <div class="fgrid">
       <label class="fld full"><span>Dónde</span><select name="chat">${L.map(c=>`<option value="${esc(c.id)}">${esc(c.kind==='dm'?'Privado con '+first(dmOther(c)):chatName(c))}</option>`).join('')}</select></label>
@@ -110,9 +111,9 @@ function shareModal(el,o){ // o: {title, bare} para compartir una ventana entera
       ${lead?`<label class="sh-av"><input type="checkbox" name="aviso"><span><b><svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg> Mandarlo como aviso</b><small>A todos los de ese chat les aparece un aviso que queda hasta que lo cierren, aunque lo tengan silenciado.</small></span></label>`:''}
     </div><div class="ebox" id="shE"></div>`;
   modal({title:'Compartir en el chat',wide:true,body,onOpen:api=>{shAvatars(api.box);
-      if(lead){const cb=api.q('[name=aviso]'),go_=api.mf.querySelector('.pri');cb.onchange=()=>{go_.textContent=cb.checked?'Mandar aviso':'Compartir'}}},
+      if(lead){const cb=api.q('[name=aviso]'),go_=api.mf.querySelector('.pri'),sl=api.q('[name=chat]'),up_=()=>{const fl=(chatOf(sl.value)||{}).kind==='floor';cb.closest('.sh-av').hidden=fl;go_.textContent=cb.checked&&!fl?'Mandar aviso':'Compartir'};cb.onchange=up_;sl.onchange=up_}},
     actions:[{l:'Cancelar'},{l:'Compartir',cls:'pri',fn:async api=>{
-      const cid=api.q('[name=chat]').value,txt=api.q('[name=txt]').value.trim(),av=lead&&api.q('[name=aviso]')&&api.q('[name=aviso]').checked;
+      const cid=api.q('[name=chat]').value,txt=api.q('[name=txt]').value.trim(),av=lead&&api.q('[name=aviso]')&&api.q('[name=aviso]').checked&&(chatOf(api.q('[name=chat]').value)||{}).kind!=='floor'; // en todo el piso no hay avisos
       const ok=await B.shareCard(cid,title,html,txt,av);if(!ok)return false;
       const c=chatOf(cid);toast(`${av?'Aviso mandado':'Compartido'} en ${esc(c?(c.kind==='dm'?'el privado con '+first(dmOther(c)):chatName(c)):'el chat')}.`,'ok',{actions:[{l:'Ver',fn:()=>go('chat',{chat:cid})}]});
     }}]});

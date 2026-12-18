@@ -262,17 +262,22 @@ V.lamesa={
   build(){
     const v=$('#v-lamesa');
     v.addEventListener('click',e=>{
+      const sw=e.target.closest('[data-lmm]');if(sw){lmTodas=sw.dataset.lmm==='1';pisoSel='';this.render();return} // mi mesa · todas las mesas (mesas.js)
+      const pm=e.target.closest('[data-pm]');if(pm&&lmTodas){pisoSel=pm.dataset.pm===pisoSel?'':pm.dataset.pm;this.render();const q=$('#pmQuien');if(q&&pisoSel)q.scrollIntoView({block:'nearest'});return}
       if(lmBarClick(e)){this.render();return}
       if(e.target.closest('[data-lmgo]')){const R=lmRange(),m=R.k==='mes';go('ventas',{who:'all',f:{desde:m?R.from.slice(0,7):R.from,hasta:m?R.from.slice(0,7):R.to}});return} // el mes entero, o los días del día o la semana elegidos
       const tr=e.target.closest('tr[data-lmk]');if(tr&&isLeader())fichaModal(tr.dataset.lmk);
     });
-    v.addEventListener('keydown',e=>{const tr=e.target.closest&&e.target.closest('tr[data-lmk]');if(tr&&isLeader()&&(e.key==='Enter'||e.key===' ')){e.preventDefault();fichaModal(tr.dataset.lmk)}});
+    v.addEventListener('keydown',e=>{const pm=e.target.closest&&e.target.closest('tr[data-pm]');if(pm&&lmTodas&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pm.click();return}
+      const tr=e.target.closest&&e.target.closest('tr[data-lmk]');if(tr&&isLeader()&&(e.key==='Enter'||e.key===' ')){e.preventDefault();fichaModal(tr.dataset.lmk)}});
   },
   render(){
     const R=lmRange(),te=todayS(),b=$('#lmBody');
-    $('#lmSub').textContent=`${teamInfo&&teamInfo.name?teamInfo.name+' · ':''}quién vende y cómo viene la mesa`;
-    $('#lmBar').innerHTML=`<div class="lm-bar">${lmPer(R)}</div>`;
+    const todas=lmTodas&&pisoOk();
+    $('#lmSub').textContent=todas?'todas las mesas · cómo va el piso, mesa contra mesa, y quién vende':`${teamInfo&&teamInfo.name?teamInfo.name+' · ':''}quién vende y cómo viene la mesa`;
+    $('#lmBar').innerHTML=`<div class="lm-bar">${pisoSw()}${lmPer(R)}</div>`;
     const again=()=>{if(cur==='lamesa'&&lmRange().key===R.key)this.render()};
+    if(todas){pisoRender(R,b,again);return} // todas las mesas: otra cosa, con su pedido (una vez cada 5 min por período)
     lmOp=eqKeep(lmOp,b);
     if(!lmOk(R)){b.innerHTML='<section class="card"><div class="p-empty">Trayendo los news…</div></section>';lmLoad(R).then(()=>{if(lmOk(R))again();else if(cur==='lamesa'&&lmRange().key===R.key)b.innerHTML='<section class="card"><div class="p-empty">No pude traer los news del CRM. Probá de nuevo en un rato.</div></section>'});return}
     const T=lmCalc(R);

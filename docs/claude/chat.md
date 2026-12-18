@@ -15,3 +15,6 @@ Leelo antes de tocar: `chat.js`, `chatmedia.js`, `share.js`, `social.js`, `supab
 - **La foto de Vitalis** se cambió el 10/12/2026 por una que mandó el dueño (192 px, webp, en `avatars` de los dos bots: Team Matías y Team Martín), con el visto bueno de él.
 - **Los audios volvieron** el 10/12/2026 (el dueño: "que vuelvan los audios"): `AUD_HIDE=false` en `chatmedia.js`, el micrófono se muestra otra vez. Estuvieron escondidos desde el 3/12.
 - **Retención** (14/12/2026): las imágenes (`chat_files`) y el sonido de los audios (`chat_audio_data`) de más de 60 días se borran solos; el mensaje queda ("Imagen borrada" / "Ese audio ya no está"). Ver `velocidad.md`.
+
+## Todo el piso (18/12/2026)
+Un chat más, `kind='floor'`, donde escriben todas las mesas: segundo en la lista, callado (no suma al número del menú ni avisa salvo mención o respuesta), sin fotos, audios, encuestas ni avisos, con la mesa de cada uno al lado del nombre y los FTDs de hoy de cada mesa arriba. `chRank` ordena la lista (la mesa, el piso, el resto). El detalle y lo que eligió el dueño, en `mesas.md`.

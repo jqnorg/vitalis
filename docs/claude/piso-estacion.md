@@ -1,5 +1,7 @@
 # El piso y la estación
 
+> Ver a las otras mesas (mesa contra mesa y el chat de todo el piso, 18/12/2026) es otra cosa: está en `mesas.md`.
+
 Salió de `crm.md` el 18/12/2026 (pasaba de 20 KB). Lo demás del CRM (news, FTDs, lead actual, New/Talking, sin nombres de leads) sigue ahí.
 
 Leelo antes de tocar: `estacion.js`, `piso.js`, `extension/crm.js`, `extension/background.js`.

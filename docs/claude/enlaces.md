@@ -15,7 +15,7 @@ Leelo antes de tocar: `app/src/rutas.js` (todo vive ahí), `go()` en `ui.js` (ll
 ## Qué lleva cada pantalla
 | Pantalla | Claves |
 |---|---|
-| la mesa (`lamesa`) | `p` día · semana · mes, `d` fecha (mes: `AAAA-MM`) |
+| la mesa (`lamesa`) | `p` día · semana · mes, `d` fecha (mes: `AAAA-MM`), `piso=1` todas las mesas (`mesas.md`) |
 | qué filtrar (`filtrar`) | `p`, `d`, `ver` (aff · pais), `pais`, `sec` (piso · copiar), y `camp` con una campaña abierta |
 | yo (`inicio`, `historial`, `analisis`) | `de` (de quién: va siempre, también cuando sos vos, porque el enlace es para mandar), `p` y `d` del resumen, `tipo` (new · late), `sem` (el lunes) |
 | turnos | `p`, `mes` |

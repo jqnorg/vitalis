@@ -187,7 +187,7 @@ let audOk=null,audOkAt=0;
 function audCheck(){
   const b=$('#chMic');if(b&&AUD_HIDE)b.hidden=true;
   if(AUD_HIDE||audOk||!sb||!ready||Date.now()-audOkAt<10*6e4)return;audOkAt=Date.now();
-  Q(sb.from('chat_audios').select('id').limit(1)).then(()=>{audOk=true},()=>{audOk=false}).finally(()=>{const b=$('#chMic');if(b)b.hidden=!audOk||AUD_HIDE});
+  Q(sb.from('chat_audios').select('id').limit(1)).then(()=>{audOk=true},()=>{audOk=false}).finally(()=>{const b=$('#chMic');if(b)b.hidden=!audOk||AUD_HIDE||(chatOf(chatCur)||{}).kind==='floor'});
 }
 function chatMediaWire(){
   $('#chMic').hidden=true;

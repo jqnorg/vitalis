@@ -25,28 +25,30 @@ function reactEvent(r){ // reaccionaron a un mensaje mío: aviso suave
 const isLeadUid=uid=>{const m=members.find(x=>x.id===uid);return !!m&&m.role==='leader'}; // el team leader: sus @ llegan aunque esté silenciado
 const todosIn=b=>/(^|\s)@todos\b/i.test(String(b||''));
 function teamChat(){return chats.find(c=>c.kind==='team'&&!c._old)}
+const chRank=c=>c.kind==='team'?0:c.kind==='floor'?1:2; // arriba Toda la mesa, después Todo el piso, después lo demás por lo último que se escribió
+const isMember=uid=>members.some(m=>m.id===uid); // de mi mesa (tiene perfil para abrir)
 // el chat viejo de quien se cambió de mesa: se lee hasta el día del cambio, no se escribe
-const isOldChat=c=>!!(c&&c.team_id!==profile.team_id);
+const isOldChat=c=>!!(c&&c.kind!=='floor'&&c.team_id!==profile.team_id); // todo el piso es de todas las mesas: nunca es "el chat viejo"
 function oldTeam(c){return oldTeams.find(t=>t.id===c.team_id)||{name:'tu mesa anterior',until:null}}
 function chatsMine(ch){const l=[...ch];for(const c of l)c._old=isOldChat(c);if(l.some(c=>c._old)&&!oldTeams.length)oldLoad();return l}
 let oldAsk=0;
 async function oldLoad(){if(Date.now()-oldAsk<6e4)return;oldAsk=Date.now();try{const r=await Q(sb.rpc('chat_archive_info'));oldTeams=r&&r.teams||[];oldPeople=r&&r.people||[];chatSig='';refresh()}catch(e){}}
 function chatOf(id){return chats.find(c=>c.id===id)}
-function chatPeople(c){return c.kind==='team'?(c._old?oldPeople.filter(p=>p.team_id===c.team_id&&p.active).map(p=>p.id):members.filter(m=>m.active).map(m=>m.id)):chatMem.filter(x=>x.chat_id===c.id).map(x=>x.user_id)}
+function chatPeople(c){return c.kind==='floor'?pisoGente():c.kind==='team'?(c._old?oldPeople.filter(p=>p.team_id===c.team_id&&p.active).map(p=>p.id):members.filter(m=>m.active).map(m=>m.id)):chatMem.filter(x=>x.chat_id===c.id).map(x=>x.user_id)}
 function dmOther(c){return chatPeople(c).find(u=>u!==me&&!isOldMe(u))||me}
 const isOldMe=uid=>uid!==me&&oldTeams.some(t=>t.as_user===uid); // mi cuenta de la mesa anterior: sus mensajes son míos
-function chatName(c){return !c?'':c.kind==='team'?(c._old?'Toda la mesa · '+oldTeam(c).name:'Toda la mesa'):c.kind==='dm'?memberName(dmOther(c)):(c.name||'Grupo')}
+function chatName(c){return !c?'':c.kind==='floor'?'Todo el piso':c.kind==='team'?(c._old?'Toda la mesa · '+oldTeam(c).name:'Toda la mesa'):c.kind==='dm'?memberName(dmOther(c)):(c.name||'Grupo')}
 function myJoin(c){const r=chatMem.find(x=>x.chat_id===c.id&&x.user_id===me);return r?+new Date(r.added_at):0}
 // un privado que borré (solo para mí, chat_clear): lo de antes de cleared_at no se ve y, sin nada nuevo, no sale en la lista (el dueño, 4/12/2026)
 function clearT(cid){const r=chatMem.find(x=>x.chat_id===cid&&x.user_id===me);return r&&r.cleared_at?+new Date(r.cleared_at):0}
 function clearPurge(){for(const k in msgs){const t=clearT(k);if(t)msgs[k]=msgs[k].filter(m=>m.t>t)}}
 const chatDelOk=()=>chatMem.some(r=>'cleared_at' in r); // la base ya tiene borrar chats (chats_borrar_20261204.sql): si no, no se ofrece
 const chatShown=c=>!(c.kind==='dm'&&clearT(c.id)&&!lastMsg(c.id)&&c.id!==chatCur);
-function readT(cid){const r=reads[cid];if(r&&r.read_at)return +new Date(r.read_at);const c=chatOf(cid);return c&&c.kind!=='team'?myJoin(c):chatInitT}
+function readT(cid){const r=reads[cid];if(r&&r.read_at)return +new Date(r.read_at);const c=chatOf(cid);return c&&c.kind!=='team'&&c.kind!=='floor'?myJoin(c):chatInitT}
 function muted(cid){return !!(reads[cid]&&reads[cid].muted)}
 function lastMsg(cid){const l=msgs[cid];return l&&l.length?l[l.length-1]:null}
-function unread(cid){const c=chatOf(cid);if(c&&c._old)return 0;const t=readT(cid);return (msgs[cid]||[]).filter(m=>m.uid!==me&&m.t>t).length}
-function unreadAll(){return chats.reduce((a,c)=>a+(muted(c.id)?0:unread(c.id)),0)}
+function unread(cid){const c=chatOf(cid);if(c&&c._old)return 0;const t=readT(cid),fl=!!c&&c.kind==='floor';return (msgs[cid]||[]).filter(m=>m.uid!==me&&m.t>t&&!(fl&&isBot(m.uid))).length} // en todo el piso, los FTDs que anota Vitalis no cuentan como sin leer
+function unreadAll(){return chats.reduce((a,c)=>a+(muted(c.id)||c.kind==='floor'?0:unread(c.id)),0)} // todo el piso no suma al número del menú: se ve adentro del chat
 function mentionsMe(body){const f=nn((profile&&profile.name||'').split(/\s+/)[0]);return !!f&&(String(body).match(/@[A-Za-zÀ-ÿ]+/g)||[]).some(x=>nn(x.slice(1))===f)}
 const clip=(s,n)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s};
 /* imágenes: el mensaje empieza con [img:id:AnchoxAlto]; la imagen va aparte (chat_files) y se trae al verla */
@@ -125,7 +127,7 @@ let chatAtt=null; // la imagen lista para mandar
 const chatViewing=cid=>ready&&cur==='chat'&&chatCur===cid&&!document.hidden&&document.hasFocus()&&!locked&&!chatPadOn;
 
 function chatsLoaded(ch,cm,rd,ms){
-  chats=chatsMine(ch);chatMem=cm;
+  chats=chatsMine(ch);chatMem=cm;pisoPplLoad(); // quién es quién en todo el piso (mesas.js)
   reads=Object.fromEntries(rd.map(r=>[r.chat_id,r]));
   msgs={};for(const r of ms){const m=M2X(r);if(m.t<=clearT(m.chat))continue;(msgs[m.chat]||(msgs[m.chat]=[])).push(m)}
   for(const k in msgs)msgs[k].sort((a,b)=>a.t-b.t);
@@ -157,7 +159,7 @@ let chatReads={},chatReadsAt={},chatEdit=null;
    otro vota (mesaPing('poll')). Se arma con el botón del chat o con "/vitalis encuesta ¿Pregunta? | opción | opción" (ahí el mensaje lo escribe Vitalis). */
 let polls={},pollsAt={}; // chat → {id → encuesta}
 async function pollsLoad(cid,force){
-  if(!cid||!sb||!ready)return;if(!force&&(Date.now()-(pollsAt[cid]||0)<3e4||document.hidden))return;pollsAt[cid]=Date.now();
+  if(!cid||!sb||!ready||(chatOf(cid)||{}).kind==='floor')return;if(!force&&(Date.now()-(pollsAt[cid]||0)<3e4||document.hidden))return;pollsAt[cid]=Date.now();
   try{const L=await Q(sb.rpc('polls_of',{cid}));const m={};for(const p of L||[])m[p.id]=p;
     if(JSON.stringify(m)!==JSON.stringify(polls[cid]||{})){polls[cid]=m;chatSig='';if(cur==='chat'&&chatCur===cid)V.chat.render({})}}catch(e){}
 }
@@ -197,7 +199,7 @@ function pollModal(cid,pre){ // armar una encuesta
 }
 const pollPick={}; // encuesta → opciones marcadas (de varias opciones, antes de Votar)
 async function readsLoad(cid,force){
-  if(!cid||!sb||!ready)return;if(!force&&(Date.now()-(chatReadsAt[cid]||0)<45e3||document.hidden))return;chatReadsAt[cid]=Date.now();
+  if(!cid||!sb||!ready||(chatOf(cid)||{}).kind==='floor')return;if(!force&&(Date.now()-(chatReadsAt[cid]||0)<45e3||document.hidden))return;chatReadsAt[cid]=Date.now();
   audPlaysLoad(cid);audCheck();
   try{const rows=await Q(sb.rpc('chat_reads_of',{cid}));const m={};for(const r of rows||[])m[r.user_id]=+new Date(r.read_at);
     if(JSON.stringify(m)!==JSON.stringify(chatReads[cid]||{})){chatReads[cid]=m;chatSig='';if(cur==='chat'&&chatCur===cid)V.chat.render({})}}catch(e){}
@@ -222,6 +224,11 @@ function cheerEvent(m,c){
 function chatEvent(m){
   if(m.uid===me)return;
   const c=chatOf(m.chat);if(!c)return;
+  if(c.kind==='floor'){ // todo el piso no avisa cada mensaje ni cada FTD: solo si te nombran o te responden
+    if(memberName(m.uid)==='—')pisoPplLoad(true);
+    if(isBot(m.uid)&&Date.now()-m.t<6e4){pisoHoyAsk=0;if(chatViewing(c.id))pisoHoyLoad(true)} // la franja de hoy: se pide solo con el piso a la vista (si no, al abrirlo)
+    if(isBot(m.uid)||!(mentionsMe(m.body)||(!!m.reply&&(msgById(m.reply)||{}).uid===me))){if(chatViewing(c.id))markRead(c.id);return}
+  }
   if(!isBot(m.uid)&&memberName(m.uid)==='—'&&Date.now()-botAsk>6e4){ // alguien que todavía no conozco (la primera venta crea a Vitalis): traigo la lista y sigo
     botAsk=Date.now();Q(sb.from('profiles').select('*').eq('team_id',profile.team_id).order('name')).then(l=>{setMembers(l);chatEvent(m);refresh()}).catch(()=>{});return;
   }
@@ -365,6 +372,7 @@ function fmtBody(t){
 function chDay(d){const t=todayS();return d===t?'Hoy':d===addDays(t,-1)?'Ayer':`${DIAL[parseYMD(d).getDay()]} ${dm(d)}`}
 function chatIcon(c){
   if(c.kind==='team')return `<span class="ch-ic team"><svg aria-hidden="true"><use href="#logo"/></svg></span>`;
+  if(c.kind==='floor')return `<span class="ch-ic floor"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span>`;
   if(c.kind==='dm')return avatar(memberName(dmOther(c)));
   return `<span class="ch-ic" style="--h:${avHue(c.name)}">${esc(initials(c.name))}</span>`;
 }
@@ -471,6 +479,7 @@ V.chat={
   async send(){
     botCmdSug(true);
     const i=$('#chIn'),v=i.value.trim(),cid=chatCur,att=chatAtt,rep=chatReply&&chatReply.chat===cid?chatReply._id:null;if((!v&&!att)||!cid)return;
+    if(!att&&/^\/[A-Za-z]/.test(v)&&(chatOf(cid)||{}).kind==='floor')return toast('Los comandos van en el chat de tu mesa, no en todo el piso.','warn');
     if(!att&&/^\/vitalis\b/i.test(v)){ // mandar por Vitalis (solo admin / team leader); "/vitalis encuesta …" la arma cualquiera
       const txt=v.replace(/^\/vitalis\b\s*/i,'').trim();
       const enc=/^encuestas?\b\s*/i.exec(txt);
@@ -544,14 +553,14 @@ V.chat={
     const i=$('#chIn'),box=$('#chMen'),c=chatOf(chatCur);
     const mm=!hide&&c&&i.selectionStart===i.selectionEnd?i.value.slice(0,i.selectionStart).match(/(^|\s)@([A-Za-zÀ-ÿ]{0,20})$/):null;
     if(!mm){this.menState=null;box.hidden=true;return}
-    const q=nn(mm[2]),ppl=chatPeople(c).filter(u=>u!==me).map(u=>members.find(m=>m.id===u)).filter(m=>m&&m.active);
-    let L=ppl.map(m=>({k:m.name.split(/\s+/)[0],sub:m.name,m})).filter(x=>!q||nn(x.k).startsWith(q)||nn(x.sub).startsWith(q)).sort((a,b)=>a.k.localeCompare(b.k));
-    if(profile.role==='leader'&&c.kind!=='dm'&&(!q||'todos'.startsWith(q)))L.unshift({k:'todos',sub:'Avisa a todos los del chat, aunque lo tengan silenciado'});
+    const q=nn(mm[2]),fl=c.kind==='floor',ppl=chatPeople(c).filter(u=>u!==me).map(u=>members.find(m=>m.id===u)||(fl&&pisoPpl&&pisoPpl.p[u]?{id:u,name:pisoPpl.p[u].name,active:true}:null)).filter(m=>m&&m.active); // en todo el piso, también los de las otras mesas
+    let L=ppl.map(m=>({k:m.name.split(/\s+/)[0],sub:m.name+(fl&&pisoMesaNom(pisoMesa(m.id))?' · '+pisoMesaNom(pisoMesa(m.id)):''),m})).filter(x=>!q||nn(x.k).startsWith(q)||nn(x.sub).startsWith(q)).sort((a,b)=>a.k.localeCompare(b.k));
+    if(profile.role==='leader'&&c.kind!=='dm'&&!fl&&(!q||'todos'.startsWith(q)))L.unshift({k:'todos',sub:'Avisa a todos los del chat, aunque lo tengan silenciado'});
     L=L.slice(0,7);
     if(!L.length){this.menState=null;box.hidden=true;return}
     const prev=this.menState,sel=prev&&prev.q===q?Math.min(prev.sel,L.length-1):0;
     this.menState={q,L,sel,start:i.selectionStart-mm[2].length-1};
-    box.innerHTML=L.map((x,j)=>`<button type="button" role="option" aria-selected="${j===sel}" class="${j===sel?'on':''}" data-men="${j}">${x.m?avatar(x.m.name):'<span class="av all" aria-hidden="true">@</span>'}<span><b>@${esc(x.k)}</b><small>${esc(x.sub)}</small></span></button>`).join('');
+    box.innerHTML=L.map((x,j)=>`<button type="button" role="option" aria-selected="${j===sel}" class="${j===sel?'on':''}" data-men="${j}">${x.m?avatar(x.m.name):'<span class="av all" aria-hidden="true">@</span>'}<span><b${fl?' class="keep"':''}>@${esc(x.k)}</b><small${fl?' class="keep"':''}>${esc(x.sub)}</small></span></button>`).join('');
     box.hidden=false;
     const mn=$('#chMain').getBoundingClientRect(),top=Math.min(...['#chRep','#chAtt','#chForm'].map(q=>$(q)).filter(x=>!x.hidden).map(x=>x.getBoundingClientRect().top));
     box.style.bottom=Math.max(8,mn.bottom-top+6)+'px';
@@ -577,6 +586,7 @@ V.chat={
     if(a)$('#chIn').focus();
   },
   async attFile(f){
+    if((chatOf(chatCur)||{}).kind==='floor'){toast('En todo el piso van mensajes, GIFs y datos compartidos (sin fotos).','info');return}
     try{const a=await prepImg(f);this.att(a)}catch(e){toast(esc(errMsg(e)),'err')}
   },
   render(o){
@@ -585,17 +595,18 @@ V.chat={
     if(chatCur&&!chatOf(chatCur))chatCur=null;
     const wide=matchMedia('(min-width:821px)').matches;
     if(!chatCur&&wide&&teamChat())chatCur=teamChat().id;
+    pisoPplLoad();
     $('#vChat').classList.toggle('open',!!chatCur);
     // lista
-    const list=chats.filter(chatShown).sort((a,b)=>(a._old?1:0)-(b._old?1:0)||(a.kind==='team'?-1:0)-(b.kind==='team'?-1:0)||((lastMsg(b.id)||{t:+new Date(b.created_at)}).t-(lastMsg(a.id)||{t:+new Date(a.created_at)}).t));
+    const list=chats.filter(chatShown).sort((a,b)=>(a._old?1:0)-(b._old?1:0)||chRank(a)-chRank(b)||((lastMsg(b.id)||{t:+new Date(b.created_at)}).t-(lastMsg(a.id)||{t:+new Date(a.created_at)}).t));
     $('#chList').innerHTML=list.map(c=>{const l=lastMsg(c.id),n=unread(c.id),mu=muted(c.id);
-      return `<button type="button" class="ch-it${c.id===chatCur?' on':''}${n&&!mu?' un':''}" data-chat="${esc(c.id)}">${chatIcon(c)}<span class="ch-li"><span class="ch-nm">${esc(chatName(c))}${mu?' <span class="q" title="Silenciado"><svg class="ic" aria-hidden="true"><use href="#i-mudo"/></svg></span>':''}</span><span class="ch-pv">${l?`${l.uid===me||isOldMe(l.uid)?'Vos':esc(first(l.uid))}: ${esc(clip(msgTxt(l.body),60))}`:c.kind==='team'?'Toda la mesa junta':'Sin mensajes todavía'}</span></span><span class="ch-mt">${l?`<span class="ch-tm">${l.t>+parseYMD(todayS())?hhmm(l.t):esc(dm(ymd(new Date(l.t))))}</span>`:''}${n?`<span class="nb${mu?'':' hot'}">${n>99?'99+':n}</span>`:''}</span></button>`}).join('')||'<div class="p-empty">Cargando…</div>';
+      return `<button type="button" class="ch-it${c.id===chatCur?' on':''}${n&&!mu?' un':''}" data-chat="${esc(c.id)}">${chatIcon(c)}<span class="ch-li"><span class="ch-nm">${esc(chatName(c))}${mu?' <span class="q" title="Silenciado"><svg class="ic" aria-hidden="true"><use href="#i-mudo"/></svg></span>':''}</span><span class="ch-pv">${l?`${l.uid===me||isOldMe(l.uid)?'Vos':esc(first(l.uid))}: ${esc(clip(msgTxt(l.body),60))}`:c.kind==='team'?'Toda la mesa junta':c.kind==='floor'?'Todas las mesas juntas':'Sin mensajes todavía'}</span></span><span class="ch-mt">${l?`<span class="ch-tm">${l.t>+parseYMD(todayS())?hhmm(l.t):esc(dm(ymd(new Date(l.t))))}</span>`:''}${n?`<span class="nb${mu?'':' hot'}">${n>99?'99+':n}</span>`:''}</span></button>`}).join('')||'<div class="p-empty">Cargando…</div>';
     const c=chatOf(chatCur),i=$('#chIn');
     $('#chMain').hidden=!c;
     if(!chats.length)$('#chList').innerHTML='<div class="p-empty">El chat se está activando. Probá de nuevo en un rato.</div>';
     if(!c){chatSig='';return}
     // encabezado
-    const ppl=chatPeople(c),sub=c._old?`chat viejo de ${oldTeam(c).name}: solo para leer`:c.kind==='team'?plural(ppl.length,'persona'):c.kind==='dm'?(quiet(members.find(m=>m.id===dmOther(c)))?'<svg class="ic" aria-hidden="true"><use href="#i-mudo"/></svg> avisos silenciados':'Privado'):
+    const ppl=chatPeople(c),sub=c._old?`chat viejo de ${oldTeam(c).name}: solo para leer`:c.kind==='floor'?pisoSub(ppl.length):c.kind==='team'?plural(ppl.length,'persona'):c.kind==='dm'?(quiet(members.find(m=>m.id===dmOther(c)))?'<svg class="ic" aria-hidden="true"><use href="#i-mudo"/></svg> avisos silenciados':'Privado'):
       clip(ppl.map(u=>u===me?'vos':first(u)).sort((a,b)=>a==='vos'?1:b==='vos'?-1:a.localeCompare(b)).join(', '),70);
     const hd=`<button type="button" class="ib ch-back" data-ch="back" aria-label="Volver a los chats">←</button>${chatIcon(c)}<div class="ch-ti"><b>${esc(chatName(c))}</b><small>${esc(sub)}</small></div><span class="grow"></span>`+
       (c._old?'':c.kind==='dm'&&!isBot(dmOther(c))?`<button type="button" class="btn sm" data-prof="${esc(dmOther(c))}">Ver perfil</button>`:'')+ // el privado con Vitalis (el cierre del día) no tiene perfil
@@ -605,18 +616,19 @@ V.chat={
       (c._old||!chatDelOk()?'':c.kind==='dm'?`<button type="button" class="btn sm" data-ch="clear" data-ic="0" title="Borrar este chat solo para vos"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Borrar</button>`:
         c.kind==='group'&&isAdmin()?`<button type="button" class="btn sm" data-ch="del" data-ic="0" title="Borrar el grupo para todos"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Borrar grupo</button>`:'');
     if($('#chHead').dataset.h!==hd){$('#chHead').innerHTML=hd;$('#chHead').dataset.h=hd}
-    $('#chForm').hidden=!!c._old;const ro=$('#chRO');if(ro){ro.hidden=!c._old;if(c._old){const u=oldTeam(c).until;ro.textContent=`Es tu chat de ${oldTeam(c).name}${u?' hasta el '+dm(ymd(new Date(u))):''}: lo podés leer, no escribir.`}}
+    $('#chForm').hidden=!!c._old;for(const id of ['chPic','chPoll']){const b_=$('#'+id);if(b_)b_.hidden=c.kind==='floor'}{const b_=$('#chMic');if(b_)b_.hidden=c.kind==='floor'||!audOk||AUD_HIDE} // en todo el piso: mensajes, GIFs y datos compartidos
+    const ro=$('#chRO');if(ro){ro.hidden=!c._old;if(c._old){const u=oldTeam(c).until;ro.textContent=`Es tu chat de ${oldTeam(c).name}${u?' hasta el '+dm(ymd(new Date(u))):''}: lo podés leer, no escribir.`}}
     if(i.dataset.c!==c.id){i.dataset.c=c.id;i.value=chatDrafts[c.id]||'';growIn(i);i.placeholder=c.kind==='dm'?`Escribile a ${first(dmOther(c))}`:`Escribí en ${chatName(c)}`}
     // mensajes
     const el=$('#chMsgs'),l=msgs[c.id]||[];
-    readsLoad(c.id);
+    if(c.kind==='floor')pisoHoyLoad();else readsLoad(c.id); // en todo el piso no se mira quién leyó (son todas las mesas)
     const lastM=l.length?l[l.length-1]:null,seenSig=lastM?readersOf(lastM).yes.join(','):'',editable=l.filter(m=>m.uid===me&&Date.now()-m.t<6e4).length;
-    const sig=c.id+'|'+l.length+'|'+(l.length?l[l.length-1]._id:'')+'|'+chatMore[c.id]+'|'+todayS()+'|'+reactVer+'|'+seenSig+'|'+editable+'|'+l.filter(m=>m.edited).length+'|'+audVer+'|'+(audCur?audCur.id:'');
+    const sig=c.id+'|'+l.length+'|'+(l.length?l[l.length-1]._id:'')+'|'+chatMore[c.id]+'|'+todayS()+'|'+reactVer+'|'+seenSig+'|'+editable+'|'+l.filter(m=>m.edited).length+'|'+audVer+'|'+(audCur?audCur.id:'')+(c.kind==='floor'?'|'+pisoVer:'');
     if(sig!==chatSig){
       const same=chatSig.split('|')[0]===c.id,atBottom=!same||el.scrollHeight-el.scrollTop-el.clientHeight<90;
       chatSig=sig;
-      let h=chatMore[c.id]!==false&&l.length?`<div class="ch-older"><button type="button" class="btn sm" data-older>Ver anteriores</button></div>`:'';
-      if(!l.length)h+=`<div class="ch-empty">${c.kind==='team'?'El chat de toda la mesa. Arrancá vos 🧉':c.kind==='dm'?`Tu chat privado con ${esc(first(dmOther(c)))}.`:'Grupo nuevo. Mandá el primero.'}</div>`;
+      let h=(c.kind==='floor'?pisoHoyHTML():'')+(chatMore[c.id]!==false&&l.length?`<div class="ch-older"><button type="button" class="btn sm" data-older>Ver anteriores</button></div>`:'');
+      if(!l.length)h+=`<div class="ch-empty">${c.kind==='floor'?'El chat de todas las mesas. Acá cae cada FTD del piso 🔥':c.kind==='team'?'El chat de toda la mesa. Arrancá vos 🧉':c.kind==='dm'?`Tu chat privado con ${esc(first(dmOther(c)))}.`:'Grupo nuevo. Mandá el primero.'}</div>`;
       let pd='',pu=null,pt=0;
       for(const m of l){
         const d=ymd(new Date(m.t));
@@ -626,12 +638,12 @@ V.chat={
         const RX=reacts[m._id]||[],grp=EMOJIS.map(e=>({e,u:RX.filter(x=>x.e===e).map(x=>x.uid)})).filter(g=>g.u.length);
         const rxs=grp.length?`<div class="ch-rx">${grp.map(g=>`<button type="button" class="rx${g.u.includes(me)?' on':''}"${c._old?' disabled':''} data-rx="${g.e}" data-mid="${esc(m._id)}" title="${esc(g.u.map(u=>u===me?'vos':first(u)).join(', '))}">${g.e}<b>${g.u.length}</b></button>`).join('')}</div>`:'';
         const canEdit=mine&&Date.now()-m.t<6e4&&!/^\[(?:img|card|poll|gif|aud1?):/.test(m.body); // solo texto: una imagen, datos compartidos o una encuesta no se editan
-        const tools=c._old?'':`<div class="ch-act"><button type="button" data-reply="${esc(m._id)}" title="Responder" aria-label="Responder">↩</button><button type="button" data-rpick="${esc(m._id)}" title="Reaccionar" aria-label="Reaccionar">☺</button><button type="button" data-seen="${esc(m._id)}" title="Quién lo leyó" aria-label="Quién lo leyó">👁</button>${canEdit?`<button type="button" data-edit="${esc(m._id)}" title="Editar (hasta 1 minuto)" aria-label="Editar">✎</button>`:''}${mine?`<button type="button" class="del" data-del="${esc(m._id)}" title="Borrar mensaje" aria-label="Borrar mensaje">✕</button>`:''}</div>`;
-        const seenLine=m===lastM&&!isBot(m.uid)&&!c._old?(()=>{const {yes,no}=readersOf(m);if(!yes.length&&!no.length)return '';const nm_=u=>first(u);
+        const tools=c._old?'':`<div class="ch-act"><button type="button" data-reply="${esc(m._id)}" title="Responder" aria-label="Responder">↩</button><button type="button" data-rpick="${esc(m._id)}" title="Reaccionar" aria-label="Reaccionar">☺</button>${c.kind==='floor'?'':`<button type="button" data-seen="${esc(m._id)}" title="Quién lo leyó" aria-label="Quién lo leyó">👁</button>`}${canEdit?`<button type="button" data-edit="${esc(m._id)}" title="Editar (hasta 1 minuto)" aria-label="Editar">✎</button>`:''}${mine?`<button type="button" class="del" data-del="${esc(m._id)}" title="Borrar mensaje" aria-label="Borrar mensaje">✕</button>`:''}</div>`;
+        const seenLine=m===lastM&&!isBot(m.uid)&&!c._old&&c.kind!=='floor'?(()=>{const {yes,no}=readersOf(m);if(!yes.length&&!no.length)return '';const nm_=u=>first(u);
           return `<button type="button" class="ch-seen" data-seen="${esc(m._id)}" title="Quién lo leyó">${yes.length?`Leído por ${esc(yes.slice(0,4).map(nm_).join(', '))}${yes.length>4?` y ${yes.length-4} más`:''}`:'Nadie lo leyó todavía'}${yes.length&&no.length?` <span class="d">· faltan ${no.length}</span>`:''}</button>`})():'';
         h+=`<div class="ch-m${mine?' mine':''}${head?' head':''}${m.aviso?' aviso':''}" data-mid="${esc(m._id)}">`+
-          (mine?'':head?(isBot(m.uid)||c._old?`<span class="avb">${avatar(nm)}</span>`:`<button type="button" class="avb" data-prof="${esc(m.uid)}" title="Ver el perfil de ${esc(nm)}">${avatar(nm)}</button>`):'<span class="ch-sp"></span>')+
-          `<div class="ch-b">${!mine&&head&&c.kind!=='dm'?(isBot(m.uid)||c._old?`<span class="ch-who" style="--h:${avHue(nm)}">${esc(nm)}</span>`:`<button type="button" class="ch-who" data-prof="${esc(m.uid)}" style="--h:${avHue(nm)}">${esc(nm)}</button>`):''}<div class="ch-tx${im||gf?' pic':''}${cd||pl?' crd':''}${au?' aud':''}">${m.aviso?'<span class="ch-aviso"><svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg>Aviso</span>':''}${quote}${au?audHTML(m,au):gf?gifHTML(gf):pl?pollHTML(c.id,pollOf(c.id,pl.id),pl):cd?`<div class="ch-card${cards[cd.id]&&cards[cd.id].html?'':' wait'}" data-card="${esc(cd.id)}"><div class="chc-b">${cards[cd.id]&&cards[cd.id].html?cards[cd.id].html:'<span class="d">Trayendo los datos…</span>'}</div><div class="chc-f"><b>${esc(cd.title||'Datos')}</b><span class="chc-w">${cards[cd.id]&&cards[cd.id].at?' · datos '+cardWhen(cards[cd.id].at):''}</span></div></div>${cd.rest?`<span class="ch-cap">${fmtBody(cd.rest)}</span>`:''}`:im?`<button type="button" class="ch-img${imgs[im.id]&&imgs[im.id].url?'':' wait'}" data-img="${esc(im.id)}" title="Ver la imagen" style="${im.w?`width:min(100%,${Math.min(300,im.w)}px);aspect-ratio:${im.w}/${im.h}`:''}"><img alt="Imagen"${imgs[im.id]&&imgs[im.id].url?` src="${imgs[im.id].url}"`:''}></button>${im.rest?`<span class="ch-cap">${fmtBody(im.rest)}</span>`:''}`:fmtBody(m.body)}<span class="ch-tm">${m.edited?'<i class="ch-ed" title="Editado">editado · </i>':''}${hhmm(m.t)}</span></div>${rxs}${seenLine}</div>${tools}</div>`;
+          (mine?'':head?(isBot(m.uid)||c._old||!isMember(m.uid)?`<span class="avb">${avatar(nm)}</span>`:`<button type="button" class="avb" data-prof="${esc(m.uid)}" title="Ver el perfil de ${esc(nm)}">${avatar(nm)}</button>`):'<span class="ch-sp"></span>')+
+          `<div class="ch-b">${!mine&&head&&c.kind!=='dm'?(c.kind==='floor'?'<span class="ch-wl">':'')+(isBot(m.uid)||c._old||!isMember(m.uid)?`<span class="ch-who" style="--h:${avHue(nm)}">${esc(nm)}</span>`:`<button type="button" class="ch-who" data-prof="${esc(m.uid)}" style="--h:${avHue(nm)}">${esc(nm)}</button>`)+(c.kind==='floor'?pisoChip(m.uid)+'</span>':''):''}<div class="ch-tx${im||gf?' pic':''}${cd||pl?' crd':''}${au?' aud':''}">${m.aviso?'<span class="ch-aviso"><svg class="ic" aria-hidden="true"><use href="#i-campana"/></svg>Aviso</span>':''}${quote}${au?audHTML(m,au):gf?gifHTML(gf):pl?pollHTML(c.id,pollOf(c.id,pl.id),pl):cd?`<div class="ch-card${cards[cd.id]&&cards[cd.id].html?'':' wait'}" data-card="${esc(cd.id)}"><div class="chc-b">${cards[cd.id]&&cards[cd.id].html?cards[cd.id].html:'<span class="d">Trayendo los datos…</span>'}</div><div class="chc-f"><b>${esc(cd.title||'Datos')}</b><span class="chc-w">${cards[cd.id]&&cards[cd.id].at?' · datos '+cardWhen(cards[cd.id].at):''}</span></div></div>${cd.rest?`<span class="ch-cap">${fmtBody(cd.rest)}</span>`:''}`:im?`<button type="button" class="ch-img${imgs[im.id]&&imgs[im.id].url?'':' wait'}" data-img="${esc(im.id)}" title="Ver la imagen" style="${im.w?`width:min(100%,${Math.min(300,im.w)}px);aspect-ratio:${im.w}/${im.h}`:''}"><img alt="Imagen"${imgs[im.id]&&imgs[im.id].url?` src="${imgs[im.id].url}"`:''}></button>${im.rest?`<span class="ch-cap">${fmtBody(im.rest)}</span>`:''}`:fmtBody(m.body)}<span class="ch-tm">${m.edited?'<i class="ch-ed" title="Editado">editado · </i>':''}${hhmm(m.t)}</span></div>${rxs}${seenLine}</div>${tools}</div>`;
         pu=m.uid;pt=m.t;
       }
       el.innerHTML=h;imgPaint(el);audPaint();for(const k of el.querySelectorAll('[data-card]'))cardPaint(k);shAvatars(el);
