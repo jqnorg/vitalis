@@ -1671,6 +1671,16 @@ async def main():
             ok(lk == [True, True, True], f'quieta, volver a ver la pestaña se pone al día una vez cada 30 min y sigue quieta (Windows la tapa y destapa sola) ({lk!r})')
             await D.evaluate("document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))"); await D.wait_for_timeout(5600)
             ok(await D.evaluate("!quieto()&&!quietWas"), 'y un toque la despierta y se pone al día')
+            # volver a ver la pestaña (18/12/2026, la base al límite): con el canal andando alcanza la liviana; la completa a la media hora; todo de nuevo pasada la hora
+            bk = await D.evaluate("""(()=>{const cu=catchUp,la=loadAll,rt=rtOk,ha=hidAt,lc=lastCatch;const out=[];let C=[],L=0;
+              catchUp=f=>{C.push(!!f)};loadAll=()=>{L++;return new Promise(()=>{})};
+              const back=(min,ok)=>{C=[];L=0;rtOk=ok;lastCatch=Date.now();hidAt=Date.now()-min*6e4;document.dispatchEvent(new Event('visibilitychange'));out.push([C.slice(),L])};
+              const sv=[slowAt,salesAt,floorAt,actAt,lookAt];salesAt=Date.now();
+              back(3,true);back(31,true);back(61,true);back(1,false);back(1,true);allAt=0;
+              actAt=Date.now()-31*6e4;lookAt=Date.now();back(61,true);out.push(wantAll&&quieto()); // quieta: no pide, lo anota para cuando despierte
+              [slowAt,salesAt,floorAt,actAt,lookAt]=sv;actAt=Date.now();
+              catchUp=cu;loadAll=la;rtOk=rt;hidAt=ha;lastCatch=lc;wantAll=false;allAt=0;return out})()""")
+            ok(bk == [[[False], 0], [[True], 0], [[], 1], [[True], 0], [[], 0], [[], 0], True], f'al volver a la pestaña: tapada 3 min pide solo lo nuevo, media hora la puesta al día completa, más de una hora todo de nuevo (una sola vez), sin canal la completa, al minuto nada, y quieta lo deja anotado ({bk!r})')
             rl = await D.evaluate("""(async()=>{const T=[],f=sb.from.bind(sb);sb.from=(...a)=>{T.push(a[0]);return f(...a)};rmoAt={};rmoRows={};await rmoLoad('2026-11-01','2026-11-30');await rmoLoad('2026-11-01','2026-11-30');sb.from=f;return T.filter(x=>x==='rmo_days').length})()""")
             ok(rl == 1, f'el RMO guardado se pide una vez cada 2 min, no en cada dibujo ({rl})')
             qa = await A.evaluate("""(async()=>{const T=[],f=sb.from.bind(sb);sb.from=(...a)=>{T.push(a[0]);return f(...a)};const lw=window.lastWork,aa=actAt,ti=trInfo;window.lastWork=()=>0;actAt=Date.now()-31*6e4;lookAt=Date.now(); // (la mirada de cada 30 min ya pasó: el canal de prueba se cae solo)

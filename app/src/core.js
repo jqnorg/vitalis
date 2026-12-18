@@ -406,7 +406,7 @@ function bootApply(R,quiet){
   turnos=Object.fromEntries(R.sh.map(r=>{const t={...r.data};t.date=t.date||r.date;t.breaks=t.breaks||[];return [r.date,t]}));
   cfg={...DEF,...((R.st[0]&&R.st[0].cfg)||{})};
   if(R.mesa)mesaApply(R.mesa);else mesaOk=false;
-  avApply(R.av);reactApply(R.rx);bkApply(R.bkx,quiet);ficOk=R.fic;callsApply(R.cl);floorApply(R.fl);dedApply(R.ded);
+  avApply(R.av);reactApply(R.rx);bkApply(R.bkx,quiet);ficUnk=R.fic===undefined;if(!ficUnk)ficOk=R.fic;callsApply(R.cl);floorApply(R.fl);dedApply(R.ded);
 }
 async function loadAll(first){
   const snap=me?await snapGet('boot:'+me):null,h=snap&&snap.raw?{lead:snap.raw.prof&&['admin','leader','director'].includes(snap.raw.prof.role),nSales:snap.raw.sales.length,nLeads:snap.raw.ld.length}:{lead:!!(authPerson&&['admin','leader','director'].includes(authPerson.role))};
@@ -432,7 +432,7 @@ async function catchUp(force){
   const jobs=[socialPoll(),chatPoll(full),crmLoad()];
   if((full&&!rtOk)||Date.now()-floorAt>9*6e4){floorAt=Date.now();jobs.push(floorFetch().then(x=>{if(x&&x.length!==floor.length){floorApply(x);refresh()}}))}
   if(full&&(!rtOk||Date.now()-salesAt>9*6e4)){salesAt=Date.now();jobs.push(salesFetch().then(ch=>{if(ch)refresh()}))}
-  if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsCatch().then(ch=>{if(ch)refresh()}),...(dedOk===false?[]:[dedFetch().then(x=>{if(x!==undefined){dedApply(x);if(x)refresh()}})]),...(aiDue()?[aiLoad()]:[]));
+  if(full)jobs.push(taskPoll(),snipPoll(),mesaPoll(),avPoll(),bkLoad(),kbLoad().then(kbNewbieCheck),campReqPoll(),callsCatch().then(ch=>{if(ch)refresh()}),...(dedOk===false?[]:[dedFetch().then(x=>{if(x!==undefined){dedApply(x);if(x)refresh()}})]),...(aiDue()?[aiLoad()]:[]),...(ficUnk||reactUnk?[reprobe()]:[]));
   else jobs.push(stLogDelta());
   catching=Promise.all(jobs).catch(()=>{}).finally(()=>{catching=null;if(catchAgain){catchAgain=false;setTimeout(()=>catchUp(true),0)}});
   return catching;
@@ -461,15 +461,45 @@ const quieto=()=>!!ready&&Date.now()-Math.max(actAt,lastWork())>QUIET_MS;
 setInterval(()=>{
   if(!ready||apiCooling())return;
   if(quieto()){quietWas=true;document.body.classList.add('quieto');return}
-  if(quietWas){quietWas=false;document.body.classList.remove('quieto');catchUp(true);return} // se despertó: me pongo al día
+  if(quietWas){quietWas=false;document.body.classList.remove('quieto');catchUp(true);if(wantAll)setTimeout(()=>{if(wantAll&&!quieto())backCatch(0)},Math.random()*5*6e4);return} // se despertó: me pongo al día; si estuvo más de una hora sin verse, todo de nuevo un rato después (al azar: a la mañana despiertan todas juntas)
   if(needCatch())catchUp();else if(!document.hidden&&Date.now()-crm.at>45e3)crmLoad();else newPoll();
 },5e3); // newPoll: los new de la estación, liviano
 for(const ev of ['pointerdown','keydown','wheel','touchstart'])addEventListener(ev,touch,{capture:true,passive:true});
 addEventListener('online',()=>{if(ready)catchOrWait()});
 addEventListener('focus',()=>{touch();if(ready&&needCatch())catchUp()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}sessionFresh();if(!ready)return;
-  if(quieto()){if(Date.now()-lookAt>QUIET_MS){lookAt=Date.now();catchUp(true)}return} // volver a ver la pestaña no es trabajar (Windows la tapa y destapa solo): quieta, como mucho una mirada cada 30 min; un clic o una tecla la despiertan
-  if(!rtOk||Date.now()-hidAt>2*6e4||needCatch())catchUp(true);else if(Date.now()-crm.at>45e3)crmLoad()});
+  const away=hidAt?Date.now()-hidAt:0;
+  if(quieto()){if(away>BACK_ALL)wantAll=true;if(Date.now()-lookAt>QUIET_MS){lookAt=Date.now();catchUp(true)}return} // volver a ver la pestaña no es trabajar (Windows la tapa y destapa solo): quieta, como mucho una mirada cada 30 min; un clic o una tecla la despiertan
+  backCatch(away)});
+// Volver a ver la pestaña (18/12/2026, la base al límite: Supabase avisó que se gastaba el disco). Los agentes van y vienen del CRM todo el día y
+// cada vuelta pedía casi todo: la puesta al día completa si estuvo tapada 2 min (13 a 18 por persona por hora) y, a los 10 min, además la carga
+// entera del arranque (3 a 5 por persona por hora, con todas las ventas y los leads). Con el canal andando lo que cambió ya llegó en vivo:
+// alcanza la liviana (avisos, chat nuevo, CRM, status); la completa, si estuvo tapada media hora o no hay canal; y todo de nuevo, pasada una
+// hora (el almuerzo, la compu suspendida). Nunca las dos juntas.
+const BACK_FULL=30*6e4,BACK_ALL=60*6e4;let wantAll=false,allAt=0;
+function backCatch(away){
+  if((away>BACK_ALL||wantAll)&&Date.now()-allAt>10*6e4){
+    wantAll=false;allAt=hidAt=Date.now();
+    const m=[lastCatch,slowAt,salesAt,floorAt];lastCatch=slowAt=salesAt=floorAt=Date.now(); // la carga entera ya trae lo de la completa: que el foco o el reloj no lancen otra encima
+    return loadAll().then(()=>{refresh();lastCatch=0;catchUp()}) // y la liviana atrás: el CRM y el chat nuevo no van en la carga entera
+      .catch(()=>{wantAll=true;[lastCatch,slowAt,salesAt,floorAt]=m}); // falló (el wifi todavía caído): queda anotada y se reintenta en la próxima vuelta, como mucho cada 10 min
+  }
+  if(!rtOk||away>BACK_FULL)return catchUp(true);
+  if(away>2*6e4||needCatch()){
+    if(Date.now()-salesAt>9*6e4){salesAt=Date.now();salesFetch().then(ch=>{if(ch)refresh()}).catch(()=>{})} // las ventas no van en la liviana: si el canal perdió una, aparece igual (como mucho cada 9 min)
+    return catchUp();
+  }
+  if(Date.now()-crm.at>45e3)crmLoad();
+}
+// una sonda del arranque que falló porque la base estaba lenta (no porque falte la tabla) se repite en la puesta al día completa: si no, la
+// ficha (mínimo, anuncio, comentarios) y las reacciones quedaban apagadas hasta la próxima carga entera, que ahora es mucho más espaciada
+let ficUnk=false,reactUnk=false;
+async function reprobe(){
+  const f=ficUnk?await ficFetch():undefined,r=reactUnk?await reactFetch():undefined;let ch=false;
+  if(f!==undefined){ficUnk=false;if(f!==ficOk){ficOk=f;ch=true}}
+  if(r!==undefined){const was=reactOk;reactApply(r);if(reactOk!==was)ch=true}
+  if(ch){live();refresh()} // el canal se arma con lo que hay: de nuevo, ahora con esas tablas
+}
 function live(){ // cambios en vivo: lo que carguen los compañeros o yo desde otro dispositivo
   if(chan)sb.removeChannel(chan);
   // canal de la mesa, solo para avisarse "cambió algo del CRM" (sin datos): así un new cuenta para todos apenas alguien lo ve, sin esperar los 45 s
@@ -590,9 +620,7 @@ async function bootCached(uid){
 }
 function enter(cached){
   if(!cached)live();
-  // al volver a la pestaña después de un rato, recargo por si se perdió algún cambio en vivo
-  let hiddenAt=0;
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>10*6e4)loadAll().then(()=>refresh()).catch(()=>{})});
+  // al volver a la pestaña después de un rato largo se recarga todo: lo hace backCatch (arriba), una sola vez y pasada una hora
   onReady();
 }
 

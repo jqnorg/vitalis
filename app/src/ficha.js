@@ -95,7 +95,7 @@ function setCurrent(id,name,src,info){ // el cliente que tenés abierto en el CR
 }
 // en vivo: comentarios y campañas del cliente que tenés abierto
 function fichaLive(p){if(p&&p.table==='campaign_info')trInfoBump();if(!curCl)return;fichaCache.delete(curCl.id);dockSoon()}
-const ficFetch=()=>QN(sb.from('client_comments').select('id').limit(1)).then(r=>!!r);
+const ficFetch=async()=>{try{await Q(sb.from('client_comments').select('id').limit(1));return true}catch(e){return noTable(e)?false:undefined}}; // undefined: no se pudo (la base lenta, sin red); no es "no hay tabla" (core.js, reprobe)
 
 /* ---------- cuando entra un new ---------- */
 function fichaNew(id){if(id)setCurrent(id,'','new')}
