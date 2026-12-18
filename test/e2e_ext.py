@@ -830,7 +830,10 @@ async def main():
             # sin sesión del CRM: la vista lo dice, la base lo guarda y Vitalis le avisa al team leader
             Lg = await ctx.new_page(); await Lg.goto('https://crmnovaramarkets.com/st/login'); await Lg.wait_for_timeout(1500)
             await sw.evaluate("chrome.tabs.query({url:'https://crmnovaramarkets.com/st/login'}).then(([t])=>stationSet(t,'trx'))"); await Lg.wait_for_timeout(2500)
-            run = await sw.evaluate("chrome.storage.session.get('stRuns').then(s=>s.stRuns.trx||{})")
+            for _ in range(12):  # si justo había una vuelta de la estación en curso, la de esta vista entra en la siguiente
+                run = await sw.evaluate("chrome.storage.session.get('stRuns').then(s=>s.stRuns.trx||{})")
+                if run.get('problem'): break
+                await Lg.wait_for_timeout(1000)
             ok(run.get('problem') == 'login', f'una vista sin sesión del CRM queda marcada ({run.get("problem")})')
             await sw.evaluate("stTick()"); await A2.wait_for_timeout(2500)  # vuelve a abrir la de News
             await A2.evaluate('stSent=0'); await sw.evaluate('stFlush()'); await A2.wait_for_timeout(2500)
