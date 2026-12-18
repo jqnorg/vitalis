@@ -204,7 +204,7 @@ function openProfile(uid){
     el.innerHTML=`<button type="button" class="btn pri" data-pa="toque"${lt?' disabled':''}>👉 ${lt?'Toque en '+t(lt):'Dar un toque'}</button>
       <button type="button" class="btn" data-pa="mate"${lm?' disabled':''}>${lm?'Mate en '+t(lm):'Pedirle un mate'}</button>
       <button type="button" class="btn" data-pa="chat">Mensaje</button><button type="button" class="btn" data-pa="ficha">${isMgmt()?'Ver ficha':'Ver sus ventas'}</button>`};
-  modal({title:'Perfil',wide:true,body,onOpen:api=>{
+  modal({ruta:{perfil:uid},title:'Perfil',wide:true,body,onOpen:api=>{
       const ch=api.q('#pfChart');
       colChart(ch,S.days,{h:150,capMin:14,int:true,minTop:3,label:'FTDs por día, últimos 14 días',empty:'Sin FTDs en estos 14 días.',
         tip:d=>({title:`${DIAL[d.dw]} ${z(d.d)}/${z(d.m0)}`,rows:[{v:String(d.a+d.b),l:'FTDs'},{key:'var(--s1)',v:String(d.a),l:'new'},{key:'var(--s2)',v:String(d.b),l:'late'},{v:money(d.m),l:'USD depositados'}]})});

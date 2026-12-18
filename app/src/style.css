@@ -643,6 +643,7 @@ body.dark .ch-who{color:hsl(var(--h) 60% 72%)}
 .ch-tx .ch-tm{float:right;margin:5px 0 -3px 10px;font-size:11px}
 .ch-tx a{color:var(--info);text-decoration:underline;text-underline-offset:2px}
 .ch-at{font-weight:700;color:var(--pri)}
+.ch-ruta{font-weight:600;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 body.dark .ch-at{color:var(--pri-h)}
 .ch-del{order:-1;align-self:center;border:0;background:none;color:var(--dim);cursor:pointer;border-radius:8px;padding:2px 6px;font-size:12px;opacity:0}
 .ch-m:hover .ch-del,.ch-del:focus-visible{opacity:1}
@@ -1397,6 +1398,11 @@ body.dark #nav button.nv-cli.on{color:#fff}
 .chc-b .sh-btn{display:none}
 .chc-f{display:flex;flex-wrap:wrap;gap:2px;align-items:baseline;padding:6px 11px 7px;border-top:1px solid var(--line);font-size:12px;color:var(--dim);background:var(--panel)}
 .chc-f b{color:var(--fg);font-weight:600}
+.ch-card.go{cursor:pointer}.ch-card.go:hover{border-color:color-mix(in srgb,var(--pri) 45%,var(--line))}
+.chc-go{margin-left:auto;padding:3px 11px;border-radius:999px;background:var(--pri-soft);color:var(--pri);font-weight:600;white-space:nowrap}
+body.dark .chc-go{color:var(--pri-h)}
+.sh-hl{outline:2px solid var(--pri);outline-offset:3px;transition:outline-color .6s}
+.mh .sh-m{display:inline-grid;place-items:center;padding:4px 6px}.mh .sh-m svg.ic{width:17px;height:17px}.mh .sh-m:hover{color:var(--pri)}
 .ch-card.wait .chc-b{min-height:60px}
 .ch-tx.crd .ch-cap{padding:2px 6px 0}
 .ch-tx.crd .ch-tm{margin-right:6px}

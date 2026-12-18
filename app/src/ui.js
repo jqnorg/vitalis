@@ -32,7 +32,7 @@ function toastAll(){
 new MutationObserver(()=>toastAll()).observe(document.getElementById('toasts')||document.body,{childList:true});
 
 let modals=[];
-function modal({title,body,actions=[],onOpen,onClose,wide}){
+function modal({title,body,actions=[],onOpen,onClose,wide,ruta}){ // ruta: la ventana tiene dirección (rutas.js)
   try{hotPop(false)}catch(e){} // la lista del 🔥 no queda arriba de una ventana
   const ov=document.createElement('div');ov.className='ov';
   const box=document.createElement('div');box.className='mbox'+(wide?' wide':'');box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');
@@ -41,13 +41,18 @@ function modal({title,body,actions=[],onOpen,onClose,wide}){
   if(typeof body==='string')mb.innerHTML=body;else if(body)mb.appendChild(body);
   const prevFocus=document.activeElement;
   let closed=false;
-  const api={box,mb,mf,close(){if(closed)return;closed=true;ov.remove();modals=modals.filter(x=>x!==api);onClose&&onClose();try{prevFocus&&prevFocus.focus&&prevFocus.focus()}catch(e){}},q:s=>box.querySelector(s)};
+  const api={box,mb,mf,ruta,close(){if(closed)return;closed=true;ov.remove();modals=modals.filter(x=>x!==api);onClose&&onClose();rutaSoon();try{prevFocus&&prevFocus.focus&&prevFocus.focus()}catch(e){}},q:s=>box.querySelector(s)};
   for(const a of actions){
     const b=document.createElement('button');b.type='button';b.className='btn'+(a.cls?' '+a.cls:'');b.textContent=a.l;if(a.id)b.id=a.id;
     b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{const r=a.fn?await a.fn(api,b):undefined;if(r!==false)api.close()}finally{b.disabled=false}};
     mf.appendChild(b);
   }
   box.querySelector('[data-x]').onclick=api.close;
+  if(ruta&&!(ruta&&ruta.ayuda)&&typeof shareModal==='function'&&!isDirector()){ // una ventana con dirección se comparte en el chat (share.js)
+    const sb_=document.createElement('button');sb_.type='button';sb_.className='tx sh-m';sb_.title='Compartir en el chat';sb_.setAttribute('aria-label','Compartir en el chat');sb_.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-share"/></svg>';
+    sb_.onclick=()=>shareModal(mb,{bare:true,title:box.querySelector('.mt').textContent+((mb.querySelector('.pf-h h2')||{}).textContent?' de '+mb.querySelector('.pf-h h2').textContent:'')});
+    box.querySelector('[data-x]').before(sb_);
+  }
   let downOnOv=false;
   ov.addEventListener('mousedown',e=>{downOnOv=e.target===ov});
   ov.addEventListener('click',e=>{if(e.target===ov&&downOnOv)api.close()});
@@ -55,7 +60,7 @@ function modal({title,body,actions=[],onOpen,onClose,wide}){
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();api.close()}
     else if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!['TEXTAREA','BUTTON','A'].includes(e.target.tagName)){const p=mf.querySelector('.pri');if(p){e.preventDefault();p.click()}}
   });
-  ov.appendChild(box);document.body.appendChild(ov);modals.push(api);
+  ov.appendChild(box);document.body.appendChild(ov);modals.push(api);if(ruta)rutaSoon();
   onOpen&&onOpen(api);
   setTimeout(()=>{ // el primer campo que se pueda usar (los plegados no toman el foco); si no hay, el botón principal
     for(const f of [box.querySelector('[autofocus]'),...box.querySelectorAll('.mb input:not([type=hidden]),.mb select,.mb textarea'),mf.querySelector('.pri')]){if(!f)continue;f.focus();if(document.activeElement===f)break}},0);
@@ -230,7 +235,7 @@ function go(v,opts){
   const sn=$('#subnav'),tabs=isDirector()?[]:G.views.filter(x=>!(G.sub&&G.sub[x])&&((x!=='equipo'&&x!=='clientes')||isLeader())&&(x!=='gerencia'||isMgmt())&&(G.g!=='rend'||yoTabs().includes(x)));sn.hidden=tabs.length<2;
   yoWhoDraw(G,v);
   sn.innerHTML=tabs.length<2?'':tabs.map((x,i)=>`<button type="button" role="tab" data-tab="${x}" aria-selected="${x===tabOn}"${x===tabOn?' class="on"':''}>${esc(G.tabs[G.views.indexOf(x)])}</button>${x===tabOn&&tabOn!==v?`<span class="sn-sub">› ${esc(G.tabs[G.views.indexOf(v)])}</span>`:''}`).join(''); // en una página que cuelga de una solapa: la solapa marcada y "› ventas" pegado a ella; tocar la solapa vuelve
-  try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
+  rutaGo(v); // la dirección (rutas.js)
   $('#main').scrollTop=0;stuckSync();
   if(ready){V[v].render(opts||{});hoyBand();hotPill();lowerize($('#main'));iconize($('#main'))}
 }

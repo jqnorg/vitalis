@@ -655,7 +655,7 @@ function tick(){
 /* ---------- ayuda ---------- */
 function ayuda(){
   const fon=nf((FONASA_TASA[cfg.fonasa]||.045)*100,1).replace(',0','');
-  modal({title:'Cómo funciona Vitalis',wide:1,actions:[{l:'Listo',cls:'pri'}],body:`<div class="help">
+  modal({ruta:{ayuda:1},title:'Cómo funciona Vitalis',wide:1,actions:[{l:'Listo',cls:'pri'}],body:`<div class="help">
   <h4>Entrar</h4><dl>
     <dt>Nombre y PIN</dt><dd>Elegís tu nombre. La primera vez el PIN es 0000 y creás el tuyo. Si te lo olvidás, el administrador lo vuelve a 0000.</dd>
     <dt>Bloqueo</dt><dd>5 errores seguidos bloquean 15 minutos; si se repite, cada bloqueo dura el doble.</dd></dl>
@@ -807,7 +807,7 @@ const ACT={
   cargarJornada:()=>editTurno(null),editTurno:el=>editTurno(el.dataset.d),
   editFtd:el=>{const f=team.find(x=>x._id===el.dataset.id);if(f&&canEdit(f))ftdForm(f)},
   delFtd:el=>{const f=team.find(x=>x._id===el.dataset.id);if(f&&canEdit(f))borrarFtd(f)},
-  salir:async()=>{if(await confirmar('Salir','¿Cerrar la sesión en esta computadora? Para volver elegís tu nombre y ponés tu PIN.','Salir'))postTop({type:'ftd-agenda-dock',v:1,d:{off:1}}),await sb.auth.signOut().catch(()=>{}),location.reload()},
+  salir:async()=>{if(await confirmar('Salir','¿Cerrar la sesión en esta computadora? Para volver elegís tu nombre y ponés tu PIN.','Salir'))postTop({type:'ftd-agenda-dock',v:1,d:{off:1}}),await sb.auth.signOut().catch(()=>{}),rutaFuera(),location.reload()},
   nuevoCliente:()=>clienteModal(),nuevoSnip:()=>snipModal(),
   importarRespaldo:()=>importarRespaldo(),
   target:el=>targetModal(el.dataset.ym||ymNow()),foto:()=>avPick(),formers:()=>formersModal(null),hoyMas:()=>{hoyAll=!hoyAll;refresh()},utargets:el=>utModal(el.dataset.ym||ymNow(),el.dataset.uid),hoyVentas:()=>go('ventas',{who:'all',f:{desde:todayS(),hasta:todayS()}}),fotoX:async()=>{if(await confirmar('Sacar la foto','¿Saco tu foto de perfil? Vuelven a aparecer tus iniciales.','Sacar',true)&&await B.delAvatar())toast('Foto sacada.')},ficha:el=>fichaModal(el.dataset.uid),focusTc:()=>{const i=$('#suTc');i.focus();i.select()},

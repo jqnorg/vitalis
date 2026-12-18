@@ -72,12 +72,18 @@ function cardLoad(ids){ // se piden juntas las que faltan
   },40);
 }
 const cardWhen=t=>(ymd(new Date(t))===todayS()?'de las ':'del '+dm(ymd(new Date(t)))+' ')+hhmm(t);
+// si lo compartido trae de dónde salió, la tarjeta se toca: lleva ahí (el botón "abrir" lo dice)
+function cardLink(el){
+  const ok=!!el.querySelector('.chc-b [data-ruta]')&&!el.closest('.sh-prev');el.classList.toggle('go',ok);
+  const f=el.querySelector('.chc-f');if(!f)return;let g=f.querySelector('.chc-go');
+  if(ok&&!g){g=document.createElement('span');g.className='chc-go';g.textContent='abrir ›';f.appendChild(g)}else if(!ok&&g)g.remove();
+}
 function cardPaint(el){ // pone la tarjeta si ya llegó
   const id=el.dataset.card,x=cards[id];
   if(!x||x.wait){cardLoad([id]);return}
   if(el.dataset.ok===id)return;
   const b=el.querySelector('.chc-b'),f=el.querySelector('.chc-w');
-  if(x.html){b.innerHTML=x.html;shAvatars(b);if(f)f.textContent=' · datos '+cardWhen(x.at);el.dataset.ok=id;el.classList.remove('wait')}
+  if(x.html){b.innerHTML=x.html;shAvatars(b);if(f)f.textContent=' · datos '+cardWhen(x.at);el.dataset.ok=id;el.classList.remove('wait');cardLink(el)}
   else{b.innerHTML=`<span class="d">${x.err==='gone'?'Ya no está: la borró quien la compartió.':'No se pudo traer. Probá de nuevo en un rato.'}</span>`;el.classList.remove('wait')}
 }
 
@@ -350,7 +356,9 @@ Object.assign(B,{
 /* ---------- pantalla ---------- */
 function fmtBody(t){
   let h=esc(t);
-  h=h.replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g,u=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+  h=h.replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g,u=>{
+    const r=rutaDe(u);if(r)return `<a href="${esc(r.h)}" class="ch-ruta" title="Abrir en Vitalis">${esc(r.t)}</a>`; // un enlace de Vitalis se abre acá mismo, con su nombre (rutas.js)
+    return `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`});
   h=h.replace(/(^|\s)@([A-Za-zÀ-ÿ]+)/g,(x,s,n)=>`${s}<span class="ch-at">@${n}</span>`);
   return h.replace(/\n/g,'<br>');
 }
@@ -422,6 +430,7 @@ V.chat={
     mn.addEventListener('dragleave',e=>{if(!mn.contains(e.relatedTarget))mn.classList.remove('drop')});
     mn.addEventListener('drop',e=>{mn.classList.remove('drop');const f=[...(e.dataTransfer&&e.dataTransfer.files||[])].find(x=>/^image\//.test(x.type));if(!f)return;e.preventDefault();this.attFile(f)});
     $('#chMsgs').addEventListener('click',async e=>{
+      const kg=e.target.closest('.ch-card.go');if(kg&&!e.target.closest('[data-prof],a,summary')&&!String(getSelection()||'')){cardGo(kg);return} // algo compartido: abre de dónde salió (share.js)
       const rx=e.target.closest('[data-rx]');if(rx){B.react(rx.dataset.mid,rx.dataset.rx);return}
       const rp=e.target.closest('[data-reply]');if(rp){const m=msgById(rp.dataset.reply);if(m)this.reply(m);return}
       const pk=e.target.closest('[data-rpick]');if(pk){this.pick(pk);return}

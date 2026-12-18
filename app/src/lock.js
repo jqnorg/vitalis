@@ -32,10 +32,10 @@ function lockDraw(){
 }
 function unlock(){
   lockClear();chatOpen();chatPadOff(); // acaba de poner el PIN: el chat también queda abierto
-  if(ready){go(landing());status()}
+  if(ready){const r=rPend;rPend=null;if(!(r&&rutaIr(r)))go(landing());status()} // un enlace abierto estando bloqueado: ahí; si no, a home
   dockSoon();
 }
-async function lockOut(){lockClear();postTop({type:'ftd-agenda-dock',v:1,d:{off:1}});try{await sb.auth.signOut()}catch(e){}location.reload()} // otra persona: sale del todo
+async function lockOut(){lockClear();postTop({type:'ftd-agenda-dock',v:1,d:{off:1}});try{await sb.auth.signOut()}catch(e){}rutaFuera();location.reload()} // otra persona: sale del todo
 // otra pestaña de Vitalis en esta compu se tapó o se destapó
 addEventListener('storage',e=>{
   if(e.key!=='vitalis.'+LK)return;let v=null;try{v=JSON.parse(e.newValue)}catch(x){}

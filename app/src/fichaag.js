@@ -198,12 +198,13 @@ function fiClick(e,st){
   else if(b.dataset.fi==='ventas')return 'ventas';
   return 'draw';
 }
-function fichaModal(uid=me,tab){
+function fichaModal(uid=me,tab,s0){ // s0: {ref, t} de una dirección (rutas.js)
   const m=members.find(x=>x.id===uid);if(!m)return;
   const full=fiFull(uid),st={per:tab==='dia'||tab==='sem'?tab:'mes',ref:todayS(),t:'resumen'};
   const tabs=full?[['resumen','resumen'],['ventas','ventas'],['turnos','turnos'],['agenda','agenda'],['leads','leads'],['tareas','tareas']]:[['resumen','resumen'],['ventas','ventas']];
+  if(s0){if(s0.ref&&s0.ref<=todayS())st.ref=s0.ref;if(tabs.some(x=>x[0]===s0.t))st.t=s0.t}
   const draw=api=>fiDraw(api.q('#fiTop'),api.q('#fiBody'),uid,st,tabs,()=>api.box.isConnected);
-  modal({title:'ficha',wide:true,body:`<div class="pf fa">${`<div class="pf-h">${avatar(m.name,'xl')}<div><h2>${esc(m.name)}</h2><p>${esc(roleTxt(m.role))}${uid===me?' · vos':''}${full?` · ${esc(turnoHoy(uid).txt==='—'?'sin entrada hoy':turnoHoy(uid).txt)}`:' · sus ventas'}</p></div></div>`}
+  modal({title:'ficha',wide:true,ruta:()=>({ficha:uid,fp:st.per!=='mes'?st.per:'',fd:rFix||st.ref!==todayS()?st.ref:'',ft:st.t!=='resumen'?st.t:''}),body:`<div class="pf fa">${`<div class="pf-h">${avatar(m.name,'xl')}<div><h2>${esc(m.name)}</h2><p>${esc(roleTxt(m.role))}${uid===me?' · vos':''}${full?` · ${esc(turnoHoy(uid).txt==='—'?'sin entrada hoy':turnoHoy(uid).txt)}`:' · sus ventas'}</p></div></div>`}
       <div class="fa-top" id="fiTop"></div><div id="fiBody" class="fi-body"></div><p class="note">El sueldo de cada uno es privado: acá no aparece.</p></div>`,
     onOpen:api=>{api.box.classList.add('fa-box');draw(api);
       api.box.addEventListener('click',e=>{

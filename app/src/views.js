@@ -878,7 +878,7 @@ function onReady(){
   applyTheme();
   document.body.classList.remove('auth');const A=$('#auth');if(A)A.remove();
   navRoles();
-  go(landing()); // la primera vez del día, Inicio; después, directo al Panel
+  {const first=local.get('dia:'+me,'')!==todayS(),l=landing();rutaEntrar(l,first)} // a donde se entra siempre, o a la dirección con la que se abrió la página (rutas.js)
   status();check();setTimeout(avisoCheck,900);setTimeout(()=>imgCacheTrim(),8000);setInterval(check,15000);setInterval(tick,1000);turnoBar(true);autoEntrada();setTimeout(tcAuto,1500);setTimeout(aiInit,1200); // amigo invisible: si la base lo tiene, aparece en el menú
   if(isLeader()){setTimeout(stationCheck,5000);setInterval(stationCheck,6e4)} // la estación del CRM: avisos a team leader y admin
   addEventListener('online',status);addEventListener('offline',status);
@@ -890,7 +890,7 @@ function boot(){
   for(const v of VIEWS)V[v].build();
   V.cuenta.build();
   bqBuild(); // el buscador de la barra (buscar.js)
-  window.addEventListener('hashchange',()=>{if(!ready)return;let h='';try{h=location.hash.slice(1)}catch(e){}if((VIEWS.includes(h)||Object.hasOwn(VIEW_OLD,h))&&h!==cur)go(h)});
+  rutaWire(); // atrás, adelante y las direcciones pegadas (rutas.js)
   let lastW=0;try{new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(Math.abs(w-lastW)>8){lastW=w;refresh()}}).observe($('#main'))}catch(e){}
   status();
   start();
