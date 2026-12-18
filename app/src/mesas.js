@@ -4,12 +4,14 @@
 // "mi mesa · todas las mesas" adentro de equipo → la mesa, y un chat de todo el piso (chat.js, kind 'floor'). Se ven las mesas y sus agentes;
 // lo ven todos. Nunca: sueldo, agenda, turnos, descuentos ni leads. El detalle, en docs/claude/mesas.md.
 let lmTodas=false,pisoSel='',pisoC={},pisoAsk=0,pisoHoy=null,pisoHoyAsk=0,pisoVer=0;
-const pisoBusy={},pisoNoSe=new Set();
+const pisoBusy={},pisoNoSe=new Set(),pisoNoEsta=new Set(); // pisoNoEsta: pregunté por esa persona y la base no la trae (la dieron de baja, o a su mesa)
 const pisoChat=()=>chats.find(c=>c.kind==='floor'&&!c._old);
 const pisoOk=()=>!!pisoChat()&&!isDirector(); // la base ya tiene todo el piso (piso_20261218.sql): si no, no se ofrece nada de esto
 const mesaCorta=n=>String(n||'').replace(/^team\s+/i,'').trim()||'mesa';
 const pisoMesa=uid=>{const p=pisoPpl&&pisoPpl.p[uid];return p?p.team_id:isMember(uid)||(botU&&uid===botU.id)?profile.team_id:''};
 const pisoMesaNom=tid=>{const t=pisoPpl&&pisoPpl.t[tid];return t?mesaCorta(t.name):tid===profile.team_id&&teamInfo&&teamInfo.name?mesaCorta(teamInfo.name):''};
+const pisoMesaNm=uid=>{const p=pisoPpl&&pisoPpl.p[uid],t=p&&pisoPpl.t[p.team_id];return t?t.name:''}; // el nombre entero de la mesa de alguien ("Team Toty")
+const pisoOtras=()=>!pisoPpl?[]:Object.keys(pisoPpl.p).map(id=>({id,...pisoPpl.p[id]})).filter(p=>!p.bot&&p.team_id!==profile.team_id&&p.id!==me&&p.role!=='director').map(p=>({...p,mesa:pisoMesaNm(p.id)})).sort((a,b)=>a.mesa.localeCompare(b.mesa)||a.name.localeCompare(b.name)); // la gente de las otras mesas, por mesa (para escribirle en privado)
 const pisoGente=()=>pisoPpl?Object.keys(pisoPpl.p).filter(u=>!pisoPpl.p[u].bot):members.filter(m=>m.active).map(m=>m.id);
 const pisoSub=n=>{const k=pisoPpl?Object.keys(pisoPpl.t).length:0;return (k?plural(k,'mesa')+' · ':'')+plural(n,'persona')};
 const mesaChip=tid=>{const n=pisoMesaNom(tid);return n?`<span class="ch-mesa keep${tid===profile.team_id?' mia':''}">${esc(n)}</span>`:''};
@@ -31,6 +33,7 @@ async function pisoPplLoad(force,uid){
   try{
     const r=await Q(sb.rpc('piso_people'));if(!r||!r.people)return;
     const p={},t={};for(const x of r.people)p[x.id]={name:x.name,team_id:x.team_id,role:x.role,bot:!!x.bot};for(const x of r.teams||[])t[x.id]={name:x.name,slug:x.slug};
+    for(const u of pisoNoSe)if(p[u])pisoNoEsta.delete(u);else pisoNoEsta.add(u);
     pisoPpl={at:Date.now(),p,t};local.set('piso',pisoPpl);chatSig='';pisoVer++;refresh();
   }catch(e){}
   finally{pisoPplBusy=false;if(pisoOtra){pisoOtra=false;pisoAsk=0;pisoPplLoad(true)}}
@@ -88,7 +91,7 @@ function pisoPerfil(uid){
     const body=`<div class="pf pf-piso">
       <div class="pf-h"><span class="av xl" style="--h:${avHue(name)}" aria-hidden="true">${esc(initials(name))}</span><div><h2 class="keep">${esc(name)}</h2><p>${esc(roleTxt(p.role))} ${mesaChip(tid)}</p></div></div>
       <div id="ppNums"><div class="p-empty">Trayendo sus números…</div></div>
-      <div class="pf-acts"><button type="button" class="btn pri" data-ppa="piso">Escribirle en todo el piso</button><button type="button" class="btn" data-ppa="mesa">Ver su mesa</button></div>
+      <div class="pf-acts">${dmPisoOk()&&uid!==me?`<button type="button" class="btn pri" data-ppa="dm">Mensaje</button>`:`<button type="button" class="btn pri" data-ppa="piso">Escribirle en todo el piso</button>`}<button type="button" class="btn" data-ppa="mesa">Ver su mesa</button></div>
       <p class="note">De otra mesa se ven los FTDs. Lo demás es de cada mesa.</p>
     </div>`;
     modal({ruta:{perfil:uid},title:'Perfil',wide:true,body,onOpen:api=>{
@@ -102,6 +105,7 @@ function pisoPerfil(uid){
       if(d0)fill(d0);else pisoPfLoad(uid).then(fill);
       api.box.addEventListener('click',e=>{const b=e.target.closest('[data-ppa]');if(!b)return;
         if(b.dataset.ppa==='mesa'){api.close();lmTodas=true;pisoSel=tid||'';go('lamesa');return}
+        if(b.dataset.ppa==='dm'){if(b.disabled)return;b.disabled=true;B.chatDm(uid).then(id=>{b.disabled=false;if(id){api.close();go('chat',{chat:id})}});return} // el privado entre mesas (dm_piso_20261218.sql)
         const c=pisoChat();if(!c)return;const t=chatDrafts[c.id]||'';
         if(!(' '+t+' ').includes(' @'+f+' '))chatDrafts[c.id]=(t?t.replace(/\s*$/,' '):'')+'@'+f+' ';
         api.close();go('chat',{chat:c.id});

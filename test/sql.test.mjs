@@ -668,8 +668,6 @@ r = await as(X, 'select id from public.messages');
 ok(r.rows.length === 0, 'alguien de otra mesa no lee nada');
 r = await say(X, TC, 'hola');
 ok(!!r.error, 'ni escribe en el chat de Team Matías');
-R = await rid(X, 'select public.chat_dm($1)::text j', [A]);
-ok(!!R.error, 'ni abre un privado con alguien de la mesa');
 R = await rid(A, 'select public.chat_create($1, $2::uuid[])::text j', ['Con X', [X]]);
 ok((await db.query('select count(*)::int c from public.chat_members where chat_id = $1', [R])).rows[0].c === 1, 'no se puede meter a alguien de otra mesa en un grupo');
 // todo el piso (18/12/2026): un chat de todas las mesas activas; mesa contra mesa y quién es quién
@@ -736,11 +734,99 @@ ok((await db.query('select count(*)::int c from public.chat_members where chat_i
   await db.query("delete from public.crm_clients where team_id = $1 and client_id in ('P1','P7','P8','P9','P10','P11')", [t2]);
   await db.query("delete from public.rmo_days where team_id = $1 and date in ('2026-01-07', '2026-01-08')", [t2]);
   await db.query("delete from public.targets where team_id = $1 and ym = '2026-01'", [t2]);
+  // privados entre mesas (18/12/2026: "Necesito poder enviar mensage cross-mesa"): uno por pareja, con lo mismo que va en todo el piso
+  const tA = (await db.query('select team_id from public.profiles where id = $1', [A])).rows[0].team_id;
+  const XD = await rid(X, 'select public.chat_dm($1)::text j', [A]);
+  r = await db.query('select kind, piso, team_id from public.chats where id = $1', [XD.error ? null : XD]);
+  ok(!XD.error && r.rows.length === 1 && r.rows[0].kind === 'dm' && r.rows[0].piso === true && r.rows[0].team_id === t2, `alguien de otra mesa abre un privado con alguien de la mía (${JSON.stringify(XD)})`);
+  ok((await rid(A, 'select public.chat_dm($1)::text j', [X])) === XD && (await db.query("select count(*)::int c from public.chats where kind = 'dm' and piso")).rows[0].c === 1, 'y desde la otra punta es el mismo: uno solo por pareja');
+  r = await as(A, 'select id from public.chats where id = $1', [XD]); R = await as(A, 'select user_id from public.chat_members where chat_id = $1', [XD]);
+  ok(r.rows.length === 1 && R.rows.length === 2, 'los dos lo ven, con quién es');
+  m1 = await say(A, XD, 'hola Xavier'); m2 = await say(X, XD, 'hola, ¿todo bien?');
+  r = await as(X, 'select body from public.messages where chat_id = $1 order by created_at', [XD]);
+  ok(!m1.error && !m2.error && r.rows.length === 2 && r.rows[0].body === 'hola Xavier', `y se escriben y se leen (${m1.error || m2.error || r.rows.length})`);
+  r = await as(B, 'select id from public.chats where id = $1', [XD]); R = await as(B, 'select id from public.messages where chat_id = $1', [XD]);
+  ok(r.rows.length === 0 && R.rows.length === 0 && !!(await say(B, XD, 'me meto')).error && !!(await say(M, XD, 'yo también')).error, 'nadie más lo ve ni escribe ahí (ni el team leader)');
+  r = await as(X, 'select id from public.chats'); R = await as(X, 'select id from public.messages where chat_id <> $1 and chat_id <> $2', [XD, FL]);
+  ok(r.rows.length === 3 && R.rows.length === 0, `y el de la otra mesa sigue sin ver nada más de la mía (${r.rows.length} chats)`);
+  r = await as(X, "insert into public.message_reactions (message_id, chat_id, emoji) values ($1, $2, '🧉') returning emoji", [m1.rows[0].id, XD]);
+  ok(!r.error && r.rows.length === 1 && !(await say(A, XD, '[gif:200x150:https://media.tenor.com/abc/mate.gif]')).error, 'van reacciones y GIFs');
+  r = await as(M, 'insert into public.messages (chat_id, body, aviso) values ($1, $2, true)', [XD, 'aviso']);
+  R = await rpc(A, 'select public.poll_create($1, $2, $3::text[]) j', [XD, '¿mate?', ['sí', 'no']]);
+  ok(!!r.error && !!R.error && /PISO/.test(R.error) && !!(await say(A, XD, '/horario')).error, `sin avisos, encuestas ni comandos (${R.error})`);
+  r = await as(A, 'insert into public.chat_files (chat_id, mime, w, h, data) values ($1, $2, 1, 1, $3)', [XD, 'image/png', B64]);
+  R = await as(A, "select public.audio_put($1, 'audio/webm', 4, false, $2)::text id", [XD, AUD]);
+  ok(!!r.error && /PISO/.test(r.error) && !!R.error && /PISO/.test(R.error), `ni fotos ni audios (${r.error} · ${R.error})`);
+  await as(X, 'insert into public.chat_reads (chat_id, read_at) values ($1, now()) on conflict (user_id, chat_id) do update set read_at = excluded.read_at', [XD]);
+  r = await as(A, 'select * from public.chat_reads_of($1)', [XD]);
+  ok(!r.error && r.rows.some((x) => x.user_id === X), 'en un privado sí se ve si lo leyó');
+  R = await rpc(A, 'select public.chat_clear($1) j', [XD]);
+  ok(!R.error && R.ok === true, `y cada uno lo puede borrar para sí (${JSON.stringify(R)})`);
+  R = await rid(A, 'select public.chat_dm($1)::text j', [B]);
+  r = await db.query('select piso, team_id from public.chats where id = $1', [R]);
+  ok(r.rows[0].piso === false && r.rows[0].team_id === tA, 'el privado con alguien de mi mesa sigue siendo el de siempre');
+  { // ni con bots, directores, gente dada de baja, ni uno mismo
+    await db.query('update public.profiles set bot = true where id = $1', [X]);
+    const e1 = await rid(B, 'select public.chat_dm($1)::text j', [X]);
+    await db.query("update public.profiles set bot = false, role = 'director' where id = $1", [X]);
+    const e2 = await rid(B, 'select public.chat_dm($1)::text j', [X]), e3 = await rid(X, 'select public.chat_dm($1)::text j', [B]);
+    await db.query("update public.profiles set role = 'agent', active = false where id = $1", [X]);
+    const e4 = await rid(B, 'select public.chat_dm($1)::text j', [X]);
+    await db.query('update public.profiles set active = true where id = $1', [X]);
+    const e5 = await rid(B, 'select public.chat_dm($1)::text j', [B]), e6 = await rid(null, 'select public.chat_dm($1)::text j', [X]);
+    ok([e1, e2, e3, e4, e5, e6].every((e) => !!e.error) && (await db.query("select count(*)::int c from public.chats where kind = 'dm' and piso")).rows[0].c === 1, `no se abre con un bot, con un director (ni él con nadie), con alguien dado de baja, con uno mismo ni sin sesión (${[e1, e2, e3, e4, e5, e6].map((e) => (e.error ? 1 : 0)).join('')})`);
+  }
+  { // Vitalis no escribe en un privado entre mesas, ni por pedido del team leader que lo abrió
+    const MD = await rid(M, 'select public.chat_dm($1)::text j', [X]);
+    const n0 = (await db.query('select count(*)::int c from public.messages')).rows[0].c;
+    r = await as(M, 'select public.vitalis_say($1, $2)::text j', ['hola desde Vitalis', MD]);
+    ok(!!r.error && /PISO/.test(r.error) && (await db.query('select count(*)::int c from public.messages')).rows[0].c === n0, `Vitalis no escribe en un privado entre mesas (${r.error})`);
+    await db.query('delete from public.chats where id = $1', [MD]);
+  }
+  { // quien entra a varias mesas con la misma cuenta (el dueño): su privado entre mesas es el mismo esté en la mesa que esté
+    await db.query('update public.profiles set global = true where id = $1', [A]);
+    await db.query('update public.profiles set team_id = $1 where id = $2', [t2, A]);
+    const g1 = await rid(A, 'select public.chat_dm($1)::text j', [X]);
+    r = await db.query('select piso, team_id from public.chats where id = $1', [XD]);
+    const lee = await as(A, 'select id from public.messages where chat_id = $1', [XD]);
+    await db.query('update public.profiles set team_id = $1 where id = $2', [tA, A]);
+    const lee2 = await as(A, 'select id from public.messages where chat_id = $1', [XD]);
+    await db.query('update public.profiles set global = false where id = $1', [A]);
+    ok(g1 === XD && r.rows[0].piso === true && r.rows[0].team_id === t2 && lee.rows.length === lee2.rows.length && (await rid(A, 'select public.chat_dm($1)::text j', [X])) === XD, `el privado entre mesas de quien entra a varias mesas no se convierte: lo sigue viendo al volver a la suya (${g1 === XD} ${JSON.stringify(r.rows[0])})`);
+  }
+  { // el freno: 20 privados entre mesas nuevos por hora
+    const ids = (await db.query("select public._new_seat($1, 'Tope ' || g, 'agent') id from generate_series(1, 21) g", [t2])).rows.map((x) => x.id);
+    let e = null, n = 0;
+    for (const u of ids) { const q = await rid(B, 'select public.chat_dm($1)::text j', [u]); if (q.error) { e = q.error; break; } n++; }
+    ok(n === 20 && /SLOW/.test(e || ''), `no se abren más de 20 privados entre mesas nuevos por hora (${n} · ${e})`);
+    await db.query("delete from public.chats where piso and created_by = $1", [B]);
+    await db.query('update public.profiles set active = false where id = any($1::uuid[])', [ids]);
+  }
+  { // alguien que cambia de mesa: el privado entre mesas pasa a ser el de la mesa (y al revés se abre uno nuevo)
+    const Y = (await db.query("select public._new_seat($1, 'Yara Ot', 'agent') id", [t2])).rows[0].id;
+    const YD = await rid(A, 'select public.chat_dm($1)::text j', [Y]);
+    await say(A, YD, 'hola Yara');
+    await db.query('update public.profiles set team_id = $1 where id = $2', [tA, Y]);
+    const YD2 = await rid(Y, 'select public.chat_dm($1)::text j', [A]);
+    r = await db.query('select piso, team_id from public.chats where id = $1', [YD2]);
+    R = await as(Y, 'select body from public.messages where chat_id = $1', [YD2]);
+    ok(YD2 === YD && r.rows[0].piso === false && r.rows[0].team_id === tA && R.rows.length === 1, `si pasa a mi mesa, el privado que teníamos sigue y ya es el de la mesa (${JSON.stringify(r.rows[0])})`);
+    await db.query('update public.profiles set team_id = $1 where id = $2', [t2, Y]);
+    const YD3 = await rid(A, 'select public.chat_dm($1)::text j', [Y]);
+    r = await db.query('select piso from public.chats where id = $1', [YD3.error ? null : YD3]);
+    R = await as(Y, 'select body from public.messages where chat_id = $1', [YD]);
+    ok(!YD3.error && YD3 !== YD && r.rows[0].piso === true && R.rows.length === 0, `y si se va a otra mesa, se abre uno nuevo entre mesas: el de la mesa queda en la mesa (${JSON.stringify(YD3)})`);
+    await db.query('delete from public.chats where id = any($1::uuid[])', [[YD, YD3]]);
+    await db.query('update public.profiles set active = false where id = $1', [Y]);
+  }
   // una mesa dada de baja sale del piso
   await db.query('update public.teams set active = false where id = $1', [t2]);
   r = await as(X, 'select id from public.messages where chat_id = $1', [FL]);
   m2 = await say(X, FL, 'sigo acá');
   ok(r.rows.length === 0 && !!m2.error, 'una mesa dada de baja ya no lee ni escribe en todo el piso');
+  r = await as(X, 'select id from public.messages where chat_id = $1', [XD]);
+  ok(r.rows.length === 0 && !!(await say(X, XD, 'sigo acá')).error && !!(await rid(A, 'select public.chat_dm($1)::text j', [X])).error && !!(await rid(X, 'select public.chat_dm($1)::text j', [B])).error, 'ni lee ni escribe sus privados entre mesas, ni se le abren nuevos');
+  await db.query('delete from public.chats where id = $1', [XD]);
   R = await rpc(A, 'select public.piso_people() j');
   ok(R.teams.length === 1 && !R.people.some((p) => p.id === X), 'ni figura');
   R = await rpc(X, 'select public.piso_people() j');

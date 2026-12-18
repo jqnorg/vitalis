@@ -14,7 +14,7 @@ function botCmdBox(){let b=$('#chCmd');if(!b){b=document.createElement('div');b.
       if(e.target.closest('[data-bcfg]')){botCmdSug(true);botCmdModal()}})}
   return b}
 function botCmdSug(hide){
-  const i=$('#chIn');if(!i)return;const box=botCmdBox(),m=!hide&&chatCur&&(chatOf(chatCur)||{}).kind!=='floor'?i.value.match(/^\/([A-Za-z0-9_]{0,20})$/):null;
+  const i=$('#chIn');if(!i)return;const box=botCmdBox(),m=!hide&&chatCur&&!chPiso(chatOf(chatCur))?i.value.match(/^\/([A-Za-z0-9_]{0,20})$/):null;
   if(!m||!botOk){box.hidden=true;if(m&&!botOk)botLoad().then(()=>{if(botOk)botCmdSug()});return}
   botLoad().then(()=>{if(!box.hidden&&$('#chIn').value===i.value)botCmdDraw(m[1])});
   botCmdDraw(m[1]);

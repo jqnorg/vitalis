@@ -261,12 +261,13 @@ let pnIdx=null,pnSig='';
 const PN_NO=new Set(['Otro','Otra','Otros','Sin','Todos','Todas','Ninguno']);
 const PN_GEN=/^(tarjetas?|transferencias?|efectivo|dep[oó]sitos?|d[eé]bito|cr[eé]dito|banco|billetera|cuenta|pago|card|bank|wallet)\b/i; // un método que se llama "Tarjeta de crédito" no es un nombre propio
 function properNames(){ // primera palabra → nombres conocidos que empiezan así (de más largo a más corto); se rehace cuando cambia lo cargado
-  let sig='';try{sig=[members.length,team.length,floor.length,teamInfo&&teamInfo.name,typeof crm!=='undefined'&&crm.rows?crm.rows.size:0,typeof bk!=='undefined'?(bk.banks||[]).length+'/'+(bk.procs||[]).length+'/'+(bk.methods||[]).length+'/'+(bk.procs||[]).map(p=>p.name).join(',').length+'/'+(bk.folders||[]).map(f=>f.name).join(','):0,typeof gerTeams!=='undefined'&&gerTeams?gerTeams.length:0,typeof roster!=='undefined'&&roster?JSON.stringify(roster).length:0,typeof lgDbAt!=='undefined'?lgDbAt:0].join('|')}catch(e){}
+  let sig='';try{sig=[members.length,typeof pisoPpl!=='undefined'&&pisoPpl?pisoPpl.at:0,team.length,floor.length,teamInfo&&teamInfo.name,typeof crm!=='undefined'&&crm.rows?crm.rows.size:0,typeof bk!=='undefined'?(bk.banks||[]).length+'/'+(bk.procs||[]).length+'/'+(bk.methods||[]).length+'/'+(bk.procs||[]).map(p=>p.name).join(',').length+'/'+(bk.folders||[]).map(f=>f.name).join(','):0,typeof gerTeams!=='undefined'&&gerTeams?gerTeams.length:0,typeof roster!=='undefined'&&roster?JSON.stringify(roster).length:0,typeof lgDbAt!=='undefined'?lgDbAt:0].join('|')}catch(e){}
   if(pnIdx&&sig===pnSig)return pnIdx;
   const S=new Set(),add=x=>{x=String(x||'').replace(/\s*\(.*\)\s*$/,'').trim();if(x&&x.length<=60&&/\p{Lu}\p{Ll}/u.test(x)&&!PN_NO.has(x))S.add(x)};
   try{
     LOW_BRANDS.forEach(add);
     for(const m of members||[]){add(m.name);add(m.crm_name);const f=String(m.name||'').split(' ')[0];if(f.length>=3)add(f)} // también el nombre solo: "Sofía, felicitaciones"
+    if(typeof pisoPpl!=='undefined'&&pisoPpl){for(const u in pisoPpl.p){const n=pisoPpl.p[u].name;add(n);const f=String(n||'').split(' ')[0];if(f.length>=3)add(f)}for(const t in pisoPpl.t)add(pisoPpl.t[t].name)} // la gente y las mesas de todo el piso (se les escribe en privado)
     if(teamInfo)add(teamInfo.name);
     if(typeof gerTeams!=='undefined')for(const t of gerTeams||[])add(t.name);
     if(typeof roster!=='undefined'&&roster){add(roster.team);for(const x of roster.people||[])add(x.name);for(const x of roster.teams||[])add(x.name)}
@@ -359,6 +360,7 @@ const avHue=s=>{let h=0;for(const c of String(s||''))h=(h*31+c.charCodeAt(0))%36
 const initials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
 const avatar=(name,cls='')=>{const m=members.find(x=>x.name===name)||(botU&&botU.name===name?botU:null),a=m&&avatars[m.id]; // con foto, si la subió (Vitalis también)
   return a?`<span class="av pic ${cls}" aria-hidden="true"><img src="${a.url}" alt=""></span>`:`<span class="av ${cls}" style="--h:${avHue(name)}" aria-hidden="true">${esc(initials(name))}</span>`};
+const avU=(uid,name,cls='')=>members.some(m=>m.id===uid)||isBot(uid)?avatar(name,cls):`<span class="av ${cls}" style="--h:${avHue(name)}" aria-hidden="true">${esc(initials(name))}</span>`; // alguien de otra mesa: sus iniciales (avatar() busca por nombre en mi mesa y le pondría la foto de un tocayo)
 /* cada nombre es un perfil (el dueño, 18/12/2026: "tiene que ser como una red social. cada mención a un nombre es un perfil"):
    pfA son los atributos que vuelven tocable a lo que ya dibuja a una persona (abre su perfil: social.js, data-prof); nmB envuelve
    un nombre suelto. Quien no tiene perfil (Vitalis, alguien que ya no está, alguien de otra mesa si la base no tiene todo el piso)

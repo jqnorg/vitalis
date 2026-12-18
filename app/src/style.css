@@ -665,6 +665,13 @@ body.dark .ch-at{color:var(--pri-h)}
 .ch-pk:has(input:checked){background:var(--pri-soft)}
 .ch-pk input{accent-color:var(--pri)}
 .ch-pk .av{width:28px;height:28px;font-size:11.5px}
+button.ch-pk{border:0;background:none;font:inherit;color:inherit;text-align:left;width:100%}
+button.ch-pk[hidden]{display:none}
+.ch-otras{margin-top:12px}
+.ch-otras input[type=search]{width:100%;margin-top:6px}
+.ch-otras .ch-pick{max-height:260px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.ch-otras .ch-pk>.keep{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-otras .ch-pk .ch-mesa{margin-left:auto}
 .ch-ppl{display:flex;flex-direction:column;gap:2px;margin-top:14px}
 .ch-pp{display:flex;align-items:center;gap:10px;padding:5px 2px}
 .ch-pp .av{width:30px;height:30px;font-size:12px}
